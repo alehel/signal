@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Signal</title>
+<meta name="claude:search" content="An interactive first-contact puzzle: a glowing presence in the dark teaches you its alien glyph language with no instructions, starting from counting and simple sums. You answer by tapping glyphs, decode a growing lexicon, and finally learn what it has been trying to say. Dark starfield, luminous seafoam glyphs, soft generative sound. Like the Arrival language scenes or a Lincos message.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#050d0c;--ink:#d9f6ec;--warm:#ffb38a;--dim:#4f7068;--panel:#0a1a17;--line:#1d3832}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Sora,system-ui,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--warm);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#sky{position:fixed;inset:0;width:100%;height:100%;display:block}
+#stage{position:fixed;left:0;right:0;top:56%;transform:translateY(-50%);pointer-events:none}
+#line{display:flex;justify-content:center;align-items:flex-start;gap:6px;padding:0 16px;transition:opacity .5s}
+#line.out{opacity:0}
+.tk{width:var(--s);display:flex;flex-direction:column;align-items:center;opacity:0;transform:translateY(10px);transition:opacity .6s,transform .6s,color .6s}
+.tk.on{opacity:1;transform:none}
+.tk.gap{margin-left:calc(var(--s)*.35)}
+.tk.warm,.tk.ok{color:var(--warm)}
+.gl{width:var(--s);height:var(--s);overflow:visible;display:block}
+.gl path,.gl circle{fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1s ease-out}
+.gl .h path,.gl .h circle{stroke-width:14;opacity:.14}
+.gl .f{fill:currentColor;transition:fill-opacity .6s}
+.on>.gl path,.on>.gl circle,.gl.drawn path,.gl.drawn circle{stroke-dashoffset:0}
+.tk.pre .gl path,.tk.pre .gl circle{stroke-dashoffset:1!important}
+.tk.pre .gl .f{fill-opacity:0}
+.tk.slot{color:var(--dim)}
+.tk.slot .gl{animation:breathe 1.8s ease-in-out infinite}
+.tk.reach .gl{animation:reach 2.4s ease-in-out infinite}
+.tk.ping{animation:ping .6s ease-out}
+@keyframes breathe{50%{opacity:.35}}
+@keyframes reach{50%{transform:scale(1.35);opacity:.6}}
+@keyframes ping{40%{transform:scale(1.18)}}
+.shake{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.dots{display:grid;grid-template-columns:repeat(3,1fr);width:calc(var(--s)*.62);aspect-ratio:1;margin-top:10px;transition:opacity 1.2s}
+.tk.big .dots{width:var(--s);margin:0}
+.dots.gone{opacity:0}
+.dots.zero{border:1.5px dashed var(--dim);border-radius:50%}
+.dots i{width:62%;aspect-ratio:1;place-self:center;border-radius:50%;background:var(--ink);box-shadow:0 0 10px rgba(191,245,230,.7);opacity:0;transform:scale(.3);transition:opacity .3s,transform .3s,background .2s}
+.dots i.on{opacity:1;transform:none}
+.dots i.hot{background:var(--warm);box-shadow:0 0 14px var(--warm);transform:scale(1.25)}
+.dots i.e{visibility:hidden}
+.float{position:fixed;--s:76px;margin:-38px 0 0 -38px;color:var(--warm);pointer-events:none;transition:opacity 1.2s}
+</style>
+<canvas id="sky" aria-label="A glowing presence in the dark. Tap to listen."></canvas>
+<div id="stage"><div id="line"></div></div>
+
+<style>
+#kb{position:fixed;left:0;right:0;bottom:max(28px,calc(env(safe-area-inset-bottom) + 16px));display:flex;justify-content:center;flex-wrap:wrap;gap:10px;padding:0 16px;opacity:0;transform:translateY(24px);transition:opacity .5s,transform .5s;pointer-events:none}
+#kb.on{opacity:1;transform:none;pointer-events:auto}
+#kb.busy{opacity:.45;pointer-events:none}
+#kb button{width:clamp(48px,calc((100vw - 82px)/6),64px);aspect-ratio:1;border-radius:18px;border:1px solid var(--line);background:var(--panel);padding:9px;display:grid;place-items:center;--s:100%;transition:border-color .3s,transform .15s}
+#kb button:active{transform:scale(.93)}
+#kb button.hint{border-color:var(--warm);box-shadow:0 0 18px rgba(255,179,138,.25)}
+.corner{position:fixed;top:max(12px,env(safe-area-inset-top));width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(10,26,23,.7);display:grid;place-items:center;padding:0;z-index:4}
+.corner svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#lexB{left:max(12px,env(safe-area-inset-left));transition:transform .3s}
+#lexB[hidden]{display:none}
+#lexB.pop{animation:ping .6s}
+#lexB b{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--warm);color:#2a1408;font-size:12px;line-height:20px;font-weight:500}
+#snd{right:max(12px,env(safe-area-inset-right))}
+#snd.off .w{display:none}
+#again{position:fixed;left:50%;bottom:max(28px,calc(env(safe-area-inset-bottom) + 16px));transform:translateX(-50%);width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;opacity:0;transition:opacity 2s;pointer-events:none}
+#again.on{opacity:.8;pointer-events:auto}
+#again svg{width:22px;height:22px;fill:none;stroke:var(--dim);stroke-width:1.8;stroke-linecap:round}
+</style>
+<div id="kb"></div>
+<button id="lexB" class="corner" hidden aria-label="Decoded glyphs"><svg viewBox="0 0 24 24"><path d="M5 4v16M5 8l-0 0M9 6h10M9 12h10M9 18h6"/><circle cx="5" cy="4" r="1.2"/></svg><b id="cnt">0</b></button>
+<button id="snd" class="corner" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+<button id="again" aria-label="Listen again"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/></svg></button>
+
+<style>
+#lex{position:fixed;left:0;right:0;bottom:0;max-height:78%;overflow:auto;background:#081512;border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:22px max(20px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));transform:translateY(105%);transition:transform .45s cubic-bezier(.2,.8,.2,1);z-index:6;-webkit-user-select:text;user-select:text}
+#lex.open{transform:none}
+#lex header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+#lex h2{font-weight:300;font-size:24px;line-height:1.1;margin:0}
+#lex small{color:var(--dim);font-size:14px}
+#lexX{height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+#lexL{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-width:900px}
+#lexL div{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;border-radius:14px;background:var(--panel);--s:40px;font-size:15px}
+#lexL div.no{opacity:.35}
+#lexL div.no span{letter-spacing:.2em}
+</style>
+<section id="lex" aria-label="Decoded glyphs">
+<header><div><h2>Decoded so far</h2><small id="lexN"></small></div><button id="lexX">Close</button></header>
+<div id="lexL"></div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const sky=$('#sky'),cx=sky.getContext('2d'),lineEl=$('#line'),kb=$('#kb');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SEA=[191,245,230],WARM=[255,179,138];
+const rgb=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${Math.max(0,Math.min(1,a))})`;
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+
+/* ---------- glyphs ---------- */
+const G={
+  n0:'<circle cx="50" cy="34" r="14"/><path d="M50 48V86"/>',
+  plus:'<path d="M30 22Q52 50 30 78M70 22Q48 50 70 78M38 50H62"/>',
+  eq:'<path d="M14 66H86M30 66Q50 22 70 66"/>',
+  yes:'<circle cx="50" cy="50" r="26"/><circle class="f" cx="50" cy="50" r="6"/>',
+  no:'<path d="M27 37A26 26 0 0 1 73 37M73 63A26 26 0 0 1 27 63M37 66L63 34"/>',
+  me:'<circle class="f" cx="50" cy="50" r="7"/><path d="M33 67A24 24 0 1 1 67 67"/>',
+  you:'<circle class="f" cx="50" cy="50" r="7"/><path d="M33 33A24 24 0 1 0 67 33"/>',
+  q:'<path d="M46 50a4 4 0 1 1 8 0a10 10 0 1 1-20 0a17 17 0 1 1 34 0a24 24 0 1 1-48 0"/>'
+};
+for(let n=1;n<=5;n++){let p='M50 14V86';for(let i=0;i<n;i++){const y=30+i*12;p+=i%2?`M50 ${y}L66 ${y-9}`:`M50 ${y}L34 ${y-9}`}G['n'+n]=`<path d="${p}"/>`}
+const gsvg=(k,cls='')=>{const b=G[k].replace(/<(path|circle)/g,'<$1 pathLength="1"');return `<svg class="gl ${cls}" viewBox="0 0 100 100" aria-hidden="true"><g class="h">${b}</g><g class="m">${b}</g></svg>`};
+const ORDER=['n0','n1','n2','n3','n4','n5','plus','eq','yes','no','q','me','you'];
+const LABEL={n0:'zero, nothing',n1:'one',n2:'two',n3:'three',n4:'four',n5:'five',plus:'and, plus',eq:'is, makes',yes:'true, yes',no:'false, no',q:'unknown, who?',me:'I, me: the signal',you:'you'};
+const PAT={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8]};
+const dotsHTML=n=>n===0?'<div class="dots zero"></div>':`<div class="dots">${Array.from({length:9},(_,i)=>PAT[n].includes(i)?'<i></i>':'<i class="e"></i>').join('')}</div>`;
+
+/* ---------- audio ---------- */
+let A=null,master=null,muted=false;const drone=[],dBase=[.05,.03,.018,0];
+function audio(){
+  if(A){A.resume?.();return}
+  try{A=new(window.AudioContext||window.webkitAudioContext)();master=A.createGain();master.gain.value=muted?0:.8;master.connect(A.destination);A.resume?.();
+    const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;lp.connect(master);
+    [55,82.4,110,69.3].forEach((f,i)=>{const o=A.createOscillator(),g=A.createGain();o.type=i?'sine':'triangle';o.frequency.value=f;g.gain.value=0;g.gain.setTargetAtTime(dBase[i],A.currentTime,1.5);
+      const l=A.createOscillator(),lg=A.createGain();l.frequency.value=.07+i*.03;lg.gain.value=1.2;l.connect(lg);lg.connect(o.detune);l.start();
+      o.connect(g);g.connect(lp);o.start();drone.push(g)});
+  }catch(e){A=null}
+}
+function droneLevel(v,warm=0){if(!A)return;drone.forEach((g,i)=>g.gain.setTargetAtTime(i===3?warm*.03:v*dBase[i],A.currentTime,.9))}
+function tone(f,d=.6,type='sine',v=.15,delay=0){if(!A)return;const t=A.currentTime+delay,o=A.createOscillator(),g=A.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.05)}
+function bell(f,v=.12,delay=0){tone(f,1.6,'sine',v,delay);tone(f*2.01,.7,'sine',v*.3,delay);tone(f*3.02,.35,'triangle',v*.07,delay)}
+const PIT={n0:196,n1:220,n2:246.9,n3:293.7,n4:329.6,n5:392,plus:164.8,eq:261.6,yes:440,no:138.6,me:174.6,you:349.2,q:311.1};
+const gsnd=k=>k&&bell(PIT[k]||262,.11);
+const blip=i=>tone(880+i*110,.14,'sine',.06);
+const good=()=>[523.3,659.3,784,1046.5].forEach((f,i)=>bell(f,.08,i*.09));
+const bad=()=>{tone(98,.6,'triangle',.14);tone(103.8,.6,'triangle',.14)};
+function swell(){if(!A)return;[220,277.2,329.6,440,554.4,659.3].forEach((f,i)=>{const t=A.currentTime,o=A.createOscillator(),g=A.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.055,t+1+i*.18);g.gain.exponentialRampToValueAtTime(.0001,t+7);o.connect(g);g.connect(master);o.start(t);o.stop(t+7.1)})}
+$('#snd').addEventListener('click',()=>{muted=!muted;$('#snd').classList.toggle('off',muted);if(master)master.gain.setTargetAtTime(muted?0:.8,A.currentTime,.05)});
+
+/* ---------- sky, core, ripples ---------- */
+let W=0,H=0,T=0,last=performance.now();
+const core={x:0,y:0,r:0,tx:.5,ty:.45,tr:.1,glow:0,tg:.55,warm:0,tw:0,pulse:0};
+const stars=Array.from({length:260},()=>({x:Math.random()*2-1,y:Math.random()*2-1,z:Math.random()}));
+let speed=.02,tspeed=.02;const rips=[],beams=[];
+let hintOn=true,invite=false,calling=false,nextAuto=3;
+function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;sky.width=W*d;sky.height=H*d;cx.setTransform(d,0,0,d,0,0);if(!core.r){core.x=W*core.tx;core.y=H*core.ty}fit()}
+function ripple(x,y,max,c=SEA,a=.6,life=1.8,w=1.5,r0=0){rips.push({x,y,max,c,a,life,w,r0,t:0})}
+function beam(x1,y1,x2,y2,c=SEA){beams.push({x1,y1,x2,y2,c,t:0})}
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
+  speed+=((RM?Math.min(tspeed,.2):tspeed)-speed)*Math.min(1,dt*1.4);
+  cx.fillStyle='#050d0c';cx.fillRect(0,0,W,H);
+  const m=Math.max(W,H)*.55,streak=speed>.25;
+  for(const s of stars){
+    const pz=s.z;s.z-=speed*dt;
+    if(s.z<=.03){s.z=1;s.x=Math.random()*2-1;s.y=Math.random()*2-1;continue}
+    const sx=W/2+s.x/s.z*m,sy=H/2+s.y/s.z*m,a=(1-s.z)*.9;
+    if(sx<-20||sx>W+20||sy<-20||sy>H+20)continue;
+    if(streak){const px=W/2+s.x/pz*m,py=H/2+s.y/pz*m;cx.strokeStyle=rgb(SEA,a);cx.lineWidth=.6+a*1.4;cx.beginPath();cx.moveTo(px,py);cx.lineTo(sx,sy);cx.stroke()}
+    else{const z=.6+a*1.8;cx.fillStyle=rgb(SEA,a*.8);cx.fillRect(sx-z/2,sy-z/2,z,z)}
+  }
+  /* auto ripples */
+  if(T>nextAuto){
+    if(!started&&hintOn){ripple(core.x,core.y,core.r*5,SEA,.45,2.4,1.2,core.r);nextAuto=T+2.6}
+    else if(invite){ripple(W/2,H/2,Math.hypot(W,H)*.6,WARM,.35,3,2,20);nextAuto=T+2.4}
+    else if(calling){ripple(core.x,core.y,Math.hypot(W,H),mix(SEA,WARM,core.warm),.3,5,1.4,core.r);gsnd('q');nextAuto=T+4.2}
+    else nextAuto=T+1;
+  }
+  /* core */
+  const k=Math.min(1,dt*2.2),mn=Math.min(W,H);
+  core.x+=(core.tx*W-core.x)*k;core.y+=(core.ty*H-core.y)*k;core.r+=(core.tr*mn-core.r)*k;
+  core.glow+=(core.tg-core.glow)*Math.min(1,dt*3);core.warm+=(core.tw-core.warm)*Math.min(1,dt*.8);core.pulse*=Math.exp(-dt*2.6);
+  const col=mix(SEA,WARM,core.warm),R=core.r*(1+.05*Math.sin(T*1.9)+core.pulse*.3),x=core.x,y=core.y,gl=core.glow;
+  const g=cx.createRadialGradient(x,y,0,x,y,R*3.4);g.addColorStop(0,rgb(col,.5*gl));g.addColorStop(.28,rgb(col,.16*gl));g.addColorStop(1,rgb(col,0));
+  cx.fillStyle=g;cx.beginPath();cx.arc(x,y,R*3.4,0,7);cx.fill();
+  for(let i=0;i<4;i++){
+    cx.beginPath();
+    for(let j=0;j<=72;j++){const th=j/72*Math.PI*2,rr=R*(.42+i*.19)+Math.sin(th*(3+i)+T*(.8+i*.35)*(i%2?-1:1))*R*.055*(1+core.pulse*4);const px=x+Math.cos(th)*rr,py=y+Math.sin(th)*rr;j?cx.lineTo(px,py):cx.moveTo(px,py)}
+    cx.strokeStyle=rgb(col,(.75-i*.14)*gl);cx.lineWidth=1.4;cx.stroke();
+  }
+  cx.fillStyle=rgb(col,.95*gl);cx.beginPath();cx.arc(x,y,R*.2,0,7);cx.fill();
+  /* ripples + beams */
+  for(let i=rips.length-1;i>=0;i--){const r=rips[i];r.t+=dt;const p=r.t/r.life;if(p>=1){rips.splice(i,1);continue}const e=1-(1-p)**3;cx.beginPath();cx.arc(r.x,r.y,r.r0+(r.max-r.r0)*e,0,7);cx.strokeStyle=rgb(r.c,(1-p)*r.a);cx.lineWidth=r.w;cx.stroke()}
+  for(let i=beams.length-1;i>=0;i--){const b=beams[i];b.t+=dt;if(b.t>2){beams.splice(i,1);continue}const a=b.t<.4?b.t/.4:1-(b.t-.4)/1.6;const gr=cx.createLinearGradient(b.x1,b.y1,b.x2,b.y2);gr.addColorStop(0,rgb(b.c,0));gr.addColorStop(.5,rgb(b.c,.7*a));gr.addColorStop(1,rgb(b.c,0));cx.strokeStyle=gr;cx.lineWidth=2;cx.beginPath();cx.moveTo(b.x1,b.y1);cx.lineTo(b.x2,b.y2);cx.stroke()}
+  requestAnimationFrame(frame);
+}
+
+/* ---------- the line ---------- */
+let cur=[];
+function fit(){const n=lineEl.children.length||1,gaps=lineEl.querySelectorAll('.gap').length;const s=Math.max(30,Math.min(84,(W-32-(n-1)*6)/(n+gaps*.35)));lineEl.style.setProperty('--s',s+'px')}
+function tok(t){
+  const e=document.createElement('div');
+  e.className='tk'+(t.slot?' slot':'')+(t.gap?' gap':'')+(t.pre?' pre':'')+(t.warm?' warm':'')+(t.big?' big':'');
+  const k=t.slot?'q':t.g;if(k){e.dataset.g=k;e.innerHTML=gsvg(k)}
+  if(t.d!=null)e.insertAdjacentHTML('beforeend',dotsHTML(t.d));
+  return e;
+}
+async function clear(){if(!lineEl.children.length)return;lineEl.classList.add('out');await sleep(550);lineEl.innerHTML='';cur=[];lineEl.classList.remove('out')}
+async function countDots(e,ms=300){const ds=[...e.querySelectorAll('.dots i:not(.e)')];for(let i=0;i<ds.length;i++){ds[i].classList.add('on');blip(i);await sleep(ms)}}
+const dotsOn=e=>e.querySelectorAll('.dots i').forEach(d=>d.classList.add('on'));
+async function recount(e){const ds=[...e.querySelectorAll('.dots i.on')];for(let i=0;i<ds.length;i++){ds[i].classList.add('hot');blip(i);await sleep(280);ds[i].classList.remove('hot')}await sleep(200)}
+function ping(e){e.classList.remove('ping');void e.offsetWidth;e.classList.add('ping')}
+async function show(ts,step=340){
+  await clear();
+  cur=ts.map(t=>{const e=tok(t);lineEl.append(e);return e});fit();
+  for(let i=0;i<ts.length;i++){await sleep(step);const t=ts[i],e=cur[i];e.classList.add('on');if(t.g&&!t.pre)gsnd(t.g);if(t.d){if(t.count)await countDots(e);else if(!t.empty)dotsOn(e)}}
+  return cur;
+}
+function add(t){const e=tok(t);lineEl.append(e);cur.push(e);fit();void e.offsetWidth;e.classList.add('on');if(t.g)gsnd(t.g);return e}
+function setGlyph(e,k){e.classList.add('pre');e.classList.remove('slot','ok');e.dataset.g=k;e.querySelector('.gl').outerHTML=gsvg(k);void e.offsetWidth;e.classList.remove('pre')}
+const center=e=>{const r=e.querySelector('.gl').getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,top:r.top}};
+
+/* ---------- keys + questions ---------- */
+let keyRes=null;
+function keys(list){kb.innerHTML=list.map(k=>`<button data-k="${k}" aria-label="${learned.has(k)?LABEL[k]:'unknown glyph'}">${gsvg(k,'drawn')}</button>`).join('');kb.classList.remove('busy');kb.classList.add('on')}
+const hideKeys=()=>kb.classList.remove('on');
+kb.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!keyRes)return;const r=keyRes;keyRes=null;r(b.dataset.k)});
+const waitKey=()=>new Promise(r=>keyRes=r);
+async function ask(ts,opts,ans){
+  await show(ts);
+  const si=ts.findIndex(t=>t.slot),sl=cur[si];let tries=0;
+  await sleep(400);keys(opts);
+  for(;;){
+    const k=await waitKey();
+    setGlyph(sl,k);gsnd(k);
+    if(k===ans){kb.classList.add('busy');await sleep(650);hideKeys();good();core.pulse=1;sl.classList.add('ok');ripple(core.x,core.y,core.r*6,SEA,.5,1.6,1.5,core.r);await sleep(1600);return}
+    tries++;kb.classList.add('busy');await sleep(550);bad();core.tg=.3;sl.classList.add('shake');await sleep(650);
+    sl.classList.remove('shake');setGlyph(sl,'q');sl.classList.add('slot');core.tg=.85;
+    const dd=cur.filter(e=>e!==sl&&e.querySelector('.dots i.on'));
+    if(dd.length){for(const e of dd)await recount(e)}else{for(const e of cur.slice(0,si)){ping(e);gsnd(e.dataset.g);await sleep(420)}}
+    if(tries>=2)kb.querySelector(`[data-k="${ans}"]`)?.classList.add('hint');
+    kb.classList.remove('busy');
+  }
+}
+
+/* ---------- lexicon ---------- */
+const learned=new Set();
+function renderLex(){
+  $('#lexL').innerHTML=ORDER.map(k=>learned.has(k)?`<div>${gsvg(k,'drawn')}<span>${LABEL[k]}</span></div>`:`<div class="no">${gsvg(k,'drawn')}<span>· · ·</span></div>`).join('');
+  $('#lexN').textContent=`${learned.size} of ${ORDER.length} glyphs`;$('#cnt').textContent=learned.size;
+}
+function learn(...ks){ks.forEach(k=>learned.add(k));const b=$('#lexB');b.hidden=false;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');bell(1318.5,.04,.2);renderLex()}
+$('#lexB').addEventListener('click',()=>{renderLex();$('#lex').classList.add('open')});
+$('#lexX').addEventListener('click',()=>$('#lex').classList.remove('open'));
+
+/* ---------- touch ---------- */
+let started=false,touchRes=null;
+sky.addEventListener('pointerdown',e=>{
+  if(!started){started=true;audio();bell(PIT.q,.14);ripple(core.x,core.y,Math.max(W,H),SEA,.5,2.6,2,core.r);core.pulse=1;core.tg=.9;begin();return}
+  audio();
+  if(touchRes){const r=touchRes;touchRes=null;r({x:e.clientX,y:e.clientY})}
+});
+const waitTouch=()=>new Promise(r=>touchRes=r);
+
+/* ---------- the transmission ---------- */
+const N5=['n1','n2','n3','n4','n5'],N6=['n0',...N5];
+const S=(a,b,c,d)=>[{g:'n'+a,d:d?a:null},{g:'plus'},{g:'n'+b,d:d?b:null},{g:'eq'},{g:'n'+c,d:d?c:null}];
+const store={get(){try{return localStorage.getItem('signal-v1')}catch(e){return null}},set(v){try{localStorage.setItem('signal-v1',v)}catch(e){}}};
+
+async function begin(){
+  hintOn=false;
+  if(store.get()==='done')return returning();
+  await sleep(900);
+  core.ty=.24;core.tr=.075;core.tg=.85;await sleep(1400);
+  await counting();
+  await adding();
+  await truth();
+  await zero();
+  await self();
+  await alone();
+  await you();
+  await final();
+}
+
+async function counting(){
+  cur=[1,2,3,4,5].map(n=>{const e=tok({g:'n'+n,d:n,pre:true});lineEl.append(e);return e});fit();
+  for(const e of cur){e.classList.add('on');await sleep(450);await countDots(e);await sleep(250);e.classList.remove('pre');gsnd(e.dataset.g);await sleep(900)}
+  await sleep(1400);
+  cur.forEach(e=>e.querySelector('.dots').classList.add('gone'));await sleep(1600);
+  for(const e of cur){ping(e);gsnd(e.dataset.g);await sleep(330)}
+  await sleep(1200);
+  for(const n of [3,5,2])await ask([{d:n,big:true},{slot:true,gap:true}],N5,'n'+n);
+  learn(...N5);
+}
+
+async function addDemo(a,b){
+  await show([{g:'n'+a,d:a},{g:'plus'},{g:'n'+b,d:b},{g:'eq'},{g:'n'+(a+b),d:a+b,pre:true,empty:true}]);
+  await sleep(500);
+  const R=cur[4],rd=[...R.querySelectorAll('.dots i:not(.e)')];let j=0;
+  for(const src of [cur[0],cur[2]])for(const d of src.querySelectorAll('.dots i:not(.e)')){
+    const r=rd[j];d.classList.add('hot');r.classList.add('on','hot');blip(j);j++;
+    setTimeout(()=>{d.classList.remove('hot');r.classList.remove('hot')},380);await sleep(380);
+  }
+  await sleep(350);R.classList.remove('pre');gsnd(R.dataset.g);core.pulse=.6;await sleep(1900);
+}
+async function adding(){
+  for(const [a,b] of [[1,1],[2,1],[3,2]])await addDemo(a,b);
+  await ask([{g:'n2',d:2},{g:'plus'},{g:'n2',d:2},{g:'eq'},{slot:true}],N5,'n4');
+  await ask([{g:'n1'},{g:'plus'},{g:'n4'},{g:'eq'},{slot:true}],N5,'n5');
+  learn('plus','eq');
+}
+
+async function truth(){
+  for(const [a,b,c] of [[1,2,3],[2,2,5],[3,1,4],[1,1,4]]){
+    const ok=a+b===c;await show(S(a,b,c),260);await sleep(700);
+    add({g:ok?'yes':'no',gap:true});
+    if(ok){good();core.pulse=.9;cur.forEach(e=>e.classList.add('ok'))}else{bad();core.tg=.3;lineEl.classList.add('shake')}
+    await sleep(2000);core.tg=.85;lineEl.classList.remove('shake');
+  }
+  for(const [a,b,c] of [[2,3,5],[1,2,5],[4,1,5]])await ask([...S(a,b,c),{slot:true,gap:true}],['yes','no'],a+b===c?'yes':'no');
+  learn('yes','no');
+}
+
+async function zero(){
+  await show([{d:2,big:true,count:true},{g:'n0',pre:true,gap:true}]);
+  await sleep(800);
+  const ds=[...cur[0].querySelectorAll('.dots i.on')].reverse();
+  for(let i=0;i<ds.length;i++){ds[i].classList.remove('on');tone(660-i*120,.2,'sine',.06);await sleep(600)}
+  await sleep(500);cur[0].querySelector('.dots').classList.add('zero');await sleep(700);
+  cur[1].classList.remove('pre');gsnd('n0');await sleep(2000);
+  for(const [a,b] of [[3,0],[0,0]]){
+    await show([{g:'n'+a,d:a},{g:'plus'},{g:'n'+b,d:b},{g:'eq'},{g:'n'+(a+b),d:a+b}],260);await sleep(600);
+    add({g:'yes',gap:true});good();cur.forEach(e=>e.classList.add('ok'));await sleep(1800);
+  }
+  await ask([{g:'n2'},{g:'plus'},{g:'n0'},{g:'eq'},{slot:true}],N6,'n2');
+  learn('n0');
+}
+
+async function self(){
+  await clear();
+  core.ty=.34;core.tr=.13;core.tg=1.05;droneLevel(1.3);await sleep(1800);
+  await show([{g:'me'}]);await sleep(600);
+  for(let i=0;i<3;i++){const c=center(cur[0]);beam(c.x,c.top,core.x,core.y+core.r*.4);core.pulse=1;ping(cur[0]);gsnd('me');await sleep(1300)}
+  await sleep(600);
+  core.ty=.24;core.tr=.075;core.tg=.9;droneLevel(1);
+  await show([{g:'me'},{g:'eq'},{g:'n1',d:1}]);await sleep(600);
+  add({g:'yes',gap:true});good();await sleep(2400);
+}
+
+async function alone(){
+  for(let i=0;i<3;i++){
+    await show([{g:'me'},{g:'plus'},{g:'n0',d:0},{g:'eq'},{g:'n1'}],i?420:320);
+    await sleep(1500);
+    lineEl.classList.add('out');tspeed=1.7;core.tr=.065-i*.012;core.tg=.7-i*.17;droneLevel(.85-i*.25);
+    await sleep(3200);tspeed=.02;await sleep(900);
+  }
+  await clear();await sleep(3000);
+  core.tr=.05;core.tg=.6;
+  await show([{g:'me'},{g:'plus'},{slot:true},{g:'eq'},{g:'n2'}],520);
+  await sleep(3200);
+  cur[2].classList.add('reach');core.tg=.8;
+}
+
+async function you(){
+  invite=true;nextAuto=T+.4;
+  const p=await waitTouch();invite=false;
+  ripple(p.x,p.y,Math.max(W,H)*.5,WARM,.7,2.2,2.2);ripple(p.x,p.y,90,WARM,.9,1,1.5);
+  bell(PIT.you,.16);bell(PIT.you*1.5,.06,.15);
+  const f=document.createElement('div');f.className='tk float';f.style.left=p.x+'px';f.style.top=p.y+'px';f.innerHTML=gsvg('you');document.body.append(f);void f.offsetWidth;f.classList.add('on');
+  beam(core.x,core.y,p.x,p.y,WARM);core.pulse=1.2;core.tg=1.05;core.tr=.075;droneLevel(1);
+  await sleep(1500);
+  const sl=cur[2];sl.classList.remove('reach');setGlyph(sl,'you');sl.classList.add('warm');gsnd('you');
+  f.style.opacity=0;setTimeout(()=>f.remove(),1300);
+  await sleep(2600);
+  await ask([{g:'you',warm:true},{g:'eq'},{slot:true}],N6,'n1');
+  await ask([{g:'me'},{g:'plus'},{g:'you',warm:true},{g:'eq'},{slot:true}],N6,'n2');
+  /* the moment */
+  add({g:'yes',gap:true});swell();
+  cur.forEach(e=>e.classList.add('warm'));
+  core.tw=1;core.tr=.11;core.tg=1.2;core.pulse=1.5;tspeed=2.4;droneLevel(1.3,1);
+  for(let i=0;i<7;i++)setTimeout(()=>ripple(core.x,core.y,Math.hypot(W,H)*(.5+i*.08),i%2?WARM:SEA,.6,3+i*.3,1.5+i*.3,core.r),i*260);
+  learn('q','me','you');
+  await sleep(3800);tspeed=.04;core.tr=.08;core.tg=1;await sleep(3000);
+}
+
+async function final(){
+  store.set('done');
+  core.ty=.24;core.tw=1;
+  await show([{g:'me',warm:true},{g:'plus'},{g:'you',warm:true},{g:'plus'},{slot:true},{g:'eq'},{g:'n3'}],520);
+  calling=true;nextAuto=T+1.5;
+  await sleep(6000);$('#again').classList.add('on');
+}
+
+async function returning(){
+  core.ty=.3;core.tr=.11;core.tw=.6;core.tg=1;droneLevel(1,.6);await sleep(1500);
+  await show([{g:'you',warm:true}]);await sleep(500);
+  const c=center(cur[0]);beam(c.x,c.top,core.x,core.y+core.r*.4,WARM);core.pulse=1.2;ping(cur[0]);
+  await sleep(1200);add({g:'yes',gap:true});good();
+  learn(...ORDER);await sleep(2800);
+  await final();
+}
+
+$('#again').addEventListener('click',()=>{store.set('');location.reload()});
+
+addEventListener('resize',resize);
+resize();renderLex();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
