@@ -20,12 +20,28 @@ Debug flags go after `--`:
 | `--fast` | Runs at 4× speed. |
 | `--returning` | Starts as a returning visitor. (Outside autoplay, the real save in `user://signal.cfg` decides this.) |
 | `--shots=DIR` | Saves screenshots of key moments to `DIR`. Needs a real renderer, so it doesn't work with `--headless`. |
+| `--phone` | On desktop, opens a portrait window so you can try the phone layout. |
 
 A full smoke test takes about a minute:
 
 ```sh
 godot --headless --path . -- --autoplay --fast
 ```
+
+## Desktop and phone
+
+The layout follows the shape of the window. A landscape window, such as the desktop app or a browser on a computer, uses a 1280×720 design size. A portrait window, such as a phone, uses 540×960. Both stretch to fill the screen, and the layout switches when you resize the window across square. On desktop the window opens landscape at three quarters of the screen, and there is a fullscreen button next to the sound button.
+
+Everything can be played with a mouse or a finger. On a keyboard:
+
+| Key | What it does |
+| --- | --- |
+| Space or Enter | Tap, the same as clicking the background. While a question is waiting, the first press moves onto the glyph keys. |
+| Arrow keys or Tab | Move between the glyph keys. |
+| L | Open or close "Decoded so far". |
+| M | Turn sound on or off. |
+| Esc | Close "Decoded so far", or leave fullscreen. |
+| F11 or Alt+Enter | Toggle fullscreen. On a Mac, use the window's green button. |
 
 ## How it's put together
 
@@ -39,7 +55,7 @@ godot --headless --path . -- --autoplay --fast
 | `scripts/synth.gd` | Bells, blips, the drone and the final swell, rendered to small WAVs at startup. |
 | `scripts/keyboard.gd` | The row of glyph keys you answer with. |
 | `scripts/lexicon.gd` | The "Decoded so far" sheet. |
-| `scripts/main.gd` | Builds the screen, handles taps, saves progress, starts the transmission. |
+| `scripts/main.gd` | Builds the screen, picks the desktop or phone layout, handles taps and keys, saves progress, starts the transmission. |
 | `reference/signal.html` | The original browser prototype. |
 
 ## Growing the language

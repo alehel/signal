@@ -31,6 +31,7 @@ func show_keys(keys: Array, labels := {}) -> void:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(sz, sz)
 		b.tooltip_text = labels.get(k, "")
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_style(b, false)
 		var icon := GlyphIcon.new()
 		icon.key = k
@@ -57,6 +58,18 @@ func set_busy(busy: bool) -> void:
 func hint(k: String) -> void:
 	if _buttons.has(k):
 		_style(_buttons[k], true)
+
+
+## Moves keyboard focus onto the first key, for players using the arrow keys.
+## Returns false if no question is waiting or a key already has focus.
+func focus_first() -> bool:
+	if not (accepting and visible) or _buttons.is_empty():
+		return false
+	for b in _buttons.values():
+		if b.has_focus():
+			return false
+	_buttons.values()[0].grab_focus()
+	return true
 
 
 ## For the autoplay test mode.
@@ -96,4 +109,10 @@ static func _style(b: Button, hinted: bool) -> void:
 	b.add_theme_stylebox_override("normal", _box(Color("0a1a17"), border, bw))
 	b.add_theme_stylebox_override("hover", _box(Color("0e221e"), border, bw))
 	b.add_theme_stylebox_override("pressed", _box(Color("12302a"), border, bw))
-	b.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), Token.WARM, 2))
+	# Keyboard focus is a pale ring just outside the key, so it can't be
+	# mistaken for the warm border of a hint.
+	var ring := _box(Color(0, 0, 0, 0), Color(Token.INK, 0.75), 2)
+	ring.draw_center = false
+	ring.set_expand_margin_all(4)
+	ring.set_corner_radius_all(22)
+	b.add_theme_stylebox_override("focus", ring)

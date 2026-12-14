@@ -1,11 +1,18 @@
 class_name CornerButton
 extends Button
-## Small square button with a hand-drawn icon: "lexicon", "sound", "again".
+## Small square button with a hand-drawn icon: "lexicon", "sound", "fullscreen", "again".
 
 var kind := "sound"
+## Sound: muted.
 var crossed := false:
 	set(v):
 		crossed = v
+		if _art:
+			_art.queue_redraw()
+## Fullscreen: the corners point inward (leave fullscreen).
+var inward := false:
+	set(v):
+		inward = v
 		if _art:
 			_art.queue_redraw()
 var badge: Label
@@ -17,6 +24,10 @@ static func make(k: String, is_round := false) -> CornerButton:
 	b.kind = k
 	b.custom_minimum_size = Vector2(44, 44)
 	b.size = Vector2(44, 44)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	# Clicking must not leave the button focused, or Space and Enter (which tap)
+	# would press it again. Keyboard players have shortcuts instead.
+	b.focus_mode = Control.FOCUS_ACCESSIBILITY
 	var r := 22 if is_round else 14
 	for state in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
@@ -83,6 +94,14 @@ func _draw_icon() -> void:
 			else:
 				_art.draw_arc(o + Vector2(13, 12), 4.5, -PI * 0.3, PI * 0.3, 12, c, w, true)
 				_art.draw_arc(o + Vector2(13, 12), 8.0, -PI * 0.33, PI * 0.33, 16, c, w, true)
+		"fullscreen":
+			var arm := 5.5
+			for corner in [Vector2(4, 4), Vector2(20, 4), Vector2(20, 20), Vector2(4, 20)]:
+				var d := Vector2(signf(12.0 - corner.x), signf(12.0 - corner.y))  # towards the middle
+				var v: Vector2 = o + corner + (d * arm if inward else Vector2.ZERO)
+				var s := -1.0 if inward else 1.0
+				_art.draw_polyline(PackedVector2Array([v + Vector2(d.x * arm * s, 0), v,
+					v + Vector2(0, d.y * arm * s)]), c, w, true)
 		"again":
 			_art.draw_arc(o + Vector2(12, 12), 7.0, -PI * 0.25, PI * 1.6, 32, c, w, true)
 			var tip := o + Vector2(12, 12) + Vector2(cos(-PI * 0.25), sin(-PI * 0.25)) * 7.0

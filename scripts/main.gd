@@ -7,10 +7,17 @@ extends Node
 ##   --fast            run at 4× speed
 ##   --returning       start as a returning visitor
 ##   --shots=DIR       save screenshots of key moments to DIR (needs a real renderer)
+##   --phone           on desktop, open a portrait window to try the phone layout
+##
+## The layout follows the window's shape. A landscape window (desktop, or a
+## browser on a computer) is laid out on a 1280×720 design size, a portrait one
+## (a phone) on 540×960. Either stretches to fill the window.
 
 signal touched(pos: Vector2)
 
 const SAVE_PATH := "user://signal.cfg"
+const DESKTOP_SIZE := Vector2i(1280, 720)
+const PHONE_SIZE := Vector2i(540, 960)
 
 var learned := {}
 var sky: Starfield
@@ -20,6 +27,7 @@ var kb: GlyphKeyboard
 var lexicon: Lexicon
 var lex_button: CornerButton
 var sound_button: CornerButton
+var fullscreen_button: CornerButton  ## Only on desktop platforms.
 var again_button: CornerButton
 var transmission: Transmission
 
@@ -40,6 +48,10 @@ func _ready() -> void:
 			_shots_dir = a.trim_prefix("--shots=")
 			DirAccess.make_dir_recursive_absolute(_shots_dir)
 
+	_fit_window("--phone" in args)
+	get_window().size_changed.connect(_on_window_resized)
+	_on_window_resized()
+
 	sky = Starfield.new()
 	add_child(sky)
 	stage = Stage.new()
@@ -53,7 +65,7 @@ func _ready() -> void:
 	add_child(lex_button)
 	lex_button.position = Vector2(14, 16)
 	lex_button.visible = false
-	lex_button.tooltip_text = "Decoded glyphs"
+	lex_button.tooltip_text = "Decoded glyphs (L)"
 	lex_button.pressed.connect(func(): lexicon.open_sheet())
 
 	sound_button = CornerButton.make("sound")
@@ -63,8 +75,21 @@ func _ready() -> void:
 	sound_button.offset_right = -14
 	sound_button.offset_top = 16
 	sound_button.offset_bottom = 60
-	sound_button.tooltip_text = "Sound on or off"
+	sound_button.tooltip_text = "Sound on or off (M)"
 	sound_button.pressed.connect(_toggle_sound)
+
+	if OS.has_feature("pc"):
+		fullscreen_button = CornerButton.make("fullscreen")
+		add_child(fullscreen_button)
+		fullscreen_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		fullscreen_button.offset_left = -110
+		fullscreen_button.offset_right = -66
+		fullscreen_button.offset_top = 16
+		fullscreen_button.offset_bottom = 60
+		# F11 is taken by the system on a Mac; the green window button works there.
+		fullscreen_button.tooltip_text = "Fullscreen" if OS.has_feature("macos") else "Fullscreen (F11)"
+		fullscreen_button.pressed.connect(_toggle_fullscreen)
+		fullscreen_button.inward = _is_fullscreen()
 
 	again_button = CornerButton.make("again", true)
 	add_child(again_button)
@@ -98,10 +123,56 @@ func _ready() -> void:
 		_start()
 
 
+func _input(event: InputEvent) -> void:
+	# Before the GUI sees it, so it also works while a key has focus.
+	var k := event as InputEventKey
+	if fullscreen_button and k and k.pressed and not k.echo \
+			and (k.keycode == KEY_F11 or (k.alt_pressed and k.keycode in [KEY_ENTER, KEY_KP_ENTER])):
+		get_viewport().set_input_as_handled()
+		_toggle_fullscreen()
+
+
+## A click or tap anywhere the buttons don't catch, plus the keyboard:
+##   Space/Enter     tap (or pick the focused glyph key)
+##   arrows, Tab     move between the glyph keys
+##   L               open or close "Decoded so far"
+##   M               sound on or off
+##   Esc             close the sheet, or leave fullscreen
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	if event is InputEventMouseButton:
+		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			get_viewport().set_input_as_handled()
+			_tap(event.position)
 		return
-	get_viewport().set_input_as_handled()
+	var handled := true
+	if event.is_action_pressed("ui_cancel"):
+		if lexicon.is_open:
+			lexicon.close_sheet()
+		elif _is_fullscreen():
+			_toggle_fullscreen()
+		else:
+			handled = false
+	elif _is_navigation(event):
+		handled = not lexicon.is_open and kb.focus_first()
+	elif event.is_action_pressed("ui_accept"):
+		# During a question, Enter first moves onto the keys; otherwise it taps
+		# just below the line, where a finger would.
+		if lexicon.is_open or not kb.focus_first():
+			_tap(get_viewport().get_visible_rect().size * Vector2(0.5, 0.8))
+	elif _is_plain_key(event, KEY_L) and lex_button.visible:
+		if lexicon.is_open:
+			lexicon.close_sheet()
+		else:
+			lexicon.open_sheet()
+	elif _is_plain_key(event, KEY_M):
+		_toggle_sound()
+	else:
+		handled = false
+	if handled:
+		get_viewport().set_input_as_handled()
+
+
+func _tap(pos: Vector2) -> void:
 	if lexicon.is_open:
 		lexicon.close_sheet()
 		return
@@ -109,7 +180,55 @@ func _unhandled_input(event: InputEvent) -> void:
 		_start()
 		return
 	synth.start()
-	touched.emit(event.position)
+	touched.emit(pos)
+
+
+static func _is_navigation(event: InputEvent) -> bool:
+	for action in ["ui_left", "ui_right", "ui_up", "ui_down", "ui_focus_next", "ui_focus_prev"]:
+		if event.is_action_pressed(action):
+			return true
+	return false
+
+
+static func _is_plain_key(event: InputEvent, key: Key) -> bool:
+	var k := event as InputEventKey
+	return k != null and k.pressed and not k.echo and k.keycode == key \
+		and not (k.ctrl_pressed or k.meta_pressed or k.alt_pressed)
+
+
+## On desktop, opens the window at three quarters of the screen: landscape, or
+## portrait with --phone. Leaves it alone on phones, in the browser, when
+## embedded in the editor, or when it already started fullscreen.
+func _fit_window(phone: bool) -> void:
+	var win := get_window()
+	if not OS.has_feature("pc") or DisplayServer.get_name() == "headless" \
+			or Engine.is_embedded_in_editor() or win.mode != Window.MODE_WINDOWED:
+		return
+	var screen := win.current_screen
+	var area := DisplayServer.screen_get_usable_rect(screen)
+	var aspect := 9.0 / 16.0 if phone else 16.0 / 9.0
+	var h := minf(area.size.y * 0.75, area.size.x * 0.75 / aspect)
+	win.size = Vector2i(roundi(h * aspect), roundi(h))
+	win.min_size = Vector2i(Vector2(360, 360) * DisplayServer.screen_get_scale(screen))
+	win.move_to_center()
+
+
+## Picks the design size that matches the window's shape.
+func _on_window_resized() -> void:
+	var win := get_window()
+	var design := DESKTOP_SIZE if win.size.x > win.size.y else PHONE_SIZE
+	if win.content_scale_size != design:
+		win.content_scale_size = design
+	if fullscreen_button:
+		fullscreen_button.inward = _is_fullscreen()
+
+
+func _is_fullscreen() -> bool:
+	return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+
+
+func _toggle_fullscreen() -> void:
+	get_window().mode = Window.MODE_WINDOWED if _is_fullscreen() else Window.MODE_FULLSCREEN
 
 
 func _start() -> void:

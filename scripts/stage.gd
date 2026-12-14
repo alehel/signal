@@ -86,7 +86,9 @@ func _layout() -> void:
 		total += e.layout_width() + 6.0
 		tallest = maxf(tallest, e.layout_height())
 	var x := (w - total) * 0.5
-	var top := h * 0.56 - tallest * 0.5
+	# A wide screen is short, and the core takes a bigger share of its height,
+	# so the line sits a little lower there.
+	var top := h * (0.6 if w > h else 0.56) - tallest * 0.5
 	for e in tokens:
 		e.position = Vector2(x, top)
 		e.size = Vector2(e.layout_width(), e.layout_height())
