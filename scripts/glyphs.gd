@@ -35,6 +35,39 @@ static var _cache := {}
 ##   ["dot", center, radius]                       (filled; fades in as the glyph finishes)
 static func strokes_for(key: String) -> Array:
 	match key:
+		# The opening title uses the same pen as the transmission.
+		"S":
+			return [
+				["line", Vector2(76, 14), Vector2(40, 14)],
+				["arc", Vector2(40, 32), 18, -90, -270],
+				["line", Vector2(40, 50), Vector2(60, 50)],
+				["arc", Vector2(60, 68), 18, -90, 90],
+				["line", Vector2(60, 86), Vector2(24, 86)],
+			]
+		"I":
+			return [["line", Vector2(50, 14), Vector2(50, 86)]]
+		"G":
+			return [
+				["arc", Vector2(50, 50), 36, -45, -360],
+				["line", Vector2(86, 50), Vector2(54, 50)],
+			]
+		"N":
+			return [
+				["line", Vector2(22, 86), Vector2(22, 14)],
+				["line", Vector2(22, 14), Vector2(78, 86)],
+				["line", Vector2(78, 86), Vector2(78, 14)],
+			]
+		"A":
+			return [
+				["line", Vector2(18, 86), Vector2(50, 14)],
+				["line", Vector2(50, 14), Vector2(82, 86)],
+				["line", Vector2(30, 60), Vector2(70, 60)],
+			]
+		"L":
+			return [
+				["line", Vector2(25, 14), Vector2(25, 86)],
+				["line", Vector2(25, 86), Vector2(78, 86)],
+			]
 		"n0":
 			return [["circle", Vector2(50, 34), 14.0], ["line", Vector2(50, 48), Vector2(50, 86)]]
 		"plus":
