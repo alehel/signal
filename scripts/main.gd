@@ -120,7 +120,7 @@ func _ready() -> void:
 		await get_tree().create_timer(1.5).timeout
 		shot("00-start")
 		await get_tree().create_timer(0.5).timeout
-		_start()
+		_start(sky.size * Vector2(0.5, 0.8))
 
 
 func _input(event: InputEvent) -> void:
@@ -177,7 +177,7 @@ func _tap(pos: Vector2) -> void:
 		lexicon.close_sheet()
 		return
 	if not _started:
-		_start()
+		_start(pos)
 		return
 	synth.start()
 	touched.emit(pos)
@@ -231,11 +231,18 @@ func _toggle_fullscreen() -> void:
 	get_window().mode = Window.MODE_WINDOWED if _is_fullscreen() else Window.MODE_FULLSCREEN
 
 
-func _start() -> void:
+func _start(pos: Vector2) -> void:
+	if _started:
+		return
 	_started = true
 	synth.start()
-	synth.bell(Glyphs.PITCH["q"], 0.14)
+	# The player and the core trade the same voices heard later in "You".
+	synth.bell(Glyphs.PITCH["you"], 0.12)
+	sky.ripple(pos, sky.size.length() * 0.35, Starfield.WARM, 0.8, 1.4, 2.0)
+	sky.beam(pos, sky.center(), Starfield.WARM)
 	sky.set_mode("")
+	await get_tree().create_timer(0.35).timeout
+	synth.bell(Glyphs.PITCH["q"], 0.14)
 	sky.ripple(sky.center(), maxf(sky.size.x, sky.size.y), Starfield.SEA, 0.5, 2.6, 2.0, sky.r)
 	sky.pulse = 1.0
 	sky.tg = 0.9

@@ -32,7 +32,8 @@ var _stars: Array[Dictionary] = []
 var _ripples: Array[Dictionary] = []
 var _beams: Array[Dictionary] = []
 var _t := 0.0
-var _next_auto := 3.0
+var _next_auto := 0.65
+var _intro_alpha := 1.0
 var _placed := false
 var _glow_tex: GradientTexture2D
 
@@ -77,6 +78,8 @@ func beam(from: Vector2, to: Vector2, c := SEA) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if mode != "hint":
+		_intro_alpha = maxf(0.0, _intro_alpha - delta * 2.0)
 	position = Vector2.ZERO
 	size = get_viewport_rect().size
 	var w := size.x
@@ -97,7 +100,8 @@ func _process(delta: float) -> void:
 	if _t > _next_auto:
 		match mode:
 			"hint":
-				ripple(center(), r * 5.0, SEA, 0.45, 2.4, 1.2, r)
+				pulse = 0.55
+				ripple(center(), mn * 0.25, SEA, 0.45, 2.4, 1.2, r)
 				_next_auto = _t + 2.6
 			"invite":
 				ripple(Vector2(w, h) * 0.5, Vector2(w, h).length() * 0.6, WARM, 0.35, 3.0, 2.0, 20.0)
@@ -166,6 +170,9 @@ func _draw() -> void:
 		draw_polyline(pts, Color(col, clampf((0.75 - i * 0.14) * gl, 0.0, 1.0)), 1.4, true)
 	draw_circle(c, big_r * 0.2, Color(col, clampf(0.95 * gl, 0.0, 1.0)), true, -1.0, true)
 
+	if _intro_alpha > 0.0:
+		_draw_intro(minf(w, h))
+
 	for rp in _ripples:
 		var p: float = rp.t / rp.life
 		var e := 1.0 - pow(1.0 - p, 3.0)
@@ -181,3 +188,37 @@ func _draw() -> void:
 			PackedVector2Array([from, (from + to) * 0.5, to]),
 			PackedColorArray([Color(bc, 0.0), Color(bc, 0.7 * a), Color(bc, 0.0)]),
 			2.0, true)
+
+
+func _draw_intro(unit: float) -> void:
+	# Three points of light spiral in, then orbit just outside the core.
+	var settle := smoothstep(0.0, 1.3, _t)
+	for i in 3:
+		var angle := i * TAU / 3.0 + _t * 0.28 + settle * 1.6
+		var radius := unit * (0.15 + i * 0.024 + 0.35 * (1.0 - settle)) * _intro_alpha
+		var tip := center() + Vector2.from_angle(angle) * radius
+		var tint := WARM if i == 0 else SEA
+		draw_arc(center(), radius, angle - 1.2, angle, 48, Color(tint, 0.24 * _intro_alpha), 1.0, true)
+		var halo := Vector2.ONE * unit * 0.028
+		draw_texture_rect(_glow_tex, Rect2(tip - halo, halo * 2.0), false, Color(tint, _intro_alpha))
+		draw_circle(tip, unit * 0.004, Color(tint, _intro_alpha), true, -1.0, true)
+
+	var title := "SIGNAL"
+	var letter := unit * 0.083
+	var baseline := Vector2(size.x * 0.5, size.y * 0.45 + unit * 0.30)
+	for i in title.length():
+		var progress := smoothstep(0.25, 1.0, _t - i * 0.09)
+		var offset := Vector2((i - 2.5) * 1.32 - 0.5, -0.5)
+		Glyphs.draw(self, title[i], baseline + offset * letter, letter, progress, Color(SEA, _intro_alpha))
+
+	# A pair of short wave trains travels out with each call.
+	var origin := baseline + Vector2.DOWN * unit * 0.092
+	var phase := clampf(1.0 - (_next_auto - _t) / 2.6, 0.0, 1.0)
+	var alpha := smoothstep(0.8, 1.5, _t) * _intro_alpha
+	for i in range(-24, 25):
+		var x := absf(i / 24.0)
+		var envelope := exp(-80.0 * pow(x - phase, 2.0))
+		var height := unit * (0.001 + 0.019 * envelope * absf(cos(x * 26.0)))
+		var p := origin + Vector2.RIGHT * i * unit * 0.008
+		var bar := Vector2.DOWN * height
+		draw_line(p - bar, p + bar, Color(WARM, alpha * (1.0 - x) * 0.95), 1.8, true)
