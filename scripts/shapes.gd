@@ -143,6 +143,111 @@ static func _outline(w: float, h: float, r: float, z: float, oy: float, belly: f
 	return pts
 
 
+## A surface through a grid of points, facing up, for shapes that are easiest to give
+## as cross-sections. Gentle bends are shaded smoothly and sharp ones stay crisp.
+static func grid(rows: Array[PackedVector3Array]) -> Array:
+	var h := rows.size() - 1
+	var w := rows[0].size() - 1
+	var faces := PackedVector3Array()
+	var total := 0.0
+	for j in h:
+		for i in w:
+			# The diagonals still give a normal where one side has shrunk to a point.
+			var n := (rows[j + 1][i + 1] - rows[j][i]).cross(rows[j + 1][i] - rows[j][i + 1])
+			total += n.y
+			faces.append(n.normalized())
+	var flip := signf(total)
+	var st := _begin()
+	for j in h:
+		for i in w:
+			var n := faces[j * w + i]
+			if n == Vector3.ZERO:
+				continue
+			var normals: Array[Vector3] = []
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var sum := Vector3.ZERO
+				for y in range(maxi(j + c.y - 1, 0), mini(j + c.y, h - 1) + 1):
+					for x in range(maxi(i + c.x - 1, 0), mini(i + c.x, w - 1) + 1):
+						if faces[y * w + x].dot(n) > 0.85:
+							sum += faces[y * w + x]
+				normals.append(sum.normalized() * flip)
+			_quad(st, rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i],
+				normals[0], normals[1], normals[2], normals[3])
+	return st.commit_to_arrays()
+
+
+## A sculpted keycap, standing on y = 0 with its front towards +Z. The sides lean in
+## to a smaller face, moved by `shift` and hollowed by `dish` from side to side. A
+## negative dish arches from front to back instead, like a space bar.
+## The UVs are metres from the middle of the cap, seen from above. Points on the
+## sides take the UV of the nearest edge of the face, so they get its plain colour.
+static func keycap(base: Vector2, face: Vector2, shift: Vector2, height: float, dish: float) -> Array:
+	var top := func(p: Vector2) -> Vector3:
+		var k := p / (face * 0.5)
+		var drop := dish * (1.0 - k.x * k.x) if dish >= 0.0 else -dish * k.y * k.y
+		return Vector3(p.x + shift.x, height - drop, p.y + shift.y)
+	var up := func(p: Vector2) -> Vector3:
+		var k := p / (face * 0.5)
+		if dish >= 0.0:
+			return Vector3(-dish * 4.0 * k.x / face.x, 1.0, 0.0).normalized()
+		return Vector3(0.0, 1.0, -dish * 4.0 * k.y / face.y).normalized()
+	var foot := _cap_outline(base, 0.0012)
+	var edge := _cap_outline(face, 0.0022)
+	var rim := _cap_outline(face - Vector2(0.0009, 0.0009), 0.0019)
+	var st := _begin()
+	var count := edge.size()
+	for i in count:
+		var j := (i + 1) % count
+		var a: Vector3 = top.call(edge[i]) - Vector3(0, 0.0004, 0)
+		var b: Vector3 = top.call(edge[j]) - Vector3(0, 0.0004, 0)
+		var na := _cap_side(i, count)
+		var nb := _cap_side(j, count)
+		_quad(st, Vector3(foot[i].x, 0, foot[i].y), Vector3(foot[j].x, 0, foot[j].y), b, a, na, nb, nb, na)
+		var ra: Vector3 = top.call(rim[i])
+		var rb: Vector3 = top.call(rim[j])
+		var ua: Vector3 = up.call(rim[i])
+		var ub: Vector3 = up.call(rim[j])
+		_quad(st, a, b, rb, ra, na, nb, ub, ua)
+		var ha: Vector3 = top.call(rim[i] * 0.5)
+		var hb: Vector3 = top.call(rim[j] * 0.5)
+		var va: Vector3 = up.call(rim[i] * 0.5)
+		var vb: Vector3 = up.call(rim[j] * 0.5)
+		_quad(st, ra, rb, hb, ha, ua, ub, vb, va)
+		_tri(st, ha, hb, top.call(Vector2.ZERO), va, vb, Vector3.UP)
+	var out := st.commit_to_arrays()
+	var inner := face * 0.5 - Vector2(0.0004, 0.0004)
+	var uvs := PackedVector2Array()
+	for v: Vector3 in out[Mesh.ARRAY_VERTEX]:
+		uvs.append((Vector2(v.x, v.z) - shift).clamp(-inner, inner) + shift)
+	out[Mesh.ARRAY_TEX_UV] = uvs
+	return out
+
+
+## A rounded rectangle, with extra points along the front and back for the dish to bend.
+static func _cap_outline(d: Vector2, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var c := d * 0.5 - Vector2(r, r)
+	for q in 4:
+		var at := Vector2([1, -1, -1, 1][q], [1, 1, -1, -1][q]) * c
+		for i in 3:
+			pts.append(at + Vector2.from_angle((q + i * 0.5) * PI * 0.5) * r)
+		if q % 2 == 0:
+			var side := 1.0 if q == 0 else -1.0
+			for i in range(1, 4):
+				pts.append(Vector2(side * c.x * (1.0 - i * 0.5), side * d.y * 0.5))
+	return pts
+
+
+## The way the side of a cap faces at point `i` of its outline.
+static func _cap_side(i: int, count: int) -> Vector3:
+	var half := count / 2
+	var k := i % half  # three points round a corner, three along the front or back, three round a corner
+	var a := PI * 0.25 * (k if k < 3 else maxi(2, k - 4))
+	if i >= half:
+		a += PI
+	return Vector3(cos(a), 0.32, sin(a)).normalized()
+
+
 ## A surface turned around the Y axis, from a list of [radius, y] going up.
 static func lathe(profile: Array, segs := 28) -> Array:
 	var st := _begin()
