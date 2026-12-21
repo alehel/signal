@@ -1,6 +1,6 @@
 # Signal
 
-You are a radio astronomer, and something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
+You are a radio astronomer on the night shift, some time in the 1990s. The phone is on speaker: the dish has picked up a signal. You sit down at the computer, and something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
 
@@ -21,12 +21,12 @@ Debug flags go after `--`:
 | `--autoplay` | Plays the whole thing by itself, answering one question wrong on purpose to exercise the "explain again" path. Quits at the end. |
 | `--fast` | Runs at 4× speed. |
 | `--returning` | Starts as a returning visitor. (Otherwise the real save in `user://signal.cfg` decides this.) |
-| `--chapter=N` | Starts at chapter N (0 to 8), as if resuming a save. Handy for testing a later chapter. |
+| `--chapter=N` | Starts at chapter N (0 to 8), as if resuming a save. Handy for testing a later chapter. Any chapter, including 0, skips the intro. |
 | `--shots=DIR` | Saves screenshots of key moments to `DIR`. Needs a real renderer, so it doesn't work with `--headless`. |
 | `--crt-overlay` | Uses the phone version of the CRT effect, drawn over the picture instead of reading the screen back. Phones always use it. |
 | `--phone` | On desktop, opens a portrait window so you can try the phone layout. |
 
-A full smoke test takes about a minute:
+A full smoke test takes about a minute and a half:
 
 ```sh
 godot --headless --path . -- --autoplay --fast
@@ -55,7 +55,7 @@ Everything can be played with a mouse or a finger. On a keyboard:
 | L | Open or close "Decoded so far". |
 | M | Turn sound on or off. |
 | R | Start over. Press it twice; the first press asks. |
-| Esc | Close "Decoded so far", or leave fullscreen. |
+| Esc | Skip the intro, close "Decoded so far", or leave fullscreen. |
 | F11 or Alt+Enter | Toggle fullscreen. On a Mac, use the window's green button. |
 
 ## Saving and starting over
@@ -63,6 +63,12 @@ Everything can be played with a mouse or a finger. On a keyboard:
 Progress is saved at the start of each chapter. If you leave partway through, you come back to the start of the chapter you were in. Someone who has finished gets a short "welcome back" instead of the whole story.
 
 The start-over button (top right, next to the sound button) wipes the save and begins again from the dark. It appears once there is something to wipe, and you have to press it twice so a stray tap can't undo your progress. At the very end, the "listen again" button does the same thing.
+
+## The intro
+
+A new game opens in the station at night, seen through your own eyes. Tap to go through the dialogue; you then walk to the desk, sit down and lean into the monitor. "Signal" comes up on it, and the game begins on that screen. The skip button (top left) or Esc jumps to the title. It plays for new players and after starting over, not when you come back to a save.
+
+The lines are in `LINES` at the top of `scripts/intro.gd`.
 
 ## The chapters
 
@@ -89,6 +95,8 @@ The start-over button (top right, next to the sound button) wipes the save and b
 | `scripts/starfield.gd` | Stars, the glowing core, ripples and beams. |
 | `scripts/picture.gd` | The pictures the signal sends, drawn in code and received line by line like slow-scan radio. |
 | `scripts/crt.gd` | The monitor: scanlines, curved glass, static, and switching on and off. One shader over the screen, under the buttons. |
+| `scripts/intro.gd` | The opening: dialogue, the first-person camera, the title, and the handover to the game. |
+| `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/receiver.gd` | The telescope readout along the bottom edge. |
 | `scripts/synth.gd` | Bells, blips, the drone, the swell, the swarm's rumble and the picture chirps, rendered to small WAVs at startup. |
 | `scripts/keyboard.gd` | The row of glyph keys you answer with. |

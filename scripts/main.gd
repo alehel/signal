@@ -15,7 +15,8 @@ extends Node
 ## browser on a computer) is laid out on a 1280×720 design size, a portrait one
 ## (a phone) on 540×960. Either stretches to fill the window.
 ##
-## The player sits at a radio telescope's monitor: an old CRT with the
+## A new player first sees the intro (intro.gd): the station, and sitting down.
+## The player then sits at a radio telescope's monitor: an old CRT with the
 ## receiver's readout along the bottom. Progress is saved at the start of each
 ## chapter, and "start over" (top right, or R) wipes it.
 
@@ -42,6 +43,7 @@ var restart_button: CornerButton
 var _restart_label: Label
 var _restart_armed := 0.0  ## Seconds left to confirm "start over".
 var transmission: Transmission
+var intro: Intro  ## Only while the opening plays.
 
 var _started := false
 var _autoplay := false
@@ -165,7 +167,9 @@ func _ready() -> void:
 	transmission.autoplay = _autoplay
 	add_child(transmission)
 	sky.call_pulse.connect(func(): synth.glyph("q"))
-	if DisplayServer.get_name() != "headless":
+	if not has_progress() and _force_chapter < 0:
+		await _play_intro()
+	elif DisplayServer.get_name() != "headless":
 		crt.switch_on()
 	if _autoplay:
 		transmission.finished.connect(_on_autoplay_done)
@@ -173,6 +177,22 @@ func _ready() -> void:
 		shot("00-start")
 		await get_tree().create_timer(0.5).timeout
 		_start()
+
+
+## The opening, on top of the game's screen but under its monitor effect.
+func _play_intro() -> void:
+	sky.visible = false
+	receiver.visible = false
+	intro = Intro.new()
+	intro.main = self
+	intro.synth = synth
+	intro.crt = crt
+	intro.sky = sky
+	intro.autoplay = _autoplay
+	add_child(intro)
+	move_child(intro, crt.get_index())
+	await intro.finished
+	intro = null
 
 
 func _input(event: InputEvent) -> void:
@@ -190,7 +210,7 @@ func _input(event: InputEvent) -> void:
 ##   L               open or close "Decoded so far"
 ##   M               sound on or off
 ##   R               start over (press twice)
-##   Esc             close the sheet, or leave fullscreen
+##   Esc             skip the intro, close the sheet, or leave fullscreen
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -199,7 +219,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var handled := true
 	if event.is_action_pressed("ui_cancel"):
-		if lexicon.is_open:
+		if intro:
+			intro.skip()
+		elif lexicon.is_open:
 			lexicon.close_sheet()
 		elif _is_fullscreen():
 			_toggle_fullscreen()
@@ -228,6 +250,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _tap(pos: Vector2) -> void:
+	if intro:
+		intro.tap()
+		return
 	if lexicon.is_open:
 		lexicon.close_sheet()
 		return

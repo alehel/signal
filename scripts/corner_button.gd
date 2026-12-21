@@ -1,6 +1,6 @@
 class_name CornerButton
 extends Button
-## Small square button with a hand-drawn icon: "lexicon", "sound", "fullscreen", "again", "restart".
+## Small square button with a hand-drawn icon: "lexicon", "sound", "fullscreen", "again", "restart", "skip".
 
 var kind := "sound"
 ## Sound: muted.
@@ -107,6 +107,10 @@ func _draw_icon() -> void:
 			_art.draw_line(o + Vector2(6, 6), o + Vector2(6, 18), c, w, true)
 			_art.draw_polyline(PackedVector2Array([o + Vector2(18, 6), o + Vector2(10, 12),
 				o + Vector2(18, 18), o + Vector2(18, 6)]), c, w, true)
+		"skip":
+			for x in [5.0, 11.0]:
+				_art.draw_polyline(PackedVector2Array([o + Vector2(x, 6), o + Vector2(x + 6, 12), o + Vector2(x, 18)]), c, w, true)
+			_art.draw_line(o + Vector2(20, 6), o + Vector2(20, 18), c, w, true)
 		"again":
 			_art.draw_arc(o + Vector2(12, 12), 7.0, -PI * 0.25, PI * 1.6, 32, c, w, true)
 			var tip := o + Vector2(12, 12) + Vector2(cos(-PI * 0.25), sin(-PI * 0.25)) * 7.0
