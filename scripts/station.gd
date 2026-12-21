@@ -118,6 +118,9 @@ const COASTS := [
 
 const SKY := 280.0  ## How far away the sky is.
 const DISH_AT := Vector2(-29.5, -76.0)  ## The big radio telescope, seen from above: x and z.
+const HUT_AT := Vector2(-24.0, -69.0)
+const HUT_TURN := -0.1
+const HUT_SHEET := Vector2i(256, 256)
 const POND := Vector2(5.5, -84.0)
 const TREES: Array[Vector2] = [Vector2(-15, -70), Vector2(-39, -64), Vector2(9.5, -72), Vector2(-55, -78), Vector2(24, -76),
 	Vector2(-4.5, -80), Vector2(-17, -86), Vector2(-20, -92), Vector2(-46, -92), Vector2(15, -62)]
@@ -1165,7 +1168,7 @@ func _build_dish(at: Vector2, r: float, fine: bool) -> void:
 		# A door and a small light window in the tower, and a railing round the platform.
 		for d in [[0.07, 0.23, 0.13, 0.235], [0.05, 0.05, 0.47, 0.19]]:
 			var side := Vector3(-0.42, 0, 0.9).normalized()
-			_box(Vector3(d[0] * 1.3, d[1], 0.05), side * (d[3] - 0.02) + Vector3(0, d[2] + d[1] * 0.35, 0), dark, tower, 0.0).rotation.y = atan2(side.x, side.z)
+			_box(Vector3(d[0] * 1.3, d[1], 0.06), side * (d[3] - 0.005) + Vector3(0, d[2] + d[1] * 0.35, 0), dark, tower, 0.0).rotation.y = atan2(side.x, side.z)
 		for i in 12:
 			var p := Vector3(cos(i * TAU / 12) * 0.25, 0.67, sin(i * TAU / 12) * 0.25)
 			var q := Vector3(cos((i + 1) * TAU / 12) * 0.25, 0.76, sin((i + 1) * TAU / 12) * 0.25)
@@ -1173,19 +1176,10 @@ func _build_dish(at: Vector2, r: float, fine: bool) -> void:
 			_rod(Vector3(p.x, 0.76, p.z), q, 0.006, white, tower)
 
 
-## The hut beside the dish, and a fence along the road.
+## What stands around the big dish: the control building, a car, and a fence along the road.
 func _build_yard() -> void:
-	var hut := Node3D.new()
-	add_child(hut)
-	hut.position = _on_ground(DISH_AT + Vector2(5.6, 7.0))
-	hut.rotation.y = 0.4
-	_box(Vector3(2.9, 0.3, 1.9), Vector3(0, 0, 0), _mat(Color("7d8482")), hut, 0.0)
-	_box(Vector3(2.7, 1.5, 1.7), Vector3(0, 0.75, 0), _mat(Color("c3c6bb")), hut, 0.02)
-	_box(Vector3(3.0, 0.12, 2.1), Vector3(0, 1.55, 0), _mat(Color("6d787e")), hut, 0.02)
-	_box(Vector3(0.6, 0.3, 0.5), Vector3(-0.7, 1.74, 0), _mat(Color("a9b2b6")), hut, 0.03)
-	_box(Vector3(0.5, 1.02, 0.05), Vector3(0.85, 0.66, 0.86), _mat(Color("4d6470")), hut, 0.0)
-	_box(Vector3(0.86, 0.56, 0.05), Vector3(-0.45, 0.92, 0.86), _mat(Color("6d787e")), hut, 0.0)
-	_quad(Vector2(0.72, 0.42), Vector3(-0.45, 0.92, 0.92), _flat(Color("ffc879")), hut)
+	_build_hut()
+	_build_car(Vector2(-27.3, -68.2), 0.62)
 	var wood := _mat(Color("8b8574"))
 	var last := Vector3.ZERO
 	for i in 34:
@@ -1198,6 +1192,212 @@ func _build_yard() -> void:
 		last = post
 
 
+## The building the big dish is run from: painted boards on a course of blocks, under a
+## pitched metal roof. The front faces you and the moon lights the gable on the right.
+func _build_hut() -> void:
+	var hut := Node3D.new()
+	add_child(hut)
+	hut.position = _on_ground(HUT_AT)
+	hut.rotation.y = HUT_TURN
+	var concrete := _mat(Color("8b8f89"))
+	var trim := _mat(Color("d9dbd0"))
+	var seam := _mat(Color("6f776f"))
+	var metal := _mat(Color("a9b2b6"))
+	var dark := _mat(Color("454f54"))
+	var glow := _drawn(HUT_SHEET, _draw_hut_sheet, false)
+
+	# Walls: blocks below and boards above, with a dark core that shows in the gaps. The top
+	# board is in the shade of the roof.
+	_box(Vector3(3.4, 0.8, 2.4), Vector3(0, -0.2, 0), concrete, hut, 0.02)
+	_box(Vector3(3.14, 1.35, 2.14), Vector3(0, 0.875, 0), seam, hut, 0.0)
+	for i in 9:
+		var low := i < 2
+		var tone := (Color("b3b6ab") if low else Color("dde1cf")).darkened(0.25 if i == 8 else [0.0, 0.06, 0.02, 0.09][i % 4])
+		_box(Vector3(3.22 if low else 3.2, 0.128, 2.22 if low else 2.2), Vector3(0, 0.27 + i * 0.15, 0), _mat(tone), hut, 0.0)
+	for x in [-1.6, 1.6]:
+		for z in [-1.1, 1.1]:
+			_box(Vector3(0.1, 1.35, 0.1), Vector3(x, 0.875, z), trim, hut, 0.0)
+	for x in [-1.6, 1.6]:
+		_gable(x, _mat(Color("d5dac8")), hut)
+	for i in 3:
+		_box(Vector3(0.02, 0.02, 1.62 - i * 0.54), Vector3(1.6, 1.7 + i * 0.15, 0), seam, hut, 0.0)
+	_box(Vector3(0.05, 0.24, 0.3), Vector3(1.61, 1.79, 0), dark, hut, 0.0)
+	for i in 3:
+		_box(Vector3(0.05, 0.03, 0.28), Vector3(1.64, 1.72 + i * 0.07, 0), metal, hut, 0.0)
+
+	# The roof: ribbed sheets, with boards under the edges, a gutter and a downpipe.
+	for side in [1.0, -1.0]:
+		var slope := Node3D.new()
+		hut.add_child(slope)
+		slope.position = Vector3(0, 1.82, side * 0.67)
+		slope.rotation.x = side * 0.5133
+		_box(Vector3(3.66, 0.05, 1.54), Vector3.ZERO, _mat(Color("55635f")), slope, 0.0)
+		for i in 13:
+			_box(Vector3(0.035, 0.035, 1.54), Vector3(-1.8 + i * 0.3, 0.04, 0), _mat(Color("6a7975")), slope, 0.0)
+		for x in [-1.81, 1.81]:
+			_box(Vector3(0.05, 0.13, 1.56), Vector3(x, -0.035, 0), trim, slope, 0.0)
+	_box(Vector3(3.7, 0.05, 0.2), Vector3(0, 2.215, 0), _mat(Color("6a7975")), hut, 0.015)
+	_box(Vector3(3.62, 0.1, 0.03), Vector3(0, 1.42, 1.3), trim, hut, 0.0)
+	_rod(Vector3(-1.84, 1.44, 1.36), Vector3(1.84, 1.44, 1.36), 0.045, dark, hut)
+	_mesh(Shapes.tube([Vector3(1.66, 1.42, 1.36), Vector3(1.66, 1.3, 1.3), Vector3(1.66, 1.2, 1.18), Vector3(1.66, 0.7, 1.18), Vector3(1.66, 0.16, 1.18), Vector3(1.7, 0.08, 1.28)], 0.032, 2, 5), dark, Vector3.ZERO, hut)
+
+	# The lit window, and a dark one in the gable with the sky in it.
+	_window(Vector2(1.16, 0.62), Vector3(-0.72, 0.98, 1.11), 0.0, Rect2(2, 2, 252, 140), 3, glow, hut)
+	_window(Vector2(0.62, 0.52), Vector3(1.61, 1.03, -0.1), PI * 0.5, Rect2(30, 152, 84, 80), 2, glow, hut)
+
+	# The door, up two steps, with a lamp over it.
+	_box(Vector3(0.62, 1.12, 0.1), Vector3(0.75, 0.76, 1.11), trim, hut, 0.0)
+	_box(Vector3(0.5, 1.02, 0.1), Vector3(0.75, 0.73, 1.16), _mat(Color("4a6a72")), hut, 0.0)
+	_box(Vector3(0.36, 0.3, 0.05), Vector3(0.75, 0.42, 1.235), _mat(Color("5a7c84")), hut, 0.0)
+	_pane(Vector2(0.24, 0.34), Vector3(0.75, 0.97, 1.265), Rect2(130, 152, 48, 66), glow, hut)
+	_box(Vector3(0.09, 0.03, 0.04), Vector3(0.93, 0.7, 1.26), metal, hut, 0.0)
+	_box(Vector3(0.9, 0.6, 0.55), Vector3(0.75, -0.1, 1.4), concrete, hut, 0.015)
+	_box(Vector3(0.9, 0.5, 0.3), Vector3(0.75, -0.15, 1.8), _mat(Color("7d827c")), hut, 0.015)
+	_box(Vector3(0.7, 0.012, 0.3), Vector3(0.75, 0.205, 1.42), dark, hut, 0.0)
+	for z in [1.2, 1.64, 1.92]:
+		_rod(Vector3(1.17, 0.0, z), Vector3(1.17, 0.68 if z < 1.7 else 0.55, z), 0.017, metal, hut)
+	_rod(Vector3(1.17, 0.68, 1.16), Vector3(1.17, 0.68, 1.64), 0.02, metal, hut)
+	_rod(Vector3(1.17, 0.68, 1.64), Vector3(1.17, 0.54, 1.95), 0.02, metal, hut)
+	_box(Vector3(0.26, 0.05, 0.22), Vector3(0.75, 1.4, 1.2), dark, hut, 0.0)
+	_pane(Vector2(0.18, 0.07), Vector3(0.75, 1.345, 1.26), Rect2(192, 152, 40, 20), glow, hut)
+
+	# By the gable: a cooling unit for the receivers, and the electricity cabinet.
+	_box(Vector3(0.34, 0.5, 0.62), Vector3(1.86, 0.4, -0.62), _mat(Color("c3c8c4")), hut, 0.02)
+	_mesh(Shapes.lathe([[0.2, 0.0], [0.2, 0.09], [0.16, 0.09], [0.16, 0.05], [0.05, 0.05], [0.05, 0.1], [0.0, 0.1]], 16), dark, Vector3(1.86, 0.4, -0.32), hut).rotation.x = PI * 0.5
+	for y in [0.24, 0.32, 0.4, 0.48, 0.56]:
+		_box(Vector3(0.05, 0.025, 0.5), Vector3(2.05, y, -0.62), dark, hut, 0.0)
+	_box(Vector3(0.36, 0.5, 0.5), Vector3(1.86, -0.05, 0.66), concrete, hut, 0.0)
+	_box(Vector3(0.28, 0.62, 0.42), Vector3(1.86, 0.5, 0.66), _mat(Color("7f8f7d")), hut, 0.015)
+	_box(Vector3(0.33, 0.03, 0.47), Vector3(1.86, 0.825, 0.66), _mat(Color("93a390")), hut, 0.0)
+	_box(Vector3(0.12, 0.1, 0.05), Vector3(1.86, 0.63, 0.9), _mat(Color("d2b13c")), hut, 0.0)
+	_box(Vector3(0.05, 0.54, 0.02), Vector3(2.02, 0.5, 0.66), dark, hut, 0.0)
+	_rod(Vector3(1.74, 0.8, 0.83), Vector3(1.74, 1.4, 0.83), 0.02, dark, hut)
+
+	# On the roof: a vent, and a mast with a wind gauge and a whip aerial.
+	_cylinder(0.09, 0.4, Vector3(-0.95, 2.3, -0.12), metal, hut, -1.0, 12)
+	_mesh(Shapes.lathe([[0.17, 0.0], [0.17, 0.03], [0.0, 0.12]], 12), dark, Vector3(-0.95, 2.5, -0.12), hut)
+	_rod(Vector3(1.35, 1.9, -0.3), Vector3(1.35, 3.3, -0.3), 0.024, metal, hut)
+	_rod(Vector3(1.35, 3.3, -0.3), Vector3(1.35, 4.0, -0.3), 0.012, metal, hut, 0.006)
+	_rod(Vector3(1.12, 3.1, -0.3), Vector3(1.58, 3.1, -0.3), 0.014, metal, hut)
+	for x in [1.12, 1.58]:
+		_ball(0.05, Vector3(x, 3.16, -0.3), dark, hut, 6)
+	_rod(Vector3(1.35, 2.75, -0.3), Vector3(0.7, 2.2, -0.05), 0.007, metal, hut)
+
+	# A cable tray on short legs, round to the front of the tower.
+	var route: Array[Vector2] = [HUT_AT + Vector2(-1.5, -0.5), Vector2(-26.7, -70.3), Vector2(-27.8, -71.2), Vector2(-28.4, -72.6), Vector2(-28.8, -74.2)]
+	for i in route.size():
+		var at := _on_ground(route[i], 0.62)
+		_box(Vector3(0.08, 0.9, 0.08), at - Vector3(0, 0.45, 0), metal, null, 0.0)
+		if i > 0:
+			var last := _on_ground(route[i - 1], 0.62)
+			_rod(last, at, 0.075, metal)
+			_rod(last + Vector3(0, 0.09, 0), at + Vector3(0, 0.09, 0), 0.05, dark)
+
+
+## The triangle of wall under the end of the roof.
+func _gable(x: float, m: Material, parent: Node3D) -> void:
+	var side := signf(x)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(x, 1.55, 1.1 * side), Vector3(x, 2.17, 0), Vector3(x, 1.55, -1.1 * side)])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3(side, 0, 0), Vector3(side, 0, 0), Vector3(side, 0, 0)])
+	_mesh(arrays, m, Vector3.ZERO, parent)
+
+
+## An upright picture: the part of the hut's sheet inside `cut` (pixels).
+func _pane(dims: Vector2, at: Vector3, cut: Rect2, m: Material, parent: Node3D) -> void:
+	var pane := _quad(dims, at, m, parent)
+	var uvs: PackedVector2Array = pane.arrays[Mesh.ARRAY_TEX_UV]
+	for i in uvs.size():
+		uvs[i] = (cut.position + uvs[i] * cut.size) / Vector2(HUT_SHEET)
+	pane.arrays[Mesh.ARRAY_TEX_UV] = uvs
+
+
+## Seen from some 70 m away, things closer together than about 5 cm would flicker. So the
+## glass, frames and doors of the hut stand well clear of the walls.
+func _window(dims: Vector2, at: Vector3, turn: float, cut: Rect2, lights: int, m: Material, parent: Node3D) -> void:
+	var frame := Node3D.new()
+	parent.add_child(frame)
+	frame.position = at
+	frame.rotation.y = turn
+	var trim := _mat(Color("d9dbd0"))
+	_pane(dims, Vector3(0, 0, 0.06), cut, m, frame)
+	for y in [-0.5, 0.5]:
+		_box(Vector3(dims.x + 0.14, 0.06, 0.14), Vector3(0, y * (dims.y + 0.06), 0.06), trim, frame, 0.0)
+	for i in lights + 1:
+		var edge := i == 0 or i == lights
+		_box(Vector3(0.06 if edge else 0.035, dims.y, 0.14 if edge else 0.1), Vector3((float(i) / lights - 0.5) * (dims.x + (0.06 if edge else 0.0)), 0, 0.06), trim, frame, 0.0)
+	_box(Vector3(dims.x + 0.22, 0.035, 0.2), Vector3(0, -dims.y * 0.5 - 0.07, 0.08), trim, frame, 0.0)
+
+
+## What is seen in the hut's windows: the lit control room, the night sky in the dark glass,
+## a frosted pane, and the lamp.
+func _draw_hut_sheet(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("f2b566"))
+	for i in 14:
+		c.draw_rect(Rect2(0, 134 - i * 10, 256, 10), Color("d99a50").lerp(Color("ffd48c"), i / 13.0))
+	c.draw_rect(Rect2(84, 26, 90, 5), Color("fff3cf"))
+	# Racks with little lamps, someone's chart on the wall, and a desk with a screen and a lamp.
+	for x in [8, 48]:
+		c.draw_rect(Rect2(x, 40, 36, 104), Color("6b4a2c"))
+		for i in 6:
+			c.draw_rect(Rect2(x + 4, 46 + i * 15, 28, 11), Color("86603a"))
+			c.draw_rect(Rect2(x + 7 + i * 7 % 18, 50 + i * 15, 4, 3), Color("ffe9a8"))
+	c.draw_rect(Rect2(112, 46, 38, 30), Color("fbe3b4"))
+	c.draw_polyline(PackedVector2Array([Vector2(116, 68), Vector2(126, 66), Vector2(131, 52), Vector2(136, 67), Vector2(146, 66)]), Color("8a5c34"), 2.0)
+	c.draw_rect(Rect2(100, 112, 156, 32), Color("7a5532"))
+	c.draw_rect(Rect2(116, 84, 38, 29), Color("5b4028"))
+	c.draw_rect(Rect2(120, 88, 30, 20), Color("a9c79a"))
+	c.draw_line(Vector2(206, 112), Vector2(214, 82), Color("5b4028"), 4.0)
+	c.draw_line(Vector2(214, 82), Vector2(196, 74), Color("5b4028"), 4.0)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(200, 66), Vector2(182, 84), Vector2(206, 88)]), Color("5b4028"))
+	c.draw_colored_polygon(PackedVector2Array([Vector2(184, 85), Vector2(204, 88), Vector2(214, 112), Vector2(170, 112)]), Color(1, 0.95, 0.78, 0.5))
+	# The blind, pulled down a third.
+	for i in 5:
+		c.draw_rect(Rect2(0, i * 6, 256, 4), Color("c98f4c"))
+	# Dark glass: the sky, hills, and a smear of moon.
+	for i in 11:
+		c.draw_rect(Rect2(0, 146 + i * 10, 120, 10), Color("4d6b80").lerp(Color("1c2f3d"), i / 10.0))
+	c.draw_colored_polygon(PackedVector2Array([Vector2(0, 256), Vector2(0, 222), Vector2(34, 208), Vector2(66, 220), Vector2(94, 204), Vector2(120, 214), Vector2(120, 256)]), Color("172630"))
+	for i in 4:
+		c.draw_circle(Vector2(84, 176), 15 - i * 3, Color(0.8, 0.88, 0.92, 0.22), true, -1.0, true)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(14, 256), Vector2(40, 146), Vector2(54, 146), Vector2(28, 256)]), Color(0.7, 0.8, 0.88, 0.14))
+	c.draw_rect(Rect2(124, 146, 60, 80), Color("d9a05a"))
+	c.draw_rect(Rect2(124, 186, 60, 40), Color("b98346"))
+	c.draw_rect(Rect2(186, 146, 52, 32), Color("ffdf9e"))
+
+
+## Somebody's estate car. `turn` 0 has its nose towards you.
+func _build_car(at: Vector2, turn: float) -> void:
+	var car := Node3D.new()
+	add_child(car)
+	car.position = _on_ground(at)
+	car.rotation.y = turn
+	var paint := _mat(Color("8a4d45"))
+	var glass := _mat(Color("3a4c5a"))
+	var black := _mat(Color("2a2d2f"))
+	# [width, height, corner, z, y of the middle]
+	_mesh(Shapes.loft([[0.6, 0.13, 0.04, 0.92, 0.2], [0.68, 0.2, 0.05, 0.86, 0.225], [0.7, 0.25, 0.05, 0.4, 0.245], [0.7, 0.27, 0.05, -0.84, 0.255], [0.64, 0.2, 0.05, -0.9, 0.24]]), paint, Vector3.ZERO, car)
+	_mesh(Shapes.loft([[0.62, 0.02, 0.009, 0.42, 0.37], [0.56, 0.2, 0.05, 0.12, 0.46], [0.56, 0.21, 0.05, -0.74, 0.465], [0.6, 0.02, 0.009, -0.87, 0.38]]), glass, Vector3.ZERO, car)
+	_box(Vector3(0.5, 0.025, 0.88), Vector3(0, 0.572, -0.32), paint, car, 0.01)
+	for x in [-1.0, 1.0]:
+		for z in [0.1, -0.2, -0.5, -0.78]:
+			_rod(Vector3(x * 0.335, 0.37, z + (0.2 if z > 0.0 else 0.0)), Vector3(x * 0.265, 0.565, z), 0.015, paint, car)
+		_rod(Vector3(x * 0.21, 0.61, 0.0), Vector3(x * 0.21, 0.61, -0.68), 0.01, black, car)
+		_box(Vector3(0.05, 0.04, 0.05), Vector3(x * 0.38, 0.4, 0.26), black, car, 0.0)
+		_box(Vector3(0.012, 0.025, 1.5), Vector3(x * 0.352, 0.22, 0.0), black, car, 0.0)
+		for z in [0.56, -0.56]:
+			for part in [[0.13, 0.1, 0.0, black], [0.075, 0.104, 0.0, _mat(Color("a9b2b6"))]]:
+				var wheel := _cylinder(part[0], part[1], Vector3(x * 0.305, 0.13, z), part[3], car, -1.0, 14)
+				wheel.rotation.z = PI * 0.5
+		_box(Vector3(0.14, 0.07, 0.08), Vector3(x * 0.22, 0.24, 0.91), _mat(Color("dfe5e2")), car, 0.0)
+		_box(Vector3(0.08, 0.13, 0.02), Vector3(x * 0.27, 0.27, -0.9), _mat(Color("8f2f28")), car, 0.0)
+	_box(Vector3(0.26, 0.06, 0.08), Vector3(0, 0.24, 0.92), black, car, 0.0)
+	_box(Vector3(0.7, 0.05, 0.05), Vector3(0, 0.155, 0.92), black, car, 0.01)
+	_box(Vector3(0.7, 0.05, 0.05), Vector3(0, 0.155, -0.91), black, car, 0.01)
+	_box(Vector3(0.2, 0.045, 0.05), Vector3(0, 0.155, 0.98), _mat(Color("dcdac8")), car, 0.0)
+
+
 ## The gravel road, from below the window to the dish: k runs from 0 to 1.
 func _road(k: float) -> Vector2:
 	return Vector2(6, -24).bezier_interpolate(Vector2(2, -44), Vector2(-34, -44), DISH_AT + Vector2(2, 5), k)
@@ -1207,6 +1407,14 @@ func _road(k: float) -> Vector2:
 func _on_sheet(at: Vector2) -> Vector2:
 	var k := (1.0 / maxf(-at.y, 1.0) - 1.0 / FIELD_FAR) / (1.0 / FIELD_NEAR - 1.0 / FIELD_FAR)
 	return Vector2((at.x / -at.y - FIELD_LINES.x) / FIELD_LINES.y, pow(clampf(k, 0.0, 1.0), 0.6)) * Vector2(FIELD_SHEET)
+
+
+## An outline on the ground, given as [right, towards you] from the middle of the hut.
+func _by_hut(corners: Array) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for p in corners:
+		pts.append(HUT_AT + Vector2(p[0], p[1]).rotated(-HUT_TURN))
+	return pts
 
 
 func _patch(c: Control, outline: PackedVector2Array, color: Color) -> void:
@@ -1269,7 +1477,16 @@ func _draw_fields(c: Control) -> void:
 	for tree in TREES:
 		_patch(c, _oval(tree + Vector2(-1.9, -0.7), Vector2(2.8, 0.9), 0.38), Color(0.05, 0.14, 0.1, 0.5))
 	_patch(c, _oval(DISH_AT + Vector2(-7, -2.6), Vector2(7.5, 2.8), 0.38), Color(0.05, 0.14, 0.1, 0.45))
-	_patch(c, _oval(DISH_AT + Vector2(3.6, 6.2), Vector2(2.2, 1.0), 0.38), Color(0.05, 0.14, 0.1, 0.45))
+	# The building: gravel in front, its shadow, and warm light from the window.
+	_patch(c, _oval(HUT_AT + Vector2(-0.8, 1.6), Vector2(4.6, 2.5)), Color("9a9782"))
+	_patch(c, _oval(Vector2(-27.4, -68.2), Vector2(2.2, 2.0)), Color("9a9782"))
+	_patch(c, _oval(HUT_AT + Vector2(-2.0, -1.0), Vector2(3.4, 1.4), 0.38), Color(0.05, 0.14, 0.1, 0.5))
+	for i in 3:
+		_patch(c, _by_hut([[-1.8 - i * 0.08, -1.3], [1.8 + i * 0.35, -1.3], [1.8 + i * 0.35, 1.25 + i * 0.12], [-1.8 - i * 0.08, 1.25 + i * 0.12]]), Color(0.05, 0.1, 0.1, 0.28))
+	for i in 5:
+		var k := i / 4.0
+		_patch(c, _by_hut([[-1.35, 1.1], [-0.1, 1.1], [0.35 - k * 0.4, 3.9 - k * 1.5], [-1.8 + k * 0.4, 3.9 - k * 1.5]]), Color(1.0, 0.66, 0.3, 0.2))
+	_patch(c, _oval(Vector2(-27.45, -68.3), Vector2(1.15, 0.85), 0.5), Color(0.04, 0.08, 0.08, 0.55))
 
 
 ## Woods at the bottom, then rock with gullies and ledges, then snow that reaches down between
