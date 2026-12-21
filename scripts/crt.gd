@@ -9,7 +9,8 @@ extends ColorRect
 ## On phones it uses OVERLAY instead: the same scanlines, dark rim, static
 ## and switching off, drawn over the picture without reading the screen
 ## back. Reading the whole screen every frame is slow on phone GPUs and
-## unreliable on some of their drivers.
+## unreliable on some of their drivers. A computer that can't keep up is
+## switched to it as well (see quality.gd).
 
 const SHADER := """
 shader_type canvas_item;
@@ -38,8 +39,10 @@ void fragment() {
 	vec2 q = (uv - 0.5) / vec2(max(sx, 0.002), sy) + 0.5;
 
 	// Static: rolling bands that shove whole rows sideways.
-	float band = step(0.5, hash(vec2(floor(q.y * 40.0), floor(TIME * 18.0))));
-	q.x += (hash(vec2(q.y, TIME)) - 0.5) * 0.04 * noise * band;
+	if (noise > 0.0) {
+		float band = step(0.5, hash(vec2(floor(q.y * 40.0), floor(TIME * 18.0))));
+		q.x += (hash(vec2(q.y, TIME)) - 0.5) * 0.04 * noise * band;
+	}
 
 	vec3 col = vec3(0.0);
 	if (q.x >= 0.0 && q.x <= 1.0 && q.y >= 0.0 && q.y <= 1.0) {
@@ -95,10 +98,13 @@ void fragment() {
 		vec2 v = uv * (1.0 - uv);
 		float vig = clamp(pow(v.x * v.y * 18.0, 0.22), 0.0, 1.0);
 		float dark = 1.0 - sl * roll * vig;
-		float band = step(0.5, hash(vec2(floor(uv.y * 40.0), floor(TIME * 18.0))));
-		float speck = hash(uv * 512.0 + TIME) * noise * (0.15 + 0.35 * band);
-		COLOR = vec4(vec3(step(0.5, hash(uv * 300.0 - TIME))), clamp(dark + speck, 0.0, 1.0));
-		COLOR.rgb *= step(0.001, speck);
+		COLOR = vec4(0.0, 0.0, 0.0, clamp(dark, 0.0, 1.0));
+		if (noise > 0.0) {
+			float band = step(0.5, hash(vec2(floor(uv.y * 40.0), floor(TIME * 18.0))));
+			float speck = hash(uv * 512.0 + TIME) * noise * (0.15 + 0.35 * band);
+			COLOR = vec4(vec3(step(0.5, hash(uv * 300.0 - TIME))), clamp(dark + speck, 0.0, 1.0));
+			COLOR.rgb *= step(0.001, speck);
+		}
 	}
 }
 """
@@ -109,15 +115,28 @@ var power := 1.0:
 		_mat.set_shader_parameter("power", v)
 var noise := 0.0
 
+var is_light := false  ## Using OVERLAY.
 var _mat: ShaderMaterial
 
 
 func _init() -> void:
-	var sh := Shader.new()
-	sh.code = OVERLAY if OS.has_feature("mobile") or "--crt-overlay" in OS.get_cmdline_user_args() else SHADER
 	_mat = ShaderMaterial.new()
-	_mat.shader = sh
 	material = _mat
+	_use(OS.has_feature("mobile") or "--crt-overlay" in OS.get_cmdline_user_args())
+
+
+func _use(light: bool) -> void:
+	is_light = light
+	var sh := Shader.new()
+	sh.code = OVERLAY if light else SHADER
+	_mat.shader = sh
+
+
+## Changes to the cheap version for good, behind a burst of static.
+func lighten() -> void:
+	if not is_light:
+		_use(true)
+		glitch(0.5)
 
 
 func _ready() -> void:

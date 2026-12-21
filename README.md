@@ -58,6 +58,12 @@ Everything can be played with a mouse or a finger. On a keyboard:
 | Esc | Skip the intro, close "Decoded so far", or leave fullscreen. |
 | F11 or Alt+Enter | Toggle fullscreen. On a Mac, use the window's green button. |
 
+## Slow computers
+
+The game watches its own frame rate. If it stays under 40 frames per second, the intro drops the lamps' shadows and some edge smoothing, then renders the room at a lower resolution. In the game itself, the monitor switches to the phone version of the CRT effect, behind a burst of static. Nothing changes on a computer that keeps up. The choice isn't saved, so each start begins at full quality.
+
+To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or antialiased `draw_line()` calls, because each of those is a draw call of its own. Put what doesn't move in `draw_still()` in `picture.gd`, and what does in `draw_live()`.
+
 ## Saving and starting over
 
 Progress is saved at the start of each chapter. If you leave partway through, you come back to the start of the chapter you were in. Someone who has finished gets a short "welcome back" instead of the whole story.
@@ -100,8 +106,10 @@ The lines are in `LINES` at the top of `scripts/intro.gd`.
 | `scripts/intro.gd` | The opening: dialogue, the first-person camera, the title, and the handover to the game. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/shapes.gd` | Mesh and texture recipes for that room. |
+| `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
+| `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |
 | `scripts/receiver.gd` | The telescope readout along the bottom edge. |
-| `scripts/synth.gd` | Bells, blips, the drone, the swell, the swarm's rumble and the picture chirps, rendered to small WAVs at startup. |
+| `scripts/synth.gd` | Bells, blips, the drone, the swell, the swarm's rumble and the picture chirps, rendered to small WAVs on a thread at startup. |
 | `scripts/keyboard.gd` | The row of glyph keys you answer with. |
 | `scripts/lexicon.gd` | The "Decoded so far" sheet. |
 | `scripts/main.gd` | Builds the screen, picks the desktop or phone layout, handles taps and keys, saves progress, starts the transmission. |

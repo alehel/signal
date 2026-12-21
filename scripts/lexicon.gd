@@ -112,6 +112,12 @@ func close_sheet() -> void:
 
 func _process(delta: float) -> void:
 	var vp := get_viewport_rect().size
+	# Laying out the sheet costs something, so it rests while it is put away.
+	if not is_open and _y > vp.y:
+		_y = vp.y + 10.0
+		visible = false
+		return
+	visible = true
 	var w := minf(vp.x, WIDE_MAX) if vp.x > vp.y else vp.x
 	var bw := 1 if w < vp.x else 0  # side edges only show when it doesn't span the screen
 	if _sb.border_width_left != bw:

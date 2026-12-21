@@ -18,7 +18,11 @@ var is_slot := false
 var gap := false
 var big := false
 var dot_count := -1
-var s := 64.0
+var s := 64.0:
+	set(v):
+		if v != s:
+			s = v
+			queue_redraw()
 
 var _progress := 0.0
 var _progress_target := 0.0
@@ -37,6 +41,7 @@ var _ping := 9.0
 var _shake := 9.0
 var _reach := false
 var _time := 0.0
+var _was_busy := true  ## Still moving last frame, so one more redraw is due.
 
 
 func setup(t: Dictionary) -> Token:
@@ -155,6 +160,7 @@ func fade_dots() -> void:
 
 func make_zero() -> void:
 	_zero = true
+	queue_redraw()
 
 
 func glyph_center() -> Vector2:
@@ -181,18 +187,35 @@ static func _ease(x: float) -> float:
 	return 1.0 - pow(1.0 - clampf(x, 0.0, 1.0), 3.0)
 
 
+## Redraws only while something moves; most of the time a line just sits there.
 func _process(delta: float) -> void:
 	_time += delta
+	var busy := _is_busy()
 	_progress = move_toward(_progress, _progress_target, delta / 0.9)
 	_alpha = move_toward(_alpha, _alpha_target, delta / 0.6)
-	_color = _color.lerp(_color_target, minf(1.0, delta * 4.0))
+	_color = _color_target if _color.is_equal_approx(_color_target) \
+		else _color.lerp(_color_target, minf(1.0, delta * 4.0))
 	for i in _dot_a.size():
 		_dot_a[i] = move_toward(_dot_a[i], 1.0 if _dot_on[i] else 0.0, delta / 0.3)
 		_dot_hot[i] = maxf(0.0, _dot_hot[i] - delta / 0.38)
 	_dots_fade = move_toward(_dots_fade, 0.0 if _dots_gone else 1.0, delta / 1.2)
 	_ping += delta
 	_shake += delta
-	queue_redraw()
+	# The waiting blank breathes without being redrawn.
+	self_modulate.a = 0.675 + 0.325 * cos(_time * TAU / 1.8) if is_slot else 1.0
+	if busy or _was_busy:
+		queue_redraw()
+	_was_busy = busy
+
+
+func _is_busy() -> bool:
+	if _progress != _progress_target or _alpha != _alpha_target or _color != _color_target \
+			or _reach or _ping < 0.6 or _shake < 0.45 or _dots_fade != (0.0 if _dots_gone else 1.0):
+		return true
+	for i in _dot_a.size():
+		if _dot_a[i] != (1.0 if _dot_on[i] else 0.0) or _dot_hot[i] > 0.0:
+			return true
+	return false
 
 
 func _draw() -> void:
@@ -209,8 +232,6 @@ func _draw() -> void:
 		var ga := a
 		if _ping < 0.6:
 			sc += 0.18 * sin(PI * _ping / 0.6)
-		if is_slot:
-			ga *= 0.675 + 0.325 * cos(_time * TAU / 1.8)
 		if _reach:
 			var r := 0.5 - 0.5 * cos(_time * TAU / 2.4)
 			sc += 0.35 * r
@@ -226,11 +247,14 @@ func _draw() -> void:
 		var fa := a * _dots_fade
 		if _zero:
 			var c := org + Vector2(box, box) * 0.5
+			var ring := Brush.new()
 			for k in 18:
 				var a0 := k * TAU / 18.0
-				draw_arc(c, box * 0.5, a0, a0 + TAU / 36.0, 6, Color(DIM, fa), 1.5, true)
+				ring.arc(c, box * 0.5, a0, a0 + TAU / 36.0, 3, Color(DIM, fa), 1.5)
+			ring.draw(self)
 		var cell := box / 3.0
 		var pat := _pattern()
+		var brush := Brush.new()
 		for i in pat.size():
 			var da: float = _dot_a[i]
 			if da <= 0.001:
@@ -240,5 +264,6 @@ func _draw() -> void:
 			var h: float = _dot_hot[i]
 			var r := cell * 0.31 * (0.3 + 0.7 * da) * (1.0 + 0.25 * h)
 			var col := INK.lerp(WARM, h)
-			draw_circle(p, r * 2.0, Color(col, 0.16 * da * fa), true, -1.0, true)
-			draw_circle(p, r, Color(col, da * fa), true, -1.0, true)
+			brush.circle(p, r * 2.0, Color(col, 0.16 * da * fa), true)
+			brush.circle(p, r, Color(col, da * fa), true)
+		brush.draw(self)

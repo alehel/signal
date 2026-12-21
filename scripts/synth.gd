@@ -3,8 +3,9 @@ extends Node
 ## All of Signal's sound, made from sine and triangle waves.
 ##
 ## Each sound is rendered once into a small WAV and then replayed from a pool
-## of players, so nothing heavy runs per audio frame. Sounds are pre-rendered
-## a few milliseconds per frame while the opening screen waits for a tap.
+## of players, so nothing heavy runs per audio frame. Sounds are pre-rendered on
+## a thread of their own. In a browser without threads they are rendered a few
+## milliseconds per frame instead, while the opening screen waits for a tap.
 
 const RATE := 22050
 const BOOST := 1.6          ## overall loudness
@@ -21,6 +22,10 @@ var _d_target := 0.0
 var _w_lin := 0.0
 var _w_target := 0.0
 var _started := false
+var _thread: Thread
+var _lock := Mutex.new()    ## Guards _jobs, _streams and _rendering.
+var _rendering := ""        ## The key the thread is working on.
+var _quit := false
 
 
 func _ready() -> void:
@@ -50,6 +55,15 @@ func _ready() -> void:
 	_queue(_tone_key(49.0, 2.5, "tri"), _spec_tone(49.0, 2.5, "tri"))
 	_queue(_tone_key(51.9, 2.5, "tri"), _spec_tone(51.9, 2.5, "tri"))
 	_queue(_tone_key(2093.0, 0.6, "sin"), _spec_tone(2093.0, 0.6, "sin"))
+	if OS.has_feature("threads"):
+		_thread = Thread.new()
+		_thread.start(_render_all, Thread.PRIORITY_LOW)
+
+
+func _exit_tree() -> void:
+	if _thread:
+		_quit = true
+		_thread.wait_to_finish()
 
 
 # --- public ---
@@ -168,38 +182,60 @@ func _tone_key(f: float, d: float, kind: String) -> String:
 # --- rendering ---
 
 func _queue(key: String, spec: Dictionary) -> void:
-	var n := int(spec.length * RATE)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	_jobs.append({"key": key, "spec": spec, "data": data, "n": n, "i": 0})
+	_jobs.append(_job(key, spec))
 
 
+func _job(key: String, spec: Dictionary) -> Dictionary:
+	return {"key": key, "spec": spec, "data": PackedByteArray(), "n": int(spec.length * RATE), "i": 0}
+
+
+## The thread: renders everything that is queued, then ends.
+func _render_all() -> void:
+	while not _quit:
+		_lock.lock()
+		if _jobs.is_empty():
+			_lock.unlock()
+			return
+		var job: Dictionary = _jobs.pop_front()
+		_rendering = job.key
+		_lock.unlock()
+		while not _quit and not _render_some(job, 4096):
+			pass
+		_lock.lock()
+		_rendering = ""
+		_lock.unlock()
+
+
+## Renders the next `count` samples of a sound. True once it is finished.
 func _render_some(job: Dictionary, count: int) -> bool:
 	var spec: Dictionary = job.spec
-	var parts: Array = spec.parts
 	var sc: float = spec.scale
-	var data: PackedByteArray = job.data
 	var n: int = job.n
 	var start: int = job.i
 	var stop := mini(n, start + count)
-	for i in range(start, stop):
-		var t := float(i) / RATE
-		var v := 0.0
-		for p in parts:
-			var att: float = p[3]
-			var dur: float = p[4]
-			var e := 1.0
-			if dur > 0.0:
-				if t >= dur:
-					continue
-				e = t / att if t < att else exp(LN_FLOOR * (t - att) / (dur - att))
-			elif att > 0.0 and t < att:
-				e = t / att
-			var ph := fposmod(t * float(p[0]), 1.0)
-			var wv := sin(ph * TAU) if p[1] == "sin" else 4.0 * absf(ph - floorf(ph + 0.5)) - 1.0
-			v += wv * e * float(p[2])
-		data.encode_s16(i * 2, int(clampf(v * sc, -1.0, 1.0) * 32767.0))
-	job.data = data
+	var mix := PackedFloat32Array()
+	mix.resize(stop - start)
+	for p: Array in spec.parts:
+		var f: float = p[0]
+		var is_sin: bool = p[1] == "sin"
+		var amp: float = p[2]
+		var att: float = p[3]
+		var dur: float = p[4]
+		var end := mini(stop, ceili(dur * RATE)) if dur > 0.0 else stop
+		for i in range(start, end):
+			var t := float(i) / RATE
+			var e := amp
+			if t < att:
+				e *= t / att
+			elif dur > 0.0:
+				e *= exp(LN_FLOOR * (t - att) / (dur - att))
+			var ph := fposmod(t * f, 1.0)
+			mix[i - start] += e * (sin(ph * TAU) if is_sin else 4.0 * absf(ph - floorf(ph + 0.5)) - 1.0)
+	var chunk := PackedByteArray()
+	chunk.resize(mix.size() * 2)
+	for i in mix.size():
+		chunk.encode_s16(i * 2, int(clampf(mix[i] * sc, -1.0, 1.0) * 32767.0))
+	job.data.append_array(chunk)
 	job.i = stop
 	if stop < n:
 		return false
@@ -207,26 +243,36 @@ func _render_some(job: Dictionary, count: int) -> bool:
 	s.format = AudioStreamWAV.FORMAT_16_BITS
 	s.mix_rate = RATE
 	s.stereo = false
-	s.data = data
+	s.data = job.data
 	if spec.get("loop", false):
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
 		s.loop_end = n
+	_lock.lock()
 	_streams[job.key] = {"s": s, "scale": sc}
+	_lock.unlock()
 	return true
 
 
+## The finished sound. If it isn't ready yet, renders it here and now.
 func _stream_for(key: String, spec: Dictionary) -> Dictionary:
-	if _streams.has(key):
-		return _streams[key]
-	for i in _jobs.size():
-		if _jobs[i].key == key:
-			var job: Dictionary = _jobs[i]
-			_jobs.remove_at(i)
-			_render_some(job, job.n)
-			return _streams[key]
-	_queue(key, spec)
-	var job: Dictionary = _jobs.pop_back()
+	var job := {}
+	_lock.lock()
+	while _rendering == key and not _streams.has(key):
+		_lock.unlock()
+		OS.delay_msec(1)
+		_lock.lock()
+	var found: Dictionary = _streams.get(key, {})
+	if found.is_empty():
+		for i in _jobs.size():
+			if _jobs[i].key == key:
+				job = _jobs.pop_at(i)
+				break
+	_lock.unlock()
+	if not found.is_empty():
+		return found
+	if job.is_empty():
+		job = _job(key, spec)
 	_render_some(job, job.n)
 	return _streams[key]
 
@@ -245,7 +291,7 @@ func _play(key: String, spec: Dictionary, gain: float, delay: float) -> void:
 
 func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
-	while not _jobs.is_empty() and Time.get_ticks_usec() - t0 < 3000:
+	while not _thread and not _jobs.is_empty() and Time.get_ticks_usec() - t0 < 3000:
 		if _render_some(_jobs[0], 1024):
 			_jobs.pop_front()
 	if _started:

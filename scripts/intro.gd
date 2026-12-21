@@ -59,6 +59,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_old_msaa = get_viewport().msaa_3d
 	get_viewport().msaa_3d = Viewport.MSAA_4X
+	get_viewport().scaling_3d_scale = Quality.room_scale(get_viewport())
 	crt.visible = false
 
 	_scan_view = SubViewport.new()
@@ -116,6 +117,24 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	get_viewport().msaa_3d = _old_msaa
+	get_viewport().scaling_3d_scale = 1.0
+
+
+## Whether the room is on screen, and not just being prepared.
+func is_ready() -> bool:
+	return _station == null or _station.warm
+
+
+func has_room() -> bool:
+	return _station != null
+
+
+## Makes the room cheaper to draw; see quality.gd.
+func lighten(level: int) -> void:
+	_station.lighten()
+	get_viewport().msaa_3d = Viewport.MSAA_2X
+	if level > 1:
+		get_viewport().scaling_3d_scale = Quality.room_scale(get_viewport()) * 0.65
 
 
 func _build_dialog() -> void:

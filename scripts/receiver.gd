@@ -15,6 +15,10 @@ var image_progress := 0.0
 var keys: Control
 var _t := 0.0
 var _snr := 0.0
+var _left := ""
+var _right := ""
+var _lamp := Token.INK
+var _shown := []  ## What was last drawn.
 
 
 func _ready() -> void:
@@ -36,15 +40,14 @@ func _process(delta: float) -> void:
 	position = Vector2.ZERO
 	size = get_viewport_rect().size
 	modulate.a = 1.0 - keys.modulate.a if keys and keys.visible else 1.0
-	queue_redraw()
+	_read()
+	var now := [_left, _right, _lamp, size]
+	if now != _shown:
+		_shown = now
+		queue_redraw()
 
 
-func _draw() -> void:
-	var font := get_theme_default_font()
-	var fs := 12
-	var y := size.y - 18.0
-	var x := 30.0
-	var c := Color(Token.INK, 0.5)
+func _read() -> void:
 	var lamp := Token.INK
 	var text := ""
 	match status:
@@ -61,10 +64,20 @@ func _draw() -> void:
 		"lost":
 			text = "CARRIER LOST"
 			lamp = Token.THREAT if fmod(_t, 1.0) < 0.5 else Color(Token.THREAT, 0.2)
-	draw_circle(Vector2(x, y - fs * 0.38), 3.0, lamp, true, -1.0, true)
-	draw_string(font, Vector2(x + 10.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
-	var right := "SNR %4.1f DB" % maxf(_snr, 0.0)
+	_left = text
+	_lamp = lamp
+	_right = "SNR %4.1f DB" % maxf(_snr, 0.0)
 	if size.x > size.y:
-		right = BEARING + "      " + right
-	var w := font.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(font, Vector2(size.x - 30.0 - w, y), right, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
+		_right = BEARING + "      " + _right
+
+
+func _draw() -> void:
+	var font := get_theme_default_font()
+	var fs := 12
+	var y := size.y - 18.0
+	var x := 30.0
+	var c := Color(Token.INK, 0.5)
+	draw_circle(Vector2(x, y - fs * 0.38), 3.0, _lamp, true, -1.0, true)
+	draw_string(font, Vector2(x + 10.0, y), _left, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
+	var w := font.get_string_size(_right, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(font, Vector2(size.x - 30.0 - w, y), _right, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)

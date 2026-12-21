@@ -25,7 +25,8 @@ var params := {"damage": 0.0, "front": -0.3, "warn": 0.0, "target": 0.0}
 
 var _old: _Layer
 var _new: _Layer
-var _fx: _Layer
+var _fx: Control
+var _fx_busy := true
 var _scan := 1.0
 var _scan_speed := 0.0
 var _t := 0.0
@@ -40,21 +41,41 @@ var _city: Array[Vector2] = []
 var _cache := {}
 
 
+## One picture: the still part, redrawn only when it changes, under the part
+## that is always moving.
 class _Layer extends Control:
 	var pic: Picture
 	var scene := ""
-	var fx := false
+	var still: Control
+	var live: Control
+	var _shown := []
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_contents = true
+		still = _sheet(func(ci: CanvasItem, brush: Brush): pic.draw_still(ci, brush, scene))
+		live = _sheet(func(_ci: CanvasItem, brush: Brush): pic.draw_live(brush, scene))
 
-	func _draw() -> void:
-		var k := pic.size.x / W
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
-		if fx:
-			pic.draw_fx(self)
-		elif scene != "":
-			pic.draw_scene(self, scene)
+	func _sheet(paint: Callable) -> Control:
+		var c := Control.new()
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(c)
+		c.draw.connect(func() -> void:
+			if scene == "":
+				return
+			var k := pic.size.x / W
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
+			var brush := Brush.new()
+			paint.call(c, brush)
+			brush.draw(c))
+		return c
+
+	func refresh() -> void:
+		var now := [scene, pic.size, pic.still_state(scene)]
+		if now != _shown:
+			_shown = now
+			still.queue_redraw()
+		live.queue_redraw()
 
 
 func _ready() -> void:
@@ -99,16 +120,18 @@ func _ready() -> void:
 		var d := sqrt(rng.randf()) * 0.9
 		_city.append(Vector2(cos(a), sin(a)) * d)
 
-	_old = _make_layer(false)
-	_new = _make_layer(false)
-	_fx = _make_layer(true)
+	_old = _make_layer()
+	_new = _make_layer()
+	_fx = Control.new()
+	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fx.clip_contents = true
+	add_child(_fx)
+	_fx.draw.connect(_draw_fx)
 
 
-func _make_layer(is_fx: bool) -> _Layer:
+func _make_layer() -> _Layer:
 	var l := _Layer.new()
 	l.pic = self
-	l.fx = is_fx
-	l.clip_contents = true
 	add_child(l)
 	return l
 
@@ -161,6 +184,8 @@ func _point(at: String) -> Vector2:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if not visible:
+		return
 	var vp := get_viewport_rect().size
 	var wide := vp.x > vp.y
 	var h := vp.y * (0.4 if wide else 0.36)
@@ -168,7 +193,9 @@ func _process(delta: float) -> void:
 	if w > vp.x - 40.0:
 		w = vp.x - 40.0
 		h = w * H / W
-	size = Vector2(w, h)
+	if size != Vector2(w, h):
+		size = Vector2(w, h)
+		_fx_busy = true
 	position = Vector2((vp.x - w) * 0.5, vp.y * (0.075 if wide else 0.09))
 	if _scan < 1.0:
 		_scan = minf(1.0, _scan + delta * _scan_speed)
@@ -183,10 +210,16 @@ func _process(delta: float) -> void:
 		_marks[i].t += delta
 		if _marks[i].t > 2.4:
 			_marks.remove_at(i)
-	queue_redraw()
-	_old.queue_redraw()
-	_new.queue_redraw()
-	_fx.queue_redraw()
+	# Once the new picture is all there, nothing of the old one shows.
+	_old.visible = _scan < 1.0 and _old.scene != ""
+	if _old.visible:
+		_old.refresh()
+	_new.refresh()
+	# One more redraw after the last effect ends, to clear it away.
+	var busy := _scan < 1.0 or focus != "" or not _marks.is_empty()
+	if busy or _fx_busy:
+		_fx.queue_redraw()
+	_fx_busy = busy
 
 
 func _draw() -> void:
@@ -194,7 +227,9 @@ func _draw() -> void:
 
 
 ## The scan line, marks and the frame, over everything.
-func draw_fx(ci: CanvasItem) -> void:
+func _draw_fx() -> void:
+	var ci := _fx
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * (size.x / W))
 	if _scan < 1.0:
 		var y := _scan * H
 		ci.draw_rect(Rect2(0, y - 1.0, W, 2.0), Color(Starfield.SEA, 0.55))
@@ -225,21 +260,41 @@ func draw_fx(ci: CanvasItem) -> void:
 
 # --- scenes ---
 
-func draw_scene(ci: CanvasItem, scene: String) -> void:
+## What the still part of a scene depends on. It is redrawn when this changes.
+func still_state(scene: String) -> Variant:
+	match scene:
+		"home":
+			return params.damage
+		"path":
+			var gone := 0
+			for i in 6:
+				gone += int(_is_gone(i))
+			return gone
+	return null
+
+
+func draw_still(ci: CanvasItem, brush: Brush, scene: String) -> void:
 	ci.draw_rect(Rect2(0, 0, W, H), BG)
 	for s in _stars:
 		ci.draw_rect(Rect2(s.x, s.y, 1.2, 1.2), Color(Token.INK, 0.15 + s.z * 0.45))
-	var front: float = params.front
 	match scene:
 		"home":
-			_draw_home(ci)
-			_draw_swarm(ci, front)
-			_draw_beacon(ci, Vector2(86, 72))
+			_draw_home(brush)
 		"path":
-			_draw_path(ci, front)
+			_draw_path(brush)
 		"earth":
-			_draw_earth(ci)
-			_draw_swarm(ci, front)
+			_draw_earth(brush)
+
+
+func draw_live(brush: Brush, scene: String) -> void:
+	match scene:
+		"home":
+			_draw_swarm(brush)
+			_draw_beacon(brush, Vector2(86, 72))
+		"path":
+			_draw_path_live(brush)
+		"earth":
+			_draw_swarm(brush)
 
 
 func _circle(c: Vector2, r: float, n := 56) -> PackedVector2Array:
@@ -250,10 +305,10 @@ func _circle(c: Vector2, r: float, n := 56) -> PackedVector2Array:
 	return pts
 
 
-func _fill(ci: CanvasItem, polys: Array, c: Color) -> void:
+func _fill(brush: Brush, polys: Array, c: Color) -> void:
 	for p in polys:
 		if p.size() >= 3:
-			ci.draw_colored_polygon(p, c)
+			brush.polygon(p, c)
 
 
 ## The part of a disc that the light falls on, cached.
@@ -272,53 +327,53 @@ func _night(c: Vector2, r: float, light: Vector2) -> Array:
 
 
 ## The signal's world: a ringed planet, its cities' lights, and a moon.
-func _draw_home(ci: CanvasItem) -> void:
+func _draw_home(brush: Brush) -> void:
 	var d: float = params.damage
 	var c := Vector2(200, 165)
 	var r := 84.0
 	var light := Vector2(-36, -28)
 	# Ring, back half.
-	_ring(ci, c, d, true)
-	ci.draw_colored_polygon(_circle(c, r), Color("174a44").lerp(Color("120807"), d))
-	_fill(ci, _lit(c, r, light), Color("2b7f72").lerp(Color("3a1d18"), d * 0.85))
+	_ring(brush, c, d, true)
+	brush.polygon(_circle(c, r), Color("174a44").lerp(Color("120807"), d))
+	_fill(brush, _lit(c, r, light), Color("2b7f72").lerp(Color("3a1d18"), d * 0.85))
 	# Bands of weather.
 	for i in 3:
 		var y := -0.45 + i * 0.4
 		var hw := sqrt(maxf(0.0, 1.0 - y * y)) * r
-		ci.draw_line(c + Vector2(-hw * 0.9, y * r), c + Vector2(hw * 0.9, y * r + 4.0), Color(Starfield.SEA, 0.12 * (1.0 - d)), 3.0)
+		brush.polyline([c + Vector2(-hw * 0.9, y * r), c + Vector2(hw * 0.9, y * r + 4.0)], Color(Starfield.SEA, 0.12 * (1.0 - d)), 3.0)
 	# Cities.
 	for l in _lights:
 		if l.z < d:
 			continue
 		var p := c + Vector2(l.x, l.y) * r
 		var a := 0.9 if (p - (c + light)).length() > r else 0.45
-		ci.draw_circle(p, 3.2, Color(Starfield.WARM, 0.15 * a))
-		ci.draw_circle(p, 1.3, Color(Starfield.WARM, a))
+		brush.circle(p, 3.2, Color(Starfield.WARM, 0.15 * a))
+		brush.circle(p, 1.3, Color(Starfield.WARM, a))
 	# Wounds.
 	if d > 0.0:
-		ci.draw_colored_polygon(_circle(c, r), Color(0, 0, 0, 0.35 * d))
+		brush.polygon(_circle(c, r), Color(0, 0, 0, 0.35 * d))
 		for pl in _cracks:
 			var n := maxi(2, int(ceil(pl.size() * clampf(d * 1.4, 0.0, 1.0))))
 			var pts := PackedVector2Array()
 			for j in mini(n, pl.size()):
 				pts.append(c + pl[j] * r)
-			ci.draw_polyline(pts, Color(Token.THREAT, 0.25), 5.0, true)
-			ci.draw_polyline(pts, Color(Token.THREAT, 0.9), 1.4, true)
+			brush.polyline(pts, Color(Token.THREAT, 0.25), 5.0)
+			brush.polyline(pts, Color(Token.THREAT, 0.9), 1.4)
 		if d > 0.35:
 			var k := (d - 0.35) / 0.65
 			for b in _debris:
 				var p := c + Vector2.from_angle(b.x) * (r + 4.0 + k * 70.0 * b.y)
 				var s: float = b.z
-				ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-s, 0), p + Vector2(0, -s * 0.8), p + Vector2(s * 0.7, s * 0.6)]),
+				brush.triangle(p + Vector2(-s, 0), p + Vector2(0, -s * 0.8), p + Vector2(s * 0.7, s * 0.6),
 					Color("6b4a44", minf(1.0, k * 2.0)))
-	_ring(ci, c, d, false)
+	_ring(brush, c, d, false)
 	# Moon.
 	var mc := Vector2(332, 62)
-	ci.draw_circle(mc, 12.0, Color("1d3a36"))
-	_fill(ci, _lit(mc, 12.0, Vector2(-5, -4)), Color("5f8c84").lerp(Color("4a3a36"), d))
+	brush.circle(mc, 12.0, Color("1d3a36"))
+	_fill(brush, _lit(mc, 12.0, Vector2(-5, -4)), Color("5f8c84").lerp(Color("4a3a36"), d))
 
 
-func _ring(ci: CanvasItem, c: Vector2, d: float, back: bool) -> void:
+func _ring(brush: Brush, c: Vector2, d: float, back: bool) -> void:
 	var rot := deg_to_rad(-12.0)
 	var n := 64
 	for i in n:
@@ -332,32 +387,33 @@ func _ring(ci: CanvasItem, c: Vector2, d: float, back: bool) -> void:
 			continue
 		var p0 := c + Vector2(cos(a0) * 150.0, sin(a0) * 30.0).rotated(rot)
 		var p1 := c + Vector2(cos(a1) * 150.0, sin(a1) * 30.0).rotated(rot)
-		ci.draw_line(p0, p1, Color(Starfield.SEA, (0.35 if back else 0.6) * (1.0 - d * 0.5)), 2.2, true)
+		brush.polyline([p0, p1], Color(Starfield.SEA, (0.35 if back else 0.6) * (1.0 - d * 0.5)), 2.2)
 
 
 ## The signal itself: one small light, still calling.
-func _draw_beacon(ci: CanvasItem, p: Vector2) -> void:
+func _draw_beacon(brush: Brush, p: Vector2) -> void:
 	var ph := fmod(_t, 2.2) / 2.2
-	ci.draw_arc(p, 4.0 + ph * 22.0, 0.0, TAU, 32, Color(Starfield.SEA, (1.0 - ph) * 0.6), 1.2, true)
-	ci.draw_circle(p, 7.0, Color(Starfield.SEA, 0.18))
-	ci.draw_circle(p, 2.6, Starfield.SEA)
+	brush.arc(p, 4.0 + ph * 22.0, 0.0, TAU, 32, Color(Starfield.SEA, (1.0 - ph) * 0.6), 1.2)
+	brush.circle(p, 7.0, Color(Starfield.SEA, 0.18))
+	brush.circle(p, 2.6, Starfield.SEA)
 
 
 ## Them: a tide of dark, its edge full of red teeth, moving left to right.
-func _draw_swarm(ci: CanvasItem, front: float) -> void:
-	var fx := front * (W + 80.0) - 40.0
+func _draw_swarm(brush: Brush) -> void:
+	var fx := _front_x()
 	if fx < -8.0:
 		return
-	var edge := PackedVector2Array([Vector2(-20, -20)])
+	var line := PackedVector2Array()
 	var y := -20.0
 	while y <= H + 20.0:
-		edge.append(Vector2(fx + sin(y * 0.11 + _t * 1.6) * 7.0 + sin(y * 0.37) * 5.0, y))
+		line.append(Vector2(fx + sin(y * 0.11 + _t * 1.6) * 7.0 + sin(y * 0.37) * 5.0, y))
 		y += 10.0
-	edge.append(Vector2(-20, H + 20.0))
-	ci.draw_colored_polygon(edge, Color("070202", 0.78))
-	var line := edge.slice(1, edge.size() - 1)
-	ci.draw_polyline(line, Color(Token.THREAT, 0.18), 9.0, true)
-	ci.draw_polyline(line, Color(Token.THREAT, 0.75), 1.4, true)
+	for i in line.size() - 1:
+		var a := line[i]
+		var b := line[i + 1]
+		brush.quad(Vector2(-20, a.y), a, b, Vector2(-20, b.y), Color("070202", 0.78))
+	brush.polyline(line, Color(Token.THREAT, 0.18), 9.0)
+	brush.polyline(line, Color(Token.THREAT, 0.75), 1.4)
 	for s in _shards:
 		var p := Vector2(fx + s.x + sin(_t * 2.0 + s.y) * 3.0, s.y)
 		if p.x < -10.0:
@@ -365,8 +421,18 @@ func _draw_swarm(ci: CanvasItem, front: float) -> void:
 		var a := 0.9 if s.x > -12.0 else 0.35
 		a *= 0.6 + 0.4 * sin(_t * 7.0 + s.y * 3.1)
 		var z: float = s.z
-		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(z, 0), p + Vector2(-z * 0.6, -z * 0.5), p + Vector2(-z * 0.6, z * 0.5)]),
+		brush.triangle(p + Vector2(z, 0), p + Vector2(-z * 0.6, -z * 0.5), p + Vector2(-z * 0.6, z * 0.5),
 			Color(Token.THREAT, a))
+
+
+## Where the edge of "them" is now.
+func _front_x() -> float:
+	return float(params.front) * (W + 80.0) - 40.0
+
+
+## Whether "them" have passed star system i of the path.
+func _is_gone(i: int) -> bool:
+	return _path_pos(i).x < _front_x() - 6.0
 
 
 func _path_pos(i: int) -> Vector2:
@@ -374,57 +440,58 @@ func _path_pos(i: int) -> Vector2:
 
 
 ## A chain of star systems: the signal's on the left, yours on the right.
-func _draw_path(ci: CanvasItem, front: float) -> void:
-	var fx := front * (W + 80.0) - 40.0
+func _draw_path(brush: Brush) -> void:
 	for i in 5:
 		var a := _path_pos(i)
 		var b := _path_pos(i + 1)
 		var n := 9
 		for j in n:
 			var p := a.lerp(b, (j + 0.5) / n)
-			ci.draw_circle(p, 0.9, Color(Token.INK, 0.35))
-	var warn: float = params.warn
-	if warn > 0.0:
-		var src := _path_pos(0)
-		for j in 3:
-			var ph := fmod(_t * 0.45 + j / 3.0, 1.0)
-			ci.draw_arc(src, 10.0 + ph * 360.0, -0.6, 0.6, 40, Color(Starfield.SEA, warn * (1.0 - ph) * 0.7), 1.5, true)
+			brush.circle(p, 0.9, Color(Token.INK, 0.35))
 	for i in 6:
 		var p := _path_pos(i)
-		var gone := p.x < fx - 6.0
 		var c := Token.INK
 		if i == 0:
 			c = Starfield.SEA
 		elif i == 5:
 			c = SUN
-		if gone:
-			ci.draw_circle(p, 3.0, Color(Token.THREAT, 0.25))
+		if _is_gone(i):
+			brush.circle(p, 3.0, Color(Token.THREAT, 0.25))
 			continue
-		ci.draw_circle(p, 10.0, Color(c, 0.1))
-		ci.draw_circle(p, 3.4, c)
+		brush.circle(p, 10.0, Color(c, 0.1))
+		brush.circle(p, 3.4, c)
 		if i == 5:
 			# Your world, a small blue speck beside its star.
 			var e := p + Vector2(12, 9)
-			ci.draw_circle(e, 2.2, Color("4b9be0"))
-	_draw_swarm(ci, front)
+			brush.circle(e, 2.2, Color("4b9be0"))
+
+
+func _draw_path_live(brush: Brush) -> void:
+	var warn: float = params.warn
+	if warn > 0.0:
+		var src := _path_pos(0)
+		for j in 3:
+			var ph := fmod(_t * 0.45 + j / 3.0, 1.0)
+			brush.arc(src, 10.0 + ph * 360.0, -0.6, 0.6, 40, Color(Starfield.SEA, warn * (1.0 - ph) * 0.7), 1.5)
+	_draw_swarm(brush)
 	# The signal's world is gone, but its beacon still shines over the ruin.
-	_draw_beacon(ci, _path_pos(0) + Vector2(0, -12))
+	_draw_beacon(brush, _path_pos(0) + Vector2(0, -12))
 	var tg: float = params.target
 	if tg > 0.0:
 		var p := _path_pos(5)
 		var ph := fmod(_t, 1.6) / 1.6
-		ci.draw_arc(p, 14.0 + ph * 6.0, 0.0, TAU, 40, Color(Token.WARM, tg * (1.0 - ph * 0.6)), 1.4, true)
+		brush.arc(p, 14.0 + ph * 6.0, 0.0, TAU, 40, Color(Token.WARM, tg * (1.0 - ph * 0.6)), 1.4)
 
 
 ## Your world: oceans, land, cloud, city lights on the night side, a moon.
-func _draw_earth(ci: CanvasItem) -> void:
+func _draw_earth(brush: Brush) -> void:
 	var c := Vector2(200, 165)
 	var r := 90.0
 	var light := Vector2(-40, -30)
 	var disc := _circle(c, r)
-	ci.draw_arc(c, r + 3.0, 0.0, TAU, 72, Color("7cc4ff", 0.22), 6.0, true)
-	ci.draw_colored_polygon(disc, Color("1b4f86"))
-	_fill(ci, _lit(c, r, light), Color("2f7fc8"))
+	brush.arc(c, r + 3.0, 0.0, TAU, 72, Color("7cc4ff", 0.22), 6.0)
+	brush.polygon(disc, Color("1b4f86"))
+	_fill(brush, _lit(c, r, light), Color("2f7fc8"))
 	if not _cache.has("land"):
 		var land := []
 		for pl in _land:
@@ -433,18 +500,18 @@ func _draw_earth(ci: CanvasItem) -> void:
 				pts.append(c + p * r)
 			land.append_array(Geometry2D.intersect_polygons(pts, disc))
 		_cache["land"] = land
-	_fill(ci, _cache["land"], Color("4f9a5c"))
+	_fill(brush, _cache["land"], Color("4f9a5c"))
 	for i in 4:
 		var a0 := -2.4 + i * 0.9
-		ci.draw_arc(c + Vector2(sin(i * 2.3) * 20.0, cos(i * 1.7) * 25.0), r * (0.45 + i * 0.12), a0, a0 + 0.9, 18,
-			Color(1, 1, 1, 0.35), 2.5, true)
-	_fill(ci, _night(c, r, light), Color(0.0, 0.02, 0.06, 0.66))
+		brush.arc(c + Vector2(sin(i * 2.3) * 20.0, cos(i * 1.7) * 25.0), r * (0.45 + i * 0.12), a0, a0 + 0.9, 18,
+			Color(1, 1, 1, 0.35), 2.5)
+	_fill(brush, _night(c, r, light), Color(0.0, 0.02, 0.06, 0.66))
 	for p in _city:
 		var q := c + p * r
 		if (q - (c + light)).length() < r * 1.06:
 			continue
-		ci.draw_circle(q, 2.4, Color(Starfield.WARM, 0.15))
-		ci.draw_circle(q, 0.9, Color(Starfield.WARM, 0.9))
+		brush.circle(q, 2.4, Color(Starfield.WARM, 0.15))
+		brush.circle(q, 0.9, Color(Starfield.WARM, 0.9))
 	var mc := Vector2(326, 70)
-	ci.draw_circle(mc, 15.0, Color("3a4442"))
-	_fill(ci, _lit(mc, 15.0, Vector2(-6, -5)), Color("b4bfbc"))
+	brush.circle(mc, 15.0, Color("3a4442"))
+	_fill(brush, _lit(mc, 15.0, Vector2(-6, -5)), Color("b4bfbc"))

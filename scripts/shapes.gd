@@ -8,10 +8,46 @@ extends RefCounted
 ## to join them takes over a second.
 
 
+## Every box has the same triangles, so they are worked out once: each corner is
+## _box_in * (half size - bevel) + _box_out * bevel.
+static var _box_in: PackedVector3Array
+static var _box_out: PackedVector3Array
+static var _box_normals: PackedVector3Array
+const _FACES := 36  ## The six faces come first; a box without a bevel needs only those.
+
+
 ## A box with chamfered edges. The bevel is shaded smoothly, so edges catch light.
 static func box(d: Vector3, bevel := -1.0) -> Array:
+	if _box_in.is_empty():
+		_make_box_template()
 	var h := d * 0.5
 	var b := bevel if bevel >= 0.0 else minf(0.006, minf(d.x, minf(d.y, d.z)) * 0.22)
+	var inner := h - Vector3(b, b, b)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	if b <= 0.0:
+		out[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(h), Vector3.ZERO) * _box_in.slice(0, _FACES)
+		out[Mesh.ARRAY_NORMAL] = _box_normals.slice(0, _FACES)
+		return out
+	var verts := Transform3D(Basis.from_scale(inner), Vector3.ZERO) * _box_in
+	for i in verts.size():
+		verts[i] += _box_out[i] * b
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = _box_normals
+	return out
+
+
+static func _make_box_template() -> void:
+	# Built with half size 2 and bevel 1, where the two parts are easy to tell
+	# apart: a coordinate of 2 is on a face, and 1 is a bevel in from it.
+	var arrays := _bevelled_box(Vector3(2, 2, 2), 1.0)
+	_box_normals = arrays[Mesh.ARRAY_NORMAL]
+	for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		_box_in.append(v.sign())
+		_box_out.append(v - v.sign())
+
+
+static func _bevelled_box(h: Vector3, b: float) -> Array:
 	var st := _begin()
 	var axes := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
 	# The corner of the face along `axis` nearest to box corner `s`.
@@ -32,7 +68,10 @@ static func box(d: Vector3, bevel := -1.0) -> Array:
 				s[w] = k[1]
 				c.append(at.call(s, axis))
 			_quad(st, c[0], c[1], c[2], c[3], n, n, n, n)
-		# The four chamfers that run along this axis.
+	# The four chamfers that run along each axis.
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var w := (axis + 2) % 3
 		for su in [-1.0, 1.0]:
 			for sw in [-1.0, 1.0]:
 				var s0 := Vector3.ZERO
@@ -162,8 +201,9 @@ static func coil(a: Vector3, b: Vector3, turns: int, r: float, sag: float) -> Ar
 	return pts
 
 
-## One mesh from many: `parts` is a list of [arrays, transform]. The parts may
-## differ in what they carry (indices, UVs, colours); gaps are filled in.
+## One mesh from many: `parts` is a list of [arrays, transform, colour]. The parts
+## may differ in what they carry (indices, UVs, colours); gaps are filled in, with
+## `colour` where a part has no colours of its own.
 static func join(parts: Array) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -179,11 +219,13 @@ static func join(parts: Array) -> ArrayMesh:
 		# Normals need the inverse transpose, for parts that are squashed.
 		var turn := xf.basis.inverse().transposed()
 		if a[Mesh.ARRAY_NORMAL] == null:
-			for i in v.size():
-				normals.append(Vector3.BACK)
+			var back := PackedVector3Array()
+			back.resize(v.size())
+			back.fill(Vector3.BACK)
+			normals.append_array(back)
 		else:
-			for n in a[Mesh.ARRAY_NORMAL]:
-				normals.append((turn * n).normalized())
+			# Their length doesn't matter: only the direction is stored in the mesh.
+			normals.append_array(Transform3D(turn, Vector3.ZERO) * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array))
 		if a[Mesh.ARRAY_TEX_UV] == null:
 			var blank := PackedVector2Array()
 			blank.resize(v.size())
@@ -191,15 +233,14 @@ static func join(parts: Array) -> ArrayMesh:
 		else:
 			uvs.append_array(a[Mesh.ARRAY_TEX_UV])
 		if a[Mesh.ARRAY_COLOR] == null:
-			var white := PackedColorArray()
-			white.resize(v.size())
-			white.fill(Color.WHITE)
-			colors.append_array(white)
+			var plain := PackedColorArray()
+			plain.resize(v.size())
+			plain.fill(part[2])
+			colors.append_array(plain)
 		else:
 			colors.append_array(a[Mesh.ARRAY_COLOR])
 		if a[Mesh.ARRAY_INDEX] == null:
-			for i in v.size():
-				indices.append(first + i)
+			indices.append_array(PackedInt32Array(range(first, first + v.size())))
 		else:
 			for i in a[Mesh.ARRAY_INDEX]:
 				indices.append(first + i)

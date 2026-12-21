@@ -166,6 +166,10 @@ func _ready() -> void:
 	transmission.synth = synth
 	transmission.autoplay = _autoplay
 	add_child(transmission)
+	if DisplayServer.get_name() != "headless":
+		var quality := Quality.new()
+		quality.main = self
+		add_child(quality)
 	sky.call_pulse.connect(func(): synth.glyph("q"))
 	if not has_progress() and _force_chapter < 0:
 		await _play_intro()

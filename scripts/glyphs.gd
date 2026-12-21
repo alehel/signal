@@ -26,6 +26,7 @@ const PITCH := {
 }
 
 static var _cache := {}
+static var _meshes := {}
 
 
 ## Stroke definitions. Kinds:
@@ -144,6 +145,9 @@ static func geometry(key: String) -> Dictionary:
 static func draw(ci: CanvasItem, key: String, origin: Vector2, size: float, progress: float, color: Color) -> void:
 	if key == "" or color.a <= 0.002:
 		return
+	if progress >= 1.0:
+		ci.draw_mesh(_finished(key, size), null, Transform2D(0.0, origin), color)
+		return
 	var g := geometry(key)
 	var k := size / 100.0
 	var budget: float = clampf(progress, 0.0, 1.0) * float(g.total)
@@ -175,6 +179,33 @@ static func draw(ci: CanvasItem, key: String, origin: Vector2, size: float, prog
 			var r: float = d[1]
 			ci.draw_circle(p, (r + 4.5) * k, Color(halo, halo.a * da), true, -1.0, true)
 			ci.draw_circle(p, r * k, Color(color, color.a * da), true, -1.0, true)
+
+
+## A fully written glyph as one white mesh, cached per size. Drawing it is a
+## single call, tinted with the colour.
+static func _finished(key: String, size: float) -> ArrayMesh:
+	var id := "%s/%.1f" % [key, size]
+	if _meshes.has(id):
+		return _meshes[id]
+	if _meshes.size() > 200:  # sizes left over from resizing the window
+		_meshes.clear()
+	var g := geometry(key)
+	var k := size / 100.0
+	var halo := Color(1, 1, 1, 0.14)
+	var brush := Brush.new()
+	for pass_i in 2:
+		var w := (14.0 if pass_i == 0 else 5.0) * k
+		for line in g.lines:
+			var pts: PackedVector2Array = Transform2D(0.0, Vector2(k, k), 0.0, Vector2.ZERO) * line
+			brush.polyline(pts, halo if pass_i == 0 else Color.WHITE, w)
+			if pass_i == 1:
+				brush.circle(pts[0], w * 0.5, Color.WHITE, true)
+				brush.circle(pts[-1], w * 0.5, Color.WHITE, true)
+	for d in g.dots:
+		brush.circle(d[0] * k, (d[1] + 4.5) * k, halo, true)
+		brush.circle(d[0] * k, d[1] * k, Color.WHITE, true)
+	_meshes[id] = brush.mesh()
+	return _meshes[id]
 
 
 static func _partial(pl: PackedVector2Array, length: float) -> PackedVector2Array:

@@ -72,6 +72,7 @@ var _second_hand: Node3D
 var _parts: Array[Part] = []
 var _moving: Array[Node3D] = []  ## Merged separately, so they can turn.
 var _mats := {}
+var _plain := {}  ## The materials in _mats, to look them up by.
 var _grains := {}
 var _papers: Array[Dictionary] = []
 var _blob: StandardMaterial3D
@@ -106,6 +107,12 @@ func _ready() -> void:
 	_merge()
 	_settle_papers()
 	_warm_up()
+
+
+## For computers that can't keep up: the same room without the lamps' shadows.
+func lighten() -> void:
+	for l: Light3D in find_children("*", "Light3D", true, false):
+		l.shadow_enabled = false
 
 
 func set_glass_fade(v: float) -> void:
@@ -1117,6 +1124,7 @@ func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
 		m.roughness = rough
 		_share(m)
 		_mats[key] = m
+		_plain[m] = true
 	return _mats[key]
 
 
@@ -1222,7 +1230,7 @@ func _rod(a: Vector3, b: Vector3, r_a: float, m: Material, parent: Node3D = null
 	return bar
 
 
-## Joins all parts that share a material and layer into one mesh.
+## Joins all parts that share a kind of surface and layer into one mesh.
 func _merge() -> void:
 	var groups := {}
 	for part in _parts:
@@ -1235,15 +1243,26 @@ func _merge() -> void:
 		while up != root:
 			xf = (up as Node3D).transform * xf
 			up = up.get_parent()
-		var key := [root, part.material, part.layers]
+		# Plain surfaces that differ only in colour become one: the colour moves
+		# from the material to the mesh.
+		var material := part.material as StandardMaterial3D
+		var color := Color.WHITE
+		if material and _plain.has(material) and part.arrays[Mesh.ARRAY_COLOR] == null:
+			color = material.albedo_color
+			material = _mat(Color.WHITE, material.roughness)
+		var key := [root, material if material else part.material, part.layers]
 		if not groups.has(key):
 			groups[key] = []
-		groups[key].append([part.arrays, xf])
+		groups[key].append([part.arrays, xf, color])
 	for key in groups:
 		var joined := MeshInstance3D.new()
 		joined.mesh = Shapes.join(groups[key])
 		joined.material_override = key[1]
 		joined.layers = key[2]
+		# A lamp redraws all its shadows whenever something that casts one moves.
+		# The reels and needles never stop, and their shadows are too small to see.
+		if key[0] != self and key[0] != chair:
+			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		key[0].add_child(joined)
 	for part in _parts:
 		part.queue_free()
