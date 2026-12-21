@@ -6,12 +6,17 @@ extends Node
 ##   --autoplay        play the whole thing by itself (answers one question wrong on purpose)
 ##   --fast            run at 4× speed
 ##   --returning       start as a returning visitor
+##   --chapter=N       start at chapter N, as if resuming a save (see Transmission.CHAPTERS)
 ##   --shots=DIR       save screenshots of key moments to DIR (needs a real renderer)
 ##   --phone           on desktop, open a portrait window to try the phone layout
 ##
 ## The layout follows the window's shape. A landscape window (desktop, or a
 ## browser on a computer) is laid out on a 1280×720 design size, a portrait one
 ## (a phone) on 540×960. Either stretches to fill the window.
+##
+## The player sits at a radio telescope's monitor: an old CRT with the
+## receiver's readout along the bottom. Progress is saved at the start of each
+## chapter, and "start over" (top right, or R) wipes it.
 
 signal touched(pos: Vector2)
 
@@ -21,7 +26,10 @@ const PHONE_SIZE := Vector2i(540, 960)
 
 var learned := {}
 var sky: Starfield
+var picture: Picture
 var stage: Stage
+var receiver: Receiver
+var crt: Crt
 var synth: Synth
 var kb: GlyphKeyboard
 var lexicon: Lexicon
@@ -29,11 +37,15 @@ var lex_button: CornerButton
 var sound_button: CornerButton
 var fullscreen_button: CornerButton  ## Only on desktop platforms.
 var again_button: CornerButton
+var restart_button: CornerButton
+var _restart_label: Label
+var _restart_armed := 0.0  ## Seconds left to confirm "start over".
 var transmission: Transmission
 
 var _started := false
 var _autoplay := false
 var _force_returning := false
+var _force_chapter := -1
 var _shots_dir := ""
 
 
@@ -47,6 +59,8 @@ func _ready() -> void:
 		if a.begins_with("--shots="):
 			_shots_dir = a.trim_prefix("--shots=")
 			DirAccess.make_dir_recursive_absolute(_shots_dir)
+		elif a.begins_with("--chapter="):
+			_force_chapter = int(a.trim_prefix("--chapter="))
 
 	_fit_window("--phone" in args)
 	get_window().size_changed.connect(_on_window_resized)
@@ -54,12 +68,20 @@ func _ready() -> void:
 
 	sky = Starfield.new()
 	add_child(sky)
+	picture = Picture.new()
+	add_child(picture)
 	stage = Stage.new()
 	add_child(stage)
+	receiver = Receiver.new()
+	add_child(receiver)
+	picture.receiver = receiver
+	crt = Crt.new()
+	add_child(crt)
 	synth = Synth.new()
 	add_child(synth)
 	kb = GlyphKeyboard.new()
 	add_child(kb)
+	receiver.keys = kb
 
 	lex_button = CornerButton.make("lexicon")
 	add_child(lex_button)
@@ -91,6 +113,30 @@ func _ready() -> void:
 		fullscreen_button.pressed.connect(_toggle_fullscreen)
 		fullscreen_button.inward = _is_fullscreen()
 
+	restart_button = CornerButton.make("restart")
+	add_child(restart_button)
+	restart_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	var rx := -162 if fullscreen_button else -110
+	restart_button.offset_left = rx
+	restart_button.offset_right = rx + 44
+	restart_button.offset_top = 16
+	restart_button.offset_bottom = 60
+	restart_button.tooltip_text = "Start over (R)"
+	restart_button.pressed.connect(_ask_restart)
+	restart_button.visible = has_progress()
+	_restart_label = Label.new()
+	_restart_label.text = "Start over? Press again"
+	_restart_label.add_theme_font_size_override("font_size", 13)
+	_restart_label.add_theme_color_override("font_color", Token.WARM)
+	_restart_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_restart_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_restart_label.offset_left = -360
+	_restart_label.offset_right = -14
+	_restart_label.offset_top = 66
+	_restart_label.offset_bottom = 86
+	_restart_label.modulate.a = 0.0
+	add_child(_restart_label)
+
 	again_button = CornerButton.make("again", true)
 	add_child(again_button)
 	again_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -109,12 +155,17 @@ func _ready() -> void:
 	transmission = Transmission.new()
 	transmission.main = self
 	transmission.sky = sky
+	transmission.picture = picture
+	transmission.receiver = receiver
+	transmission.crt = crt
 	transmission.stage = stage
 	transmission.kb = kb
 	transmission.synth = synth
 	transmission.autoplay = _autoplay
 	add_child(transmission)
 	sky.call_pulse.connect(func(): synth.glyph("q"))
+	if DisplayServer.get_name() != "headless":
+		crt.switch_on()
 	if _autoplay:
 		transmission.finished.connect(_on_autoplay_done)
 		await get_tree().create_timer(1.5).timeout
@@ -137,6 +188,7 @@ func _input(event: InputEvent) -> void:
 ##   arrows, Tab     move between the glyph keys
 ##   L               open or close "Decoded so far"
 ##   M               sound on or off
+##   R               start over (press twice)
 ##   Esc             close the sheet, or leave fullscreen
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
@@ -166,6 +218,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			lexicon.open_sheet()
 	elif _is_plain_key(event, KEY_M):
 		_toggle_sound()
+	elif _is_plain_key(event, KEY_R) and restart_button.visible:
+		_ask_restart()
 	else:
 		handled = false
 	if handled:
@@ -239,7 +293,9 @@ func _start() -> void:
 	sky.ripple(sky.center(), maxf(sky.size.x, sky.size.y), Starfield.SEA, 0.5, 2.6, 2.0, sky.r)
 	sky.pulse = 1.0
 	sky.tg = 0.9
-	transmission.run(is_done())
+	receiver.status = "locked"
+	restart_button.visible = true
+	transmission.run(saved_chapter(), is_done())
 
 
 func learn(keys: Array) -> void:
@@ -257,21 +313,72 @@ func show_again() -> void:
 	create_tween().tween_property(again_button, "modulate:a", 0.8, 2.0)
 
 
-func is_done() -> bool:
-	if _autoplay:
-		return _force_returning
+func _load() -> ConfigFile:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
-		return false
-	return cfg.get_value("progress", "done", false)
+	cfg.load(SAVE_PATH)
+	return cfg
+
+
+func is_done() -> bool:
+	if _autoplay or _force_returning:
+		return _force_returning
+	return _load().get_value("progress", "done", false)
+
+
+## The chapter to start at: where the player left off, or 0.
+func saved_chapter() -> int:
+	if _force_chapter >= 0:
+		return _force_chapter
+	if _autoplay:
+		return 0
+	return _load().get_value("progress", "chapter", 0)
+
+
+func has_progress() -> bool:
+	return is_done() or saved_chapter() > 0
+
+
+func save_chapter(i: int) -> void:
+	_save("chapter", i)
 
 
 func save_done(done: bool) -> void:
+	_save("done", done)
+
+
+func _save(key: String, value: Variant) -> void:
 	if _autoplay:
 		return
-	var cfg := ConfigFile.new()
-	cfg.set_value("progress", "done", done)
+	var cfg := _load()
+	cfg.set_value("progress", key, value)
 	cfg.save(SAVE_PATH)
+
+
+## Forgets everything and starts again from the dark.
+func restart() -> void:
+	if not _autoplay:
+		var cfg := ConfigFile.new()
+		cfg.set_value("progress", "chapter", 0)
+		cfg.set_value("progress", "done", false)
+		cfg.save(SAVE_PATH)
+	get_tree().reload_current_scene()
+
+
+## The first press asks; a second press within a few seconds starts over.
+func _ask_restart() -> void:
+	if _restart_armed > 0.0:
+		restart()
+		return
+	_restart_armed = 3.0
+	_restart_label.modulate.a = 1.0
+	restart_button.pop()
+
+
+func _process(delta: float) -> void:
+	if _restart_armed > 0.0:
+		_restart_armed -= delta
+		if _restart_armed <= 0.0:
+			create_tween().tween_property(_restart_label, "modulate:a", 0.0, 0.4)
 
 
 func shot(shot_name: String) -> void:
@@ -287,8 +394,7 @@ func _toggle_sound() -> void:
 
 
 func _again() -> void:
-	save_done(false)
-	get_tree().reload_current_scene()
+	restart()
 
 
 func _on_autoplay_done() -> void:

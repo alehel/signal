@@ -1,6 +1,8 @@
 # Signal
 
-Something glows in the dark. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false. When you can read it, it tells you what it has been trying to say.
+You are a radio astronomer, and something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
+
+When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
 
 Built with Godot 4.7 (Compatibility renderer, so it also exports to the web and to phones). Everything is drawn and synthesised in code, so the project has no image or audio assets.
 
@@ -18,7 +20,8 @@ Debug flags go after `--`:
 | --- | --- |
 | `--autoplay` | Plays the whole thing by itself, answering one question wrong on purpose to exercise the "explain again" path. Quits at the end. |
 | `--fast` | Runs at 4× speed. |
-| `--returning` | Starts as a returning visitor. (Outside autoplay, the real save in `user://signal.cfg` decides this.) |
+| `--returning` | Starts as a returning visitor. (Otherwise the real save in `user://signal.cfg` decides this.) |
+| `--chapter=N` | Starts at chapter N (0 to 8), as if resuming a save. Handy for testing a later chapter. |
 | `--shots=DIR` | Saves screenshots of key moments to `DIR`. Needs a real renderer, so it doesn't work with `--headless`. |
 | `--phone` | On desktop, opens a portrait window so you can try the phone layout. |
 
@@ -40,8 +43,29 @@ Everything can be played with a mouse or a finger. On a keyboard:
 | Arrow keys or Tab | Move between the glyph keys. |
 | L | Open or close "Decoded so far". |
 | M | Turn sound on or off. |
+| R | Start over. Press it twice; the first press asks. |
 | Esc | Close "Decoded so far", or leave fullscreen. |
 | F11 or Alt+Enter | Toggle fullscreen. On a Mac, use the window's green button. |
+
+## Saving and starting over
+
+Progress is saved at the start of each chapter. If you leave partway through, you come back to the start of the chapter you were in. Someone who has finished gets a short "welcome back" instead of the whole story.
+
+The start-over button (top right, next to the sound button) wipes the save and begins again from the dark. It appears once there is something to wipe, and you have to press it twice so a stray tap can't undo your progress. At the very end, the "listen again" button does the same thing.
+
+## The chapters
+
+| # | Chapter | What happens |
+| --- | --- | --- |
+| 0 | counting | Dots, then the glyph for that many dots. |
+| 1 | adding | Sums, with the dots pouring into the answer. |
+| 2 | truth | True and false sums. |
+| 3 | zero | Dots taken away until none are left. |
+| 4 | you | It says "I"; it is alone (I + nothing = 1); your tap becomes "you". |
+| 5 | home | The first picture: its world. "home". |
+| 6 | them | The swarm crosses the picture and the world's lights go out. home + them = 0. |
+| 7 | path | Star after star going dark, the beacon calling ahead, and your sun at the end. |
+| 8 | final | Your world. You do the sum; it answers "no", not yet. Carrier lost, screen off. |
 
 ## How it's put together
 
@@ -52,7 +76,10 @@ Everything can be played with a mouse or a finger. On a keyboard:
 | `scripts/token.gd` | One word on the line: a glyph, counting dots, or a blank to fill. |
 | `scripts/stage.gd` | Lays out the line of tokens in the middle of the screen. |
 | `scripts/starfield.gd` | Stars, the glowing core, ripples and beams. |
-| `scripts/synth.gd` | Bells, blips, the drone and the final swell, rendered to small WAVs at startup. |
+| `scripts/picture.gd` | The pictures the signal sends, drawn in code and received line by line like slow-scan radio. |
+| `scripts/crt.gd` | The monitor: scanlines, curved glass, static, and switching on and off. One shader over the screen, under the buttons. |
+| `scripts/receiver.gd` | The telescope readout along the bottom edge. |
+| `scripts/synth.gd` | Bells, blips, the drone, the swell, the swarm's rumble and the picture chirps, rendered to small WAVs at startup. |
 | `scripts/keyboard.gd` | The row of glyph keys you answer with. |
 | `scripts/lexicon.gd` | The "Decoded so far" sheet. |
 | `scripts/main.gd` | Builds the screen, picks the desktop or phone layout, handles taps and keys, saves progress, starts the transmission. |
@@ -62,6 +89,8 @@ Everything can be played with a mouse or a finger. On a keyboard:
 
 1. **Add a glyph** in `glyphs.gd`: give it strokes in `strokes_for()`, then add it to `ORDER`, `MEANING` and `PITCH`.
 2. **Teach it** in a new chapter in `transmission.gd`. Most chapters follow the same pattern. First, demonstrate a few times with `show_line()`; for example, `_sum(2, 2, 5)` followed by `append({"g": "no", "gap": true})` shows a false sum. Then check understanding with `ask(line, options, answer)`, which doesn't move on until the player gets it right. Finally, call `main.learn([...])` to add the new glyphs to the lexicon.
-3. **Call the chapter** from `run()`.
+3. **Add the chapter** to `CHAPTERS` in `transmission.gd` (and to `LEARNS`, if it teaches glyphs), so it gets a save point.
 
-A line is a list of small dictionaries: `{"g": "n3", "d": 3}` is the glyph for three with three dots under it; `{"slot": true}` is the blank the player fills. `token.gd` lists the other keys.
+A chapter can also show a picture: `await _receive("home")` paints one in, `picture.focus = "beacon"` keeps a place in it pulsing, and `picture.tween_param("front", 0.5, 3.0)` moves the swarm. Each scene in `picture.gd` lists the numbers it responds to.
+
+A line is a list of small dictionaries: `{"g": "n3", "d": 3}` is the glyph for three with three dots under it; `{"slot": true}` is the blank the player fills. `ask(line, options, answer, "grim")` is a question whose right answer is bad news, so it isn't celebrated. `token.gd` lists the other keys.

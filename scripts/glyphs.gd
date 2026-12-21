@@ -8,19 +8,21 @@ extends RefCounted
 ## it a place in ORDER, a MEANING and a PITCH.
 
 ## The order glyphs are listed in the lexicon.
-const ORDER: Array[String] = ["n0", "n1", "n2", "n3", "n4", "n5", "plus", "eq", "yes", "no", "q", "me", "you"]
+const ORDER: Array[String] = ["n0", "n1", "n2", "n3", "n4", "n5", "plus", "eq", "yes", "no", "q", "me", "you", "home", "them"]
 
 ## What the player has decoded once a glyph is learned (shown in the lexicon).
 const MEANING := {
 	"n0": "zero, nothing", "n1": "one", "n2": "two", "n3": "three", "n4": "four", "n5": "five",
 	"plus": "and, plus", "eq": "is, makes", "yes": "true, yes", "no": "false, no",
 	"q": "unknown, who?", "me": "I, me: the signal", "you": "you",
+	"home": "home, a world", "them": "them: the ones who consume worlds",
 }
 
 ## Each glyph's voice, in Hz.
 const PITCH := {
 	"n0": 196.0, "n1": 220.0, "n2": 246.9, "n3": 293.7, "n4": 329.6, "n5": 392.0,
 	"plus": 164.8, "eq": 261.6, "yes": 440.0, "no": 138.6, "me": 174.6, "you": 349.2, "q": 311.1,
+	"home": 233.1, "them": 123.5,
 }
 
 static var _cache := {}
@@ -59,6 +61,16 @@ static func strokes_for(key: String) -> Array:
 			return [["dot", Vector2(50, 50), 7.0], ["arc", Vector2(50, 50), 24.0, 225.0, -45.0]]
 		"q":
 			return [["spiral", Vector2(50, 50), 3.0, 24.0, 2.0]]
+		"home":
+			# A ringed world.
+			return [["circle", Vector2(50, 52), 21.0], ["line", Vector2(12, 62), Vector2(88, 42)]]
+		"them":
+			# Teeth.
+			return [
+				["line", Vector2(14, 30), Vector2(30, 72)], ["line", Vector2(30, 72), Vector2(42, 38)],
+				["line", Vector2(42, 38), Vector2(50, 80)], ["line", Vector2(50, 80), Vector2(58, 38)],
+				["line", Vector2(58, 38), Vector2(70, 72)], ["line", Vector2(70, 72), Vector2(86, 30)],
+			]
 	if key.length() == 2 and key[0] == "n":
 		return _number(int(key[1]))
 	return []

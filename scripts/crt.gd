@@ -1,0 +1,105 @@
+class_name Crt
+extends ColorRect
+## The receiver's monitor: an old curved CRT. Drawn over the sky, the
+## pictures and the line, but under the keys and buttons, so those stay crisp.
+##
+## `power` 1 is on, 0 is off: switching off squeezes the picture into a
+## line, then a dot, the way old tubes did. `noise` is a burst of static.
+
+const SHADER := """
+shader_type canvas_item;
+render_mode unshaded;
+
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
+uniform float power = 1.0;
+uniform float noise = 0.0;
+uniform float curve = 0.035;
+uniform float lines = 300.0;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void fragment() {
+	vec2 uv = SCREEN_UV;
+	// Curved glass.
+	vec2 c = uv * 2.0 - 1.0;
+	c *= 1.0 + curve * dot(c.yx, c.yx);
+	uv = c * 0.5 + 0.5;
+
+	// Switching off: first squeeze to a line, then shrink the line to a dot.
+	float sy = clamp((power - 0.45) / 0.55, 0.004, 1.0);
+	float sx = clamp(power / 0.45, 0.0, 1.0);
+	vec2 q = (uv - 0.5) / vec2(max(sx, 0.002), sy) + 0.5;
+
+	// Static: rolling bands that shove whole rows sideways.
+	float band = step(0.5, hash(vec2(floor(q.y * 40.0), floor(TIME * 18.0))));
+	q.x += (hash(vec2(q.y, TIME)) - 0.5) * 0.04 * noise * band;
+
+	vec3 col = vec3(0.0);
+	if (q.x >= 0.0 && q.x <= 1.0 && q.y >= 0.0 && q.y <= 1.0) {
+		float split = 0.0007 + 0.004 * noise;
+		col.r = texture(screen_tex, q + vec2(split, 0.0)).r;
+		col.g = texture(screen_tex, q).g;
+		col.b = texture(screen_tex, q - vec2(split, 0.0)).b;
+		col += (hash(q * 512.0 + TIME) - 0.5) * (0.03 + 0.35 * noise);
+		// The beam gets brighter as it is squeezed.
+		col *= 1.0 + (1.0 - sy) * 2.5 + (1.0 - sx) * 3.0;
+	}
+	// Scanlines and a soft slow roll.
+	float sl = 0.84 + 0.16 * sin(uv.y * lines * 6.2832);
+	float roll = 0.97 + 0.03 * sin(uv.y * 3.0 - TIME * 1.3);
+	col *= sl * roll;
+	// Darker towards the rim, black outside the glass.
+	vec2 v = uv * (1.0 - uv);
+	col *= clamp(pow(v.x * v.y * 18.0, 0.22), 0.0, 1.0);
+	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+		col = vec3(0.0);
+	}
+	COLOR = vec4(col, 1.0);
+}
+"""
+
+var power := 1.0:
+	set(v):
+		power = v
+		_mat.set_shader_parameter("power", v)
+var noise := 0.0
+
+var _mat: ShaderMaterial
+
+
+func _init() -> void:
+	var sh := Shader.new()
+	sh.code = SHADER
+	_mat = ShaderMaterial.new()
+	_mat.shader = sh
+	material = _mat
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## A burst of static that dies away.
+func glitch(amount := 1.0) -> void:
+	noise = maxf(noise, amount)
+
+
+func switch_on(sec := 0.9) -> void:
+	power = 0.0
+	create_tween().tween_property(self, "power", 1.0, sec).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
+func switch_off(sec := 1.1) -> void:
+	create_tween().tween_property(self, "power", 0.0, sec).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+
+
+func _process(delta: float) -> void:
+	position = Vector2.ZERO
+	size = get_viewport_rect().size
+	noise = move_toward(noise, 0.0, delta * 1.2)
+	_mat.set_shader_parameter("noise", noise)
+	var lines := get_viewport_rect().size.y * 0.42
+	_mat.set_shader_parameter("lines", lines)

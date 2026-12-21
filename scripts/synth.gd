@@ -44,6 +44,12 @@ func _ready() -> void:
 	_queue(_tone_key(98.0, 0.6, "tri"), _spec_tone(98.0, 0.6, "tri"))
 	_queue(_tone_key(103.8, 0.6, "tri"), _spec_tone(103.8, 0.6, "tri"))
 	_queue("swell", _spec_swell())
+	for i in 6:
+		var f := 1200.0 + i * 180.0
+		_queue(_tone_key(f, 0.05, "sin"), _spec_tone(f, 0.05, "sin"))
+	_queue(_tone_key(49.0, 2.5, "tri"), _spec_tone(49.0, 2.5, "tri"))
+	_queue(_tone_key(51.9, 2.5, "tri"), _spec_tone(51.9, 2.5, "tri"))
+	_queue(_tone_key(2093.0, 0.6, "sin"), _spec_tone(2093.0, 0.6, "sin"))
 
 
 # --- public ---
@@ -96,6 +102,23 @@ func good() -> void:
 func bad() -> void:
 	tone(98.0, 0.6, "tri", 0.14)
 	tone(103.8, 0.6, "tri", 0.14)
+
+
+## One chirp of a picture coming in, like slow-scan radio.
+func chirp(i: int) -> void:
+	tone(1200.0 + (i % 6) * 180.0, 0.05, "sin", 0.025)
+
+
+## Them: a low, beating growl.
+func rumble() -> void:
+	tone(49.0, 2.5, "tri", 0.2)
+	tone(51.9, 2.5, "tri", 0.2)
+
+
+## The thin whine of a tube switching off.
+func switch_off() -> void:
+	tone(2093.0, 0.6, "sin", 0.03)
+	drone_level(0.0)
 
 
 func swell() -> void:

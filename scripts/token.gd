@@ -5,11 +5,12 @@ extends Control
 ##
 ## Keys: g (glyph), d (dot count), slot (the blank to fill), gap (extra space
 ## before it), big (dots only, glyph-sized), pre (glyph hidden until reveal()),
-## warm (drawn in the warm colour), count/empty (used by Transmission.show_line).
+## warm (drawn in the warm colour), threat (drawn in red), count/empty (used by Transmission.show_line).
 
 const INK := Color("d9f6ec")
 const WARM := Color("ffb38a")
 const DIM := Color("4f7068")
+const THREAT := Color("ff5f57")
 const PATTERN := {1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8]}
 
 var key := ""
@@ -57,6 +58,8 @@ func setup(t: Dictionary) -> Token:
 		_color = DIM
 	elif t.get("warm", false):
 		_color = WARM
+	elif t.get("threat", false):
+		_color = THREAT
 	_color_target = _color
 	return self
 

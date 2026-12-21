@@ -4,15 +4,32 @@ extends Node
 ##
 ## Each chapter teaches a little more of the language and only moves on once
 ## the player has shown they understand it. To grow the language: add glyphs
-## in glyphs.gd, write a new chapter below, and call it from run().
+## in glyphs.gd, write a new chapter below, and add it to CHAPTERS.
+##
+## The story: something far away teaches a radio astronomer to count, then to
+## say "I" and "you". Then it sends pictures. Its world was eaten by "them",
+## who move from star to star; it is the beacon left behind to warn the next
+## world in their path. Yours is next.
 
 signal finished
 
 const N5 := ["n1", "n2", "n3", "n4", "n5"]
 const N6 := ["n0", "n1", "n2", "n3", "n4", "n5"]
 
+## In order. Progress is saved at the start of each one, so a player who
+## leaves comes back to the start of the chapter they were in.
+const CHAPTERS := ["counting", "adding", "truth", "zero", "you", "home", "them", "path", "final"]
+## What each chapter teaches, so a resumed game knows what was learned before.
+const LEARNS := {
+	"counting": N5, "adding": ["plus", "eq"], "truth": ["yes", "no"], "zero": ["n0"],
+	"you": ["q", "me", "you"], "home": ["home"], "them": ["them"],
+}
+
 var main: Main
 var sky: Starfield
+var picture: Picture
+var receiver: Receiver
+var crt: Crt
 var stage: Stage
 var kb: GlyphKeyboard
 var synth: Synth
@@ -24,7 +41,7 @@ func sleep(sec: float) -> void:
 	await get_tree().create_timer(sec).timeout
 
 
-func run(returning: bool) -> void:
+func run(start: int, returning: bool) -> void:
 	if returning:
 		await _returning()
 	else:
@@ -33,14 +50,15 @@ func run(returning: bool) -> void:
 		sky.tr = 0.075
 		sky.tg = 0.85
 		await sleep(1.4)
-		await _counting()
-		await _adding()
-		await _truth()
-		await _zero()
-		await _self()
-		await _alone()
-		await _you()
-		await _final()
+		start = clampi(start, 0, CHAPTERS.size() - 1)
+		var known: Array = []
+		for i in start:
+			known.append_array(LEARNS.get(CHAPTERS[i], []))
+		if not known.is_empty():
+			main.learn(known)
+		for i in range(start, CHAPTERS.size()):
+			main.save_chapter(i)
+			await Callable(self, "_" + CHAPTERS[i]).call()
 	finished.emit()
 
 
@@ -109,7 +127,8 @@ func recount(e: Token) -> void:
 
 ## Shows a line with a blank and waits until the player fills it correctly.
 ## After a wrong answer it explains again; after two it highlights the key.
-func ask(ts: Array, options: Array, answer: String) -> void:
+## A "grim" question is one whose right answer is bad news: no celebration.
+func ask(ts: Array, options: Array, answer: String, mood := "") -> void:
 	await show_line(ts)
 	var si := -1
 	for i in ts.size():
@@ -128,10 +147,16 @@ func ask(ts: Array, options: Array, answer: String) -> void:
 			kb.set_busy(true)
 			await sleep(0.65)
 			kb.hide_keys()
-			synth.good()
-			sky.pulse = 1.0
-			slot.tint(Token.WARM)
-			sky.ripple(sky.center(), sky.r * 6.0, Starfield.SEA, 0.5, 1.6, 1.5, sky.r)
+			if mood == "grim":
+				synth.glyph("them")
+				slot.tint(Token.THREAT)
+				sky.tg = 0.2
+				crt.glitch(0.3)
+			else:
+				synth.good()
+				sky.pulse = 1.0
+				slot.tint(Token.WARM)
+				sky.ripple(sky.center(), sky.r * 6.0, Starfield.SEA, 0.5, 1.6, 1.5, sky.r)
 			await sleep(1.6)
 			return
 		tries += 1
@@ -296,6 +321,13 @@ func _zero() -> void:
 	main.learn(["n0"])
 
 
+## 5–7. I, alone, and you.
+func _you() -> void:
+	await _self()
+	await _alone()
+	await _meet()
+
+
 ## 5. "I": it points at itself.
 func _self() -> void:
 	await clear_line()
@@ -353,7 +385,7 @@ func _alone() -> void:
 
 
 ## 7. You: the blank is answered by the player's own touch.
-func _you() -> void:
+func _meet() -> void:
 	sky.set_mode("invite")
 	main.shot("06-invite")
 	var p: Vector2 = await _next_touch()
@@ -410,22 +442,243 @@ func _next_touch() -> Vector2:
 	return await main.touched
 
 
-## 8. The ending: I + you + ? = 3. It keeps calling.
-func _final() -> void:
-	main.save_done(true)
+## Waits while a picture comes in, chirping like slow-scan radio.
+func _receive(scene: String, sec := 3.2) -> void:
+	crt.glitch(0.6)
+	picture.receive(scene, sec)
+	while picture.is_receiving():
+		synth.chirp(randi())
+		await sleep(0.11)
+
+
+func _picture_light() -> void:
 	sky.ty = 0.24
-	sky.tw = 1.0
-	await show_line([{"g": "me", "warm": true}, {"g": "plus"}, {"g": "you", "warm": true}, {"g": "plus"},
-		{"slot": true}, {"g": "eq"}, _n(3)], 0.52)
+	sky.tr = 0.07
+	sky.tg = 0.4
+	sky.tw = 0.0
+	sky.target_speed = 0.02
+
+
+## 8. Home: now that it can talk to you, it shows you where it is from.
+func _home() -> void:
+	await clear_line()
+	_picture_light()
+	synth.drone_level(1.0)
+	picture.params.damage = 0.0
+	picture.params.front = -0.3
+	await sleep(1.0)
+	await _receive("home")
+	main.shot("10-home")
+	await sleep(1.0)
+	# That light in the sky above it is the signal: "me".
+	picture.focus = "beacon"
+	await show_line([{"g": "me"}])
+	for i in 2:
+		stage.tokens[0].ping()
+		synth.glyph("me")
+		await sleep(1.4)
+	# And the world below it: "home".
+	picture.focus = "world"
+	await show_line([{"g": "home", "pre": true}])
+	await sleep(0.8)
+	stage.tokens[0].reveal()
+	synth.glyph("home")
+	await sleep(1.6)
+	stage.tokens[0].ping()
+	synth.glyph("home")
+	await sleep(1.2)
+	picture.focus = ""
+	await show_line([{"g": "me"}, {"g": "home"}])
+	await sleep(0.8)
+	picture.mark("beacon")
+	stage.tokens[0].ping()
+	await sleep(0.9)
+	picture.mark("world")
+	stage.tokens[1].ping()
+	await sleep(1.8)
+	main.learn(["home"])
+	# Check: what is that?
+	picture.focus = "world"
+	await ask([{"slot": true}], ["me", "you", "home"], "home")
+	picture.focus = "beacon"
+	await ask([{"slot": true}], ["me", "you", "home"], "me")
+	picture.focus = ""
+
+
+## 9. Them: something comes out of the dark and eats the world.
+## home + them = nothing. And that is why it was alone.
+func _them() -> void:
+	await clear_line()
+	_picture_light()
+	if picture.params.damage > 0.0 or not picture.visible:
+		picture.params.damage = 0.0
+		picture.params.front = -0.3
+		await _receive("home", 2.0)
+	await show_line([{"g": "home", "d": 5}])
+	await sleep(1.2)
+	# They arrive.
+	synth.rumble()
+	crt.glitch(0.5)
+	picture.tween_param("front", 0.22, 3.0)
+	await sleep(1.6)
+	append({"g": "plus"})
+	await sleep(0.5)
+	var them := append({"g": "them", "threat": true})
+	stage.shake()
+	sky.tg = 0.25
+	synth.drone_level(0.7)
+	await sleep(2.0)
+	main.shot("11-them")
+	append({"g": "eq"})
+	await sleep(0.6)
+	var result := append({"g": "n0", "pre": true})
+	await sleep(0.6)
+	# The tide crosses the world. Its lights go out one by one.
+	synth.rumble()
+	picture.tween_param("front", 1.25, 7.0)
+	picture.tween_param("damage", 1.0, 6.5)
+	var home: Token = stage.tokens[0]
+	var lit := home.lit_dots()
+	lit.reverse()
+	await sleep(1.0)
+	for i in lit.size():
+		home.set_dot(lit[i], false)
+		synth.tone(660.0 - i * 120.0, 0.2, "sin", 0.06)
+		if i == 2:
+			crt.glitch(0.7)
+			stage.shake()
+		await sleep(1.05)
+	home.make_zero()
+	them.ping()
+	await sleep(0.8)
+	result.reveal()
+	synth.glyph("n0")
+	await sleep(2.6)
+	main.learn(["them"])
+	main.shot("12-ruin")
+	# Only the beacon is left.
+	picture.focus = "beacon"
+	synth.drone_level(0.5)
+	await show_line([{"g": "me"}, {"g": "plus"}, {"g": "n0", "d": 0}, {"g": "eq"}, _n(1)], 0.42)
+	await sleep(2.4)
+	picture.focus = ""
+	await ask([{"g": "me"}, {"g": "plus"}, {"g": "home"}, {"g": "eq"}, {"slot": true}], N6, "n1", "grim")
+
+
+## 10. The path: they go from star to star. Each world they reach goes dark.
+## The beacon calls ahead of them, to the next world. Yours is at the end.
+func _path() -> void:
+	await clear_line()
+	_picture_light()
+	synth.drone_level(0.7)
+	picture.params.front = 0.2
+	picture.params.warn = 0.0
+	picture.params.target = 0.0
+	await _receive("path")
+	await sleep(0.8)
+	# Its own world, far left, is already gone. The beacon calls to the others.
+	picture.focus = "beacon"
+	await show_line([{"g": "me"}])
+	stage.tokens[0].ping()
+	synth.glyph("me")
+	picture.tween_param("warn", 1.0, 2.0)
+	await sleep(2.6)
+	picture.focus = ""
+	main.shot("13-path")
+	# World after world.
+	for i in 4:
+		var fx := 44.0 + (i + 1) * 62.0 + 10.0
+		var line := [{"g": "home"}, {"g": "plus"}, {"g": "them", "threat": true}, {"g": "eq"}]
+		if i == 1:
+			picture.tween_param("front", (fx + 40.0) / 480.0, 3.0)
+			synth.rumble()
+			line.append({"slot": true})
+			await ask(line, N6, "n0", "grim")
+			continue
+		line.append(_n(0))
+		await show_line(line, 0.3 if i > 1 else 0.34)
+		synth.rumble()
+		picture.tween_param("front", (fx + 40.0) / 480.0, 2.6 if i == 0 else 1.6)
+		await sleep(2.8 if i == 0 else 1.8)
+		stage.tokens[4].ping()
+		synth.glyph("n0")
+		await sleep(1.0)
+	# Who is next?
+	await clear_line()
+	await sleep(0.8)
+	picture.tween_param("target", 1.0, 1.0)
+	picture.focus = "sun"
+	await sleep(1.6)
+	await show_line([{"g": "you", "warm": true}, {"g": "home"}], 0.5)
+	await sleep(1.0)
+	for i in 2:
+		stage.tokens[0].ping()
+		synth.glyph("you")
+		await sleep(0.6)
+		stage.tokens[1].ping()
+		synth.glyph("home")
+		await sleep(1.2)
+	picture.focus = ""
+	await sleep(1.0)
+
+
+## 11. The ending. It shows you your own world, with them at the edge of the
+## picture. You do the sum yourself; it tells you that answer is not settled
+## yet. Then the carrier drops, and you are alone at your desk, knowing.
+func _final(returning := false) -> void:
+	main.save_done(true)
+	await clear_line()
+	_picture_light()
+	synth.drone_level(0.8)
+	picture.params.front = -0.3
+	await _receive("earth", 3.6)
+	await sleep(0.8)
+	picture.focus = "world"
+	await show_line([{"g": "you", "warm": true}, {"g": "home"}], 0.5)
+	await sleep(2.2)
+	picture.focus = ""
+	synth.rumble()
+	crt.glitch(0.4)
+	picture.tween_param("front", 0.1, 5.0)
+	await sleep(2.0)
+	var line := [{"g": "you", "warm": true}, {"g": "home"}, {"g": "plus"}, {"g": "them", "threat": true},
+		{"g": "eq"}, {"slot": true}]
+	if returning:
+		await show_line(line, 0.5)
+	else:
+		await ask(line, N6, "n0", "grim")
+		await sleep(1.4)
+		# No. Not yet. Not if you are ready.
+		append({"g": "no", "gap": true})
+		sky.tg = 0.8
+		sky.tw = 0.6
+		sky.pulse = 1.2
+		synth.drone_level(1.0, 0.6)
+		await sleep(2.4)
+		var slot: Token = stage.tokens[5]
+		slot.reset_slot()
+		synth.glyph("q")
+		await sleep(1.6)
+		stage.drop_last()
+	stage.tokens[5].set_reach(true)
 	sky.set_mode("calling", 1.5)
-	await sleep(6.0)
+	main.shot("14-final")
+	await sleep(8.0)
+	# The carrier drops. The monitor goes dark.
+	receiver.status = "lost"
+	crt.glitch(1.0)
+	sky.set_mode("")
+	await sleep(2.6)
+	synth.switch_off()
+	crt.switch_off()
+	await sleep(2.4)
 	main.show_again()
-	main.shot("08-final")
+	main.shot("15-off")
 	if autoplay:
 		await sleep(2.5)
 		main.lexicon.open_sheet()
 		await sleep(1.0)
-		main.shot("09-lexicon")
+		main.shot("16-lexicon")
 
 
 ## Someone who has been here before is recognised.
@@ -447,4 +700,4 @@ func _returning() -> void:
 	synth.good()
 	main.learn(Glyphs.ORDER)
 	await sleep(2.8)
-	await _final()
+	await _final(true)
