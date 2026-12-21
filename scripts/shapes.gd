@@ -486,6 +486,81 @@ static func lathe(profile: Array, segs := 28) -> Array:
 	return st.commit_to_arrays()
 
 
+## Like lathe, but gentle bends in the profile are shaded smoothly and sharp ones stay
+## crisp. `flats` leaves the sides flat, for things with few of them, like a pencil.
+static func turned(profile: Array, segs := 32, flats := false) -> Array:
+	var slopes := PackedVector2Array()
+	for k in profile.size() - 1:
+		slopes.append(Vector2(profile[k + 1][1] - profile[k][1], profile[k][0] - profile[k + 1][0]).normalized())
+	var bend := func(k: int, near: int) -> Vector2:
+		if near < 0 or near >= slopes.size() or slopes[k].dot(slopes[near]) < 0.75:
+			return slopes[k]
+		return (slopes[k] + slopes[near]).normalized()
+	var st := _begin()
+	for k in slopes.size():
+		var low: Vector2 = bend.call(k, k - 1)
+		var high: Vector2 = bend.call(k, k + 1)
+		var a: Array = profile[k]
+		var b: Array = profile[k + 1]
+		for i in segs:
+			var t0 := i * TAU / segs
+			var t1 := (i + 1) * TAU / segs
+			var d0 := Vector3(cos(t0), 0, sin(t0))
+			var d1 := Vector3(cos(t1), 0, sin(t1))
+			var f0 := (d0 + d1).normalized() if flats else d0
+			var f1 := f0 if flats else d1
+			var p := [d0 * a[0] + Vector3.UP * a[1], d1 * a[0] + Vector3.UP * a[1],
+				d1 * b[0] + Vector3.UP * b[1], d0 * b[0] + Vector3.UP * b[1]]
+			var n := [f0 * low.x + Vector3.UP * low.y, f1 * low.x + Vector3.UP * low.y,
+				f1 * high.x + Vector3.UP * high.y, f0 * high.x + Vector3.UP * high.y]
+			# Where the profile touches the axis, half of the quad has no area.
+			if a[0] > 0.0:
+				_tri(st, p[0], p[1], p[2], n[0], n[1], n[2])
+			if b[0] > 0.0:
+				_tri(st, p[0], p[2], p[3], n[0], n[2], n[3])
+	return st.commit_to_arrays()
+
+
+## A thin printed surface, bent into any shape. `place` gives the point for a place on the
+## print, which runs from (0, 0) at the top left to (1, 1). `cut` is the part of the drawn
+## sheet it shows, as fractions. `disc` cuts it round.
+static func printed(place: Callable, cells: Vector2i, cut: Rect2, disc := false) -> Array:
+	var points := PackedVector3Array()
+	var spots := PackedVector2Array()
+	for j in cells.y + 1:
+		for i in cells.x + 1:
+			var p := Vector2(float(i) / cells.x, float(j) / cells.y)
+			if disc:
+				var q := p * 2.0 - Vector2.ONE
+				p = (Vector2(q.x * sqrt(1.0 - q.y * q.y * 0.5), q.y * sqrt(1.0 - q.x * q.x * 0.5)) + Vector2.ONE) * 0.5
+			points.append(place.call(p))
+			spots.append(cut.position + p * cut.size)
+	var w := cells.x + 1
+	var ups := PackedVector3Array()
+	for k in points.size():
+		var i := k % w
+		var j := k / w
+		var across := points[j * w + mini(i + 1, cells.x)] - points[j * w + maxi(i - 1, 0)]
+		var down := points[mini(j + 1, cells.y) * w + i] - points[maxi(j - 1, 0) * w + i]
+		ups.append(down.cross(across).normalized())
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	for j in cells.y:
+		for i in cells.x:
+			var a := j * w + i
+			for k in [a, a + 1, a + w + 1, a, a + w + 1, a + w]:
+				verts.append(points[k])
+				normals.append(ups[k])
+				uvs.append(spots[k])
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = normals
+	out[Mesh.ARRAY_TEX_UV] = uvs
+	return out
+
+
 ## A strip of paper along `path`, which runs across the X axis. It shows on both
 ## sides, with the last point at the top of `cut`, the part of the texture it carries.
 static func ribbon(path: PackedVector3Array, width: float, cut: Rect2) -> Array:
