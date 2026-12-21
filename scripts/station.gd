@@ -19,6 +19,12 @@ class Part extends Node3D:
 const SCREEN_AT := Vector3(0.0, 1.175, -0.2)
 const SCREEN_SIZE := Vector2(0.44, 0.33)
 
+## What the player can use, as boxes to click on. The first is the thing itself.
+const USABLE := {
+	"phone": [AABB(Vector3(-0.66, 0.74, -0.15), Vector3(0.28, 0.11, 0.28))],
+	"computer": [AABB(Vector3(-0.29, 0.74, -0.65), Vector3(0.58, 0.69, 0.52)), AABB(Vector3(-0.24, 0.74, -0.13), Vector3(0.48, 0.05, 0.32))],
+}
+
 const OUTSIDE := 2  ## Render layer of the world beyond the window.
 const TOP := 0.74   ## Height of the desk.
 const CASE_TOP := TOP + 0.124  ## Top of the computer, which the monitor stands on.
@@ -202,7 +208,12 @@ var screen_texture: Texture2D
 var chair: Node3D
 
 var _glass: ShaderMaterial
+## What the phone is doing: "ringing", "speaker" (a call on the loudspeaker) or "idle".
+var phone := "ringing"
+
 var _phone_mat: StandardMaterial3D
+var _speaker_mat: StandardMaterial3D
+var _rang := -10.0  ## When it last rang.
 var _leds: Array[Dictionary] = []
 var _needles: Array[Node3D] = []
 var _second_hand: Node3D
@@ -252,13 +263,21 @@ func lighten() -> void:
 		l.shadow_enabled = false
 
 
+## The phone's lamps go with one ring.
+func ring() -> void:
+	_rang = _t
+
+
 func set_glass_fade(v: float) -> void:
 	_glass.set_shader_parameter("fade", v)
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	_phone_mat.emission_energy_multiplier = 1.1 if fmod(_t, 0.9) < 0.45 else 0.1
+	# Its lamps flicker with each ring, and blink slowly while somebody is on speaker.
+	var lit := fmod(_t, 0.9) < 0.45 if phone == "speaker" else phone == "ringing" and _t - _rang < 1.1 and fmod(_t - _rang, 0.18) < 0.11
+	_phone_mat.emission_energy_multiplier = 1.4 if lit else 0.1
+	_speaker_mat.emission_energy_multiplier = 1.0 if phone == "speaker" else 0.05
 	for led in _leds:
 		led.mat.emission_energy_multiplier = 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
 	# The meters jump with the signal on the monitor: three beats, then a rest.
@@ -285,11 +304,7 @@ func _build_room() -> void:
 	_box(Vector3(0.1, 2.7, 6.0), Vector3(2.65, 1.35, 2.0), wall, null, 0.0)
 	_box(Vector3(6.0, 2.7, 0.1), Vector3(0, 1.35, 4.7), wall, null, 0.0)
 
-	# Skirting: a board with a moulded top.
-	var board := PackedVector2Array([Vector2(0.018, 0.0), Vector2(0.018, 0.07), Vector2(0.0145, 0.073)])
-	board.append_array(Shapes.arc(Vector2(0.0145, 0.083), 0.007, -1.0, -2.0))
-	board.append_array([Vector2(0.006, 0.089), Vector2(0.004, 0.094), Vector2(0.0, 0.096)])
-	_along_walls(board, 0.0, _mat(Color("6b6250"), 0.6))
+	_along_walls(_skirting(), 0.0, _mat(Color("6b6250"), 0.6))
 
 	# The panes and the water stain: coloured per vertex, and see-through.
 	var film := _flat(Color.WHITE)
@@ -300,6 +315,14 @@ func _build_room() -> void:
 	_build_carpet()
 	_build_ceiling(film)
 	_build_radiator()
+
+
+## Skirting: a board with a moulded top.
+func _skirting() -> PackedVector2Array:
+	var board := PackedVector2Array([Vector2(0.018, 0.0), Vector2(0.018, 0.07), Vector2(0.0145, 0.073)])
+	board.append_array(Shapes.arc(Vector2(0.0145, 0.083), 0.007, -1.0, -2.0))
+	board.append_array([Vector2(0.006, 0.089), Vector2(0.004, 0.094), Vector2(0.0, 0.096)])
+	return board
 
 
 ## Runs a moulding along the wall behind the desk and both side walls.
@@ -2072,7 +2095,7 @@ func _build_pc() -> void:
 
 
 func _build_phone() -> void:
-	# A desk speakerphone. Its line lamp is blinking: somebody is on speaker.
+	# A desk speakerphone. The lamps are lit by _process(), going by `phone`.
 	var ph := Node3D.new()
 	add_child(ph)
 	ph.position = Vector3(-0.52, TOP, -0.01)
@@ -2112,6 +2135,7 @@ func _build_phone() -> void:
 	_box(Vector3(0.106, 0.007, 0.040), Vector3(0.008, y + 0.002, -0.082), black, deck, 0.002)
 	_quad(Vector2(0.092, 0.027), Vector3(0.008, y + 0.0058, -0.084), _drawn(Vector2i(276, 81), _draw_lcd, false), deck).rotation.x = -PI * 0.5
 	_phone_mat = _glow(RED)
+	_speaker_mat = _glow(GREEN)
 	_box(Vector3(0.030, 0.008, 0.013), Vector3(0.086, y + 0.002, -0.092), _phone_mat, deck, 0.003)
 	_text("MESSAGE", Vector3(0.086, y + 0.0006, -0.079), 0.0055, Color("d8d6cc"), deck).rotation.x = -PI * 0.5
 
@@ -2131,12 +2155,12 @@ func _build_phone() -> void:
 	_box(Vector3(0.043, 0.002, 0.090), Vector3(0.0865, y, -0.012), dark, deck, 0.0008)
 	_sticker(Vector2(0.038, 0.0855), Vector3(0.0865, y + 0.0014, -0.012), sheet, Rect2(288, 0, 104, 234), deck)
 
-	# Hold, mute, redial and speaker, which is lit.
+	# Hold, mute, redial and speaker, which has a lamp.
 	for i in 4:
 		var at := Vector3(-0.020 + i * 0.034, y + 0.003, 0.047)
 		_box(Vector3(0.029, 0.007, 0.0125), at, _mat(Color("a9aaa5"), 0.5), deck, 0.0015)
 		_sticker(Vector2(0.026, 0.0095), at + Vector3(0, 0.0037, 0), sheet, Rect2(i * 98, 312, 98, 36), deck)
-	_box(Vector3(0.012, 0.0025, 0.0028), Vector3(0.082, y + 0.0008, 0.0585), _glow(GREEN), deck, 0.0008)
+	_box(Vector3(0.012, 0.0025, 0.0028), Vector3(0.082, y + 0.0008, 0.0585), _speaker_mat, deck, 0.0008)
 
 	# The loudspeaker, its volume rocker, and the hole for the microphone.
 	for i in 6:
@@ -2793,8 +2817,7 @@ func _rack_cabinet(rack: Node3D, sheet: Material) -> void:
 		_box(Vector3(0.012, 1.86, 0.55), Vector3(x * 0.318, 1.04, 0), hole, rack, 0.0)
 		_box(Vector3(0.014, 1.84, 0.53), Vector3(x * 0.323, 1.04, 0), side, rack, 0.003)
 		for z in [-0.12, 0.12]:
-			# The left side is only ever seen edge-on.
-			for i in (16 if x > 0.0 else 0):
+			for i in 16:
 				var louvre := _box(Vector3(0.007, 0.012, 0.19), Vector3(x * 0.3305, (1.6 if i < 8 else 0.18) + (i % 8) * 0.024, z), steel, rack, 0.002)
 				louvre.rotation.z = x * 0.35
 				_box(Vector3(0.001, 0.006, 0.186), Vector3(x * 0.3304, (1.59 if i < 8 else 0.17) + (i % 8) * 0.024, z), hole, rack, 0.0)
@@ -3572,6 +3595,8 @@ func _build_walls() -> void:
 		for y in [-0.076, 0.076]:
 			_screw(Vector3(x, y, 0.0055), 0.0034, notice)
 
+	_build_door(_on_wall(Vector3(-0.35, 0, 4.65), PI))
+
 	# Light switch: a plate with a rocker in a recess.
 	var sw := _on_wall(Vector3(2.6, 1.2, 2.9), -PI * 0.5)
 	_mesh(Shapes.loft([[0.074, 0.114, 0.007, 0.009], [0.08, 0.12, 0.009, 0.006], [0.08, 0.12, 0.009, 0.0]], true, false), _mat(BEIGE, 0.5), Vector3.ZERO, sw)
@@ -3580,6 +3605,46 @@ func _build_walls() -> void:
 	rocker.rotation.x = 0.09
 	for y in [-0.045, 0.045]:
 		_screw(Vector3(0, y, 0.009), 0.0032, sw)
+
+
+## The way in, behind you: a painted door in a wooden frame, with a sign over it,
+## and the skirting on either side.
+func _build_door(n: Node3D) -> void:
+	var trim := _mat(Color("6b6250"), 0.6)
+	var paint := _mat(Color("59686b"), 0.5)
+	var groove := _mat(Color("3a4648"), 0.6)
+	var steel := _mat(Color("b4b8ba"), 0.25)
+	var d := Vector2(0.90, 2.05)
+	for x in [-1.0, 1.0]:
+		_box(Vector3(0.075, d.y + 0.075, 0.030), Vector3(x * (d.x + 0.075) * 0.5, (d.y + 0.075) * 0.5, 0.015), trim, n, 0.006)
+	_box(Vector3(d.x, 0.075, 0.030), Vector3(0, d.y + 0.0375, 0.015), trim, n, 0.006)
+	# The gap round the door, and the door itself.
+	_box(Vector3(d.x, d.y, 0.004), Vector3(0, d.y * 0.5, 0.002), _mat(Color("15181a")), n, 0.0)
+	_box(Vector3(d.x - 0.010, d.y - 0.014, 0.014), Vector3(0, d.y * 0.5 + 0.002, 0.007), paint, n, 0.002)
+	for y in [0.62, 1.50]:
+		var h := 0.72 if y < 1.0 else 0.80
+		_box(Vector3(0.64, h, 0.002), Vector3(0, y, 0.0142), groove, n, 0.0)
+		_box(Vector3(0.625, h - 0.015, 0.004), Vector3(0, y, 0.0145), paint, n, 0.0015)
+	_box(Vector3(0.80, 0.17, 0.002), Vector3(0, 0.105, 0.0150), steel, n, 0.0008)
+	for y in [0.25, 1.02, 1.80]:
+		_cylinder(0.008, 0.09, Vector3(0.447, y, 0.017), steel, n, -1.0, 10)
+	# The handle: a plate with a lever and a keyhole.
+	var hand := Vector3(-0.395, 1.03, 0.014)
+	_box(Vector3(0.042, 0.20, 0.006), hand + Vector3(0, -0.02, 0.003), steel, n, 0.002)
+	_rod(hand + Vector3(0, 0.02, 0.0), hand + Vector3(0, 0.02, 0.050), 0.009, steel, n)
+	_rod(hand + Vector3(-0.006, 0.02, 0.046), hand + Vector3(0.115, 0.02, 0.046), 0.0085, steel, n)
+	_box(Vector3(0.006, 0.016, 0.001), hand + Vector3(0, -0.07, 0.0064), _mat(BLACK), n, 0.0)
+	# The sign, lit from inside.
+	var sign_at := Vector3(0, d.y + 0.20, 0.0)
+	_box(Vector3(0.34, 0.15, 0.040), sign_at + Vector3(0, 0, 0.020), _mat(BEIGE, 0.5), n, 0.005)
+	var lit := _glow(Color("2f9a5c"))
+	lit.emission_energy_multiplier = 0.7
+	_box(Vector3(0.315, 0.125, 0.003), sign_at + Vector3(0, 0, 0.0405), lit, n, 0.0)
+	_text("EXIT", sign_at + Vector3(0, 0, 0.0430), 0.07, Color("e9f5ea"), n)
+	# Skirting from the frame to each corner of the room, which is 5.2 m wide.
+	var edge := d.x * 0.5 + 0.075
+	for x: Vector2 in [Vector2(n.position.x - 2.6, -edge), Vector2(edge, n.position.x + 2.6)]:
+		_mesh(Shapes.moulding(_skirting(), x.y - x.x), trim, Vector3((x.x + x.y) * 0.5, 0, 0), n)
 
 
 ## Something flat against a wall: +Z leads away from the wall, and y is up.

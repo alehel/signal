@@ -55,6 +55,7 @@ func _ready() -> void:
 	_queue(_tone_key(49.0, 2.5, "tri"), _spec_tone(49.0, 2.5, "tri"))
 	_queue(_tone_key(51.9, 2.5, "tri"), _spec_tone(51.9, 2.5, "tri"))
 	_queue(_tone_key(2093.0, 0.6, "sin"), _spec_tone(2093.0, 0.6, "sin"))
+	_queue("ring", _spec_ring())
 	if OS.has_feature("threads"):
 		_thread = Thread.new()
 		_thread.start(_render_all, Thread.PRIORITY_LOW)
@@ -135,11 +136,16 @@ func switch_off() -> void:
 	drone_level(0.0)
 
 
+## A desk phone from the 1990s: one warbling ring.
+func ring(v := 0.12) -> void:
+	_play("ring", _spec_ring(), v, 0.0)
+
+
 func swell() -> void:
 	_play("swell", _spec_swell(), 1.0, 0.0)
 
 
-# --- sound recipes: partials are [freq, "sin"|"tri", amp, attack, length (0 = held)] ---
+# --- sound recipes: partials are [freq, "sin"|"tri", amp, attack, length (0 = held), start (0 if left out)] ---
 
 func _spec_bell(f: float) -> Dictionary:
 	return {"length": 1.65, "scale": 0.7, "parts": [
@@ -156,6 +162,14 @@ func _spec_swell() -> Dictionary:
 	for i in chord.size():
 		parts.append([chord[i], "sin", 0.055, 1.0 + i * 0.18, 7.0])
 	return {"length": 7.05, "scale": 2.0, "parts": parts}
+
+
+## Two notes taking turns, fast.
+func _spec_ring() -> Dictionary:
+	var parts := []
+	for i in 16:
+		parts.append([[1046.5, 1318.5][i % 2], "tri", 1.0, 0.004, 0.13, i * 0.065])
+	return {"length": 1.15, "scale": 0.6, "parts": parts}
 
 
 ## Loops are 4 s long and every partial fits a whole number of cycles in them,
@@ -221,9 +235,10 @@ func _render_some(job: Dictionary, count: int) -> bool:
 		var amp: float = p[2]
 		var att: float = p[3]
 		var dur: float = p[4]
-		var end := mini(stop, ceili(dur * RATE)) if dur > 0.0 else stop
-		for i in range(start, end):
-			var t := float(i) / RATE
+		var from := int(p[5] * RATE) if p.size() > 5 else 0
+		var end := mini(stop, from + ceili(dur * RATE)) if dur > 0.0 else stop
+		for i in range(maxi(start, from), end):
+			var t := float(i - from) / RATE
 			var e := amp
 			if t < att:
 				e *= t / att

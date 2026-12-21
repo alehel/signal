@@ -15,7 +15,7 @@ extends Node
 ## browser on a computer) is laid out on a 1280×720 design size, a portrait one
 ## (a phone) on 540×960. Either stretches to fill the window.
 ##
-## A new player first sees the intro (intro.gd): the station, and sitting down.
+## A new player first sees the intro (intro.gd): the station, the phone, and sitting down.
 ## The player then sits at a radio telescope's monitor: an old CRT with the
 ## receiver's readout along the bottom. Progress is saved at the start of each
 ## chapter, and "start over" (top right, or R) wipes it.
@@ -214,8 +214,13 @@ func _input(event: InputEvent) -> void:
 ##   L               open or close "Decoded so far"
 ##   M               sound on or off
 ##   R               start over (press twice)
+## In the intro's room, W A S D or the arrows walk and turn instead, a drag looks
+## around, and E does the same as Space (see intro.gd).
 ##   Esc             skip the intro, close the sheet, or leave fullscreen
 func _unhandled_input(event: InputEvent) -> void:
+	if intro and intro.handle(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			get_viewport().set_input_as_handled()

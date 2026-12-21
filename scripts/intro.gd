@@ -1,11 +1,13 @@
 class_name Intro
 extends Control
-## The opening. You are standing in the station at night; someone on the phone
-## says a signal has been picked up. You sit down at the computer, lean into
-## its screen, the title comes up, and then the game begins on that screen.
+## The opening. You are standing in the station at night, free to walk around,
+## and the phone is ringing. Answer it, and someone says a signal has been picked
+## up. Use the computer, and you sit down and lean into its screen, the title
+## comes up, and then the game begins on that screen.
 ##
-## Phases run in order: "talk" (waits for taps), "sit", "zoom", "title",
-## "reveal". skip() jumps to the title from any of the first three.
+## Phases: "roam" (you walk around), "talk" (the call; it's on speaker, so you can
+## still walk), "roam" again, and then "sit", "zoom", "title", "reveal". The computer
+## can be used without answering the phone. skip() jumps to the title.
 
 signal finished
 
@@ -19,11 +21,23 @@ const LINES := [
 const LETTERS_PER_SEC := 38.0
 const GAME_BG := Color(0.0196, 0.051, 0.047)
 
-const DOOR := Vector3(0.75, 1.66, 3.5)
-const ASIDE := Vector3(0.62, 1.62, 1.35)
+const EYES := 1.64             ## Height of your eyes when standing.
+const DOOR := Vector2(-0.35, 3.6)  ## Where you start. On the floor: x and z.
+const AT_PHONE := Vector2(-0.66, 0.82)
+const ASIDE := Vector2(0.62, 1.35)  ## Beside the chair, where you sit down from.
+const FLOOR := Rect2(-2.3, 0.7, 4.6, 3.6)  ## Where you can walk: clear of the walls and all but one thing.
+const CHAIR := Vector2(0.0, 0.98)
+const CHAIR_ROOM := 0.56       ## How close to the middle of the chair you can get.
+const SPEED := 1.5             ## Metres per second.
+const TURN_SPEED := 1.7        ## Radians per second, with the arrow keys.
+const STEP := 0.72             ## Metres between footsteps.
+const DRAG := 8.0              ## A press that moves further than this looks around instead of clicking.
+const RING_EVERY := 4.0
+const USES := {"phone": "Answer the phone", "computer": "Sit down at the computer"}
+
 const SEAT := Vector3(0.0, 1.3, 0.83)
 const GLANCE := Vector3(0.0, -0.125, 0.0)  ## From the glass to where you look once seated, so the desk is in view.
-const SIT_SEC := 5.0
+const SIT_SEC := 2.6
 const ZOOM_SEC := 3.2
 const TITLE_SEC := 4.0
 const REVEAL_SEC := 1.6
@@ -34,13 +48,29 @@ var crt: Crt
 var sky: Starfield
 var autoplay := false
 
-var _phase := "talk"
+var _phase := "roam"
 var _t := 0.0          ## Seconds into the phase.
 var _clock := 0.0
 var _line := -1
 var _letters := 0.0
-var _steps := 0
 var _shot_done := {}
+
+var _at := DOOR
+var _yaw := 0.0            ## 0 faces the desk; positive is to the left.
+var _pitch := 0.0
+var _gaze := Vector3.INF   ## Something your head is turning towards, or INF.
+var _goal := Vector2.INF   ## Where you are walking to by yourself, or INF.
+var _errand := ""          ## What you will use when you get there.
+var _pace := 0.0           ## 0 standing, 1 walking.
+var _walked := 0.0         ## Metres, for the footsteps.
+var _from := Vector3.ZERO  ## Where your eyes were when you began to sit down.
+var _answered := false
+var _next_ring := 1.2
+var _pressed := false
+var _dragged := 0.0
+var _by_keys := false      ## Whether the keyboard was used last, and not the mouse.
+var _pointing := false     ## Whether the mouse has moved since the keyboard was used.
+
 var _old_msaa: Viewport.MSAA
 
 var _station: Station
@@ -53,6 +83,8 @@ var _box: PanelContainer
 var _text: Label
 var _more: Label
 var _skip_button: CornerButton
+var _hint: Label
+var _tag: Label            ## Names the thing you are pointing at.
 
 
 func _ready() -> void:
@@ -114,10 +146,13 @@ func _ready() -> void:
 	_skip_button.pressed.connect(skip)
 	add_child(_skip_button)
 	_skip_button.position = Vector2(14, 16)
+	_build_hints()
+	_face(Vector3(-0.1, 1.35, -0.7), 1.0)
 	_place_camera()
 
 
 func _exit_tree() -> void:
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	get_viewport().msaa_3d = _old_msaa
 	get_viewport().scaling_3d_scale = 1.0
 
@@ -178,8 +213,86 @@ func _build_dialog() -> void:
 	_box.modulate.a = 0.0
 
 
-## A tap or Space: finish the line being typed, or go on to the next.
+func _build_hints() -> void:
+	_hint = Label.new()
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.add_theme_font_size_override("font_size", 17)
+	_hint.text = "Tap the floor to walk. Drag to look around.\nThe phone is ringing: tap it to answer." if _is_touch() \
+		else "Walk with W A S D or the arrow keys, or click the floor. Drag to look around.\nThe phone is ringing: click it to answer."
+	_tag = Label.new()
+	_tag.add_theme_font_size_override("font_size", 16)
+	for l: Label in [_hint, _tag]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_theme_color_override("font_color", Token.INK)
+		l.add_theme_color_override("font_outline_color", Color(0.01, 0.03, 0.03, 0.9))
+		l.add_theme_constant_override("outline_size", 8)
+		l.modulate.a = 0.0
+		add_child(l)
+
+
+static func _is_touch() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+
+## The mouse, or a finger: a drag looks around, a click uses or walks. Also E, which
+## uses what you face. Returns whether the event was for us.
+func handle(event: InputEvent) -> bool:
+	var button := event as InputEventMouseButton
+	if button and button.button_index == MOUSE_BUTTON_LEFT:
+		_by_keys = false
+		if button.pressed:
+			_pressed = true
+			_dragged = 0.0
+		elif _pressed:
+			_pressed = false
+			if _dragged < DRAG:
+				_click(button.position)
+		return true
+	var motion := event as InputEventMouseMotion
+	if motion:
+		_by_keys = false
+		_pointing = true
+		if _pressed and _can_walk():
+			_dragged += motion.relative.length()
+			if _dragged >= DRAG:
+				# The room follows the pointer, as if you had taken hold of it.
+				var view := get_viewport_rect().size
+				var per_px := deg_to_rad(_camera.fov) / minf(view.x, view.y) * 1.3
+				_turn(motion.relative.x * per_px, motion.relative.y * per_px)
+		return true
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.physical_keycode == KEY_E and _can_walk():
+		tap()
+		return true
+	return false
+
+
+func _click(pos: Vector2) -> void:
+	if _phase == "talk":
+		tap()
+	elif _phase == "roam" and _station.warm:
+		var thing := _thing_at(pos)
+		if thing:
+			_use(thing)
+			return
+		var ray := _camera.project_ray_normal(pos)
+		if ray.y < -0.02:
+			var spot := _camera.position - ray * (_camera.position.y / ray.y)
+			_goal = _clear(Vector2(spot.x, spot.z))
+			_errand = ""
+			_gaze = Vector3.INF
+
+
+## Space, Enter or E: use what you are facing. During the call, or for a tap then:
+## finish the line being typed, or go on to the next.
 func tap() -> void:
+	if _phase == "roam" and _station.warm:
+		var thing := _thing_ahead()
+		if thing:
+			_use(thing)
+		return
 	if _phase != "talk" or _line < 0:
 		return
 	if _letters < _text.text.length():
@@ -187,11 +300,11 @@ func tap() -> void:
 	elif _line + 1 < LINES.size():
 		_say(_line + 1)
 	else:
-		_enter("sit")
+		_enter("roam")
 
 
 func skip() -> void:
-	if _phase in ["talk", "sit", "zoom"]:
+	if _phase in ["roam", "talk", "sit", "zoom"]:
 		_enter("title")
 
 
@@ -206,7 +319,22 @@ func _enter(phase: String) -> void:
 	_phase = phase
 	_t = 0.0
 	match phase:
+		"talk":
+			_answered = true
+			_station.phone = "speaker"
+			synth.tone(1100.0, 0.06, "tri", 0.05)
+			_gaze = Station.SCREEN_AT + Vector3(-0.2, 0.05, 0.0)
+		"roam":
+			_station.phone = "idle"
+			synth.tone(880.0, 0.06, "tri", 0.05)
+			_hint.text = "%s the computer to sit down." % ("Tap" if _is_touch() else "Click")
+		"sit":
+			_from = Vector3(_at.x, EYES, _at.y)
+			synth.tone(82.4, 0.2, "tri", 0.1, 1.3)  # the chair takes your weight
 		"title":
+			_hint.visible = false
+			_tag.visible = false
+			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 			# The monitor now fills the view, so the room can go and the game's
 			# own monitor effect takes over.
 			_box.visible = false
@@ -235,14 +363,23 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_clock += delta
+	if _station:
+		_shade.color.a = 1.0 - smoothstep(0.3, 2.0, _clock)
+		if _phase != "talk":
+			_box.modulate.a = move_toward(_box.modulate.a, 0.0, delta * 4.0)
+		_ring()
+		_walk(delta)
+		_show_hints(delta)
 	match _phase:
+		"roam":
+			if not _answered:
+				_shot_at(2.6, "00a-intro-room")
+			if autoplay and _clock > 3.0 and not _errand:
+				_use("computer" if _answered else "phone")
 		"talk":
 			_talk(delta)
 		"sit":
-			_box.modulate.a = move_toward(_box.modulate.a, 0.0, delta * 4.0)
-			_footsteps()
-			_shot_at(2.2, "00b-intro-walk")
-			_shot_at(4.9, "00c-intro-seated")
+			_shot_at(2.5, "00c-intro-seated")
 			if _t >= SIT_SEC:
 				_enter("zoom")
 		"zoom":
@@ -271,11 +408,8 @@ func _process(delta: float) -> void:
 
 
 func _talk(delta: float) -> void:
-	_shade.color.a = 1.0 - smoothstep(0.3, 2.0, _clock)
 	if _line < 0:
-		if _clock > 2.2:
-			synth.tone(880.0, 0.14, "sin", 0.05)
-			synth.tone(1100.0, 0.14, "sin", 0.05, 0.16)
+		if _t > 0.6:
 			_say(0)
 		return
 	_box.modulate.a = move_toward(_box.modulate.a, 1.0, delta * 4.0)
@@ -289,7 +423,7 @@ func _talk(delta: float) -> void:
 		synth.tone([196.0, 220.0, 233.1, 207.7][now % 4], 0.06, "tri", 0.05)
 	_more.modulate.a = 1.0 if now == total and fmod(_clock, 0.9) < 0.55 else 0.0
 	if now == total and _line == 1:
-		_shot_at(0.0, "00a-intro-talk")
+		_shot_at(0.0, "00b-intro-talk")
 	if autoplay:
 		if now < total:
 			_t = 0.0
@@ -298,13 +432,183 @@ func _talk(delta: float) -> void:
 			tap()
 
 
-func _footsteps() -> void:
-	if _steps < 4 and _t > 0.35 + _steps * 0.62:
-		_steps += 1
-		synth.tone(62.0 if _steps % 2 else 55.0, 0.12, "tri", 0.16)
-	elif _steps == 4 and _t > 3.9:
-		_steps += 1
-		synth.tone(82.4, 0.2, "tri", 0.1)  # the chair takes your weight
+## The phone rings until you answer it, louder the closer you are.
+func _ring() -> void:
+	if _answered or _clock < _next_ring:
+		return
+	_next_ring = _clock + RING_EVERY
+	_station.ring()
+	synth.ring(0.12 / maxf(1.0, _at.distance_to(AT_PHONE) * 0.6))
+
+
+# --- walking ---
+
+func _can_walk() -> bool:
+	return _phase in ["roam", "talk"]
+
+
+func _walk(delta: float) -> void:
+	var before := _at
+	if _can_walk():
+		var steer := _steer(delta)
+		if steer != Vector2.ZERO:
+			_goal = Vector2.INF
+			_errand = ""
+			_gaze = Vector3.INF
+			_at = _clear(_at + steer * SPEED * delta)
+		elif _goal.is_finite():
+			_at = _clear(_at.move_toward(_way_to(_goal), SPEED * delta))
+			if _at.distance_to(_goal) < 0.02:
+				_goal = Vector2.INF
+		if _gaze.is_finite() and _face(_gaze, 1.0 - exp(-4.0 * delta)):
+			_gaze = Vector3.INF
+		if _errand and not _goal.is_finite() and not _gaze.is_finite():
+			var thing := _errand
+			_errand = ""
+			_enter("talk" if thing == "phone" else "sit")
+	var moved := _at.distance_to(before)
+	_pace = move_toward(_pace, minf(1.0, moved / maxf(delta * SPEED, 0.0001)), delta * 5.0)
+	if floorf((_walked + moved) / STEP) > floorf(_walked / STEP):
+		synth.tone(62.0 if int(_walked / STEP) % 2 else 55.0, 0.12, "tri", 0.16)
+	_walked += moved
+
+
+## Which way the keys say to walk, on the floor. Left and right arrow turn you instead.
+func _steer(delta: float) -> Vector2:
+	var turn := Input.get_axis("ui_right", "ui_left")
+	if turn:
+		_turn(turn * TURN_SPEED * delta, 0.0)
+	var ahead := float(Input.is_physical_key_pressed(KEY_W) or Input.is_action_pressed("ui_up")) \
+		- float(Input.is_physical_key_pressed(KEY_S) or Input.is_action_pressed("ui_down"))
+	var side := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
+	if turn or ahead or side:
+		_by_keys = true
+		_pointing = false
+	return Vector2(side, -ahead).normalized().rotated(-_yaw)
+
+
+## The nearest place to `p` where there is room to stand.
+func _clear(p: Vector2) -> Vector2:
+	p = p.clamp(FLOOR.position, FLOOR.end)
+	var out := p - CHAIR
+	if out.length() >= CHAIR_ROOM:
+		return p
+	p = CHAIR + (out.normalized() if out else Vector2.DOWN) * CHAIR_ROOM
+	if p.y < FLOOR.position.y:
+		# Pushed against the desk: stand beside the chair.
+		var dy := FLOOR.position.y - CHAIR.y
+		p = Vector2(CHAIR.x + (1.0 if out.x >= 0.0 else -1.0) * sqrt(CHAIR_ROOM * CHAIR_ROOM - dy * dy), FLOOR.position.y)
+	return p
+
+
+## Where to head for to reach `goal`: straight there, or past the chair if it's in the way.
+func _way_to(goal: Vector2) -> Vector2:
+	var near := Geometry2D.get_closest_point_to_segment(CHAIR, _at, goal)
+	if near.distance_to(CHAIR) >= CHAIR_ROOM - 0.01:
+		return goal
+	# You can't get between the chair and the desk, so always go round behind it.
+	# Angles are from straight behind the chair, so they never need to wrap.
+	var here := _at - CHAIR
+	var there := goal - CHAIR
+	var sense := signf(atan2(there.x, there.y) - atan2(here.x, here.y))
+	var past := asin(minf(1.0, (CHAIR_ROOM + 0.02) / here.length()))
+	return _at + (-here.normalized()).rotated(sense * past) * maxf(0.1, here.length() * cos(past))
+
+
+## Turns your head by hand, which stops it turning by itself.
+func _turn(yaw: float, pitch: float) -> void:
+	_gaze = Vector3.INF
+	_yaw = wrapf(_yaw + yaw, -PI, PI)
+	_pitch = clampf(_pitch + pitch, -1.2, 0.9)
+
+
+## Turns your head part of the way towards something. True once you face it.
+func _face(at: Vector3, part: float) -> bool:
+	var to := _angles(Vector3(_at.x, EYES, _at.y), at)
+	_yaw = lerp_angle(_yaw, to.x, part)
+	_pitch = lerpf(_pitch, to.y, part)
+	return absf(angle_difference(_yaw, to.x)) + absf(_pitch - to.y) < 0.04
+
+
+## Yaw and pitch for looking from one point to another.
+static func _angles(from: Vector3, to: Vector3) -> Vector2:
+	var d := to - from
+	return Vector2(atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
+
+
+static func _direction(yaw: float, pitch: float) -> Vector3:
+	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+
+
+# --- the phone and the computer ---
+
+## What can be used now.
+func _things() -> Array:
+	if _phase != "roam":
+		return []
+	return ["computer"] if _answered else ["phone", "computer"]
+
+
+## Walk up to something, and then answer it or sit down at it.
+func _use(thing: String) -> void:
+	_errand = thing
+	_goal = AT_PHONE if thing == "phone" else ASIDE
+	_gaze = _middle(thing)
+
+
+static func _middle(thing: String) -> Vector3:
+	return (Station.USABLE[thing][0] as AABB).get_center()
+
+
+## The thing under a point on the screen, or "".
+func _thing_at(pos: Vector2) -> String:
+	var from := _camera.project_ray_origin(pos)
+	var ray := _camera.project_ray_normal(pos)
+	for thing in _things():
+		for box: AABB in Station.USABLE[thing]:
+			# Easier to hit from across the room.
+			if box.grow(0.012 * from.distance_to(box.get_center())).intersects_ray(from, ray) != null:
+				return thing
+	return ""
+
+
+## The thing nearest the middle of your view, or "". A ringing phone counts as nearer.
+func _thing_ahead() -> String:
+	var best := ""
+	var least := deg_to_rad(32.0)
+	for thing in _things():
+		var off := _direction(_yaw, _pitch).angle_to(_middle(thing) - _camera.position)
+		if thing == "phone":
+			off -= deg_to_rad(12.0)
+		if off < least:
+			least = off
+			best = thing
+	return best
+
+
+func _show_hints(delta: float) -> void:
+	var idle := _phase == "roam" and not _errand
+	_hint.modulate.a = move_toward(_hint.modulate.a, 1.0 if idle and _clock > 2.0 else 0.0, delta * 2.0)
+	var thing := ""
+	if idle and not _pressed:
+		if _by_keys:
+			thing = _thing_ahead()
+		elif _pointing and not _is_touch() and not get_viewport().gui_get_hovered_control() is BaseButton:
+			thing = _thing_at(get_viewport().get_mouse_position())
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if thing and not _by_keys else Input.CURSOR_ARROW)
+	if not thing and _hint.modulate.a > 0.5:
+		# Point out what comes next, while it's in view.
+		var next := "computer" if _answered else "phone"
+		if _camera.is_position_in_frustum(_middle(next)):
+			thing = next
+	_tag.modulate.a = move_toward(_tag.modulate.a, 1.0 if thing else 0.0, delta * 6.0)
+	if thing:
+		_tag.text = USES[thing]
+		_tag.reset_size()
+		var box: AABB = Station.USABLE[thing][0]
+		var top := _camera.unproject_position(box.get_center() + Vector3(0, box.size.y * 0.5 + 0.03, 0))
+		var room := get_viewport_rect().size - _tag.size - Vector2(8, 8)
+		_tag.position = (top - Vector2(_tag.size.x * 0.5, _tag.size.y)).clamp(Vector2(8, 8), room)
 
 
 func _shot_at(at: float, shot_name: String) -> void:
@@ -323,19 +627,20 @@ func _place_camera() -> void:
 	_camera.fov = 44.0 if portrait else 50.0
 
 	var screen := Station.SCREEN_AT
-	var from_door := Vector3(0.0, 1.5, -0.7)
-	var eye := DOOR
-	var look := from_door
+	var eye := Vector3(_at.x, EYES, _at.y)
+	var look := eye + _direction(_yaw, _pitch)
 	var sway := Vector3.ZERO
 	var calm := 1.0
 	match _phase:
+		"roam", "talk":
+			sway.y = sin(_walked / STEP * TAU) * 0.008 * _pace
 		"sit":
-			var walk := smoothstep(0.0, 2.9, _t)
-			var down := smoothstep(2.6, 4.4, _t)
-			eye = DOOR.lerp(ASIDE, walk).lerp(SEAT, down)
-			sway.y = sin(_t / 0.62 * TAU * 0.5) * 0.008 * smoothstep(0.0, 0.5, _t) * (1.0 - smoothstep(2.3, 2.9, _t))
-			look = from_door.lerp(screen + GLANCE, smoothstep(0.8, 3.6, _t))
-			_station.chair.rotation.y = deg_to_rad(-65) * (1.0 - smoothstep(2.8, 4.4, _t))
+			var down := smoothstep(0.1, 2.0, _t)
+			var turned := smoothstep(0.0, 1.8, _t)
+			var to := _angles(SEAT, screen + GLANCE)
+			eye = _from.lerp(SEAT, down)
+			look = eye + _direction(lerp_angle(_yaw, to.x, turned), lerpf(_pitch, to.y, turned))
+			_station.chair.rotation.y = deg_to_rad(-65) * (1.0 - smoothstep(0.3, 2.0, _t))
 		"zoom":
 			# Stop where the glass just overfills the view, whatever its shape.
 			var half := tan(deg_to_rad(_camera.fov) * 0.5)
@@ -361,6 +666,8 @@ func _layout() -> void:
 	var h := 138.0 if view.x > view.y else 168.0
 	_box.size = Vector2(w, h)
 	_box.position = Vector2((view.x - w) * 0.5, view.y - h - 36.0)
+	_hint.size = Vector2(w, 60.0)
+	_hint.position = Vector2((view.x - w) * 0.5, view.y - 60.0 - 28.0)
 
 
 # --- what the monitor shows ---

@@ -1,6 +1,6 @@
 # Signal
 
-You are a radio astronomer on the night shift, some time in the 1990s. The phone is on speaker: the dish has picked up a signal. You sit down at the computer, and something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
+You are a radio astronomer on the night shift, some time in the 1990s. The phone rings: the dish has picked up a signal. You sit down at the computer, and something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
 
@@ -72,11 +72,19 @@ The start-over button (top right, next to the sound button) wipes the save and b
 
 ## The intro
 
-A new game opens in the station at night, seen through your own eyes. Tap to go through the dialogue; you then walk to the desk, sit down and lean into the monitor. "Signal" comes up on it, and the game begins on that screen. The skip button (top left) or Esc jumps to the title. It plays for new players and after starting over, not when you come back to a save.
+A new game opens in the station at night, seen through your own eyes. You can walk around, and the phone is ringing. Click it to walk over and answer; the call is on speaker, and a click goes on to the next line. Click the computer to sit down and lean into the monitor. "Signal" comes up on it, and the game begins on that screen. The computer works without answering the phone, too.
+
+| To | Mouse or finger | Keyboard |
+| --- | --- | --- |
+| Walk | Click the floor | W A S D, or the up and down arrows |
+| Look around | Drag | Left and right arrows |
+| Use the phone or computer | Click it | Face it and press Space, Enter or E |
+
+The skip button (top left) or Esc jumps to the title. It plays for new players and after starting over, not when you come back to a save.
 
 The room is 3D, and its shaders compile behind the opening black, which takes a second or two the first time.
 
-The lines are in `LINES` at the top of `scripts/intro.gd`.
+The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR` and `CHAIR` there say where you can walk, and `USABLE` in `scripts/station.gd` says where the phone and the computer are.
 
 ## The chapters
 
@@ -103,7 +111,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`.
 | `scripts/starfield.gd` | Stars, the glowing core, ripples and beams. |
 | `scripts/picture.gd` | The pictures the signal sends, drawn in code and received line by line like slow-scan radio. |
 | `scripts/crt.gd` | The monitor: scanlines, curved glass, static, and switching on and off. One shader over the screen, under the buttons. |
-| `scripts/intro.gd` | The opening: dialogue, the first-person camera, the title, and the handover to the game. |
+| `scripts/intro.gd` | The opening: walking around, the phone call, the first-person camera, the title, and the handover to the game. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/shapes.gd` | Mesh and texture recipes for that room. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
