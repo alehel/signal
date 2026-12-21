@@ -24,6 +24,7 @@ const TOP := 0.74   ## Height of the desk.
 const CASE_TOP := TOP + 0.124  ## Top of the computer, which the monitor stands on.
 
 const PHONE_SHEET := Vector2i(392, 348)  ## Pixels in the sheet of lettering for the phone.
+const DESK_SHEET := Vector2i(272, 376)  ## And for the cards and the tag on the desk.
 
 ## The keyboard follows a 1990s IBM Model M with the US (ANSI) layout of 101 keys.
 const KEYBOARD_Z := 0.085  ## The middle of the keyboard, on the desk.
@@ -370,30 +371,179 @@ func _painted() -> StandardMaterial3D:
 
 func _build_desk() -> void:
 	# 1.1 m deep: a tube monitor needs that much to stand at a comfortable distance.
-	var top := _grained(Color("9a6a42"), "wood", 1.0)
-	top.roughness = 0.45
-	top.uv1_scale = Vector3(0.7, 9.0, 9.0)
-	var metal := _mat(Color("605d52"), 0.5)
-	_box(Vector3(2.3, 0.04, 1.1), Vector3(0, 0.72, -0.125), top)
-	_box(Vector3(2.3, 0.045, 0.014), Vector3(0, 0.72, 0.43), _mat(Color("38281c"), 0.6))
-	for x in [-1.1, 1.1]:
-		_box(Vector3(0.05, 0.7, 1.0), Vector3(x, 0.35, -0.125), metal)
-	_box(Vector3(2.15, 0.35, 0.02), Vector3(0, 0.52, -0.55), metal)
-	_box(Vector3(0.42, 0.66, 0.95), Vector3(0.86, 0.36, -0.125), metal)
+	# The laminate lies in a band of dark plastic that goes round the edge.
+	var laminate := _grained(Color("966844"), "wood", 1.0)
+	laminate.albedo_texture = Shapes.laminate()
+	laminate.roughness = 0.5
+	laminate.uv1_scale = Vector3(1 / 2.4, 1 / 1.2, 1 / 1.2)
+	laminate.uv1_offset = Vector3(0.5, 0.5, 0.6)
+	var steel := _mat(Color("605d52"), 0.5)
+	var fold := _mat(Color("716d60"), 0.5)
+	var chrome := _mat(Color("a4a6a6"), 0.25)
+	var edge := _mat(Color("38281c"), 0.6)
+	var flat := Vector3(-PI * 0.5, 0, 0)
+	_mesh(Shapes.loft([[2.293, 1.105, 0.0165, 0.0], [2.293, 1.105, 0.0165, -0.004]], true, false), laminate, Vector3(0, TOP, -0.119)).rotation = flat
+	_mesh(Shapes.loft([[2.293, 1.105, 0.0165, -0.0006], [2.297, 1.109, 0.0185, -0.0006], [2.300, 1.112, 0.020, -0.0028], [2.300, 1.112, 0.020, -0.0365],
+		[2.296, 1.108, 0.018, -0.0395]], false), edge, Vector3(0, TOP, -0.119)).rotation = flat
+
+	# Steel under it: a panel at each end, between two posts on levelling feet.
+	for x: float in [-1.1, 1.1]:
+		for z: float in [-0.6, 0.35]:
+			_box(Vector3(0.05, 0.673, 0.05), Vector3(x, 0.3635, z), steel, null, 0.009)
+			_mesh(Shapes.lathe([[0.021, 0.0], [0.021, 0.006], [0.017, 0.011], [0.006, 0.012]], 14), _mat(BLACK, 0.5), Vector3(x, 0, z))
+			_cylinder(0.006, 0.02, Vector3(x, 0.02, z), chrome, null, -1.0, 10)
+		_box(Vector3(0.026, 0.60, 0.91), Vector3(x, 0.375, -0.125), steel)
+		_box(Vector3(0.042, 0.05, 0.91), Vector3(x, 0.075, -0.125), fold, null, 0.005)
+		_box(Vector3(0.042, 0.04, 0.91), Vector3(x, 0.679, -0.125), fold, null, 0.005)
+	# The rail under the front, and the modesty panel with its folded lower edge.
+	_box(Vector3(1.735, 0.04, 0.022), Vector3(-0.2125, 0.679, 0.352), fold)
+	_box(Vector3(2.15, 0.35, 0.014), Vector3(0, 0.525, -0.555), steel, null, 0.002)
+	_box(Vector3(2.15, 0.014, 0.03), Vector3(0, 0.352, -0.545), fold, null, 0.003)
+	for x: float in [-0.72, 0.0, 0.52]:
+		_box(Vector3(0.05, 0.32, 0.012), Vector3(x, 0.525, -0.546), fold, null, 0.004)
+		for y: float in [0.40, 0.65]:
+			_mesh(Shapes.lathe([[0.006, 0.0], [0.005, 0.002], [0.0, 0.0026]], 10), chrome, Vector3(x, y, -0.540)).rotation.x = PI * 0.5
+	_build_pedestal(steel, fold, chrome)
+	_build_grommet()
+	_build_bin()
+	_build_power_strip()
+	# Nothing casts a shadow right at the floor, so the feet get a soft one of their own.
+	for s in [[-1.1, 0.35, 0.16, 0.16], [0.86, -0.12, 0.62, 1.16], [-0.82, 0.1, 0.36, 0.36], [0.25, -0.45, 0.48, 0.18], [0.0, 0.98, 0.86, 0.86]]:
+		_shadow(Vector2(s[2], s[3]), Vector3(s[0], 0.0024 - TOP, s[1]))
+
+
+## The drawers: a steel case with the fronts set back a little inside it.
+func _build_pedestal(steel: Material, fold: Material, chrome: Material) -> void:
+	var putty := _mat(Color("b6ab8c"), 0.5)
+	var pale := _mat(Color("c2b89a"), 0.5)
+	var dark := _mat(Color("24231f"))
+	var sheet := _drawn(DESK_SHEET, _draw_desk_sheet)
+	_box(Vector3(0.36, 0.05, 0.88), Vector3(0.86, 0.025, -0.14), dark, null, 0.0)
+	_box(Vector3(0.40, 0.64, 0.92), Vector3(0.86, 0.37, -0.13), dark, null, 0.0)
+	for x: float in [-0.204, 0.204]:
+		_box(Vector3(0.012, 0.65, 0.97), Vector3(0.86 + x, 0.37, -0.113), steel, null, 0.003)
+	_box(Vector3(0.40, 0.012, 0.95), Vector3(0.86, 0.051, -0.105), steel, null, 0.003)
+	_box(Vector3(0.40, 0.012, 0.95), Vector3(0.86, 0.689, -0.105), steel, null, 0.003)
+	# A pressed panel in the side towards your knees.
+	_box(Vector3(0.004, 0.53, 0.78), Vector3(0.6495, 0.37, -0.12), fold, null, 0.0015)
+	var y := 0.6805
 	for i in 3:
-		_box(Vector3(0.39, 0.2, 0.025), Vector3(0.86, 0.14 + i * 0.215, 0.355), _mat(Color("b6ab8c"), 0.5))
-		_box(Vector3(0.13, 0.012, 0.022), Vector3(0.86, 0.2 + i * 0.215, 0.376), _mat(Color("a4a6a6"), 0.25))
-	_cylinder(0.011, 0.01, Vector3(0.99, 0.62, 0.37), _mat(Color("a4a6a6"), 0.25)).rotation.x = PI * 0.5
-	# Under it: a bin with crumpled paper, a power strip, and cables.
-	_mesh(Shapes.lathe([[0.1, 0.0], [0.135, 0.28], [0.13, 0.28], [0.095, 0.02]]), _mat(Color("3a4148"), 0.6), Vector3(-0.82, 0, 0.1))
+		var h: float = [0.148, 0.148, 0.312][i]
+		y -= h * 0.5
+		_mesh(Shapes.loft([[0.378, h - 0.010, 0.004, 0.0], [0.386, h - 0.002, 0.006, -0.006], [0.386, h - 0.002, 0.006, -0.024]], true, false),
+			putty, Vector3(0.86, y, 0.367))
+		var top := y + h * 0.5
+		# A cup to pull it by, in a shallow pressing, and a card in a frame.
+		_mesh(Shapes.loft([[0.128, 0.040, 0.010, 0.0012], [0.132, 0.044, 0.012, 0.0]], true, false), pale, Vector3(0.86, top - 0.093, 0.367))
+		_mesh(_cup_pull(), _mat(Color("85867f"), 0.25), Vector3(0.86, top - 0.103, 0.368))
+		_box(Vector3(0.076, 0.028, 0.004), Vector3(0.86, top - 0.036, 0.367), chrome, null, 0.0015)
+		_card(Vector2(0.068, 0.020), Vector3(0.86, top - 0.036, 0.3702), 0.0, sheet, Rect2(0, i * 80, 272, 80))
+		y -= h * 0.5 + 0.005
+	# The lock, with its key left in.
+	var lock := Vector3(1.012, 0.642, 0.367)
+	_mesh(Shapes.lathe([[0.0125, 0.0], [0.0125, 0.002], [0.0105, 0.004], [0.008, 0.004], [0.008, 0.0032], [0.0, 0.0032]], 20), chrome, lock).rotation.x = PI * 0.5
+	_box(Vector3(0.0022, 0.007, 0.012), lock + Vector3(0, 0, 0.009), chrome).rotation.z = 0.7
+	_box(Vector3(0.0030, 0.019, 0.015), lock + Vector3(0, 0, 0.021), chrome, null, 0.0013).rotation.z = 0.7
+	_card(Vector2(0.068, 0.034), Vector3(0.647, 0.60, 0.21), -PI * 0.5, sheet, Rect2(0, 240, 272, 136))
+
+
+## Half a shell, open below.
+func _cup_pull() -> Array:
+	var rows: Array[PackedVector3Array] = []
+	for j in 6:
+		var a := j / 5.0 * PI * 0.55
+		var row := PackedVector3Array()
+		for i in 13:
+			var k := sin((i / 6.0 - 1.0) * PI * 0.5)
+			var bulge := pow(1.0 - pow(absf(k), 3.0), 0.5)
+			row.append(Vector3(k * 0.053, cos(a) * 0.024 * bulge, sin(a) * 0.021 * bulge))
+		rows.append(row)
+	return Shapes.grid(rows)
+
+
+## A card standing up, showing the part of a drawn sheet inside `cut`. It faces you, or
+## to the side when turned by `yaw`.
+func _card(dims: Vector2, at: Vector3, yaw: float, sheet: StandardMaterial3D, cut: Rect2) -> void:
+	var stand := Node3D.new()
+	add_child(stand)
+	stand.position = at
+	stand.rotation = Vector3(PI * 0.5, yaw, 0)
+	_sticker(dims, Vector3.ZERO, sheet, cut, stand, DESK_SHEET)
+
+
+## The hole in the desk behind the computer, where its cables go down.
+func _build_grommet() -> void:
+	var plastic := _mat(Color("2c231c"), 0.5)
+	var at := Vector3(0.40, TOP, -0.50)
+	_mesh(Shapes.lathe([[0.037, 0.0], [0.037, 0.0015], [0.0345, 0.0032], [0.030, 0.0032], [0.028, 0.0012]], 24), plastic, at)
+	_mesh(Shapes.lathe([[0.029, 0.0011], [0.0, 0.0011]], 24), _mat(Color("0c0b0a")), at)
+	# The lid covers all but a slot at the back.
+	var lid := _mesh(Shapes.loft([[0.053, 0.036, 0.012, 0.0032], [0.055, 0.038, 0.013, 0.0014]], true, false), _mat(Color("3a3027"), 0.5), at + Vector3(0, 0, 0.0075))
+	lid.rotation.x = -PI * 0.5
+	for i in 2:
+		_mesh(Shapes.tube([Vector3(0.10 + i * 0.05, 0.80, -0.55), Vector3(0.14 + i * 0.05, 0.775, -0.60), Vector3(0.25 + i * 0.03, TOP + 0.005, -0.605 + i * 0.02),
+			Vector3(0.355 + i * 0.015, TOP + 0.006, -0.565 + i * 0.01), Vector3(0.394 + i * 0.012, TOP + 0.013, -0.527), Vector3(0.396 + i * 0.012, TOP - 0.01, -0.517)], 0.0036, 4, 5),
+			_mat([BLACK, Color("8f8a7a")][i], 0.6))
+
+
+## The cards on the three drawers, and below them the tag with the desk's number.
+func _draw_desk_sheet(c: Control) -> void:
+	var font := c.get_theme_default_font()
+	var ink := Color("27345a")
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), PAPER)
+	for i in 3:
+		c.draw_string(font, Vector2(0, 56 + i * 80), ["FORMS", "TAPE LOGS", "SKY CHARTS"][i], HORIZONTAL_ALIGNMENT_CENTER, 272, 42, ink)
+	c.draw_rect(Rect2(0, 240, 272, 136), Color("a9aba6"))
+	c.draw_rect(Rect2(8, 248, 256, 120), Color("4b4f50"), false, 3.0)
+	c.draw_string(font, Vector2(0, 288), "RADIO OBSERVATORY", HORIZONTAL_ALIGNMENT_CENTER, 272, 23, Color("33373a"))
+	c.draw_string(font, Vector2(0, 340), "No. 0417", HORIZONTAL_ALIGNMENT_CENTER, 272, 42, Color("33373a"))
+
+
+## A waste bin with a rolled rim, and paper that was thrown at it.
+func _build_bin() -> void:
+	var tin := _mat(Color("3a4148"), 0.5)
+	var at := Vector3(-0.82, 0, 0.1)
+	_mesh(Shapes.lathe([[0.096, 0.0], [0.1, 0.004], [0.1, 0.012], [0.098, 0.016], [0.1245, 0.225], [0.1275, 0.228], [0.130, 0.272]], 36), tin, at)
+	_mesh(Shapes.lathe([[0.130, 0.271], [0.1335, 0.272], [0.1355, 0.2755], [0.1345, 0.280], [0.131, 0.282], [0.1270, 0.2795], [0.1262, 0.272]], 36), _mat(Color("525a62"), 0.4), at)
+	_mesh(Shapes.lathe([[0.1272, 0.276], [0.095, 0.01], [0.0, 0.01]], 36), _mat(Color("2a2f35"), 0.6), at)
 	for i in 5:
-		_crumple(Vector3(-0.82 + _rng.randf_range(-0.05, 0.05), 0.24 + i * 0.015, 0.1 + _rng.randf_range(-0.05, 0.05)), 0.04)
-	_crumple(Vector3(-0.58, 0.035, 0.34), 0.035)
-	_box(Vector3(0.36, 0.04, 0.06), Vector3(0.25, 0.02, -0.45), _mat(BEIGE))
+		var out := Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (0.045 if i < 4 else 0.01)
+		_crumple(at + out + Vector3(_rng.randf_range(-0.01, 0.01), 0.215 + i * 0.013, _rng.randf_range(-0.01, 0.01)), 0.043, i)
+	_crumple(Vector3(-0.58, 0.033, 0.34), 0.037, 5)
+
+
+## Sockets on the floor for the computer, the monitor, the phone and the lamp. One is free.
+func _build_power_strip() -> void:
+	var white := _mat(Color("c9c0a6"), 0.5)
+	var grey := _mat(BEIGE_DARK, 0.5)
+	var black := _mat(BLACK, 0.5)
+	var hole := _mat(Color("0c0b0a"))
+	var strip := Node3D.new()
+	add_child(strip)
+	strip.position = Vector3(0.25, 0, -0.45)
+	var flat := Vector3(-PI * 0.5, 0, 0)
+	_mesh(Shapes.loft([[0.352, 0.052, 0.010, 0.038], [0.358, 0.058, 0.012, 0.035], [0.362, 0.062, 0.013, 0.016]], true, false), white, Vector3.ZERO, strip).rotation = flat
+	_mesh(Shapes.loft([[0.358, 0.058, 0.012, 0.016], [0.358, 0.058, 0.012, 0.0]], false, false), grey, Vector3.ZERO, strip).rotation = flat
+	# The switch, tipped to "on".
+	_box(Vector3(0.024, 0.003, 0.034), Vector3(-0.152, 0.0385, 0), black, strip, 0.001)
+	_box(Vector3(0.017, 0.008, 0.027), Vector3(-0.152, 0.040, 0), _mat(Color("a23b32"), 0.4), strip, 0.0015).rotation.x = 0.14
 	for i in 5:
-		var x := 0.12 + i * 0.065
-		_mesh(Shapes.tube([Vector3(x, 0.05, -0.45), Vector3(x + 0.02, 0.25, -0.5), Vector3(x * 0.6 - 0.1, 0.12 + i * 0.04, -0.42),
-			Vector3(x * 1.5 - 0.1, 0.72, -0.6)], 0.006), _mat(BLACK, 0.6))
+		var x := -0.105 + i * 0.058
+		_mesh(Shapes.lathe([[0.0245, 0.037], [0.0235, 0.0402], [0.020, 0.0385]], 18), grey, Vector3(x, 0, 0), strip)
+		_mesh(Shapes.lathe([[0.0205, 0.0386], [0.0, 0.0386]], 14), hole, Vector3(x, 0, 0), strip)
+		if i == 2:
+			continue
+		_mesh(Shapes.lathe([[0.0185, 0.0385], [0.0185, 0.048], [0.0155, 0.052], [0.0145, 0.066], [0.0075, 0.074], [0.0055, 0.086]], 14), black, Vector3(x, 0, 0), strip)
+		# The cables gather behind the strip and go up together to the hole in the desk.
+		var o := Vector3((i % 3 - 1) * 0.0085, 0, (i / 3) * 0.0085)
+		_mesh(Shapes.tube([Vector3(0.25 + x, 0.082, -0.45), Vector3(0.25 + x, 0.125, -0.455), Vector3(lerpf(0.25 + x, 0.36, 0.55), 0.185 + i * 0.006, -0.49),
+			Vector3(0.36, 0.27, -0.525) + o, Vector3(0.375, 0.45, -0.525) + o, Vector3(0.395, 0.62, -0.515) + o, Vector3(0.40, 0.705, -0.50) + o], 0.004, 4, 5), _mat(BLACK, 0.6))
+	for p: Vector3 in [Vector3(0.3605, 0.285, -0.521), Vector3(0.379, 0.50, -0.519)]:
+		_mesh(Shapes.loft([[0.029, 0.021, 0.008, 0.003], [0.029, 0.021, 0.008, -0.003]]), _mat(Color("c9c0a6"), 0.5), p).rotation = flat
+	# Its own cable, to the socket in the wall.
+	_mesh(Shapes.tube([Vector3(0.428, 0.018, -0.45), Vector3(0.475, 0.012, -0.45), Vector3(0.545, 0.0065, -0.49), Vector3(0.53, 0.0065, -0.60),
+		Vector3(0.59, 0.03, -0.69), Vector3(0.62, 0.17, -0.708), Vector3(0.62, 0.285, -0.712)], 0.0045, 5, 5), _mat(BLACK, 0.6))
+	_mesh(Shapes.loft([[0.030, 0.034, 0.012, 0.0], [0.036, 0.042, 0.014, -0.005], [0.036, 0.042, 0.014, -0.028]], true, false), black, Vector3(0.62, 0.305, -0.71))
 
 
 func _build_monitor() -> void:
@@ -920,24 +1070,109 @@ func _build_chair() -> void:
 	add_child(chair)
 	_moving.append(chair)
 	chair.position = Vector3(0, 0, 0.98)
-	var cloth := _mat(Color("6b3a4a"), 0.95)
+	var cloth := _mat(Color("6f4350"))
+	var piping := _mat(Color("4c2c37"))
+	var shell := _mat(Color("37383c"), 0.5)
+	# The seat curves down at the front, under your knees, and is hollow in the middle.
+	var seat := func(v: Vector3) -> Vector3:
+		var k := maxf(0.0, (v.y - 0.06) / 0.175)
+		var hollow := 0.009 * (1.0 - pow(v.x / 0.245, 2.0)) * (1.0 - pow(v.y / 0.235, 2.0)) * clampf(v.z / 0.04, 0.0, 1.0)
+		return Vector3(v.x, v.y, v.z - 0.030 * k * k - hollow)
+	var dims := Vector2(0.49, 0.47)
+	_upholster(dims, 0.10, [[0.13, 0.046], [0.06, 0.044], [0.027, 0.037], [0.009, 0.024], [0.001, 0.010], [0.001, -0.006], [0.008, -0.018]],
+		seat, 0.002, cloth, piping, Vector3(0, 0.48, 0), Vector3(-PI * 0.5, 0, 0))
+	_mesh(Shapes.cushion(dims, 0.10, [[0.02, -0.010], [0.006, -0.013], [0.004, -0.022], [0.016, -0.036], [0.05, -0.046], [0.11, -0.050]], seat),
+		shell, Vector3(0, 0.48, 0), chair).rotation.x = -PI * 0.5
+	# The back narrows towards the top, wraps round you, and swells to support the spine.
+	var back := func(v: Vector3) -> Vector3:
+		var x := v.x * (0.95 - v.y * 0.32)
+		return Vector3(x, v.y, v.z + 0.7 * x * x + 0.016 * exp(-pow((v.y + 0.07) / 0.09, 2.0)))
+	dims = Vector2(0.44, 0.44)
+	var lean := Vector3(-0.12, PI, 0)
+	_upholster(dims, 0.11, [[0.12, 0.036], [0.055, 0.034], [0.024, 0.028], [0.008, 0.017], [0.001, 0.005], [0.001, -0.006], [0.008, -0.014]],
+		back, -0.001, cloth, piping, Vector3(0, 0.83, 0.25), lean)
+	_mesh(Shapes.cushion(dims, 0.11, [[0.02, -0.008], [0.006, -0.010], [0.004, -0.017], [0.014, -0.028], [0.036, -0.034], [0.046, -0.034], [0.050, -0.031], [0.12, -0.031]], back),
+		shell, Vector3(0, 0.83, 0.25), chair).rotation = lean
+	_build_chair_frame(shell)
+	_build_chair_base(shell)
+
+
+## A cushion with piping sewn round it at height `seam`.
+func _upholster(dims: Vector2, r: float, profile: Array, bend: Callable, seam: float, cloth: Material, piping: Material, at: Vector3, turn: Vector3) -> void:
+	_mesh(Shapes.cushion(dims, r, profile, bend), cloth, at, chair).rotation = turn
+	var cord := []
+	for p in Shapes.rounded(dims, r):
+		cord.append(bend.call(Vector3(p.x, p.y, seam)))
+	cord.append(cord[0])
+	_mesh(Shapes.tube(cord, 0.0042, 1, 5), piping, at, chair).rotation = turn
+
+
+## What holds the seat, the back and the arms together.
+func _build_chair_frame(shell: Material) -> void:
 	var black := _mat(BLACK, 0.5)
-	var seat := _mesh(Shapes.loft([[0.42, 0.40, 0.09, 0.045], [0.47, 0.45, 0.10, 0.03], [0.49, 0.47, 0.10, 0.0], [0.47, 0.45, 0.10, -0.035]]), cloth, Vector3(0, 0.48, 0), chair)
-	seat.rotation.x = -PI * 0.5
-	_mesh(Shapes.loft([[0.36, 0.36, 0.09, 0.04], [0.42, 0.42, 0.10, 0.028], [0.44, 0.44, 0.10, 0.0], [0.42, 0.42, 0.10, -0.02]]), cloth, Vector3(0, 0.83, 0.25), chair).rotation.x = 0.12
-	_mesh(Shapes.loft([[0.40, 0.40, 0.10, 0.0], [0.38, 0.38, 0.10, -0.02]]), black, Vector3(0, 0.83, 0.275), chair).rotation.x = 0.12
-	_mesh(Shapes.tube([Vector3(0, 0.42, 0.05), Vector3(0, 0.43, 0.25), Vector3(0, 0.55, 0.32), Vector3(0, 0.8, 0.3)], 0.022, 6, 8), black, Vector3.ZERO, chair)
-	for x in [-1.0, 1.0]:
-		_mesh(Shapes.tube([Vector3(x * 0.2, 0.43, 0.05), Vector3(x * 0.29, 0.46, 0.05), Vector3(x * 0.3, 0.64, 0.06)], 0.013, 6, 8), black, Vector3.ZERO, chair)
-		_box(Vector3(0.055, 0.03, 0.25), Vector3(x * 0.3, 0.66, 0.03), black, chair, 0.012)
-	_cylinder(0.026, 0.3, Vector3(0, 0.28, 0), _mat(Color("a4a6a6"), 0.25), chair)
-	_cylinder(0.04, 0.12, Vector3(0, 0.15, 0), black, chair)
+	var chrome := _mat(Color("a4a6a6"), 0.25)
+	# The mechanism under the seat, a flat bar up to the back, and its rubber bellows.
+	_mesh(Shapes.loft([[0.13, 0.036, 0.008, 0.115], [0.15, 0.048, 0.010, 0.105], [0.15, 0.048, 0.010, -0.105], [0.13, 0.036, 0.008, -0.115]]), black, Vector3(0, 0.408, 0.01), chair)
+	var bar := _mesh(Shapes.tube([Vector3(0, 0.408, 0.08), Vector3(0, 0.408, 0.20), Vector3(0, 0.428, 0.275), Vector3(0, 0.51, 0.310), Vector3(0, 0.66, 0.312), Vector3(0, 0.82, 0.306)],
+		0.011, 5, 8), black, Vector3.ZERO, chair)
+	bar.scale.x = 2.4
+	var folds := [[0.013, 0.0]]
+	for i in 8:
+		folds.append([0.0175, 0.006 + i * 0.018])
+		folds.append([0.0138, 0.015 + i * 0.018])
+	var boot := _mesh(Shapes.lathe(folds, 14), shell, Vector3(0, 0.52, 0.310), chair)
+	boot.scale.x = 1.9
+	boot.rotation.x = 0.01
+	_mesh(Shapes.loft([[0.060, 0.13, 0.012, 0.020], [0.070, 0.14, 0.014, 0.014], [0.090, 0.16, 0.016, -0.045]], true, false), shell, Vector3(0, 0.83, 0.302), chair).rotation.x = 0.12
+	_mesh(Shapes.lathe([[0.010, 0.0], [0.010, 0.012], [0.021, 0.014], [0.023, 0.018], [0.022, 0.030], [0.018, 0.034], [0.0, 0.035]], 18), black, Vector3(0, 0.80, 0.312), chair).rotation.x = PI * 0.5
+	# The lever for the height on your right, and the knob for the springs in front.
+	_mesh(Shapes.tube([Vector3(0.06, 0.405, -0.05), Vector3(0.17, 0.405, -0.055), Vector3(0.225, 0.398, -0.06)], 0.0045, 4, 8), chrome, Vector3.ZERO, chair)
+	var paddle := _mesh(Shapes.loft([[0.014, 0.008, 0.0035, 0.034], [0.026, 0.011, 0.005, 0.028], [0.024, 0.012, 0.005, -0.010], [0.012, 0.010, 0.004, -0.030]], true, true, true), shell, Vector3(0.247, 0.394, -0.062), chair)
+	paddle.rotation = Vector3(0.12, PI * 0.5 + 0.1, 0)
+	_mesh(Shapes.lathe([[0.012, 0.0], [0.012, 0.010], [0.024, 0.012], [0.026, 0.016], [0.026, 0.032], [0.022, 0.036], [0.0, 0.036]], 20), shell, Vector3(0, 0.405, -0.10), chair).rotation.x = -PI * 0.5
+	for x: float in [-1.0, 1.0]:
+		var arm := _mesh(Shapes.tube([Vector3(x * 0.10, 0.422, 0), Vector3(x * 0.22, 0.420, 0), Vector3(x * 0.278, 0.440, 0), Vector3(x * 0.300, 0.500, 0), Vector3(x * 0.302, 0.59, 0), Vector3(x * 0.300, 0.648, 0)],
+			0.0095, 4, 8), black, Vector3(0, 0, 0.045), chair)
+		arm.scale.z = 2.3
+		_box(Vector3(0.040, 0.014, 0.19), Vector3(x * 0.3, 0.648, 0.03), black, chair, 0.004)
+		# The pad: soft, and rounded over at the front.
+		var pad := []
+		for p in [[0.128, 0.5, 0.45, 0.0], [0.126, 0.74, 0.70, 0.0], [0.118, 0.93, 0.92, 0.0], [0.100, 1.0, 1.0, 0.0], [-0.08, 1.0, 1.0, 0.0], [-0.115, 0.92, 0.88, -0.003], [-0.125, 0.76, 0.68, -0.006], [-0.128, 0.5, 0.42, -0.008]]:
+			var h: float = 0.030 * p[2]
+			pad.append([0.056 * p[1], h, h * 0.48, p[0], p[3]])
+		_mesh(Shapes.loft(pad, true, true, true), shell, Vector3(x * 0.3, 0.667, 0.03), chair)
+
+
+## A gas column in a telescopic cover, on five legs with twin wheels.
+func _build_chair_base(shell: Material) -> void:
+	var black := _mat(BLACK, 0.5)
+	var tyre := _mat(Color("37383b"), 0.5)
+	_cylinder(0.014, 0.10, Vector3(0, 0.36, 0), _mat(Color("a4a6a6"), 0.25), chair, -1.0, 16)
+	_mesh(Shapes.lathe([[0.036, 0.13], [0.036, 0.208], [0.0345, 0.211], [0.031, 0.211], [0.031, 0.274], [0.0295, 0.277], [0.026, 0.277], [0.026, 0.333], [0.0245, 0.336], [0.014, 0.336]], 20), shell, Vector3.ZERO, chair)
+	_mesh(Shapes.lathe([[0.040, 0.080], [0.052, 0.086], [0.054, 0.120], [0.050, 0.134], [0.036, 0.141]], 20), black, Vector3.ZERO, chair)
 	for i in 5:
-		var a := i * TAU / 5.0
-		var foot := Vector3(cos(a) * 0.29, 0.075, sin(a) * 0.29)
-		_rod(Vector3(0, 0.12, 0), foot, 0.022, black, chair, 0.014)
-		var wheel := _cylinder(0.028, 0.035, Vector3(foot.x, 0.028, foot.z), black, chair)
-		wheel.rotation = Vector3(0, a, PI * 0.5)
+		var leg := Node3D.new()
+		chair.add_child(leg)
+		leg.rotation.y = PI * 0.5 - i * TAU / 5.0
+		_mesh(Shapes.loft([[0.016, 0.012, 0.005, 0.306, 0.0765], [0.028, 0.021, 0.009, 0.301, 0.0770], [0.033, 0.025, 0.010, 0.280, 0.0790],
+			[0.038, 0.033, 0.013, 0.15, 0.0965], [0.046, 0.040, 0.015, 0.04, 0.1080]], true, false, true), black, Vector3.ZERO, leg)
+		var castor := Node3D.new()
+		leg.add_child(castor)
+		castor.position = Vector3(0, 0, 0.288)
+		castor.rotation.y = [0.5, 2.2, -0.9, 3.4, 1.3][i]
+		_cylinder(0.007, 0.03, Vector3(0, 0.055, 0), _mat(Color("a4a6a6"), 0.25), castor, -1.0, 10)
+		for x: float in [-1.0, 1.0]:
+			var wheel := _mesh(Shapes.lathe([[0.022, 0.0], [0.0255, 0.003], [0.0255, 0.012], [0.021, 0.0155], [0.0165, 0.013], [0.0, 0.0145]], 14), tyre, Vector3(x * 0.004, 0.0255, 0.014), castor)
+			wheel.rotation.z = -x * PI * 0.5
+		# The hood between and over the wheels.
+		var rows: Array[PackedVector3Array] = []
+		for j in 9:
+			var a := lerpf(-0.25, PI * 0.80, j / 8.0)
+			var row := PackedVector3Array()
+			for k: Vector2 in [Vector2(-0.0205, 0.0250), Vector2(-0.0185, 0.0285), Vector2(0.0185, 0.0285), Vector2(0.0205, 0.0250)]:
+				row.append(Vector3(k.x, 0.0255 + sin(a) * k.y, 0.014 - cos(a) * k.y))
+			rows.append(row)
+		_mesh(Shapes.grid(rows), black, Vector3.ZERO, castor)
 
 
 func _build_rack() -> void:
@@ -1491,8 +1726,8 @@ func _shadow(dims: Vector2, at: Vector3) -> void:
 	_quad(dims, Vector3(at.x, TOP + 0.0012 + at.y, at.z), _blob).rotation.x = -PI * 0.5
 
 
-func _crumple(at: Vector3, r: float) -> void:
-	var ball := _ball(r, at, _mat(PAPER), null, 6)
+func _crumple(at: Vector3, r: float, dice: int) -> void:
+	var ball := _mesh(Shapes.crumple(r, PAPER.darkened([0.04, 0.14, 0.08][dice % 3]), dice), _mat(Color.WHITE), at)
 	ball.rotation = Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU
 
 

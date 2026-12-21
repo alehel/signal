@@ -143,6 +143,82 @@ static func _outline(w: float, h: float, r: float, z: float, oy: float, belly: f
 	return pts
 
 
+## The outline of a rounded rectangle, with points along the straight sides too so that it
+## can be bent. It runs the same way round as the sections of a loft.
+static func rounded(d: Vector2, r: float, turn := 7, along := 2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var c := d * 0.5 - Vector2(r, r)
+	for q in 4:
+		var at := Vector2([1, -1, -1, 1][q], [1, 1, -1, -1][q]) * c
+		var next := Vector2([-1, -1, 1, 1][q], [1, -1, -1, 1][q]) * c
+		for i in turn + 1:
+			pts.append(at + Vector2.from_angle((q + float(i) / turn) * PI * 0.5) * r)
+		for i in range(1, along + 1):
+			pts.append(at.lerp(next, float(i) / (along + 1)) + Vector2.from_angle((q + 1) * PI * 0.5) * r)
+	return pts
+
+
+## Upholstery, or the moulded shell behind it: rounded, shaded as one curved surface, and
+## facing +Z. `profile` lists [inset, z] from the front to the back, the inset being how far
+## in from the outline. `bend` takes each point and gives where it goes.
+static func cushion(d: Vector2, r: float, profile: Array, bend: Callable) -> Array:
+	var st := _begin()
+	st.set_smooth_group(0)
+	var rings: Array[PackedVector3Array] = []
+	for p: Array in profile:
+		var ring := PackedVector3Array()
+		for v in rounded(d - Vector2(p[0], p[0]) * 2.0, maxf(r - p[0], 0.012)):
+			ring.append(bend.call(Vector3(v.x, v.y, p[1])))
+		rings.append(ring)
+	var count := rings[0].size()
+	var front: Vector3 = bend.call(Vector3(0, 0, profile[0][1]))
+	var back: Vector3 = bend.call(Vector3(0, 0, profile[-1][1]))
+	for i in count:
+		var j := (i + 1) % count
+		for v: Vector3 in [front, rings[0][j], rings[0][i], back, rings[-1][i], rings[-1][j]]:
+			st.add_vertex(v)
+		for k in rings.size() - 1:
+			for v: Vector3 in [rings[k][i], rings[k][j], rings[k + 1][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]]:
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit_to_arrays()
+
+
+## A crumpled ball of paper: flat facets of uneven size, darker down in the folds.
+static func crumple(r: float, paper: Color, dice: int) -> Array:
+	var n := FastNoiseLite.new()
+	n.seed = dice
+	n.frequency = 1.0
+	n.fractal_octaves = 2
+	n.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	var st := _begin()
+	var cells := 5  # along each edge of an octahedron
+	for side in 8:
+		var a := Vector3(1 if side & 1 else -1, 0, 0)
+		var b := Vector3(0, 1 if side & 2 else -1, 0)
+		var c := Vector3(0, 0, 1 if side & 4 else -1)
+		var at := func(i: int, j: int) -> Vector3:
+			var v := (a * (cells - i - j) + b * i + c * j).normalized()
+			# Shift the points about, or the facets would show the octahedron.
+			v += Vector3(n.get_noise_3dv(v * 5.0), n.get_noise_3dv(v * 5.0 + Vector3(9, 0, 0)), n.get_noise_3dv(v * 5.0 + Vector3(0, 9, 0))) * 0.17
+			return v * (0.84 + 0.34 * n.get_noise_3dv(v * 1.7 + Vector3(4, 4, 4)))
+		for i in cells:
+			for j in cells - i:
+				var tris := [[at.call(i, j), at.call(i + 1, j), at.call(i, j + 1)]]
+				if i + j < cells - 1:
+					tris.append([at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)])
+				for t: Array in tris:
+					var mid: Vector3 = (t[0] + t[1] + t[2]) / 3.0
+					var up: Vector3 = (t[1] - t[0]).cross(t[2] - t[0]).normalized()
+					if up.dot(mid) < 0.0:
+						up = -up
+					st.set_color(paper.darkened(clampf((0.92 - mid.length()) * 1.8, 0.0, 0.5)))
+					# Half way to the shading of a smooth ball, which keeps the folds soft.
+					var nm := func(v: Vector3) -> Vector3: return (up * 2.6 + v.normalized()).normalized()
+					_tri(st, t[0] * r, t[1] * r, t[2] * r, nm.call(t[0]), nm.call(t[1]), nm.call(t[2]))
+	return st.commit_to_arrays()
+
+
 ## A surface through a grid of points, facing up, for shapes that are easiest to give
 ## as cross-sections. Gentle bends are shaded smoothly and sharp ones stay crisp.
 static func grid(rows: Array[PackedVector3Array]) -> Array:
@@ -413,6 +489,25 @@ static func grain(freq: float, strength: float, octaves := 4) -> ImageTexture:
 	img.convert(Image.FORMAT_RGB8)
 	img.adjust_bcs(1.0, strength, 1.0)
 	img.adjust_bcs(1.75, 1.0, 1.0)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## Wood laminate to multiply over a colour: bands and fine fibres that run along the width.
+## One picture covers a whole desk top, so nothing repeats.
+static func laminate() -> ImageTexture:
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = 0.006
+	n.fractal_octaves = 5
+	n.fractal_lacunarity = 3.1
+	n.fractal_gain = 0.72
+	# Few pixels along the grain and many across it stretch the noise into fibres.
+	var img := n.get_image(72, 1536, false, false, true)
+	img.convert(Image.FORMAT_RGB8)
+	img.adjust_bcs(1.0, 0.42, 1.0)
+	img.adjust_bcs(1.6, 1.0, 1.0)
+	img.resize(256, 1536, Image.INTERPOLATE_CUBIC)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
