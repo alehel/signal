@@ -167,7 +167,7 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.seed = 1420
 	_grains = {
-		"plaster": Shapes.grain(0.05, 0.07),
+		"plaster": Shapes.grain(0.07, 0.035),
 		"speck": Shapes.grain(0.2, 0.35, 2),
 		"carpet": Shapes.grain(0.3, 0.5, 2),
 		"wood": Shapes.grain(0.02, 0.3),
@@ -224,8 +224,7 @@ func _process(delta: float) -> void:
 # --- the room ---
 
 func _build_room() -> void:
-	var wall := _grained(Color("b3b196"), "plaster", 1.6)
-	var trim := _mat(Color("6b6250"), 0.6)
+	var wall := _grained(Color("b3b196"), "plaster", 5.0)
 	# The wall behind the desk, around a window 2.4 m wide.
 	_box(Vector3(6.0, 1.36, 0.1), Vector3(0, 0.68, -0.8), wall, null, 0.0)
 	_box(Vector3(6.0, 0.4, 0.1), Vector3(0, 2.5, -0.8), wall, null, 0.0)
@@ -235,65 +234,441 @@ func _build_room() -> void:
 	_box(Vector3(0.1, 2.7, 6.0), Vector3(2.65, 1.35, 2.0), wall, null, 0.0)
 	_box(Vector3(6.0, 2.7, 0.1), Vector3(0, 1.35, 4.7), wall, null, 0.0)
 
-	# Window: frame, sashes, sill, latch, and blinds pulled most of the way up.
-	for x in [-1.22, 0.0, 1.22]:
-		_box(Vector3(0.055, 0.98, 0.13), Vector3(x, 1.83, -0.785), trim)
-	for x in [-0.6, 0.6]:
-		for d in [-0.565, 0.565]:
-			_box(Vector3(0.03, 0.92, 0.04), Vector3(x + d, 1.83, -0.81), _mat(Color("8b8370"), 0.5))
-		for y in [1.38, 2.28]:
-			_box(Vector3(1.15, 0.03, 0.04), Vector3(x, y, -0.81), _mat(Color("8b8370"), 0.5))
-	_box(Vector3(0.03, 0.07, 0.03), Vector3(-0.045, 1.8, -0.775), _mat(Color("b9b6a8"), 0.3))
-	_box(Vector3(2.6, 0.035, 0.24), Vector3(0, 1.362, -0.7), trim)
-	_box(Vector3(2.6, 0.07, 0.03), Vector3(0, 1.315, -0.735), trim)
-	_box(Vector3(2.56, 0.07, 0.05), Vector3(0, 2.32, -0.73), trim)
-	_box(Vector3(2.4, 0.035, 0.05), Vector3(0, 2.275, -0.71), _mat(BEIGE))
-	for i in 9:
-		var slat := _box(Vector3(2.36, 0.003, 0.045), Vector3(0, 2.25 - i * 0.012, -0.71), _mat(BEIGE))
-		slat.rotation.x = 0.25
-	_box(Vector3(2.36, 0.014, 0.045), Vector3(0, 2.135, -0.71), _mat(BEIGE))
-	_mesh(Shapes.tube([Vector3(1.08, 2.27, -0.68), Vector3(1.085, 1.9, -0.675), Vector3(1.08, 1.58, -0.675)], 0.003), _mat(PAPER))
-	_cylinder(0.009, 0.035, Vector3(1.08, 1.565, -0.675), _mat(BEIGE))
+	# Skirting: a board with a moulded top.
+	var board := PackedVector2Array([Vector2(0.018, 0.0), Vector2(0.018, 0.07), Vector2(0.0145, 0.073)])
+	board.append_array(Shapes.arc(Vector2(0.0145, 0.083), 0.007, -1.0, -2.0))
+	board.append_array([Vector2(0.006, 0.089), Vector2(0.004, 0.094), Vector2(0.0, 0.096)])
+	_along_walls(board, 0.0, _mat(Color("6b6250"), 0.6))
 
-	# Carpet tiles, baseboards, and the suspended ceiling.
-	_box(Vector3(6.0, 0.1, 6.0), Vector3(0, -0.05, 2.0), _grained(Color("56616d"), "carpet", 2.4))
-	var seam := _mat(Color("39424c"))
+	# The panes and the water stain: coloured per vertex, and see-through.
+	var film := _flat(Color.WHITE)
+	film.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_build_window(film)
+	_build_blinds()
+	_build_trunking()
+	_build_carpet()
+	_build_ceiling(film)
+	_build_radiator()
+
+
+## Runs a moulding along the wall behind the desk and both side walls.
+func _along_walls(profile: PackedVector2Array, y: float, m: Material) -> void:
+	_mesh(Shapes.moulding(profile, 5.2), m, Vector3(0, y, -0.75))
+	for side in [-1.0, 1.0]:
+		_mesh(Shapes.moulding(profile, 5.4), m, Vector3(side * 2.6, y, 1.95)).rotation.y = -side * PI * 0.5
+
+
+## Four mouldings with mitred corners around an opening, facing +Z. The profile's y runs
+## from the opening outwards.
+func _frame(opening: Vector2, at: Vector3, profile: PackedVector2Array, m: Material, parent: Node3D = null) -> void:
+	for i in 4:
+		var across := opening.x if i % 2 == 0 else opening.y
+		var out := Vector2.from_angle((i + 1) * PI * 0.5)
+		var bar := _mesh(Shapes.moulding(profile, across, Vector2.ONE), m,
+			at + Vector3(out.x * opening.x, out.y * opening.y, 0) * 0.5, parent)
+		bar.rotation.z = i * PI * 0.5
+
+
+func _build_window(film: Material) -> void:
+	var trim := _mat(Color("6b6250"), 0.6)
+	var paint := _mat(Color("8b8370"), 0.5)
+	var seal := _mat(Color("2b2a26"), 0.6)
+	var steel := _mat(Color("b9b6a8"), 0.3)
+	# The lining of the opening, and the post in the middle.
+	for x in [-1.2, 1.2]:
+		_box(Vector3(0.022, 0.96, 0.12), Vector3(x, 1.83, -0.795), trim)
+	_box(Vector3(2.4, 0.022, 0.12), Vector3(0, 2.302, -0.795), trim)
+	_box(Vector3(0.03, 0.94, 0.09), Vector3(0, 1.83, -0.808), trim, null, 0.005)
+
+	# Moulded casing on the wall: a bead by the opening, a hollow, and a raised back band.
+	var casing := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.008, 0.0)])
+	casing.append_array(Shapes.arc(Vector2(0.008, 0.006), 0.006, -1.0, 1.0, 5))
+	casing.append_array([Vector2(0.01, 0.014), Vector2(0.011, 0.03), Vector2(0.015, 0.044), Vector2(0.021, 0.052)])
+	casing.append_array(Shapes.arc(Vector2(0.021, 0.056), 0.004, 0.0, 1.0, 3))
+	casing.append_array([Vector2(0.023, 0.062), Vector2(0.023, 0.072), Vector2(0.019, 0.076), Vector2(0.0, 0.076)])
+	_mesh(Shapes.moulding(casing, 2.384, Vector2.ONE), trim, Vector3(0, 2.292, -0.75))
+	for side in [-1.0, 1.0]:
+		var jamb := _mesh(Shapes.moulding(casing, 0.912, Vector2(0, 1) if side < 0 else Vector2(1, 0)), trim,
+			Vector3(side * 1.192, 1.836, -0.75))
+		jamb.rotation.z = -side * PI * 0.5
+
+	# The sill, with a rounded nose, on a small moulding.
+	var sill := PackedVector2Array([Vector2(-0.12, -0.03), Vector2(0.112, -0.03)])
+	sill.append_array(Shapes.arc(Vector2(0.112, -0.015), 0.015, -1.0, 1.0, 8))
+	sill.append(Vector2(-0.12, 0.0))
+	_mesh(Shapes.moulding(sill, 2.62), trim, Vector3(0, 1.38, -0.7))
+	var apron := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.013, 0.0), Vector2(0.017, 0.004), Vector2(0.017, 0.036), Vector2(0.013, 0.04)])
+	apron.append_array(Shapes.arc(Vector2(0.033, 0.04), 0.02, 2.0, 1.0))
+	apron.append(Vector2(0.033, 0.063))
+	_mesh(Shapes.moulding(apron, 2.54), trim, Vector3(0, 1.288, -0.75))
+
+	# Two sashes: a rubber seal in the gap around each, and a sloping bead that holds the glass.
+	var glass := Vector2(1.1, 0.87)
+	var sash := PackedVector2Array([Vector2(0.0, 0.0125), Vector2(0.0, 0.031), Vector2(-0.002, 0.033), Vector2(-0.03, 0.033)])
+	var bead := PackedVector2Array([Vector2(-0.03, 0.0), Vector2(-0.016, 0.0), Vector2(-0.0045, 0.009), Vector2(-0.0045, 0.0105)])
+	var gap := PackedVector2Array([Vector2(-0.007, 0.009), Vector2(-0.007, 0.014)])
+	for side in [-1.0, 1.0]:
+		var at := Vector3(side * 0.6, 1.83, -0.78)
+		_frame(glass, at, sash, paint)
+		_frame(glass, at, bead, _mat(Color("7c7564"), 0.5))
+		_frame(glass, at, gap, seal)
+		_frame(glass, at, PackedVector2Array([Vector2(-0.012, 0.032), Vector2(-0.012, 0.038)]), seal)
+		# The glass: the room is reflected very faintly, more so towards one corner.
+		var pane := _quad(glass, at + Vector3(0, 0, -0.022), film)
+		var sheen := PackedColorArray()
+		for v: Vector3 in pane.arrays[Mesh.ARRAY_VERTEX]:
+			var k := 0.5 + v.x / glass.x * 0.6 + v.y / glass.y * 0.4
+			sheen.append(Color(0.62, 0.7, 0.66, 0.012 + 0.06 * k * k))
+		pane.arrays[Mesh.ARRAY_COLOR] = sheen
+		# A handle on the inner side of each, turned down: shut.
+		var handle := at + Vector3(side * -0.5665, -0.02, 0)
+		_mesh(Shapes.loft([[0.018, 0.074, 0.008, 0.005], [0.02, 0.076, 0.009, 0.0035], [0.02, 0.076, 0.009, 0.0]], true, false), steel, handle)
+		for y in [-0.029, 0.029]:
+			_cylinder(0.0028, 0.002, handle + Vector3(0, y, 0.005), _mat(Color("8d8a7e"), 0.3), null, -1.0, 8).rotation.x = PI * 0.5
+		_mesh(Shapes.lathe([[0.0085, 0.0], [0.0085, 0.012], [0.0075, 0.02], [0.004, 0.022], [0.0, 0.022]], 16), steel, handle + Vector3(0, 0.004, 0.005)).rotation.x = PI * 0.5
+		_mesh(Shapes.loft([[0.0085, 0.074, 0.0035, 0.027, -0.034], [0.0115, 0.077, 0.005, 0.025, -0.034], [0.0115, 0.077, 0.005, 0.019, -0.034], [0.009, 0.0745, 0.0038, 0.017, -0.034]]), steel, handle)
+
+
+## A Venetian blind, pulled most of the way up: the lowest slats lie stacked on the bottom rail.
+func _build_blinds() -> void:
+	var cream := _mat(BEIGE, 0.5)
+	var shade := _mat(BEIGE_DARK, 0.5)
+	var cord := _mat(PAPER)
+	const Z := -0.727
+	var rail := PackedVector2Array([Vector2(-0.024, -0.016), Vector2(0.02, -0.016), Vector2(0.024, -0.013), Vector2(0.024, 0.009),
+		Vector2(0.02, 0.012), Vector2(0.018, 0.016), Vector2(-0.024, 0.016)])
+	_mesh(Shapes.moulding(rail, 2.35), cream, Vector3(0, 2.274, Z))
+	for x in [-1.172, 1.172]:
+		_box(Vector3(0.01, 0.036, 0.051), Vector3(x, 2.274, Z), shade)
+
+	# Each slat is thin sheet metal that arches a little from front to back.
+	var slat := PackedVector2Array()
+	for i in 5:
+		var k := 1.0 - i * 0.5
+		slat.append(Vector2(k * 0.0225, 0.0032 * (1.0 - k * k)))
+	for i in 5:
+		var k := i * 0.5 - 1.0
+		slat.append(Vector2(k * 0.0225, 0.0032 * (1.0 - k * k) - 0.0011))
+	slat.append(slat[0])
+	var arrays := Shapes.moulding(slat, 2.34)
+	var y := 2.246
+	for i in 6:
+		_mesh(arrays, cream, Vector3(0, y, Z)).rotation.x = 0.3
+		y -= 0.0135
+	for i in 12:
+		_mesh(arrays, shade if i % 2 else cream, Vector3((i * 7 % 5 - 2) * 0.0008, y, Z)).rotation.x = 0.04
+		y -= 0.0034
+	_mesh(Shapes.loft([[0.05, 0.012, 0.005, -1.17], [0.05, 0.012, 0.005, 1.17]]), cream, Vector3(0, y - 0.005, Z)).rotation.y = PI * 0.5
+
+	# Ladder cords hold the slats.
+	for x in [-0.98, -0.34, 0.34, 0.98]:
+		for z in [-0.0245, 0.0252]:
+			_box(Vector3(0.0022, 2.258 - y, 0.0016), Vector3(x, (2.258 + y) * 0.5, Z + z), cord, null, 0.0)
+		_box(Vector3(0.014, 0.007, 0.003), Vector3(x, y - 0.005, Z + 0.025), shade)
+
+	# The wand that tilts the slats, on the left, and the pull cords on the right.
+	_box(Vector3(0.012, 0.014, 0.012), Vector3(-1.09, 2.258, Z + 0.028), shade)
+	_mesh(Shapes.tube([Vector3(-1.09, 2.262, Z + 0.034), Vector3(-1.09, 2.246, Z + 0.038), Vector3(-1.09, 2.232, Z + 0.036)], 0.0014, 3, 5), _mat(Color("b9b6a8"), 0.3))
+	_rod(Vector3(-1.09, 2.236, Z + 0.036), Vector3(-1.086, 1.72, Z + 0.034), 0.0035, _mat(Color("c9c6b4"), 0.3))
+	_rod(Vector3(-1.086, 1.735, Z + 0.034), Vector3(-1.0855, 1.69, Z + 0.034), 0.005, _mat(Color("c9c6b4"), 0.3), null, 0.0042)
+	_box(Vector3(0.02, 0.008, 0.006), Vector3(1.08, 2.262, Z + 0.026), shade)
+	for d in [-0.004, 0.004]:
+		_mesh(Shapes.tube([Vector3(1.08 + d, 2.264, Z + 0.029), Vector3(1.083 + d * 1.4, 1.95, Z + 0.036), Vector3(1.08, 1.6, Z + 0.036)], 0.0014, 5, 5), cord)
+	_mesh(Shapes.lathe([[0.004, 0.0], [0.0085, 0.002], [0.0088, 0.008], [0.006, 0.026], [0.0035, 0.036], [0.0, 0.037]], 14), cream, Vector3(1.08, 1.566, Z + 0.036))
+
+
+## Plastic cable trunking behind the desk, painted over with the wall, with sockets in
+## it. It ends behind the cabinet and the rack.
+func _build_trunking() -> void:
+	const Y := 0.9
+	var body := _mat(Color("8f8e76"), 0.6)
+	var seam := _mat(Color("5e5b4d"), 0.6)
+	var middle := Vector3(-0.15, Y, -0.75)
+	const LONG := 3.9
+	var half := PackedVector2Array([Vector2(0.03, 0.03), Vector2(0.03, 0.033), Vector2(0.036, 0.033), Vector2(0.036, 0.046), Vector2(0.032, 0.05), Vector2(0.0, 0.05)])
+	var lid := PackedVector2Array([Vector2(0.03, -0.03), Vector2(0.038, -0.03), Vector2(0.041, -0.027), Vector2(0.041, 0.027), Vector2(0.038, 0.03), Vector2(0.03, 0.03)])
+	var profile := PackedVector2Array()
+	for i in half.size():
+		var q := half[half.size() - 1 - i]
+		profile.append(Vector2(q.x, -q.y))
+	profile.append_array(lid.slice(1))
+	profile.append_array(half.slice(1))
+	_mesh(Shapes.moulding(profile, LONG), body, middle)
+	for side in [-1.0, 1.0]:
+		_box(Vector3(0.006, 0.104, 0.044), middle + Vector3(side * LONG * 0.5, 0, 0.022), body, null, 0.002)
+	for y in [-0.0315, 0.0315]:
+		_mesh(Shapes.moulding(PackedVector2Array([Vector2(0.0306, y - 0.0015), Vector2(0.0306, y + 0.0015)]), LONG), seam, middle)
+
+	for x in [-0.6585, -0.5815, 0.6215, 0.6985]:
+		_socket(Vector3(x, Y, -0.709), self)
+	# A single one low on the wall, for the power strip under the desk.
+	_box(Vector3(0.082, 0.078, 0.008), Vector3(0.62, 0.32, -0.746), _mat(Color("a7a28a"), 0.5), null, 0.002)
+	_socket(Vector3(0.62, 0.32, -0.746), self)
+	# Two network outlets beside the desk sockets, one with its shutter pushed in.
+	var net := Vector3(0.792, Y, -0.709)
+	_box(Vector3(0.074, 0.07, 0.008), net + Vector3(0, 0, 0.003), _mat(Color("bdb89f"), 0.5), null, 0.0025)
+	for x in [-0.016, 0.016]:
+		_box(Vector3(0.022, 0.024, 0.003), net + Vector3(x, -0.004, 0.0075), _mat(Color("a7a28a"), 0.5))
+		_box(Vector3(0.014, 0.011, 0.001), net + Vector3(x, -0.005, 0.0092), _mat(BLACK, 0.6), null, 0.0)
+	_box(Vector3(0.05, 0.008, 0.0012), net + Vector3(0, 0.022, 0.0075), _mat(PAPER), null, 0.0)
+	# Something is plugged in; its lead drops behind the desk.
+	var plug := Vector3(0.6985, Y, -0.6985)
+	_mesh(Shapes.lathe([[0.0165, 0.0], [0.0175, 0.003], [0.017, 0.012], [0.012, 0.018], [0.0, 0.019]], 20), _mat(BLACK, 0.4), plug).rotation.x = PI * 0.5
+	_mesh(Shapes.tube([plug + Vector3(0, -0.01, 0.012), plug + Vector3(0.001, -0.03, 0.012), plug + Vector3(0.006, -0.09, 0.006), plug + Vector3(-0.004, -0.26, 0.004)], 0.0035, 5), _mat(BLACK, 0.6))
+
+
+## A square plate with a round socket sunk into a collar, facing +Z.
+func _socket(at: Vector3, parent: Node3D) -> void:
+	var plate := _mat(Color("bdb89f"), 0.5)
+	_box(Vector3(0.074, 0.07, 0.008), at + Vector3(0, 0, 0.003), plate, parent, 0.0025)
+	_mesh(Shapes.lathe([[0.0235, 0.0], [0.0235, 0.003], [0.0225, 0.004], [0.0205, 0.004], [0.019, 0.0006]], 24), plate, at + Vector3(0, 0, 0.007), parent).rotation.x = PI * 0.5
+	_mesh(Shapes.lathe([[0.0195, 0.0], [0.0, 0.0]], 24), _mat(Color("8f8b77"), 0.5), at + Vector3(0, 0, 0.0078), parent).rotation.x = PI * 0.5
+	for x in [-0.0075, 0.0075]:
+		_cylinder(0.0024, 0.001, at + Vector3(x, 0, 0.0083), _mat(BLACK, 0.6), parent, -1.0, 8).rotation.x = PI * 0.5
+	for y in [-0.0165, 0.0165]:
+		_box(Vector3(0.005, 0.005, 0.0024), at + Vector3(0, y, 0.0088), _mat(Color("a4a6a6"), 0.25), parent, 0.0)
+
+
+## Carpet tiles, laid with the nap turned a quarter from one to the next.
+func _build_carpet() -> void:
+	_box(Vector3(5.4, 0.1, 5.6), Vector3(0, -0.0525, 1.95), _mat(Color("252b32")), null, 0.0)
+	var naps := [_grained(Color("56616d"), "carpet", 3.4), _grained(Color("525d69"), "carpet", 3.4)]
+	naps[0].uv1_scale.x = 2.0
+	naps[1].uv1_scale.z = 2.0
+	var tile := Shapes.tile(Vector2(0.4975, 0.4975), 0.002)
 	for i in 11:
-		_box(Vector3(0.006, 0.002, 6.0), Vector3(-2.5 + i * 0.5, 0.001, 2.0), seam)
-		_box(Vector3(6.0, 0.002, 0.006), Vector3(0, 0.001, -0.5 + i * 0.5), seam)
-	for side in [-2.59, 2.59]:
-		_box(Vector3(0.02, 0.1, 6.0), Vector3(side, 0.05, 2.0), trim)
-	_box(Vector3(5.2, 0.1, 0.02), Vector3(0, 0.05, -0.74), trim)
-	_box(Vector3(6.0, 0.1, 6.0), Vector3(0, 2.76, 2.0), _grained(Color("c9c6b4"), "speck", 2.2))
-	var rail := _mat(Color("a8a596"), 0.5)
-	for i in 9:
-		_box(Vector3(0.024, 0.016, 6.0), Vector3(-2.4 + i * 0.6, 2.704, 2.0), rail)
-		_box(Vector3(6.0, 0.016, 0.024), Vector3(0, 2.704, -0.6 + i * 0.6), rail)
-	# A water stain, and an air vent.
-	_decal(Vector2(0.42, 0.36), Vector3(-0.85, 2.708, 0.95), Vector3(PI * 0.5, 0, 0),
-		_stain(Color(0.36, 0.25, 0.1, 0.4)))
-	_box(Vector3(0.5, 0.012, 0.5), Vector3(-0.3, 2.7, -0.0), rail)
+		for j in 11:
+			_mesh(tile, naps[(i + j) % 2], Vector3(-2.5 + i * 0.5, 0, -0.5 + j * 0.5))
+
+
+## A suspended ceiling: mineral-fibre tiles that hang a little below a metal grid.
+func _build_ceiling(film: Material) -> void:
+	var metal := _mat(Color("b3b0a0"), 0.5)
+	_box(Vector3(6.0, 0.1, 6.0), Vector3(0, 2.763, 2.0), _mat(Color("4b4a42")), null, 0.0)
+	# Whole tiles in the middle, cut ones along the walls.
+	var xs := [-2.6, -2.1, -1.5, -0.9, -0.3, 0.3, 0.9, 1.5, 2.1, 2.6]
+	var zs := [-0.75, -0.3, 0.3, 0.9, 1.5, 2.1, 2.7, 3.3, 3.9, 4.65]
+	for x in xs.slice(1, -1):
+		_box(Vector3(0.024, 0.004, 5.4), Vector3(x, 2.7118, 1.95), metal, null, 0.0)
+	for z in zs.slice(1, -1):
+		_box(Vector3(5.2, 0.004, 0.024), Vector3(0, 2.7115, z), metal, null, 0.0)
+	var fibre := _grained(Color("c9c6b4"), "speck", 4.5)
+	# Where the light fittings and the vent take the place of tiles.
+	var taken := [Vector2i(2, 3), Vector2i(2, 4), Vector2i(6, 3), Vector2i(6, 4), Vector2i(3, 1)]
+	for i in xs.size() - 1:
+		for j in zs.size() - 1:
+			if Vector2i(i, j) in taken:
+				continue
+			var size := Vector2(xs[i + 1] - xs[i], zs[j + 1] - zs[j])
+			_mesh(Shapes.tile(size - Vector2(0.03, 0.03), 0.007), fibre,
+				Vector3(xs[i] + size.x * 0.5, 2.702, zs[j] + size.y * 0.5)).rotation.x = PI
+	# An angle runs round the walls to carry the edges.
+	_along_walls(PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.002, 0.0), Vector2(0.002, 0.018), Vector2(0.02, 0.018), Vector2(0.02, 0.022)]), 2.688, metal)
+
+	_light_fitting(Vector3(1.2, 2.712, 1.5), true)
+	_light_fitting(Vector3(-1.2, 2.712, 1.5), false)
+	_water_stain(Vector3(-0.72, 2.7008, 0.385), film)
+
+	# Air vent: a pressed frame with slanting blades over a dark duct.
+	var vent := Node3D.new()
+	add_child(vent)
+	vent.position = Vector3(-0.6, 2.712, 0.0)
+	vent.rotation.x = PI * 0.5
+	var pressed := PackedVector2Array([Vector2(-0.001, 0.0), Vector2(0.012, 0.0), Vector2(0.018, 0.006), Vector2(0.018, 0.012), Vector2(0.012, 0.05), Vector2(0.01, 0.054), Vector2(0.0, 0.054)])
+	_frame(Vector2(0.46, 0.46), Vector3.ZERO, pressed, _mat(Color("bdbaaa"), 0.5), vent)
+	_quad(Vector2(0.47, 0.47), Vector3(0, 0, 0.0025), _mat(Color("191a19")), vent)
+	for i in 13:
+		_box(Vector3(0.46, 0.03, 0.0016), Vector3(0, -0.21 + i * 0.035, 0.009), _mat(Color("9d9a8b"), 0.5), vent, 0.0).rotation.x = 0.42
+	for x in [-0.115, 0.115]:
+		_box(Vector3(0.004, 0.46, 0.004), Vector3(x, 0, 0.0165), _mat(Color("bdbaaa"), 0.5), vent, 0.0)
+	for x in [-0.255, 0.255]:
+		_cylinder(0.005, 0.002, Vector3(x, 0, 0.0165), _mat(Color("8d8a7e"), 0.3), vent, -1.0, 10).rotation.x = PI * 0.5
+
+	# A smoke detector, and a sprinkler head.
+	var white := _mat(Color("d5d3c6"), 0.5)
+	var alarm := _mesh(Shapes.lathe([[0.056, 0.0], [0.056, 0.01], [0.053, 0.013], [0.05, 0.013], [0.05, 0.017], [0.053, 0.0175],
+		[0.051, 0.028], [0.043, 0.036], [0.024, 0.039], [0.022, 0.0375], [0.02, 0.039], [0.0, 0.04]], 24), white, Vector3(0.6, 2.702, 0.0))
+	alarm.rotation.x = PI
+	_mesh(Shapes.lathe([[0.0505, 0.0], [0.0505, 0.005]], 32), _mat(Color("3a3a36"), 0.6), Vector3(0.6, 2.6895, 0.0)).rotation.x = PI
+	_box(Vector3(0.006, 0.003, 0.006), Vector3(0.6, 2.6645, 0.034), _mat(Color("b3261e"), 0.3))
+	var brass := _mat(Color("a08a52"), 0.3)
+	var head := Vector3(-1.8, 2.702, 0.0)
+	_mesh(Shapes.lathe([[0.036, 0.0], [0.034, 0.004], [0.016, 0.007], [0.009, 0.007], [0.009, 0.02], [0.0, 0.021]], 24), white, head).rotation.x = PI
+	for x in [-0.009, 0.009]:
+		_rod(head + Vector3(x, -0.018, 0), head + Vector3(x * 0.5, -0.045, 0), 0.0018, brass)
+	_rod(head + Vector3(0, -0.02, 0), head + Vector3(0, -0.044, 0), 0.0022, _mat(Color("b3261e"), 0.3))
+	_cylinder(0.014, 0.002, head + Vector3(0, -0.046, 0), brass, null, -1.0, 16)
+
+
+## A fluorescent fitting: a steel tray with a shaped reflector, two tubes and a louvre.
+## In the working one only a single tube still burns.
+func _light_fitting(at: Vector3, works: bool) -> void:
+	var enamel := _mat(Color("d5d3c6"), 0.5)
+	var bright := _mat(Color("c3c4bb"), 0.4)
+	var fit := Node3D.new()
+	add_child(fit)
+	fit.position = at
+	fit.rotation.x = PI * 0.5  # x across, y along the tubes, z down
+	var tray := PackedVector2Array([Vector2(0.012, 0.0), Vector2(0.066, 0.0), Vector2(0.07, 0.003), Vector2(0.07, 0.016), Vector2(0.066, 0.02),
+		Vector2(0.02, 0.026), Vector2(0.014, 0.029), Vector2(0.0, 0.029)])
+	_frame(Vector2(0.53, 1.142), Vector3.ZERO, tray, enamel, fit)
+	_box(Vector3(0.578, 1.19, 0.014), Vector3(0, 0, 0.007), enamel, fit, 0.0)  # keeps the light in
+	# The reflector curves up around each tube, with a ridge between them.
+	var wings := PackedVector2Array()
+	for i in 25:
+		var x := i / 24.0 * 2.0 - 1.0
+		wings.append(Vector2(0.008 + 0.042 * pow(absf(absf(x) * 2.0 - 1.0), 2.2), x * 0.265))
+	_mesh(Shapes.moulding(wings, 1.142), bright, Vector3.ZERO, fit).rotation.z = PI * 0.5
+
+	var glow: StandardMaterial3D
+	if works:
+		glow = _glow(Color("d8f0dc"))
+		glow.emission_energy_multiplier = 1.4
+	for side in [-1.0, 1.0]:
+		var x: float = side * 0.1325
+		var lit: bool = works and side < 0.0
+		_cylinder(0.013, 1.06, Vector3(x, 0, 0.032), glow if lit else _mat(Color("a3a79e"), 0.3), fit, -1.0, 16)
+		for end in [-1.0, 1.0]:
+			if not lit:  # burnt dark at the ends
+				_cylinder(0.0132, 0.05, Vector3(x, end * 0.505, 0.032), _mat(Color("55564f"), 0.3), fit, -1.0, 16)
+			_cylinder(0.0137, 0.018, Vector3(x, end * 0.537, 0.032), _mat(Color("a4a6a6"), 0.25), fit, -1.0, 16)
+			_box(Vector3(0.036, 0.022, 0.04), Vector3(x, end * 0.558, 0.028), enamel, fit)
+
+	# The louvre: blades that are thickest at the bottom, and a spine.
+	var blade := PackedVector2Array([Vector2(0.044, -0.0008), Vector2(0.066, -0.0035), Vector2(0.068, 0.0), Vector2(0.066, 0.0035), Vector2(0.044, 0.0008)])
+	for i in 11:
+		_mesh(Shapes.moulding(blade, 0.53), bright, Vector3(0, (i - 5) * 0.1035, 0), fit)
+	for x in [-0.26, 0.0, 0.26]:
+		_mesh(Shapes.moulding(blade, 1.142), bright, Vector3(x, 0, 0.0005), fit).rotation.z = PI * 0.5
+
+
+## An old leak that spread from the edge of a tile: pale, with a tide line where it dried.
+func _water_stain(at: Vector3, m: Material) -> void:
+	const R := 0.15
+	var stain := Shapes.lathe([[R, 0.0], [R * 0.93, 0.0], [R * 0.8, 0.0], [R * 0.55, 0.0], [0.0, 0.0]], 40)
+	var verts: PackedVector3Array = stain[Mesh.ARRAY_VERTEX]
+	var colors := PackedColorArray()
+	for i in verts.size():
+		var k := Vector2(verts[i].x, verts[i].z).length() / R
+		var a := atan2(verts[i].z, verts[i].x)
+		colors.append(Color(0.24, 0.18, 0.09, 0.0 if k > 0.98 else (0.3 if k > 0.9 else (0.11 if k > 0.6 else 0.15))))
+		verts[i] *= 1.0 + 0.12 * sin(a * 2.0 + 0.6) + 0.06 * sin(a * 3.0) + 0.02 * sin(a * 7.0 + 1.0)
+		verts[i].z = minf(verts[i].z, 0.055)  # it stops at the edge of the tile
+	stain[Mesh.ARRAY_VERTEX] = verts
+	stain[Mesh.ARRAY_COLOR] = colors
+	_mesh(stain, m, at).rotation.x = PI
+
+
+## A steel panel radiator under the window, with its valve and pipes.
+func _build_radiator() -> void:
+	var enamel := _mat(Color("b9b5a2"), 0.5)
+	var shade := _mat(Color("8f8b7a"), 0.5)
+	var chrome := _mat(Color("a4a6a6"), 0.25)
+	var at := Vector3(-0.08, 0.33, -0.655)
+	# Flutes are pressed into the panel, fading out towards the flat rim.
+	var rows: Array[PackedVector3Array] = []
+	for r in [[-0.21, -0.012, 0.0], [-0.206, -0.002, 0.0], [-0.178, 0.0, 0.0], [-0.16, 0.0, 1.0],
+			[0.16, 0.0, 1.0], [0.178, 0.0, 0.0], [0.206, -0.002, 0.0], [0.21, -0.012, 0.0]]:
+		var row := PackedVector3Array()
+		for i in 18 * 4 + 1:
+			var wave := 1.0 if i % 4 > 1 else 0.0
+			row.append(Vector3(-0.48 + i / 72.0 * 0.96, float(r[1]) - 0.009 * wave * float(r[2]), r[0]))
+		rows.append(row)
+	_mesh(Shapes.grid(rows), enamel, at).rotation.x = PI * 0.5
+	_box(Vector3(0.958, 0.41, 0.012), at + Vector3(0, 0, -0.056), shade)
+	# Covers at the sides.
+	for side in [-1.0, 1.0]:
+		_box(Vector3(0.004, 0.4, 0.066), at + Vector3(side * 0.481, 0, -0.033), enamel, null, 0.0015)
+	# Valve with a numbered head on the left, bleed screw on the right, pipes into the floor.
+	for side in [-1.0, 1.0]:
+		var x: float = at.x + side * 0.51
+		_rod(Vector3(at.x + side * 0.48, 0.15, at.z - 0.03), Vector3(x, 0.15, at.z - 0.03), 0.009, chrome)
+		_rod(Vector3(x, 0.0, at.z - 0.03), Vector3(x, 0.165, at.z - 0.03), 0.0075, enamel)
+		_cylinder(0.013, 0.026, Vector3(x, 0.15, at.z - 0.03), chrome, null, -1.0, 6)
+		_mesh(Shapes.lathe([[0.02, 0.0], [0.019, 0.004], [0.009, 0.006]], 16), enamel, Vector3(x, 0.0, at.z - 0.03))
+	_mesh(Shapes.lathe([[0.012, 0.0], [0.017, 0.004], [0.019, 0.01], [0.019, 0.042], [0.016, 0.047], [0.0, 0.048]], 20), _mat(PAPER, 0.5), Vector3(at.x - 0.51, 0.165, at.z - 0.03))
+	_cylinder(0.0194, 0.003, Vector3(at.x - 0.51, 0.18, at.z - 0.03), _mat(Color("4d4b44"), 0.6), null, -1.0, 20)
+	_cylinder(0.006, 0.012, at + Vector3(0.49, 0.18, -0.03), chrome, null, -1.0, 6).rotation.z = PI * 0.5
+
+
+## A cactus in a terracotta pot, on the window sill.
+func _build_cactus() -> void:
+	var at := Vector3(0.62, 1.38, -0.655)
+	var clay := _mat(Color("a65a3a"))
+	_mesh(Shapes.lathe([[0.04, 0.0], [0.05, 0.004], [0.053, 0.012], [0.051, 0.013], [0.048, 0.006], [0.0, 0.005]], 36), _mat(Color("8f4c31")), at)
+	_mesh(Shapes.lathe([[0.03, 0.006], [0.031, 0.007], [0.0405, 0.051]], 36), clay, at)
+	_mesh(Shapes.lathe([[0.0405, 0.0505], [0.0455, 0.051], [0.0465, 0.053], [0.0475, 0.068], [0.0465, 0.0705], [0.044, 0.0705], [0.0425, 0.069], [0.041, 0.058]], 36), _mat(Color("b06443")), at)
+	_mesh(Shapes.lathe([[0.042, 0.061], [0.024, 0.0645], [0.0, 0.066]], 24), _mat(Color("3a2b20")), at)
+	# Pebbles on the soil.
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 9
 	for i in 8:
-		_box(Vector3(0.44, 0.008, 0.022), Vector3(-0.3, 2.692, -0.2 + i * 0.056), _mat(Color("4d4b44")))
+		var a := i * 2.4
+		var r := dice.randf_range(0.033, 0.0385)
+		var stone := _ball(dice.randf_range(0.0022, 0.0038), at + Vector3(cos(a) * r, 0.0635, sin(a) * r),
+			_mat([Color("8b8370"), Color("a99e82"), Color("6b6250")][i % 3]), null, 6)
+		stone.scale.y = 0.7
+	_ribbed(at + Vector3(-0.004, 0.06, -0.004), [[0.02, 0.0], [0.0265, 0.012], [0.0305, 0.034], [0.0315, 0.06], [0.0305, 0.086], [0.0265, 0.107], [0.0195, 0.122], [0.011, 0.13], [0.0, 0.131]], 11, 6, dice)
+	_ribbed(at + Vector3(0.0265, 0.06, 0.012), [[0.007, 0.0], [0.0115, 0.006], [0.0135, 0.016], [0.0125, 0.026], [0.008, 0.034], [0.0, 0.037]], 8, 4, dice)
+	# One flower, a little to the side of the crown.
+	var bloom := at + Vector3(0.006, 0.187, 0.006)
+	var out := Vector3(0.35, 1.0, 0.45).normalized()
+	var side := out.cross(Vector3.RIGHT).normalized()
+	for ring in [[11, 0.017, 0.75, Color("b0607a")], [8, 0.014, 0.35, Color("cc8a9a")]]:
+		var petals := []
+		for i in ring[0]:
+			var way := side.rotated(out, i * TAU / ring[0] + ring[2])
+			petals.append([bloom + way * 0.003, bloom + (way * ring[2] + out).normalized() * ring[1], 0.0034])
+		_mesh(Shapes.spikes(petals), _mat(ring[3], 0.6))
+	_ball(0.0028, bloom + out * 0.007, _mat(Color("d9b35a")), null, 8)
 
-	# Fluorescent fittings with louvres. Only one still works.
-	var tube_mat := _glow(Color("d8f0dc"))
-	tube_mat.emission_energy_multiplier = 1.4
-	for fit in [[Vector3(1.2, 2.67, 1.5), tube_mat], [Vector3(-1.2, 2.67, 1.5), _mat(Color("8f938c"), 0.3)]]:
-		var at: Vector3 = fit[0]
-		_box(Vector3(0.58, 0.03, 1.2), at + Vector3(0, 0.03, 0), _mat(Color("d5d3c6"), 0.5))
-		for x in [-0.28, 0.28]:
-			_box(Vector3(0.02, 0.07, 1.2), at + Vector3(x, 0, 0), _mat(Color("d5d3c6"), 0.5))
-		for x in [-0.12, 0.12]:
-			var tube := _cylinder(0.018, 1.12, at + Vector3(x, -0.005, 0), fit[1])
-			tube.rotation.x = PI * 0.5
-		for i in 9:
-			_box(Vector3(0.54, 0.035, 0.004), at + Vector3(0, -0.025, -0.52 + i * 0.13), _mat(Color("d5d3c6"), 0.4))
 
-	# Radiator under the window, and a wall socket.
-	for i in 16:
-		_box(Vector3(0.05, 0.42, 0.07), Vector3(-0.45 + i * 0.06, 0.34, -0.68), _mat(Color("b9b5a2"), 0.5), null, 0.015)
-	_box(Vector3(0.08, 0.12, 0.012), Vector3(0.62, 0.32, -0.745), _mat(BEIGE))
+## The ribbed body of a cactus, from a list of [radius, height], with spines along the
+## ribs. `detail` is the number of points round each rib.
+func _ribbed(at: Vector3, profile: Array, ribs: int, detail: int, dice: RandomNumberGenerator) -> void:
+	var rows: Array[PackedVector3Array] = []
+	var steps := profile.size() * 2 - 1
+	for j in steps:
+		# Rounded off between the given points.
+		var k := j / 2.0
+		var i := mini(int(k), profile.size() - 2)
+		var p := func(n: int) -> Vector2:
+			var q: Array = profile[clampi(n, 0, profile.size() - 1)]
+			return Vector2(q[0], q[1])
+		var ring: Vector2 = (p.call(i) as Vector2).cubic_interpolate(p.call(i + 1), p.call(i - 1), p.call(i + 2), k - i)
+		var row := PackedVector3Array()
+		for s in ribs * detail + 1:
+			var a := s * TAU / (ribs * detail)
+			var r := maxf(ring.x, 0.0) * (0.8 + 0.2 * sqrt(absf(cos(a * ribs * 0.5))))
+			row.append(Vector3(cos(a) * r, ring.y, sin(a) * r))
+		rows.append(row)
+	var body := Shapes.grid(rows)
+	# Darker down in the grooves.
+	var colors := PackedColorArray()
+	for v: Vector3 in body[Mesh.ARRAY_VERTEX]:
+		var crest := sqrt(absf(cos(atan2(v.z, v.x) * ribs * 0.5)))
+		colors.append(Color("2f5236").lerp(Color("6f9a5c"), crest * 0.85))
+	body[Mesh.ARRAY_COLOR] = colors
+	_mesh(body, _mat(Color.WHITE, 0.6), at)
+
+	var tufts := []
+	var spines := []
+	for rib in ribs:
+		var a := rib * TAU / ribs
+		for j in range(1, rows.size() - 1):
+			if (j + rib) % 2:
+				continue
+			var spot := rows[j][rib * detail]
+			var slope := rows[j + 1][rib * detail] - rows[j - 1][rib * detail]
+			var out := slope.cross(Vector3(-sin(a), 0, cos(a))).normalized()
+			if out.dot(Vector3(cos(a), 0.2, sin(a))) < 0.0:
+				out = -out
+			tufts.append([spot - out * 0.0004, spot + out * 0.0014, 0.0013])
+			for s in 5:
+				var lean := Vector3(-sin(a), 0, cos(a)) * cos(s * TAU / 5.0) + slope.normalized() * sin(s * TAU / 5.0)
+				spines.append([spot, spot + (out + lean * dice.randf_range(0.7, 1.2)).normalized() * dice.randf_range(0.006, 0.0095), 0.00042])
+	_mesh(Shapes.spikes(tufts), _mat(Color("d9d2b4")), at)
+	_mesh(Shapes.spikes(spines), _mat(Color("cdbb8c")), at)
 
 
 # --- beyond the window ---
@@ -1087,9 +1462,7 @@ func _build_clutter() -> void:
 	_ball(0.03, Vector3(-0.742, 1.212, -0.176), _glow(Color("fff0d0")))
 	_mesh(Shapes.tube([Vector3(-0.97, TOP + 0.01, -0.42), Vector3(-1.0, TOP + 0.005, -0.52), Vector3(-0.8, TOP + 0.005, -0.62), Vector3(-0.7, 0.6, -0.69)], 0.004), _mat(BLACK))
 	_shadow(Vector2(0.26, 0.26), Vector3(-0.95, 0, -0.35))
-	# A cactus on the window sill.
-	_mesh(Shapes.lathe([[0.03, 0.0], [0.042, 0.06], [0.046, 0.06], [0.046, 0.07], [0.036, 0.068]]), _mat(Color("a65a3a")), Vector3(0.62, 1.38, -0.66))
-	_mesh(Shapes.lathe([[0.024, 0.06], [0.034, 0.09], [0.034, 0.14], [0.022, 0.175], [0.0, 0.185]], 10), _mat(Color("4e7a4a")), Vector3(0.62, 1.38, -0.66))
+	_build_cactus()
 
 
 func _build_chair() -> void:

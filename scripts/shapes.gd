@@ -252,6 +252,71 @@ static func grid(rows: Array[PackedVector3Array]) -> Array:
 	return st.commit_to_arrays()
 
 
+## A bar with the same cross-section all along the X axis, such as a skirting board or
+## a window frame. `profile` holds (z, y) points, going up the side that faces +Z and
+## back over the top. Gentle bends are shaded smoothly and sharp ones stay crisp.
+## A `miter` of 1 cuts that end at 45 degrees, so that the bar is longest at the top.
+static func moulding(profile: PackedVector2Array, length: float, miter := Vector2.ZERO) -> Array:
+	var st := _begin()
+	var count := profile.size() - 1
+	var closed := profile[0].is_equal_approx(profile[count])
+	var normals: Array[Vector3] = []
+	for i in count:
+		var along := (profile[i + 1] - profile[i]).normalized()
+		normals.append(Vector3(0.0, -along.x, along.y))
+	var at := func(i: int, side: int) -> Vector3:
+		var q := profile[i]
+		return Vector3(-length * 0.5 - q.y * miter.x if side == 0 else length * 0.5 + q.y * miter.y, q.y, q.x)
+	for i in count:
+		var n := normals[i]
+		var na := n
+		var nb := n
+		if i > 0 or closed:
+			var before := normals[posmod(i - 1, count)]
+			if before.dot(n) > 0.85:
+				na = (n + before).normalized()
+		if i < count - 1 or closed:
+			var after := normals[(i + 1) % count]
+			if after.dot(n) > 0.85:
+				nb = (n + after).normalized()
+		_quad(st, at.call(i, 0), at.call(i, 1), at.call(i + 1, 1), at.call(i + 1, 0), na, na, nb, nb)
+	# Close the ends that are cut square.
+	for side in 2:
+		if miter[side] != 0.0:
+			continue
+		var out := Vector3.LEFT if side == 0 else Vector3.RIGHT
+		var middle := Vector3.ZERO
+		for i in count:
+			middle += at.call(i, side) / count
+		for i in count:
+			_tri(st, middle, at.call(i, side), at.call(i + 1, side), out, out, out)
+	return st.commit_to_arrays()
+
+
+## Points along an arc, for the rounded parts of a profile. Angles are in quarter turns.
+static func arc(center: Vector2, r: float, from: float, to: float, steps := 4) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in steps + 1:
+		pts.append(center + Vector2.from_angle(lerpf(from, to, float(i) / steps) * PI * 0.5) * r)
+	return pts
+
+
+## A tile facing up, with its face at y = 0 and edges that slope down and out by `lip`.
+static func tile(size: Vector2, lip: float) -> Array:
+	var st := _begin()
+	var face: Array[Vector3] = []
+	var foot: Array[Vector3] = []
+	for k in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+		foot.append(Vector3(k.x * size.x, -lip, k.y * size.y))
+		face.append(Vector3(k.x * (size.x - lip * 2.0), 0.0, k.y * (size.y - lip * 2.0)))
+	_quad(st, face[0], face[1], face[2], face[3], Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP)
+	for i in 4:
+		var j := (i + 1) % 4
+		var n := Vector3([0, 1, 0, -1][i], 1, [-1, 0, 1, 0][i]).normalized()
+		_quad(st, foot[i], foot[j], face[j], face[i], n, n, n, n)
+	return st.commit_to_arrays()
+
+
 ## A sculpted keycap, standing on y = 0 with its front towards +Z. The sides lean in
 ## to a smaller face, moved by `shift` and hollowed by `dish` from side to side. A
 ## negative dish arches from front to back instead, like a space bar.
@@ -402,6 +467,19 @@ static func tube(points: Array, r: float, steps := 6, sides := 6) -> Array:
 				_quad(st, path[i - 1] + prev[s] * r, path[i - 1] + prev[s2] * r, path[i] + ring[s2] * r,
 					path[i] + ring[s] * r, prev[s], prev[s2], ring[s2], ring[s])
 		prev = ring
+	return st.commit_to_arrays()
+
+
+## Thin three-sided spikes in one mesh. Each is [base, tip, radius at the base].
+static func spikes(list: Array) -> Array:
+	var st := _begin()
+	for s in list:
+		var dir: Vector3 = (s[1] - s[0]).normalized()
+		var x := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
+		for i in 3:
+			var a := x.rotated(dir, i * TAU / 3.0)
+			var b := x.rotated(dir, (i + 1) * TAU / 3.0)
+			_tri(st, s[0] + a * s[2], s[0] + b * s[2], s[1], a, b, (a + b).normalized())
 	return st.commit_to_arrays()
 
 
