@@ -439,6 +439,54 @@ static func ribbon(path: PackedVector3Array, width: float, cut: Rect2) -> Array:
 	return out
 
 
+## The side of a tape reel, facing +Z: a disc with three rounded windows from `inner`
+## to `outer`, `arm` metres of metal between them, and `thick` edges.
+static func reel_flange(r: float, inner: float, outer: float, arm: float, thick: float) -> Array:
+	var st := _begin()
+	var half := PI / 3.0 - arm * 0.5 / ((inner + outer) * 0.5)
+	var corner := 0.012
+	var angles := [-PI / 3.0, -half]
+	for k in [0.06, 0.25, 0.6, 1.0]:
+		angles.append(-half + k * corner / inner)
+	for k in range(-3, 4):
+		angles.append(k / 4.0 * (half - corner / inner))
+	for k in [1.0, 0.6, 0.25, 0.06]:
+		angles.append(half - k * corner / inner)
+	angles.append_array([half, PI / 3.0])
+	var back := Vector3(0, 0, -thick)
+	for turn in 3:
+		for i in angles.size() - 1:
+			var d := []
+			var low := []
+			var high := []
+			for a: float in [angles[i], angles[i + 1]]:
+				var e := clampf((half - absf(a)) * inner, 0.0, corner)
+				var bite := corner - sqrt(maxf(0.0, corner * corner - (corner - e) * (corner - e)))
+				d.append(Vector3(sin(a + turn * TAU / 3.0 + PI / 3.0), cos(a + turn * TAU / 3.0 + PI / 3.0), 0))
+				low.append(d[-1] * (inner + bite))
+				high.append(d[-1] * (outer - bite))
+			var solid: bool = i == 0 or i == angles.size() - 2
+			var n := Vector3.BACK
+			if solid:
+				_quad(st, d[0] * inner * 0.6, d[1] * inner * 0.6, d[1] * (r - 0.002), d[0] * (r - 0.002), n, n, n, n)
+			else:
+				_quad(st, d[0] * inner * 0.6, d[1] * inner * 0.6, low[1], low[0], n, n, n, n)
+				_quad(st, high[0], high[1], d[1] * (r - 0.002), d[0] * (r - 0.002), n, n, n, n)
+				_quad(st, low[0], low[1], low[1] + back, low[0] + back, d[0], d[1], d[1], d[0])
+				_quad(st, high[0], high[1], high[1] + back, high[0] + back, -d[0], -d[1], -d[1], -d[0])
+			if i == 1 or i == angles.size() - 3:
+				var k := 0 if i == 1 else 1
+				var across := Vector3(d[k].y, -d[k].x, 0) * (1.0 if i == 1 else -1.0)
+				_quad(st, low[k], high[k], high[k] + back, low[k] + back, across, across, across, across)
+			# The rolled edge, wound in small steps so the rim looks round.
+			for s in 2:
+				var e0: Vector3 = d[0].slerp(d[1], s * 0.5)
+				var e1: Vector3 = d[0].slerp(d[1], s * 0.5 + 0.5)
+				_quad(st, e0 * (r - 0.002), e1 * (r - 0.002), e1 * r + back * 0.5, e0 * r + back * 0.5, n, n, e1, e0)
+				_quad(st, e0 * r + back * 0.5, e1 * r + back * 0.5, e1 * r + back, e0 * r + back, e0, e1, e1, e0)
+	return st.commit_to_arrays()
+
+
 ## A cable through the points, smoothed.
 static func tube(points: Array, r: float, steps := 6, sides := 6) -> Array:
 	var path := PackedVector3Array()
