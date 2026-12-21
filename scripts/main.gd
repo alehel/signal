@@ -9,6 +9,7 @@ extends Node
 ##   --chapter=N       start at chapter N, as if resuming a save (see Transmission.CHAPTERS)
 ##   --shots=DIR       save screenshots of key moments to DIR (needs a real renderer)
 ##   --phone           on desktop, open a portrait window to try the phone layout
+##   --crt-overlay     use the phone version of the CRT effect (see crt.gd)
 ##
 ## The layout follows the window's shape. A landscape window (desktop, or a
 ## browser on a computer) is laid out on a 1280×720 design size, a portrait one

@@ -23,6 +23,7 @@ Debug flags go after `--`:
 | `--returning` | Starts as a returning visitor. (Otherwise the real save in `user://signal.cfg` decides this.) |
 | `--chapter=N` | Starts at chapter N (0 to 8), as if resuming a save. Handy for testing a later chapter. |
 | `--shots=DIR` | Saves screenshots of key moments to `DIR`. Needs a real renderer, so it doesn't work with `--headless`. |
+| `--crt-overlay` | Uses the phone version of the CRT effect, drawn over the picture instead of reading the screen back. Phones always use it. |
 | `--phone` | On desktop, opens a portrait window so you can try the phone layout. |
 
 A full smoke test takes about a minute:
