@@ -4297,17 +4297,6 @@ func _draw_moon(c: Control) -> void:
 
 # --- pieces ---
 
-func _stain(c: Color) -> StandardMaterial3D:
-	var m := _flat(Color.WHITE)
-	m.albedo_texture = Shapes.radial(Color(c, c.a * 0.5), Color(c, 0), 0.8)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	return m
-
-
-func _decal(dims: Vector2, at: Vector3, rot: Vector3, m: Material) -> void:
-	_quad(dims, at, m).rotation = rot
-
-
 ## A label lying flat, face up, showing the part of a drawn sheet inside `cut` (pixels).
 func _sticker(dims: Vector2, at: Vector3, m: StandardMaterial3D, cut: Rect2, parent: Node3D, whole := PHONE_SHEET) -> void:
 	var label := _quad(dims, at, m, parent)
