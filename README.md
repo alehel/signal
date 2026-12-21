@@ -31,6 +31,16 @@ A full smoke test takes about a minute:
 godot --headless --path . -- --autoplay --fast
 ```
 
+## Building an Android APK
+
+`export_presets.cfg` has an "Android" preset: 64-bit ARM phones, Android 7.0 or newer. You need Godot 4.7's export templates, and an Android SDK with build-tools set in Godot's editor settings. Then:
+
+```sh
+godot --headless --path . --export-release "Android" build/signal.apk
+```
+
+A release export needs a signing key. Godot reads it from `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER` and `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD`, so no key or password lives in the repository.
+
 ## Desktop and phone
 
 The layout follows the shape of the window. A landscape window, such as the desktop app or a browser on a computer, uses a 1280×720 design size. A portrait window, such as a phone, uses 540×960. Both stretch to fill the screen, and the layout switches when you resize the window across square. On desktop the window opens landscape at three quarters of the screen, and there is a fullscreen button next to the sound button.
