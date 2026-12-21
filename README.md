@@ -68,6 +68,8 @@ The start-over button (top right, next to the sound button) wipes the save and b
 
 A new game opens in the station at night, seen through your own eyes. Tap to go through the dialogue; you then walk to the desk, sit down and lean into the monitor. "Signal" comes up on it, and the game begins on that screen. The skip button (top left) or Esc jumps to the title. It plays for new players and after starting over, not when you come back to a save.
 
+The room is 3D, and its shaders compile behind the opening black, which takes a second or two the first time.
+
 The lines are in `LINES` at the top of `scripts/intro.gd`.
 
 ## The chapters
@@ -97,6 +99,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`.
 | `scripts/crt.gd` | The monitor: scanlines, curved glass, static, and switching on and off. One shader over the screen, under the buttons. |
 | `scripts/intro.gd` | The opening: dialogue, the first-person camera, the title, and the handover to the game. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
+| `scripts/shapes.gd` | Mesh and texture recipes for that room. |
 | `scripts/receiver.gd` | The telescope readout along the bottom edge. |
 | `scripts/synth.gd` | Bells, blips, the drone, the swell, the swarm's rumble and the picture chirps, rendered to small WAVs at startup. |
 | `scripts/keyboard.gd` | The row of glyph keys you answer with. |

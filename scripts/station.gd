@@ -1,38 +1,61 @@
 class_name Station
 extends Node3D
 ## The control room of a radio observatory at night, some time in the 1990s:
-## beige plastic, laminate, a corkboard, one tired fluorescent tube, and the
-## dish outside the window. Built from plain meshes in code, like everything else.
+## beige plastic, wood laminate, a corkboard, one tired fluorescent tube, and
+## green fields and mountains outside the window. Built in code, like everything else;
+## the mesh recipes are in shapes.gd.
 ##
 ## Used only by the intro. Units are metres; the desk faces +Z, towards you.
+## Everything that doesn't move is merged by material at the end of _ready(),
+## which keeps hundreds of small parts cheap to draw on a phone.
+
+## One piece of the room, until _merge() joins it with the others.
+class Part extends Node3D:
+	var arrays: Array
+	var material: Material
+	var layers := 1
 
 ## The monitor's glass: centre and size. The camera ends up right in front of it.
-const SCREEN_AT := Vector3(0.0, 1.03, 0.135)
+const SCREEN_AT := Vector3(0.0, 1.115, 0.0)
 const SCREEN_SIZE := Vector2(0.44, 0.33)
 
 const OUTSIDE := 2  ## Render layer of the world beyond the window.
+const TOP := 0.74   ## Height of the desk.
 
-const BEIGE := Color("cfc4a4")
-const BEIGE_DARK := Color("a89d80")
-const LAMINATE := Color("8a6242")
+const BEIGE := Color("d3c8aa")
+const BEIGE_DARK := Color("a99e82")
 const BLACK := Color("1b1c1e")
+const PAPER := Color("dcdac8")
+const GREEN := Color("5cff7a")
+const AMBER := Color("ffa63d")
+const RED := Color("ff5a3c")
 
 const GLASS := """
 shader_type spatial;
 render_mode unshaded;
 uniform sampler2D tex : source_color, filter_linear;
-uniform float fade = 0.0;  // 1: no scanlines or rim, ready to hand over to the game
+uniform float fade = 0.0;  // 1: no scanlines, rim or reflections, ready to hand over to the game
+void vertex() {
+	vec2 c = UV * 2.0 - 1.0;
+	VERTEX.z += 0.014 * (1.0 - c.x * c.x) * (1.0 - c.y * c.y);
+}
 void fragment() {
 	vec2 c = UV * 2.0 - 1.0;
 	vec3 col = texture(tex, UV).rgb;
 	float sl = 0.86 + 0.14 * sin(UV.y * 150.0 * 6.2832);
 	float rim = clamp(1.15 - 0.35 * dot(c, c), 0.0, 1.0);
-	vec2 q = max(abs(c) - vec2(0.93, 0.91), 0.0) / vec2(0.07, 0.09);
-	float corner = 1.0 - smoothstep(0.85, 1.0, length(q));
-	ALBEDO = col * mix(sl * rim, 1.0, fade) * mix(corner, 1.0, fade);
+	// The lit phosphor, and the ceiling tube and the lamp mirrored in the curved glass.
+	vec3 glow = vec3(0.012, 0.03, 0.026) * rim;
+	vec2 t = (c - vec2(0.52, -0.62 + 0.10 * c.x)) / vec2(0.30, 0.045);
+	glow += vec3(0.10, 0.12, 0.11) * exp(-dot(t * t, t * t));
+	vec2 l = (c - vec2(-0.80, -0.15)) / vec2(0.10, 0.22);
+	glow += vec3(0.16, 0.10, 0.045) * exp(-dot(l, l));
+	ALBEDO = col * mix(sl * rim, 1.0, fade) + glow * (1.0 - fade);
 }
 """
 
+## True once every shader has been compiled and the room can be shown.
+var warm := false
 ## What the monitor shows; set before adding to the tree.
 var screen_texture: Texture2D
 ## The office chair. 0 faces the desk.
@@ -42,23 +65,47 @@ var _glass: ShaderMaterial
 var _tube: OmniLight3D
 var _tube_mat: StandardMaterial3D
 var _phone_mat: StandardMaterial3D
-var _beacon_mat: StandardMaterial3D
 var _leds: Array[Dictionary] = []
+var _reels: Array[Node3D] = []
+var _needles: Array[Node3D] = []
 var _second_hand: Node3D
+var _parts: Array[Part] = []
+var _moving: Array[Node3D] = []  ## Merged separately, so they can turn.
+var _mats := {}
+var _grains := {}
+var _papers: Array[Dictionary] = []
+var _blob: StandardMaterial3D
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	_rng.seed = 1420
+	_grains = {
+		"plaster": Shapes.grain(0.05, 0.07),
+		"speck": Shapes.grain(0.2, 0.35, 2),
+		"carpet": Shapes.grain(0.3, 0.5, 2),
+		"wood": Shapes.grain(0.02, 0.3),
+	}
+	_blob = _flat(Color.WHITE)
+	_blob.albedo_texture = Shapes.radial(Color(0, 0, 0, 0.62), Color(0, 0, 0, 0))
+	_blob.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_build_room()
 	_build_outside()
 	_build_desk()
 	_build_monitor()
+	_build_keyboard()
+	_build_pc()
+	_build_phone()
 	_build_clutter()
 	_build_chair()
-	_build_furniture()
+	_build_rack()
+	_build_cabinet()
+	_build_walls()
 	_build_lights()
+	_merge()
+	_settle_papers()
+	_warm_up()
 
 
 func set_glass_fade(v: float) -> void:
@@ -70,306 +117,731 @@ func _process(delta: float) -> void:
 	# The tube mostly behaves, with a stutter every few seconds.
 	var c := fmod(_t, 7.3)
 	var on := 0.35 if c < 0.06 or (c > 0.14 and c < 0.19) else 1.0
-	_tube.light_energy = 0.75 * on
-	_tube_mat.emission_energy_multiplier = 1.3 * on
+	_tube.light_energy = 0.8 * on
+	_tube_mat.emission_energy_multiplier = 1.4 * on
 	_phone_mat.emission_energy_multiplier = 2.5 if fmod(_t, 0.9) < 0.45 else 0.1
-	_beacon_mat.emission_energy_multiplier = 3.0 if fmod(_t, 2.4) < 0.7 else 0.15
 	for led in _leds:
-		led.mat.emission_energy_multiplier = 1.8 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
+		led.mat.emission_energy_multiplier = 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
+	for reel in _reels:
+		reel.rotation.z -= delta * 1.1
+	# The meters jump with the signal on the monitor: three beats, then a rest.
+	var beat := fmod(_t, 3.2)
+	var level := 0.15
+	for i in 3:
+		level = maxf(level, 1.0 - absf(beat - 0.4 - i * 0.55) / 0.3)
+	for i in _needles.size():
+		var aim := lerpf(0.8, -0.6, level * (1.0 - i * 0.25)) + sin(_t * (5.0 + i)) * 0.03
+		_needles[i].rotation.z = lerpf(_needles[i].rotation.z, aim, minf(1.0, delta * 9.0))
 	_second_hand.rotation.z = -floorf(_t) * TAU / 60.0
 
 
 # --- the room ---
 
 func _build_room() -> void:
-	var wall := _mat(Color("a9a88f"))
-	var trim := _mat(Color("6d6552"))
+	var wall := _grained(Color("b3b196"), "plaster", 1.6)
+	var trim := _mat(Color("6b6250"), 0.6)
 	# The wall behind the desk, around a window 2.4 m wide.
-	_box(Vector3(6.0, 1.36, 0.1), Vector3(0, 0.68, -0.8), wall)
-	_box(Vector3(6.0, 0.4, 0.1), Vector3(0, 2.5, -0.8), wall)
-	_box(Vector3(1.8, 0.94, 0.1), Vector3(-2.1, 1.83, -0.8), wall)
-	_box(Vector3(1.8, 0.94, 0.1), Vector3(2.1, 1.83, -0.8), wall)
-	for x in [-1.2, 0.0, 1.2]:
-		_box(Vector3(0.05, 0.98, 0.14), Vector3(x, 1.83, -0.78), trim)
-	_box(Vector3(2.5, 0.05, 0.2), Vector3(0, 1.36, -0.74), trim)
-	_box(Vector3(2.5, 0.05, 0.14), Vector3(0, 2.3, -0.78), trim)
-	# Venetian blinds, pulled most of the way up.
-	for i in 5:
-		_box(Vector3(2.36, 0.006, 0.05), Vector3(0, 2.26 - i * 0.022, -0.7), _mat(BEIGE))
+	_box(Vector3(6.0, 1.36, 0.1), Vector3(0, 0.68, -0.8), wall, null, 0.0)
+	_box(Vector3(6.0, 0.4, 0.1), Vector3(0, 2.5, -0.8), wall, null, 0.0)
+	_box(Vector3(1.8, 0.94, 0.1), Vector3(-2.1, 1.83, -0.8), wall, null, 0.0)
+	_box(Vector3(1.8, 0.94, 0.1), Vector3(2.1, 1.83, -0.8), wall, null, 0.0)
+	_box(Vector3(0.1, 2.7, 6.0), Vector3(-2.65, 1.35, 2.0), wall, null, 0.0)
+	_box(Vector3(0.1, 2.7, 6.0), Vector3(2.65, 1.35, 2.0), wall, null, 0.0)
+	_box(Vector3(6.0, 2.7, 0.1), Vector3(0, 1.35, 4.7), wall, null, 0.0)
 
-	_box(Vector3(0.1, 2.7, 6.0), Vector3(-2.65, 1.35, 2.0), wall)
-	_box(Vector3(0.1, 2.7, 6.0), Vector3(2.65, 1.35, 2.0), wall)
-	_box(Vector3(6.0, 2.7, 0.1), Vector3(0, 1.35, 4.7), wall)
-	_box(Vector3(6.0, 0.1, 6.0), Vector3(0, -0.05, 2.0), _mat(Color("4a5560")))
+	# Window: frame, sashes, sill, latch, and blinds pulled most of the way up.
+	for x in [-1.22, 0.0, 1.22]:
+		_box(Vector3(0.055, 0.98, 0.13), Vector3(x, 1.83, -0.785), trim)
+	for x in [-0.6, 0.6]:
+		for d in [-0.565, 0.565]:
+			_box(Vector3(0.03, 0.92, 0.04), Vector3(x + d, 1.83, -0.81), _mat(Color("8b8370"), 0.5))
+		for y in [1.38, 2.28]:
+			_box(Vector3(1.15, 0.03, 0.04), Vector3(x, y, -0.81), _mat(Color("8b8370"), 0.5))
+	_box(Vector3(0.03, 0.07, 0.03), Vector3(-0.045, 1.8, -0.775), _mat(Color("b9b6a8"), 0.3))
+	_box(Vector3(2.6, 0.035, 0.24), Vector3(0, 1.362, -0.7), trim)
+	_box(Vector3(2.6, 0.07, 0.03), Vector3(0, 1.315, -0.735), trim)
+	_box(Vector3(2.56, 0.07, 0.05), Vector3(0, 2.32, -0.73), trim)
+	_box(Vector3(2.4, 0.035, 0.05), Vector3(0, 2.275, -0.71), _mat(BEIGE))
+	for i in 9:
+		var slat := _box(Vector3(2.36, 0.003, 0.045), Vector3(0, 2.25 - i * 0.012, -0.71), _mat(BEIGE))
+		slat.rotation.x = 0.25
+	_box(Vector3(2.36, 0.014, 0.045), Vector3(0, 2.135, -0.71), _mat(BEIGE))
+	_mesh(Shapes.tube([Vector3(1.08, 2.27, -0.68), Vector3(1.085, 1.9, -0.675), Vector3(1.08, 1.58, -0.675)], 0.003), _mat(PAPER))
+	_cylinder(0.009, 0.035, Vector3(1.08, 1.565, -0.675), _mat(BEIGE))
+
+	# Carpet tiles, baseboards, and the suspended ceiling.
+	_box(Vector3(6.0, 0.1, 6.0), Vector3(0, -0.05, 2.0), _grained(Color("56616d"), "carpet", 2.4))
+	var seam := _mat(Color("39424c"))
+	for i in 11:
+		_box(Vector3(0.006, 0.002, 6.0), Vector3(-2.5 + i * 0.5, 0.001, 2.0), seam)
+		_box(Vector3(6.0, 0.002, 0.006), Vector3(0, 0.001, -0.5 + i * 0.5), seam)
 	for side in [-2.59, 2.59]:
 		_box(Vector3(0.02, 0.1, 6.0), Vector3(side, 0.05, 2.0), trim)
-	# Suspended ceiling.
-	_box(Vector3(6.0, 0.1, 6.0), Vector3(0, 2.75, 2.0), _mat(Color("b9b7a8")))
+	_box(Vector3(5.2, 0.1, 0.02), Vector3(0, 0.05, -0.74), trim)
+	_box(Vector3(6.0, 0.1, 6.0), Vector3(0, 2.76, 2.0), _grained(Color("c9c6b4"), "speck", 2.2))
+	var rail := _mat(Color("a8a596"), 0.5)
 	for i in 9:
-		_box(Vector3(0.025, 0.012, 6.0), Vector3(-2.4 + i * 0.6, 2.696, 2.0), trim)
-		_box(Vector3(6.0, 0.012, 0.025), Vector3(0, 2.696, -0.6 + i * 0.6), trim)
+		_box(Vector3(0.024, 0.016, 6.0), Vector3(-2.4 + i * 0.6, 2.704, 2.0), rail)
+		_box(Vector3(6.0, 0.016, 0.024), Vector3(0, 2.704, -0.6 + i * 0.6), rail)
+	# A water stain, and an air vent.
+	_decal(Vector2(0.42, 0.36), Vector3(-0.85, 2.708, 0.95), Vector3(PI * 0.5, 0, 0),
+		_stain(Color(0.36, 0.25, 0.1, 0.4)))
+	_box(Vector3(0.5, 0.012, 0.5), Vector3(-0.3, 2.7, -0.0), rail)
+	for i in 8:
+		_box(Vector3(0.44, 0.008, 0.022), Vector3(-0.3, 2.692, -0.2 + i * 0.056), _mat(Color("4d4b44")))
+
+	# Fluorescent fittings with louvres. Only one still works.
+	_tube_mat = _glow(Color("d8f0dc"))
+	for fit in [[Vector3(1.2, 2.67, 1.5), _tube_mat], [Vector3(-1.2, 2.67, 1.5), _mat(Color("8f938c"), 0.3)]]:
+		var at: Vector3 = fit[0]
+		_box(Vector3(0.58, 0.03, 1.2), at + Vector3(0, 0.03, 0), _mat(Color("d5d3c6"), 0.5))
+		for x in [-0.28, 0.28]:
+			_box(Vector3(0.02, 0.07, 1.2), at + Vector3(x, 0, 0), _mat(Color("d5d3c6"), 0.5))
+		for x in [-0.12, 0.12]:
+			var tube := _cylinder(0.018, 1.12, at + Vector3(x, -0.005, 0), fit[1])
+			tube.rotation.x = PI * 0.5
+		for i in 9:
+			_box(Vector3(0.54, 0.035, 0.004), at + Vector3(0, -0.025, -0.52 + i * 0.13), _mat(Color("d5d3c6"), 0.4))
+
+	# Radiator under the window, and a wall socket.
+	for i in 16:
+		_box(Vector3(0.05, 0.42, 0.07), Vector3(-0.45 + i * 0.06, 0.34, -0.68), _mat(Color("b9b5a2"), 0.5), null, 0.015)
+	_box(Vector3(0.08, 0.12, 0.012), Vector3(0.62, 0.32, -0.745), _mat(BEIGE))
+
+
+# --- beyond the window ---
+
+## Height of the fields: gentle swells that rise towards the mountains.
+func _field(x: float, z: float) -> float:
+	var far := smoothstep(-15.0, -100.0, z)
+	return -1.9 + far * 2.4 + sin(x * 0.09 + z * 0.06) * 0.55 * (0.4 + far) \
+		+ sin(x * 0.21 - z * 0.13 + 2.0) * 0.25 + sin(x * 0.045 + 1.3) * 0.9 * far
 
 
 func _build_outside() -> void:
-	var white := _mat(Color("c9d2d8"))
-	var steel := _mat(Color("7d8890"))
-	var dish := Node3D.new()
-	add_child(dish)
-	dish.position = Vector3(-3.6, 2.45, -13.0)
-	dish.rotation = Vector3(deg_to_rad(52), deg_to_rad(28), 0)
-	var bowl_mat := _mat(Color("c9d2d8"))
-	bowl_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var bowl := MeshInstance3D.new()
-	bowl.mesh = _bowl(1.45, 0.42)
-	bowl.material_override = bowl_mat
-	dish.add_child(bowl)
-	var focus := Vector3(0, 1.25, 0)
-	for i in 3:
-		var a := i * TAU / 3.0
-		_rod(Vector3(cos(a) * 1.3, 0.36, sin(a) * 1.3), focus, 0.025, steel, dish)
-	_box(Vector3(0.2, 0.2, 0.2), focus, steel, dish)
-	_beacon_mat = _glow(Color("ff3a2a"))
-	_ball(0.06, focus + Vector3(0, 0.16, 0), _beacon_mat, dish)
-	_rod(Vector3(-3.7, -2.0, -13.5), Vector3(-3.7, 2.0, -13.4), 0.32, white, self, 0.6)
-	# A low ridge on the horizon.
-	for i in 14:
-		var h := _rng.randf_range(1.0, 2.6)
-		var hill := _ball(1.0, Vector3(-21.0 + i * 3.2, -1.0, -30.0), _flat(Color("060c12")))
-		hill.scale = Vector3(4.5, h, 1.0)
-	_box(Vector3(80, 0.1, 40), Vector3(0, -1.6, -22), _flat(Color("070d10")))
+	# Night sky: a little glow over the horizon, dark above.
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.5, 0.72, 0.86, 1.0])
+	g.colors = PackedColorArray([Color("040914"), Color("071326"), Color("0f2740"), Color("23465a"), Color("2d5563")])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 8
+	gt.height = 256
+	var sky := _flat(Color.WHITE)
+	sky.albedo_texture = gt
+	_quad(Vector2(420, 90), Vector3(0, 41, -170), sky)
 
-	# Stars.
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.09, 0.09)
+	# Stars, thicker along a faint Milky Way.
+	var star := QuadMesh.new()
+	star.size = Vector2(0.5, 0.5)
 	var star_mat := _flat(Color.WHITE)
-	star_mat.vertex_color_use_as_albedo = true
-	quad.material = star_mat
+	star_mat.albedo_texture = Shapes.radial(Color.WHITE, Color(1, 1, 1, 0), 0.3)
+	star_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	star.material = star_mat
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = quad
-	mm.instance_count = 420
+	mm.mesh = star
+	mm.instance_count = 1500
 	for i in mm.instance_count:
-		var s := _rng.randf_range(0.5, 1.5)
-		var at := Vector3(_rng.randf_range(-26, 26), _rng.randf_range(0, 20), -40)
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * s), at))
-		mm.set_instance_color(i, Color("cfe4ee") * _rng.randf_range(0.3, 1.0))
+		var at := Vector3(_rng.randf_range(-120, 120), _rng.randf_range(4, 80), -165)
+		var bright := pow(_rng.randf(), 3.0)
+		if i % 2:
+			var along := _rng.randf_range(-90, 90)
+			at = Vector3(along, 32.0 + along * 0.55 + _rng.randfn(0.0, 5.0), -165)
+			bright *= 0.5
+		var c := Color("bcd6ff").lerp(Color("ffe2c0"), _rng.randf()) * (0.22 + bright)
+		c.a = smoothstep(4.0, 16.0, at.y)
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (0.7 + bright * 1.3)), at))
+		mm.set_instance_color(i, c)
 	var stars := MultiMeshInstance3D.new()
 	stars.multimesh = mm
 	add_child(stars)
 
-	# Moonlight, for the dish only.
-	for n in dish.get_children():
-		n.layers = OUTSIDE
+	# The moon, low over the mountains on the right.
+	var halo := _flat(Color.WHITE)
+	halo.albedo_texture = Shapes.radial(Color(0.6, 0.78, 0.9, 0.32), Color(0.3, 0.5, 0.65, 0), 0.35)
+	halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var moon_at := Vector3(6.0, 16.5, -160)
+	_quad(Vector2(34, 34), moon_at, halo)
+	var face := _drawn(Vector2i(128, 128), _draw_moon, false)
+	face.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_quad(Vector2(5.4, 5.4), moon_at + Vector3(0, 0, 1), face)
+
+	# Green fields, their colour shifting a little from one to the next.
+	var tint := FastNoiseLite.new()
+	tint.seed = 3
+	tint.frequency = 0.035
+	var grass := _painted()
+	_mesh(Shapes.terrain(Rect2(-85, -108, 170, 102), Vector2i(80, 48), _field, func(at: Vector3) -> Color:
+		return Color("4c8a3c").lerp(Color("8aa84a"), clampf(0.4 + tint.get_noise_2d(at.x, at.z * 1.6) * 1.3, 0.0, 1.0))), grass).layers = OUTSIDE
+
+	# Mountains: sharp ridges out of folded noise, grass at the foot, then rock, then snow.
+	var n := FastNoiseLite.new()
+	n.seed = 21
+	n.frequency = 0.021
+	n.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	n.fractal_octaves = 5
+	var peaks := func(x: float, z: float) -> float:
+		var rise := smoothstep(-92.0, -132.0, z)
+		return -0.6 + rise * (5.0 + n.get_noise_2d(x, z) * 6.5 + sin(x * 0.05 + 0.6) * 1.6)
+	_mesh(Shapes.terrain(Rect2(-130, -146, 260, 54), Vector2i(200, 44), peaks, func(at: Vector3) -> Color:
+		var rough := tint.get_noise_2d(at.x * 5.0, at.z * 5.0)
+		var c := Color("4c7a3c").lerp(Color("6d7470"), smoothstep(1.5, 4.0, at.y + rough * 2.0))
+		return c.lerp(Color("e8eef2"), smoothstep(7.0, 8.6, at.y + rough * 2.5))), grass).layers = OUTSIDE
+
+	# Moonlight, for the landscape only.
 	var moon := DirectionalLight3D.new()
-	moon.light_color = Color("a9c6e6")
+	moon.light_color = Color("b4cdea")
 	moon.light_energy = 0.75
 	moon.light_cull_mask = OUTSIDE
-	moon.rotation = Vector3(deg_to_rad(-35), deg_to_rad(50), 0)
+	moon.rotation = Vector3(deg_to_rad(-28), deg_to_rad(62), 0)
 	add_child(moon)
 
 
+## Landscape: coloured per vertex and lit only by the moon.
+func _painted() -> StandardMaterial3D:
+	var m := _mat(Color.WHITE, 1.0).duplicate() as StandardMaterial3D
+	m.metallic_specular = 0.0
+	return m
+
+
+# --- the desk and what is on it ---
+
 func _build_desk() -> void:
-	var top := _mat(LAMINATE, 0.55)
-	var metal := _mat(Color("5d5a50"))
+	var top := _grained(Color("9a6a42"), "wood", 1.0)
+	top.roughness = 0.45
+	top.uv1_scale = Vector3(0.7, 9.0, 9.0)
+	var metal := _mat(Color("605d52"), 0.5)
 	_box(Vector3(2.3, 0.04, 0.95), Vector3(0, 0.72, -0.2), top)
-	_box(Vector3(2.3, 0.045, 0.012), Vector3(0, 0.72, 0.278), _mat(Color("3a2a1e")))
+	_box(Vector3(2.3, 0.045, 0.014), Vector3(0, 0.72, 0.28), _mat(Color("38281c"), 0.6))
 	for x in [-1.1, 1.1]:
 		_box(Vector3(0.05, 0.7, 0.85), Vector3(x, 0.35, -0.2), metal)
-	# Drawers on the right.
+	_box(Vector3(2.15, 0.35, 0.02), Vector3(0, 0.52, -0.55), metal)
 	_box(Vector3(0.42, 0.66, 0.8), Vector3(0.86, 0.36, -0.2), metal)
 	for i in 3:
-		_box(Vector3(0.38, 0.19, 0.02), Vector3(0.86, 0.14 + i * 0.21, 0.205), _mat(BEIGE_DARK))
-		_box(Vector3(0.12, 0.015, 0.02), Vector3(0.86, 0.19 + i * 0.21, 0.22), _mat(BLACK, 0.4))
+		_box(Vector3(0.39, 0.2, 0.025), Vector3(0.86, 0.14 + i * 0.215, 0.205), _mat(Color("b6ab8c"), 0.5))
+		_box(Vector3(0.13, 0.012, 0.022), Vector3(0.86, 0.2 + i * 0.215, 0.226), _mat(Color("a4a6a6"), 0.25))
+	_cylinder(0.011, 0.01, Vector3(0.99, 0.62, 0.22), _mat(Color("a4a6a6"), 0.25)).rotation.x = PI * 0.5
+	# Under it: a bin with crumpled paper, a power strip, and cables.
+	_mesh(Shapes.lathe([[0.1, 0.0], [0.135, 0.28], [0.13, 0.28], [0.095, 0.02]]), _mat(Color("3a4148"), 0.6), Vector3(-0.82, 0, 0.1))
+	for i in 5:
+		_crumple(Vector3(-0.82 + _rng.randf_range(-0.05, 0.05), 0.24 + i * 0.015, 0.1 + _rng.randf_range(-0.05, 0.05)), 0.04)
+	_crumple(Vector3(-0.58, 0.035, 0.34), 0.035)
+	_box(Vector3(0.36, 0.04, 0.06), Vector3(0.25, 0.02, -0.45), _mat(BEIGE))
+	for i in 5:
+		var x := 0.12 + i * 0.065
+		_mesh(Shapes.tube([Vector3(x, 0.05, -0.45), Vector3(x + 0.02, 0.25, -0.5), Vector3(x * 0.6 - 0.1, 0.12 + i * 0.04, -0.42),
+			Vector3(x * 1.5 - 0.1, 0.72, -0.6)], 0.006), _mat(BLACK, 0.6))
 
 
 func _build_monitor() -> void:
-	var beige := _mat(BEIGE, 0.6)
+	var beige := _mat(BEIGE, 0.55)
+	var dark := _mat(BEIGE_DARK, 0.6)
 	var s := SCREEN_SIZE
-	var at := SCREEN_AT
-	var b := 0.05  # width of the frame round the glass
-	var front := at.z + 0.025
-	_box(Vector3(s.x + b * 2.0, b, 0.09), Vector3(at.x, at.y + (s.y + b) * 0.5, front - 0.045), beige)
-	_box(Vector3(s.x + b * 2.0, b + 0.03, 0.09), Vector3(at.x, at.y - (s.y + b + 0.03) * 0.5, front - 0.045), beige)
-	for d in [-1.0, 1.0]:
-		_box(Vector3(b, s.y, 0.09), Vector3(at.x + d * (s.x + b) * 0.5, at.y, front - 0.045), beige)
-	# The deep back of the tube, and the foot.
-	_box(Vector3(s.x + 0.06, s.y + 0.08, 0.14), at + Vector3(0, -0.01, -0.11), beige)
-	_box(Vector3(s.x - 0.08, s.y - 0.04, 0.22), at + Vector3(0, -0.02, -0.28), _mat(BEIGE_DARK))
-	_cylinder(0.13, 0.05, Vector3(at.x, 0.765, 0.0), _mat(BEIGE_DARK))
-	# Knobs and a power light under the glass.
-	var strip := at.y - s.y * 0.5 - 0.042
-	for i in 3:
-		var knob := _cylinder(0.009, 0.012, Vector3(0.08 + i * 0.03, strip, front + 0.004), _mat(BEIGE_DARK))
-		knob.rotation.x = PI * 0.5
-	_box(Vector3(0.014, 0.007, 0.004), Vector3(0.19, strip, front + 0.002), _glow(Color("5cff7a")))
-	_box(Vector3(0.06, 0.012, 0.003), Vector3(-0.17, strip, front + 0.001), _mat(Color("5b6a86")))
+	var m := Node3D.new()
+	add_child(m)
+	m.position = SCREEN_AT
+	# One moulded shell: in from the glass, over the bezel, and back round the tube.
+	_mesh(Shapes.loft([
+		[s.x - 0.004, s.y - 0.004, 0.028, -0.004],
+		[s.x + 0.006, s.y + 0.006, 0.032, 0.016],
+		[s.x + 0.034, s.y + 0.034, 0.036, 0.034],
+		[s.x + 0.088, s.y + 0.108, 0.020, 0.037, -0.017],
+		[s.x + 0.104, s.y + 0.124, 0.028, 0.026, -0.017],
+		[s.x + 0.104, s.y + 0.124, 0.028, -0.085, -0.017],
+		[s.x + 0.090, s.y + 0.110, 0.028, -0.090, -0.017],
+		[s.x + 0.090, s.y + 0.110, 0.028, -0.096, -0.017],
+		[s.x + 0.098, s.y + 0.116, 0.034, -0.102, -0.017],
+		[s.x + 0.080, s.y + 0.090, 0.045, -0.170, -0.020],
+		[s.x - 0.080, s.y - 0.050, 0.060, -0.340, -0.026],
+		[s.x - 0.130, s.y - 0.090, 0.060, -0.395, -0.028],
+	], false), beige, Vector3.ZERO, m)
+	# Vents over the top and down the sides of the tube housing.
+	for i in 9:
+		var z := -0.135 - i * 0.014
+		var drop := maxf(0.0, -0.170 - z) * 0.38
+		_box(Vector3(0.26, 0.004, 0.005), Vector3(0, 0.197 - drop - maxf(0.0, minf(0.068, -0.102 - z)) * 0.21, z), _mat(Color("6d6552")), m)
 
-	var quad := QuadMesh.new()
-	quad.size = s
+	# Under the glass: maker's badge, brightness wheels, power button and light.
+	var chin := -0.198
+	_box(Vector3(0.062, 0.014, 0.003), Vector3(-0.17, chin, 0.038), _mat(Color("4d5a78"), 0.35), m)
+	_text("HELION", Vector3(-0.17, chin, 0.0402), 0.0085, Color("e4e2d4"), m)
+	_text("MULTISCAN 15", Vector3(-0.1, chin, 0.0376), 0.0055, Color("7d745d"), m)
+	for i in 4:
+		_box(Vector3(0.015, 0.006, 0.006), Vector3(0.045 + i * 0.023, chin, 0.038), dark, m, 0.002)
+	_box(Vector3(0.026, 0.014, 0.01), Vector3(0.19, chin, 0.038), dark, m, 0.003)
+	_box(Vector3(0.006, 0.004, 0.003), Vector3(0.163, chin, 0.038), _glow(GREEN), m)
+
+	# The tilt-and-swivel stand: a ball joint in a collar, on a wide round foot.
+	var foot := Vector3(0, TOP - SCREEN_AT.y, -0.15)
+	_mesh(Shapes.lathe([[0.158, 0.0], [0.160, 0.010], [0.152, 0.019], [0.085, 0.030], [0.070, 0.036], [0.066, 0.058],
+		[0.074, 0.062], [0.078, 0.070], [0.074, 0.076], [0.0, 0.078]], 40), beige, foot, m)
+	_mesh(Shapes.lathe([[0.060, 0.070], [0.092, 0.092], [0.118, 0.122], [0.124, 0.140]], 40), dark, foot, m)
+	for i in 5:
+		_box(Vector3(0.14, 0.004, 0.005), Vector3(0, -0.243, -0.03 - i * 0.012), _mat(Color("6d6552")), m)
+	_shadow(Vector2(0.62, 0.5), Vector3(0, 0, -0.12))
+
+	# A sticky note with the bearing, stuck to the edge of the bezel.
+	var note := _quad(Vector2(0.05, 0.05), Vector3(-0.247, 0.06, 0.0405), _drawn(Vector2i(128, 128), _draw_note), m)
+	note.rotation = Vector3(-0.12, 0, 0.07)
+
+	var glass_mesh := PlaneMesh.new()
+	glass_mesh.orientation = PlaneMesh.FACE_Z
+	glass_mesh.size = s
+	glass_mesh.subdivide_width = 16
+	glass_mesh.subdivide_depth = 12
 	var sh := Shader.new()
 	sh.code = GLASS
 	_glass = ShaderMaterial.new()
 	_glass.shader = sh
 	_glass.set_shader_parameter("tex", screen_texture)
-	var glass := MeshInstance3D.new()
-	glass.mesh = quad
-	glass.material_override = _glass
-	glass.position = at
-	add_child(glass)
+	_mesh(glass_mesh.get_mesh_arrays(), _glass, Vector3.ZERO, m)
+	_mesh(Shapes.tube([Vector3(0.05, -0.05, -0.39), Vector3(0.12, -0.2, -0.47), Vector3(0.3, -0.36, -0.46), Vector3(0.6, -0.3, -0.45)], 0.006),
+		_mat(BLACK, 0.6), Vector3.ZERO, m)
+
+
+func _build_keyboard() -> void:
+	var kb := Node3D.new()
+	add_child(kb)
+	kb.position = Vector3(-0.015, TOP, 0.165)
+	kb.rotation.x = deg_to_rad(4)
+	var body := _mesh(Shapes.loft([[0.47, 0.165, 0.014, 0.0], [0.474, 0.169, 0.016, 0.004], [0.474, 0.169, 0.016, 0.018],
+		[0.464, 0.159, 0.014, 0.024]].map(func(q): return [q[0], q[1], q[2], -q[3]])), _mat(BEIGE, 0.55), Vector3(0, 0.0, 0), kb)
+	body.rotation.x = PI * 0.5
+	_shadow(Vector2(0.62, 0.3), Vector3(-0.015, 0, 0.165))
+	var light := _mat(Color("e6dec8"), 0.6)
+	var dark := _mat(Color("b3a98f"), 0.6)
+	var u := 0.0188
+	var left := -0.216
+	var rows := [
+		[1, -1, 1, 1, 1, 1, -0.5, 1, 1, 1, 1, -0.5, 1, 1, 1, 1],
+		[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2],
+		[1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5],
+		[1.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.25],
+		[2.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.75],
+		[1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25],
+	]
+	for r in rows.size():
+		var z := -0.062 + r * u + (0.008 if r > 0 else 0.0)
+		var keys := []  # [x in units, width]
+		var x := 0.0
+		for w in rows[r]:
+			if w > 0:
+				keys.append([x, w])
+			x += absf(w)
+		if r != 3:
+			for i in 3:
+				if r != 4 or i == 1:
+					keys.append([15.4 + i, 1])
+		if r > 0:
+			for i in 4:
+				keys.append([18.8 + i, 1])
+		for k in keys:
+			var width: float = k[1]
+			var m := light if (width == 1.0 and k[0] < 15.0 and k[0] > 0.0) or width > 6.0 else dark
+			var at := Vector3(left + (k[0] + width * 0.5) * u * 1.0, 0.0305 + absf(r - 3.0) * 0.0006, z)
+			_mesh(Shapes.loft([[width * u - 0.0065, u - 0.007, 0.002, 0.006], [width * u - 0.0015, u - 0.002, 0.002, -0.005]]), m, at, kb).rotation.x = -PI * 0.5
+	for i in 3:
+		_box(Vector3(0.005, 0.002, 0.003), Vector3(0.155 + i * 0.022, 0.0245, -0.062), _glow(GREEN) if i == 0 else _mat(Color("4c5a4c")), kb)
+	_mesh(Shapes.tube([Vector3(0.12, 0.755, 0.09), Vector3(0.17, 0.746, 0.04), Vector3(0.27, 0.746, 0.02), Vector3(0.4, 0.746, -0.2),
+		Vector3(0.45, 0.746, -0.5)], 0.0035), _mat(BEIGE_DARK))
+
+	# Mouse and mat.
+	_box(Vector3(0.23, 0.005, 0.2), Vector3(0.42, TOP + 0.003, 0.16), _grained(Color("2c4a66"), "carpet", 5.0))
+	var mouse := Node3D.new()
+	add_child(mouse)
+	mouse.position = Vector3(0.41, TOP + 0.006, 0.17)
+	mouse.rotation.y = -0.15
+	var shell := _mesh(Shapes.loft([[0.044, 0.088, 0.018, 0.034], [0.056, 0.100, 0.022, 0.027], [0.060, 0.106, 0.024, 0.012],
+		[0.058, 0.104, 0.024, 0.0]]), _mat(BEIGE, 0.5), Vector3.ZERO, mouse)
+	shell.rotation.x = -PI * 0.5
+	_box(Vector3(0.0015, 0.002, 0.04), Vector3(0, 0.034, -0.026), _mat(Color("6d6552")), mouse)
+	_box(Vector3(0.046, 0.002, 0.0015), Vector3(0, 0.034, -0.005), _mat(Color("6d6552")), mouse)
+	_mesh(Shapes.tube([Vector3(0.41, 0.755, 0.12), Vector3(0.43, 0.75, 0.05), Vector3(0.36, 0.746, -0.02), Vector3(0.42, 0.746, -0.2),
+		Vector3(0.47, 0.746, -0.5)], 0.003), _mat(BEIGE_DARK))
+	_shadow(Vector2(0.11, 0.15), Vector3(0.41, 0.0065, 0.17))
+
+
+func _build_pc() -> void:
+	var beige := _mat(BEIGE, 0.55)
+	var dark := _mat(BEIGE_DARK, 0.6)
+	var line := _mat(Color("6d6552"))
+	var pc := Node3D.new()
+	add_child(pc)
+	pc.position = Vector3(0.7, TOP, -0.2)
+	pc.rotation.y = deg_to_rad(-9)
+	_box(Vector3(0.192, 0.43, 0.4), Vector3(0, 0.23, -0.01), dark, pc)
+	_mesh(Shapes.loft([[0.176, 0.416, 0.010, 0.226], [0.196, 0.436, 0.016, 0.216], [0.200, 0.440, 0.016, 0.190]]), beige, Vector3(0, 0.232, 0), pc)
+	for x in [-0.075, 0.075]:
+		for z in [-0.15, 0.17]:
+			_cylinder(0.014, 0.014, Vector3(x, 0.007, z), _mat(BLACK), pc)
+	# CD-ROM drive, a blank bay, and the 3.5-inch floppy.
+	for y in [0.405, 0.357]:
+		_box(Vector3(0.156, 0.044, 0.006), Vector3(0, y, 0.226), beige, pc, 0.002)
+	_box(Vector3(0.138, 0.017, 0.004), Vector3(0, 0.413, 0.230), dark, pc)
+	_box(Vector3(0.012, 0.006, 0.004), Vector3(0.056, 0.393, 0.230), dark, pc)
+	_cylinder(0.004, 0.004, Vector3(-0.05, 0.393, 0.230), _mat(BLACK), pc).rotation.x = PI * 0.5
+	_text("COMPACT DISC", Vector3(-0.005, 0.393, 0.2295), 0.005, Color("7d745d"), pc)
+	_box(Vector3(0.108, 0.03, 0.006), Vector3(0, 0.312, 0.226), beige, pc, 0.002)
+	_box(Vector3(0.094, 0.004, 0.004), Vector3(0, 0.316, 0.2285), _mat(BLACK), pc)
+	_box(Vector3(0.013, 0.006, 0.005), Vector3(0.036, 0.305, 0.2295), dark, pc)
+	# The clock-speed display, turbo and reset, the power switch.
+	_box(Vector3(0.045, 0.026, 0.004), Vector3(-0.045, 0.262, 0.2265), _mat(Color("0c120d"), 0.2), pc)
+	_quad(Vector2(0.04, 0.022), Vector3(-0.045, 0.262, 0.2288), _drawn(Vector2i(80, 44), _draw_speed, false), pc)
+	_box(Vector3(0.018, 0.01, 0.006), Vector3(0.005, 0.267, 0.228), dark, pc, 0.002)
+	_box(Vector3(0.018, 0.01, 0.006), Vector3(0.03, 0.267, 0.228), dark, pc, 0.002)
+	_text("TURBO   RESET", Vector3(0.0175, 0.256, 0.2272), 0.0042, Color("7d745d"), pc)
+	_box(Vector3(0.03, 0.03, 0.01), Vector3(0.065, 0.262, 0.228), dark, pc, 0.004)
+	_led(Vector3(-0.055, 0.232, 0.227), GREEN, 0.0, pc)
+	_led(Vector3(-0.035, 0.232, 0.227), AMBER, 11.0, pc)
+	_box(Vector3(0.022, 0.022, 0.002), Vector3(0.06, 0.06, 0.2265), _mat(Color("38537a"), 0.3), pc)
+	for i in 9:
+		_box(Vector3(0.15, 0.004, 0.003), Vector3(0, 0.09 + i * 0.013, 0.2265), line, pc)
+	# Side panel seam and vents; a stack of manuals on top.
+	for i in 8:
+		_box(Vector3(0.003, 0.05, 0.005), Vector3(-0.0965, 0.12, -0.12 + i * 0.014), line, pc)
+	var books := [[Color("7a2d2a"), 0.035, 0.05], [Color("ddd6c0"), 0.022, -0.12], [Color("31536e"), 0.03, 0.09]]
+	var y := 0.445
+	for b in books:
+		var pages := _box(Vector3(0.165, b[1] * 0.75, 0.225), Vector3(0.004, y + b[1] * 0.5, 0.0), _mat(PAPER), pc)
+		pages.rotation.y = b[2]
+		for e in [0.1, 0.9]:
+			_box(Vector3(0.175, b[1] * 0.12, 0.235), Vector3(0, y + b[1] * e, 0.0), _mat(b[0], 0.5), pc).rotation.y = b[2]
+		var spine := _box(Vector3(0.175, b[1] * 0.9, 0.008), Vector3(0, y + b[1] * 0.5, 0.0), _mat(b[0], 0.5), pc)
+		spine.rotation.y = b[2]
+		spine.position += Vector3(sin(b[2]), 0, cos(b[2])) * 0.114
+		y += b[1]
+	_shadow(Vector2(0.42, 0.7), Vector3(0.7, 0, -0.2))
+
+	# Little desktop speakers either side of the monitor.
+	for x in [-0.4, 0.45]:
+		var sp := Node3D.new()
+		add_child(sp)
+		sp.position = Vector3(x, TOP, -0.17)
+		sp.rotation.y = -signf(x) * 0.25
+		_mesh(Shapes.loft([[0.07, 0.17, 0.008, 0.055], [0.085, 0.185, 0.012, 0.045], [0.085, 0.185, 0.012, -0.03], [0.065, 0.16, 0.012, -0.05]]),
+			beige, Vector3(0, 0.0925, 0), sp)
+		_mesh(Shapes.lathe([[0.029, 0.0], [0.031, 0.004], [0.026, 0.004], [0.010, -0.006], [0.008, 0.0], [0.0, 0.002]]), _mat(Color("2d2f30"), 0.5),
+			Vector3(0, 0.115, 0.055), sp).rotation.x = PI * 0.5
+		_mesh(Shapes.lathe([[0.013, 0.0], [0.014, 0.003], [0.0, 0.004]]), _mat(Color("2d2f30"), 0.5), Vector3(0, 0.055, 0.055), sp).rotation.x = PI * 0.5
+		_shadow(Vector2(0.18, 0.2), Vector3(x, 0, -0.17))
+	_led(Vector3(0.45, TOP + 0.03, -0.114), GREEN, 0.0, self)
+
+
+func _build_phone() -> void:
+	# Its line lamp is blinking: somebody is on speaker.
+	var ph := Node3D.new()
+	add_child(ph)
+	ph.position = Vector3(-0.6, TOP, 0.1)
+	ph.rotation.y = deg_to_rad(16)
+	var grey := _mat(Color("55585c"), 0.55)
+	var black := _mat(Color("26282b"), 0.45)
+	var body := _mesh(Shapes.loft([[0.196, 0.20, 0.014, 0.040], [0.208, 0.215, 0.018, 0.032], [0.212, 0.22, 0.018, 0.0]]), grey, Vector3(0, 0.008, 0), ph)
+	body.rotation.x = -PI * 0.5 + 0.09
+	# Handset: two cups and a curved grip.
+	_mesh(Shapes.tube([Vector3(-0.066, 0.075, -0.095), Vector3(-0.066, 0.09, -0.05), Vector3(-0.066, 0.092, 0.05), Vector3(-0.066, 0.07, 0.095)], 0.017, 6, 12), black, Vector3.ZERO, ph)
+	for z in [-0.088, 0.088]:
+		_mesh(Shapes.lathe([[0.02, 0.0], [0.028, 0.006], [0.029, 0.026], [0.018, 0.036], [0.0, 0.037]]), black, Vector3(-0.066, 0.052 - z * 0.08, z), ph)
+	for i in 12:
+		_box(Vector3(0.019, 0.009, 0.014), Vector3(0.0 + (i % 3) * 0.027, 0.05 - (i / 3) * 0.0022, -0.005 + (i / 3) * 0.021), _mat(Color("dcd8ca"), 0.5), ph, 0.003)
+	for i in 5:
+		_box(Vector3(0.012, 0.006, 0.01), Vector3(0.082, 0.052 - i * 0.0018, -0.045 + i * 0.025), _mat(Color("9b9c98")), ph)
+	_box(Vector3(0.07, 0.003, 0.028), Vector3(0.027, 0.0535, -0.045), _mat(Color("8e9c86"), 0.3), ph)
+	_text("LINE 1", Vector3(0.025, 0.0558, -0.045), 0.012, Color("1d241c"), ph).rotation.x = -PI * 0.5
+	_phone_mat = _glow(RED)
+	_box(Vector3(0.028, 0.009, 0.011), Vector3(0.028, 0.056, -0.075), _phone_mat, ph)
+	_mesh(Shapes.tube(Shapes.coil(Vector3(-0.07, 0.045, 0.115), Vector3(-0.19, 0.012, 0.07), 9, 0.008, 0.02)
+		+ Shapes.coil(Vector3(-0.19, 0.012, 0.07), Vector3(-0.11, 0.015, -0.07), 11, 0.008, 0.0), 0.0025, 2, 5), black, Vector3.ZERO, ph)
+	_shadow(Vector2(0.33, 0.33), Vector3(-0.6, 0, 0.1))
 
 
 func _build_clutter() -> void:
-	var top := 0.74
-	var beige := _mat(BEIGE, 0.6)
-	# Keyboard.
-	var kb := Node3D.new()
-	add_child(kb)
-	kb.position = Vector3(-0.02, top, 0.19)
-	_box(Vector3(0.46, 0.025, 0.16), Vector3(0, 0.0125, 0), beige, kb)
-	for row in 5:
-		for col in 18:
-			if col == 14:
-				continue
-			var key := _mat(BEIGE_DARK if col > 12 or col == 0 else Color("e2d9bf"))
-			_box(Vector3(0.019, 0.012, 0.021), Vector3(-0.208 + col * 0.0245, 0.03, -0.055 + row * 0.027), key, kb)
-	# Mouse on its mat.
-	_box(Vector3(0.22, 0.005, 0.19), Vector3(0.4, top + 0.003, 0.17), _mat(Color("2c4a66")))
-	_box(Vector3(0.055, 0.028, 0.095), Vector3(0.4, top + 0.018, 0.17), beige)
+	# Mug, with a coffee ring where it stood before.
+	var mug := _mat(Color("a8452f"), 0.3)
+	_mesh(Shapes.lathe([[0.034, 0.0], [0.038, 0.006], [0.039, 0.09], [0.0375, 0.093], [0.035, 0.09], [0.034, 0.078]]), mug, Vector3(-0.36, TOP, 0.17))
+	_cylinder(0.0345, 0.002, Vector3(-0.36, TOP + 0.078, 0.17), _mat(Color("1d100a"), 0.15))
+	_mesh(Shapes.tube([Vector3(-0.325, TOP + 0.075, 0.175), Vector3(-0.297, TOP + 0.07, 0.18), Vector3(-0.293, TOP + 0.04, 0.18), Vector3(-0.323, TOP + 0.022, 0.175)], 0.0055, 6, 8), mug)
+	_shadow(Vector2(0.15, 0.15), Vector3(-0.36, 0, 0.17))
+	var ring := []
+	for i in 25:
+		ring.append(Vector3(-0.29 + cos(i * TAU / 24) * 0.036, TOP, 0.235 + sin(i * TAU / 24) * 0.036))
+	_mesh(Shapes.tube(ring, 0.0012, 1, 4), _mat(Color("4a2c18"), 0.4))
 
-	# Tower PC with two floppy drives.
-	var pc := Node3D.new()
-	add_child(pc)
-	pc.position = Vector3(0.62, top, -0.16)
-	pc.rotation.y = deg_to_rad(-8)
-	_box(Vector3(0.19, 0.42, 0.42), Vector3(0, 0.21, 0), beige, pc)
-	for i in 2:
-		_box(Vector3(0.15, 0.036, 0.006), Vector3(0, 0.37 - i * 0.05, 0.212), _mat(BEIGE_DARK), pc)
-		_box(Vector3(0.1, 0.005, 0.004), Vector3(0, 0.37 - i * 0.05, 0.216), _mat(BLACK), pc)
+	# Floppies and a CD case by the PC.
+	for i in 4:
+		var f := Node3D.new()
+		add_child(f)
+		f.position = Vector3(0.66, TOP + 0.003 + i * 0.0045, 0.17)
+		f.rotation.y = 0.2 + i * 0.4
+		_box(Vector3(0.09, 0.0035, 0.094), Vector3.ZERO, _mat([Color("23262b"), Color("2f5d8a"), Color("23262b"), Color("a23b32")][i], 0.5), f)
+		_box(Vector3(0.05, 0.004, 0.028), Vector3(0.005, 0.0003, -0.033), _mat(Color("b9bcbc"), 0.25), f)
+		_box(Vector3(0.07, 0.004, 0.046), Vector3(0, 0.0003, 0.022), _mat(PAPER), f)
+	_text("SKY 07\nBACKUP", Vector3(0.665, TOP + 0.0205, 0.186), 0.011, Color("26324a"), self).rotation = Vector3(-PI * 0.5, 1.4, 0)
+	_shadow(Vector2(0.18, 0.18), Vector3(0.66, 0, 0.17))
+
+	# Fan-fold printout with something circled in red, half under the lamp.
+	for i in 5:
+		_box(Vector3(0.3, 0.003, 0.24), Vector3(-0.92, TOP + 0.003 + i * 0.004, 0.04), _mat(PAPER)).rotation.y = 0.14 + 0.02 * i
+	var sheet := _quad(Vector2(0.3, 0.24), Vector3(-0.92, TOP + 0.0225, 0.04), _drawn(Vector2i(480, 384), _draw_printout))
+	sheet.rotation = Vector3(-PI * 0.5, 0.22, 0)
+	_shadow(Vector2(0.46, 0.4), Vector3(-0.92, 0, 0.04))
+	# Pen cup.
+	_mesh(Shapes.lathe([[0.032, 0.0], [0.034, 0.1], [0.031, 0.1], [0.03, 0.01]]), _mat(Color("2b3b52"), 0.4), Vector3(-0.55, TOP, -0.2))
 	for i in 6:
-		_box(Vector3(0.14, 0.005, 0.004), Vector3(0, 0.05 + i * 0.014, 0.211), _mat(BEIGE_DARK), pc)
-	_led(Vector3(-0.05, 0.22, 0.213), Color("5cff7a"), 0.0, pc)
-	_led(Vector3(-0.03, 0.22, 0.213), Color("ffa63d"), 11.0, pc)
+		var a := i * 1.1
+		var base := Vector3(-0.55, TOP + 0.01, -0.2)
+		_rod(base, base + Vector3(cos(a) * 0.035, 0.15 + (i % 3) * 0.012, sin(a) * 0.035), 0.0035,
+			_mat([Color("d9a62c"), Color("23262b"), Color("a23b32"), Color("d9a62c"), Color("2f5d8a"), Color("d9d6c6")][i], 0.5))
+	_shadow(Vector2(0.13, 0.13), Vector3(-0.55, 0, -0.2))
+	# A pencil left on the desk, and a pocket calculator.
+	_rod(Vector3(-0.62, TOP + 0.005, 0.255), Vector3(-0.47, TOP + 0.005, 0.24), 0.004, _mat(Color("d9a62c"), 0.5))
+	var calc := Node3D.new()
+	add_child(calc)
+	calc.position = Vector3(0.93, TOP, 0.13)
+	calc.rotation.y = -0.3
+	_box(Vector3(0.08, 0.014, 0.14), Vector3(0, 0.007, 0), _mat(Color("30343a"), 0.5), calc)
+	_box(Vector3(0.062, 0.003, 0.022), Vector3(0, 0.0145, -0.048), _mat(Color("8e9c86"), 0.25), calc)
+	for i in 20:
+		_box(Vector3(0.011, 0.005, 0.01), Vector3(-0.024 + (i % 4) * 0.016, 0.0155, -0.02 + (i / 4) * 0.018),
+			_mat(Color("b9663a") if i % 4 == 3 else Color("9b9c98")), calc)
+	_shadow(Vector2(0.14, 0.2), Vector3(0.93, 0, 0.13))
 
-	# The phone, its line lamp blinking: somebody is on speaker.
-	var ph := Node3D.new()
-	add_child(ph)
-	ph.position = Vector3(-0.58, top, 0.08)
-	ph.rotation.y = deg_to_rad(14)
-	var grey := _mat(Color("4a4c50"), 0.6)
-	_box(Vector3(0.2, 0.05, 0.22), Vector3(0, 0.025, 0), grey, ph)
-	_box(Vector3(0.05, 0.035, 0.23), Vector3(-0.07, 0.075, 0), _mat(BLACK, 0.5), ph)
-	for z in [-0.09, 0.09]:
-		_box(Vector3(0.056, 0.045, 0.055), Vector3(-0.07, 0.065, z), _mat(BLACK, 0.5), ph)
-	for i in 12:
-		_box(Vector3(0.018, 0.008, 0.015), Vector3(0.0 + (i % 3) * 0.028, 0.054, -0.01 + floorf(i / 3.0) * 0.024),
-			_mat(Color("d8d4c6")), ph)
-	_phone_mat = _glow(Color("ff5a3c"))
-	_box(Vector3(0.03, 0.012, 0.014), Vector3(0.028, 0.055, -0.07), _phone_mat, ph)
-
-	# Mug, floppies, a pad, and fan-fold printout.
-	var mug := _mat(Color("b5533c"), 0.4)
-	_cylinder(0.038, 0.09, Vector3(-0.38, top + 0.045, 0.14), mug)
-	_cylinder(0.033, 0.002, Vector3(-0.38, top + 0.091, 0.14), _mat(Color("20130c"), 0.2))
-	_box(Vector3(0.012, 0.055, 0.035), Vector3(-0.335, top + 0.048, 0.14), mug)
-	for i in 4:
-		var f := _box(Vector3(0.09, 0.004, 0.09), Vector3(0.62, top + 0.004 + i * 0.005, 0.17),
-			_mat([Color("23262b"), Color("2f5d8a"), Color("23262b"), Color("a23b32")][i]))
-		f.rotation.y = i * 0.35
-	var paper := _mat(Color("dcdccb"))
-	for i in 4:
-		var p := _box(Vector3(0.3, 0.006, 0.24), Vector3(-0.9, top + 0.004 + i * 0.006, 0.05), paper)
-		p.rotation.y = 0.05 * i
-	for i in 7:
-		var line := _box(Vector3(0.28, 0.001, 0.012), Vector3(-0.9, top + 0.0265, -0.04 + i * 0.03), _mat(Color("a9c7a6")))
-		line.rotation.y = 0.15
-	# Sticky notes on the monitor's frame.
-	var note := _box(Vector3(0.05, 0.05, 0.001), Vector3(-0.246, 1.13, 0.163), _mat(Color("e6d25a")))
-	note.rotation.z = 0.08
-
-	# Anglepoise lamp on the left.
-	var dark := _mat(Color("26473f"), 0.5)
-	_cylinder(0.08, 0.02, Vector3(-0.95, top + 0.01, -0.32), dark)
-	_rod(Vector3(-0.95, top, -0.32), Vector3(-1.02, 1.08, -0.36), 0.008, dark)
-	_rod(Vector3(-1.02, 1.08, -0.36), Vector3(-0.8, 1.3, -0.22), 0.008, dark)
-	_rod(Vector3(-0.82, 1.32, -0.23), Vector3(-0.73, 1.2, -0.17), 0.03, dark, self, 0.075)
-	_ball(0.032, Vector3(-0.735, 1.205, -0.172), _glow(Color("ffd9a0")))
+	# Anglepoise lamp: weighted base, two sprung arms, enamel shade.
+	var enamel := _mat(Color("2a5548"), 0.35)
+	var steel := _mat(Color("a4a6a6"), 0.25)
+	_mesh(Shapes.lathe([[0.085, 0.0], [0.088, 0.012], [0.08, 0.02], [0.02, 0.026], [0.014, 0.05], [0.0, 0.05]]), enamel, Vector3(-0.95, TOP, -0.35))
+	var elbow := Vector3(-1.04, 1.1, -0.38)
+	var neck := Vector3(-0.8, 1.31, -0.24)
+	for d in [-0.012, 0.012]:
+		var o := Vector3(0, 0, d)
+		_rod(Vector3(-0.95, TOP + 0.045, -0.35) + o, elbow + o, 0.005, enamel)
+		_rod(elbow + o, neck + o, 0.005, enamel)
+		_rod(Vector3(-0.965, TOP + 0.09, -0.35) + o * 1.8, Vector3(-1.0, 0.95, -0.365) + o * 1.8, 0.006, steel)
+	for j in [elbow, neck]:
+		var knob := _cylinder(0.014, 0.045, j, steel)
+		knob.rotation.x = PI * 0.5
+	var shade := _mesh(Shapes.lathe([[0.085, 0.0], [0.087, 0.004], [0.075, 0.045], [0.045, 0.09], [0.03, 0.105], [0.028, 0.14], [0.0, 0.145]]), enamel, Vector3(-0.735, 1.195, -0.17))
+	shade.quaternion = Quaternion(Vector3.UP, (neck - Vector3(-0.735, 1.2, -0.17)).normalized())
+	var liner := _mesh(Shapes.lathe([[0.03, 0.1], [0.072, 0.045], [0.084, 0.001]]), _glow(Color("ffcf90")), Vector3(-0.735, 1.195, -0.17))
+	liner.quaternion = shade.quaternion
+	(liner.material as StandardMaterial3D).emission_energy_multiplier = 0.55
+	_ball(0.03, Vector3(-0.742, 1.212, -0.176), _glow(Color("fff0d0")))
+	_mesh(Shapes.tube([Vector3(-0.97, TOP + 0.01, -0.42), Vector3(-1.0, TOP + 0.005, -0.52), Vector3(-0.8, TOP + 0.005, -0.62), Vector3(-0.7, 0.6, -0.69)], 0.004), _mat(BLACK))
+	_shadow(Vector2(0.26, 0.26), Vector3(-0.95, 0, -0.35))
+	# A cactus on the window sill.
+	_mesh(Shapes.lathe([[0.03, 0.0], [0.042, 0.06], [0.046, 0.06], [0.046, 0.07], [0.036, 0.068]]), _mat(Color("a65a3a")), Vector3(0.62, 1.38, -0.66))
+	_mesh(Shapes.lathe([[0.024, 0.06], [0.034, 0.09], [0.034, 0.14], [0.022, 0.175], [0.0, 0.185]], 10), _mat(Color("4e7a4a")), Vector3(0.62, 1.38, -0.66))
 
 
 func _build_chair() -> void:
 	chair = Node3D.new()
 	add_child(chair)
+	_moving.append(chair)
 	chair.position = Vector3(0, 0, 0.98)
-	var cloth := _mat(Color("5a3140"))
-	var black := _mat(BLACK, 0.6)
-	_box(Vector3(0.48, 0.08, 0.46), Vector3(0, 0.47, 0), cloth, chair)
-	_box(Vector3(0.44, 0.42, 0.07), Vector3(0, 0.8, 0.25), cloth, chair)
-	_box(Vector3(0.06, 0.3, 0.03), Vector3(0, 0.55, 0.29), black, chair)
-	_rod(Vector3(0, 0.08, 0), Vector3(0, 0.44, 0), 0.03, black, chair)
+	var cloth := _mat(Color("6b3a4a"), 0.95)
+	var black := _mat(BLACK, 0.5)
+	var seat := _mesh(Shapes.loft([[0.42, 0.40, 0.09, 0.045], [0.47, 0.45, 0.10, 0.03], [0.49, 0.47, 0.10, 0.0], [0.47, 0.45, 0.10, -0.035]]), cloth, Vector3(0, 0.48, 0), chair)
+	seat.rotation.x = -PI * 0.5
+	_mesh(Shapes.loft([[0.36, 0.36, 0.09, 0.04], [0.42, 0.42, 0.10, 0.028], [0.44, 0.44, 0.10, 0.0], [0.42, 0.42, 0.10, -0.02]]), cloth, Vector3(0, 0.83, 0.25), chair).rotation.x = 0.12
+	_mesh(Shapes.loft([[0.40, 0.40, 0.10, 0.0], [0.38, 0.38, 0.10, -0.02]]), black, Vector3(0, 0.83, 0.275), chair).rotation.x = 0.12
+	_mesh(Shapes.tube([Vector3(0, 0.42, 0.05), Vector3(0, 0.43, 0.25), Vector3(0, 0.55, 0.32), Vector3(0, 0.8, 0.3)], 0.022, 6, 8), black, Vector3.ZERO, chair)
+	for x in [-1.0, 1.0]:
+		_mesh(Shapes.tube([Vector3(x * 0.2, 0.43, 0.05), Vector3(x * 0.29, 0.46, 0.05), Vector3(x * 0.3, 0.64, 0.06)], 0.013, 6, 8), black, Vector3.ZERO, chair)
+		_box(Vector3(0.055, 0.03, 0.25), Vector3(x * 0.3, 0.66, 0.03), black, chair, 0.012)
+	_cylinder(0.026, 0.3, Vector3(0, 0.28, 0), _mat(Color("a4a6a6"), 0.25), chair)
+	_cylinder(0.04, 0.12, Vector3(0, 0.15, 0), black, chair)
 	for i in 5:
 		var a := i * TAU / 5.0
-		var foot := Vector3(cos(a) * 0.28, 0.06, sin(a) * 0.28)
-		_rod(Vector3(0, 0.1, 0), foot, 0.018, black, chair)
-		_ball(0.03, Vector3(foot.x, 0.03, foot.z), black, chair)
+		var foot := Vector3(cos(a) * 0.29, 0.075, sin(a) * 0.29)
+		_rod(Vector3(0, 0.12, 0), foot, 0.022, black, chair, 0.014)
+		var wheel := _cylinder(0.028, 0.035, Vector3(foot.x, 0.028, foot.z), black, chair)
+		wheel.rotation = Vector3(0, a, PI * 0.5)
 
 
-func _build_furniture() -> void:
-	# Receiver rack on the right: dials, tape reels and lamps.
+func _build_rack() -> void:
+	# The receiver: tape deck, scope and meters, patch bay, filter panels.
 	var rack := Node3D.new()
 	add_child(rack)
 	rack.position = Vector3(1.75, 0, -0.35)
 	rack.rotation.y = deg_to_rad(-22)
-	_box(Vector3(0.66, 2.0, 0.6), Vector3(0, 1.0, 0), _mat(Color("3d444a")), rack)
-	var panel := _mat(Color("8d9490"), 0.5)
-	for i in 5:
-		_box(Vector3(0.58, 0.2, 0.02), Vector3(0, 0.32 + i * 0.23, 0.305), panel, rack)
-		for j in 7:
-			var hue: Color = [Color("5cff7a"), Color("ffa63d"), Color("ff5a3c")][_rng.randi() % 3]
-			_led(Vector3(-0.24 + j * 0.045, 0.38 + i * 0.23, 0.318), hue, _rng.randf_range(1.0, 9.0), rack)
+	var steel := _mat(Color("424a51"), 0.5)
+	var panel := _mat(Color("979e99"), 0.45)
+	var black := _mat(BLACK, 0.4)
+	var chrome := _mat(Color("b4b8ba"), 0.2)
+	_box(Vector3(0.62, 1.96, 0.56), Vector3(0, 1.0, -0.01), _mat(Color("1f2326")), rack)
+	for x in [-0.315, 0.315]:
+		_box(Vector3(0.04, 2.02, 0.62), Vector3(x, 1.01, 0), steel, rack)
+	for y in [0.05, 2.0]:
+		_box(Vector3(0.66, 0.05, 0.62), Vector3(0, y, 0), steel, rack)
+	var units := [[0.24, 0.26], [0.51, 0.24], [0.76, 0.22], [1.04, 0.3], [1.33, 0.24], [1.71, 0.46]]
+	for un in units:
+		var y: float = un[0]
+		var h: float = un[1]
+		_box(Vector3(0.58, h, 0.02), Vector3(0, y, 0.285), black if h > 0.4 else panel, rack)
+		for x in [-0.275, 0.275]:
+			for d in [-0.35, 0.35]:
+				_cylinder(0.006, 0.006, Vector3(x, y + h * d, 0.296), chrome, rack).rotation.x = PI * 0.5
+			if h < 0.4:
+				_mesh(Shapes.tube([Vector3(x * 0.92, y - h * 0.3, 0.295), Vector3(x * 0.92, y - h * 0.28, 0.325), Vector3(x * 0.92, y + h * 0.28, 0.325),
+					Vector3(x * 0.92, y + h * 0.3, 0.295)], 0.005, 4), chrome, Vector3.ZERO, rack)
+	# Filter panels.
+	for i in 3:
+		var y: float = units[i][0]
+		_text(["IF AMPLIFIER", "NOTCH FILTER", "LO SYNTHESIZER"][i], Vector3(-0.13, y + 0.08, 0.2965), 0.016, Color("2c3230"), rack)
+		for j in 8:
+			_led(Vector3(-0.2 + j * 0.03, y + 0.04, 0.297), [GREEN, GREEN, AMBER, RED][_rng.randi() % 4], _rng.randf_range(1.0, 7.0), rack)
+			_rod(Vector3(-0.2 + j * 0.03, y - 0.005, 0.294), Vector3(-0.2 + j * 0.03, y - 0.005 + (0.014 if _rng.randf() < 0.5 else -0.014), 0.315), 0.0035, chrome, rack)
 		for j in 3:
-			var dial := _cylinder(0.025, 0.02, Vector3(0.12 + j * 0.07, 0.29 + i * 0.23, 0.325), _mat(BLACK, 0.5), rack)
-			dial.rotation.x = PI * 0.5
-	_box(Vector3(0.58, 0.4, 0.02), Vector3(0, 1.72, 0.305), _mat(Color("202327"), 0.5), rack)
-	for x in [-0.14, 0.14]:
-		for part in [[0.115, 0.316, Color("a9adb0")], [0.085, 0.327, Color("40261c")], [0.03, 0.336, Color("d8dadb")]]:
-			var reel := _cylinder(part[0], 0.012, Vector3(x, 1.75, part[1]), _mat(part[2], 0.4), rack)
-			reel.rotation.x = PI * 0.5
+			_knob(Vector3(0.08 + j * 0.065, y - 0.02, 0.295), 0.022, rack)
+	# Patch bay with its cords.
+	var bay: float = units[4][0]
+	for i in 24:
+		_mesh(Shapes.lathe([[0.009, 0.0], [0.009, 0.003], [0.005, 0.004], [0.004, 0.0]], 10), chrome, Vector3(-0.21 + (i % 12) * 0.038, bay + 0.05 - (i / 12) * 0.07, 0.295), rack).rotation.x = PI * 0.5
+	for c in [[0, 7, Color("a23b32")], [2, 17, Color("d9a62c")], [13, 9, Color("2f5d8a")], [15, 22, Color("23262b")], [5, 11, Color("4e7a4a")]]:
+		var ends := []
+		for i in [c[0], c[1]]:
+			ends.append(Vector3(-0.21 + (i % 12) * 0.038, bay + 0.05 - (i / 12) * 0.07, 0.3))
+		var out := Vector3(0, 0, 0.05)
+		_mesh(Shapes.tube([ends[0], ends[0] + out, (ends[0] + ends[1]) * 0.5 + Vector3(0, -0.13, 0.055), ends[1] + out, ends[1]], 0.0045), _mat(c[2], 0.5), Vector3.ZERO, rack)
+	# Scope and two needle meters.
+	var sy: float = units[3][0]
+	_mesh(Shapes.loft([[0.17, 0.17, 0.05, 0.0], [0.19, 0.19, 0.055, 0.018], [0.2, 0.2, 0.055, 0.014], [0.2, 0.2, 0.055, 0.0]], false, false), black, Vector3(-0.15, sy, 0.295), rack)
+	var trace := _drawn(Vector2i(160, 160), _draw_scope)
+	_unshade(trace)
+	_quad(Vector2(0.18, 0.18), Vector3(-0.15, sy, 0.299), trace, rack)
+	for i in 2:
+		var at := Vector3(0.05 + i * 0.135, sy + 0.06, 0.297)
+		_box(Vector3(0.12, 0.09, 0.012), at, black, rack)
+		var dial := _drawn(Vector2i(160, 112), _draw_meter)
+		dial.emission = Color("ffd9a0")
+		dial.emission_energy_multiplier = 0.12
+		_quad(Vector2(0.108, 0.078), at + Vector3(0, 0, 0.0065), dial, rack)
+		var needle := Node3D.new()
+		rack.add_child(needle)
+		needle.position = at + Vector3(0, -0.03, 0.009)
+		_rod(Vector3.ZERO, Vector3(0, 0.056, 0), 0.0012, _mat(Color("a01f18")), needle)
+		needle.rotation.z = 0.8
+		_needles.append(needle)
+		_moving.append(needle)
+		_knob(at + Vector3(-0.03, -0.115, -0.002), 0.02, rack)
+		_knob(at + Vector3(0.03, -0.115, -0.002), 0.02, rack)
+	# Tape deck: turning reels, tape path, heads and buttons.
+	var ty: float = units[5][0]
+	for x in [-0.135, 0.135]:
+		var reel := Node3D.new()
+		rack.add_child(reel)
+		reel.position = Vector3(x, ty + 0.06, 0.3)
+		_reels.append(reel)
+		_moving.append(reel)
+		var pack := 0.095 if x < 0 else 0.065
+		_cylinder(pack, 0.012, Vector3(0, 0, 0.008), _mat(Color("3a231a"), 0.3), reel).rotation.x = PI * 0.5
+		_mesh(Shapes.lathe([[0.112, 0.0], [0.116, 0.0015], [0.112, 0.003], [0.104, 0.003], [0.104, 0.0]], 40), chrome, Vector3(0, 0, 0.016), reel).rotation.x = PI * 0.5
+		_cylinder(0.034, 0.005, Vector3(0, 0, 0.017), chrome, reel).rotation.x = PI * 0.5
+		_cylinder(0.01, 0.014, Vector3(0, 0, 0.02), black, reel).rotation.x = PI * 0.5
+		for i in 3:
+			var a := i * TAU / 3.0
+			_box(Vector3(0.026, 0.085, 0.003), Vector3(-sin(a), cos(a), 0) * 0.066 + Vector3(0, 0, 0.0175), chrome, reel).rotation.z = a
+	_box(Vector3(0.12, 0.05, 0.03), Vector3(0, ty - 0.13, 0.305), chrome, rack)
+	_mesh(Shapes.tube([Vector3(-0.23, ty + 0.05, 0.31), Vector3(-0.2, ty - 0.1, 0.312), Vector3(-0.06, ty - 0.12, 0.322), Vector3(0.06, ty - 0.12, 0.322),
+		Vector3(0.2, ty - 0.1, 0.312), Vector3(0.2, ty + 0.05, 0.31)], 0.002, 5, 4), _mat(Color("5a3828"), 0.3), Vector3.ZERO, rack)
+	for i in 5:
+		_box(Vector3(0.032, 0.018, 0.012), Vector3(-0.08 + i * 0.04, ty - 0.195, 0.3), _mat(Color("a23b32") if i == 4 else Color("b9bcb4"), 0.4), rack)
+	# Log books and a coil of cable on top.
+	_box(Vector3(0.3, 0.05, 0.22), Vector3(-0.1, 2.05, 0.05), _mat(Color("2f5a45")), rack)
+	_box(Vector3(0.28, 0.04, 0.2), Vector3(-0.09, 2.095, 0.05), _mat(Color("7a2d2a")), rack).rotation.y = 0.1
 
-	# Filing cabinet with binders on the left.
+
+func _build_cabinet() -> void:
+	# Filing cabinet with a dot-matrix printer on it, paper spilling out.
 	var cab := Node3D.new()
 	add_child(cab)
-	cab.position = Vector3(-1.85, 0, -0.4)
+	cab.position = Vector3(-1.85, 0, -0.38)
 	cab.rotation.y = deg_to_rad(18)
-	var olive := _mat(Color("77785f"), 0.6)
-	_box(Vector3(0.6, 1.3, 0.6), Vector3(0, 0.65, 0), olive, cab)
+	var olive := _mat(Color("7f8066"), 0.5)
+	_box(Vector3(0.58, 1.12, 0.58), Vector3(0, 0.58, -0.01), olive, cab)
 	for i in 4:
-		_box(Vector3(0.54, 0.28, 0.02), Vector3(0, 0.19 + i * 0.31, 0.305), _mat(Color("86876c"), 0.6), cab)
-		_box(Vector3(0.14, 0.02, 0.025), Vector3(0, 0.25 + i * 0.31, 0.325), _mat(BLACK, 0.4), cab)
-	var spines := [Color("8c2f2a"), Color("2c4a66"), Color("d0c9b0"), Color("2f5a45"), Color("2c4a66"), Color("b98a2e"), Color("8c2f2a")]
-	for i in spines.size():
-		_box(Vector3(0.062, 0.3, 0.24), Vector3(-0.22 + i * 0.068, 1.45, 0.05), _mat(spines[i]), cab)
-		_box(Vector3(0.04, 0.09, 0.002), Vector3(-0.22 + i * 0.068, 1.5, 0.171), _mat(Color("e4e0d0")), cab)
+		var y := 0.17 + i * 0.27
+		_box(Vector3(0.54, 0.255, 0.025), Vector3(0, y, 0.285), _mat(Color("8d8e73"), 0.5), cab)
+		_mesh(Shapes.tube([Vector3(-0.06, y + 0.05, 0.295), Vector3(-0.055, y + 0.05, 0.322), Vector3(0.055, y + 0.05, 0.322), Vector3(0.06, y + 0.05, 0.295)], 0.006, 4), _mat(Color("b4b8ba"), 0.25), Vector3.ZERO, cab)
+		_box(Vector3(0.09, 0.035, 0.004), Vector3(0, y + 0.092, 0.298), _mat(PAPER), cab)
+		_text(["1978-83", "1984-88", "1989-92", "1993-"][i], Vector3(0, y + 0.092, 0.3008), 0.017, Color("35322a"), cab)
+	_cylinder(0.01, 0.008, Vector3(0.23, 1.07, 0.3), _mat(Color("b4b8ba"), 0.25), cab).rotation.x = PI * 0.5
+	var pr := Node3D.new()
+	cab.add_child(pr)
+	pr.position = Vector3(0, 1.145, 0)
+	_mesh(Shapes.loft([[0.48, 0.10, 0.012, 0.17], [0.5, 0.12, 0.016, 0.16], [0.5, 0.12, 0.016, -0.16], [0.48, 0.10, 0.016, -0.17]]), _mat(BEIGE, 0.55), Vector3(0, 0.065, 0), pr)
+	_box(Vector3(0.42, 0.012, 0.09), Vector3(0, 0.127, -0.03), _mat(Color("3a3b3a"), 0.3), pr)
+	_box(Vector3(0.42, 0.03, 0.03), Vector3(0, 0.14, 0.05), _mat(BEIGE_DARK, 0.5), pr)
+	_cylinder(0.02, 0.03, Vector3(0.262, 0.09, -0.03), _mat(BLACK), pr).rotation.z = PI * 0.5
+	for i in 3:
+		_box(Vector3(0.024, 0.006, 0.014), Vector3(0.12 + i * 0.035, 0.128, 0.13), _mat(BEIGE_DARK), pr)
+		_led(Vector3(0.12 + i * 0.035, 0.128, 0.112), GREEN if i < 2 else AMBER, 0.0 if i else 3.0, pr)
+	var feed := _mat(PAPER)
+	var last := Vector3(0, 0.13, -0.02)
+	for p in [Vector3(0, 0.2, -0.03), Vector3(0, 0.255, -0.07), Vector3(0, 0.265, -0.13), Vector3(0, 0.22, -0.2), Vector3(0, 0.1, -0.23)]:
+		var strip := _box(Vector3(0.33, 0.002, last.distance_to(p) * 1.08), (last + p) * 0.5, feed, pr, 0.0)
+		strip.basis = Basis.looking_at(p - last, Vector3(0, 0.2, 1))
+		last = p
 
-	# Corkboard on the left wall, clock over the window's right edge.
-	_box(Vector3(0.03, 0.9, 1.3), Vector3(-2.585, 1.6, 1.0), _mat(Color("5e4630")))
-	_box(Vector3(0.03, 0.82, 1.22), Vector3(-2.578, 1.6, 1.0), _mat(Color("a87c4f")))
-	for i in 9:
-		var sheet := _box(Vector3(0.004, _rng.randf_range(0.14, 0.24), _rng.randf_range(0.12, 0.2)),
-			Vector3(-2.558, 1.42 + (i % 3) * 0.2, 0.58 + floorf(i / 3.0) * 0.4),
-			_mat([Color("dcdccb"), Color("b9cfd6"), Color("e6d25a")][_rng.randi() % 3]))
-		sheet.rotation.x = _rng.randf_range(-0.15, 0.15)
+	# A shelf above it: binders, a radio, a globe.
+	_box(Vector3(0.95, 0.03, 0.26), Vector3(-2.0, 1.72, -0.61), _grained(Color("7a5233"), "wood", 3.0))
+	for x in [-2.35, -1.65]:
+		_box(Vector3(0.02, 0.12, 0.2), Vector3(x, 1.65, -0.64), _mat(Color("605d52")))
+	var spines := [Color("8c2f2a"), Color("2c4a66"), Color("d0c9b0"), Color("2f5a45"), Color("2c4a66"), Color("b98a2e"), Color("8c2f2a"), Color("23262b")]
+	for i in spines.size():
+		var x := -2.42 + i * 0.066
+		var lean := -0.16 if i == 7 else 0.0
+		var b := Node3D.new()
+		add_child(b)
+		b.position = Vector3(x + (0.025 if i == 7 else 0.0), 1.735, -0.6)
+		b.rotation.z = -lean
+		_box(Vector3(0.06, 0.29, 0.22), Vector3(0, 0.145, 0), _mat(spines[i], 0.5), b)
+		_box(Vector3(0.042, 0.1, 0.002), Vector3(0, 0.19, 0.1105), _mat(PAPER), b)
+		_mesh(Shapes.lathe([[0.012, 0.0], [0.012, 0.002], [0.008, 0.002]], 14), _mat(Color("b4b8ba"), 0.2), Vector3(0, 0.06, 0.11), b).rotation.x = PI * 0.5
+		_text(["SKY", "CAL", "RFI", "LOG", "HI", "OPS", "SKY", "MISC"][i], Vector3(0, 0.19, 0.1125), 0.018, Color("35322a"), b)
+	_mesh(Shapes.lathe([[0.05, 0.0], [0.045, 0.012], [0.01, 0.02], [0.008, 0.05]]), _mat(Color("5a3d26"), 0.4), Vector3(-1.68, 1.735, -0.6))
+	_ball(0.075, Vector3(-1.68, 1.86, -0.6), _grained(Color("6f8fa0"), "plaster", 5.0))
+
+
+func _build_walls() -> void:
+	# Corkboard on the left wall.
+	_box(Vector3(0.03, 0.96, 1.36), Vector3(-2.585, 1.6, 1.0), _grained(Color("6b4e34"), "wood", 3.0))
+	_box(Vector3(0.03, 0.88, 1.28), Vector3(-2.578, 1.6, 1.0), _grained(Color("b98a5a"), "speck", 4.0))
+	var sheets := [_drawn(Vector2i(160, 200), _draw_memo), _drawn(Vector2i(200, 160), _draw_plot), _drawn(Vector2i(128, 128), _draw_note),
+		_drawn(Vector2i(200, 220), _draw_calendar)]
+	var pins := [[1.8, 0.55, 0.2, 0.25, 0], [1.42, 0.55, 0.25, 0.2, 1], [1.78, 0.86, 0.12, 0.12, 2], [1.5, 0.88, 0.2, 0.25, 0],
+		[1.76, 1.17, 0.25, 0.2, 1], [1.42, 1.2, 0.12, 0.12, 2], [1.64, 1.47, 0.24, 0.27, 3], [1.36, 1.42, 0.12, 0.12, 2]]
+	for p in pins:
+		var q := _quad(Vector2(p[2], p[3]), Vector3(-2.559, p[0], p[1]), sheets[p[4]])
+		q.rotation = Vector3(0, PI * 0.5, _rng.randf_range(-0.07, 0.07))
+		_ball(0.008, Vector3(-2.553, p[0] + p[3] * 0.42, p[1]), _mat([Color("c23b2e"), Color("3767a8"), Color("d9a62c")][_rng.randi() % 3], 0.3), null, 10)
+
+	# Star chart on the right wall; whiteboard beyond it.
+	_quad(Vector2(0.9, 0.9), Vector3(2.595, 1.6, 0.75), _drawn(Vector2i(512, 512), _draw_chart)).rotation.y = -PI * 0.5
+	_box(Vector3(0.02, 0.8, 1.2), Vector3(2.59, 1.6, 2.0), _mat(Color("b4b8ba"), 0.3))
+	_quad(Vector2(1.14, 0.74), Vector3(2.578, 1.6, 2.0), _drawn(Vector2i(512, 332), _draw_board)).rotation.y = -PI * 0.5
+
+	# Clock, high on the left of the window. A little past three in the morning.
 	var clock := Node3D.new()
 	add_child(clock)
-	clock.position = Vector3(-1.62, 2.12, -0.73)
-	for part in [[0.15, 0.0, BLACK], [0.135, 0.01, Color("e6e3d6")]]:
-		var face := _cylinder(part[0], 0.03, Vector3(0, 0, part[1]), _mat(part[2], 0.5), clock)
-		face.rotation.x = PI * 0.5
-	# A little past three in the morning.
-	_rod(Vector3(0, 0, 0.03), Vector3(0.07, -0.01, 0.03), 0.005, _mat(BLACK), clock)
-	_rod(Vector3(0, 0, 0.032), Vector3(0.075, 0.075, 0.032), 0.004, _mat(BLACK), clock)
+	clock.position = Vector3(-1.62, 2.4, -0.745)
+	_mesh(Shapes.lathe([[0.145, 0.0], [0.15, 0.02], [0.145, 0.034], [0.133, 0.034], [0.13, 0.022]], 40), _mat(BLACK, 0.4), Vector3.ZERO, clock).rotation.x = PI * 0.5
+	var face := _drawn(Vector2i(256, 256), _draw_clock, false)
+	face.albedo_color = Color("7f877c")  # unlit, so toned down to match the wall
+	face.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_quad(Vector2(0.27, 0.27), Vector3(0, 0, 0.022), face, clock)
+	_rod(Vector3(-0.012, 0.001, 0.026), Vector3(0.066, -0.008, 0.026), 0.0045, _mat(BLACK), clock)
+	_rod(Vector3(-0.01, -0.01, 0.028), Vector3(0.068, 0.072, 0.028), 0.003, _mat(BLACK), clock)
 	_second_hand = Node3D.new()
 	clock.add_child(_second_hand)
-	_rod(Vector3(0, -0.02, 0.036), Vector3(0, 0.11, 0.036), 0.002, _mat(Color("b3261e")), _second_hand)
+	_moving.append(_second_hand)
+	_rod(Vector3(0, -0.025, 0.031), Vector3(0, 0.108, 0.031), 0.0015, _mat(Color("b3261e")), _second_hand)
+
+	# Light switch, and a notice.
+	_box(Vector3(0.012, 0.12, 0.08), Vector3(2.594, 1.2, 2.9), _mat(BEIGE))
+	_quad(Vector2(0.2, 0.14), Vector3(-1.42, 1.62, -0.748), _drawn(Vector2i(200, 140), _draw_sign))
 
 
 func _build_lights() -> void:
@@ -378,34 +850,244 @@ func _build_lights() -> void:
 	env.background_color = Color("050b14")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("7f93a0")
-	env.ambient_light_energy = 0.22
+	env.ambient_light_energy = 0.2
+	# Haze over the far landscape; far too thin to show indoors.
+	env.fog_enabled = true
+	env.fog_light_color = Color("23465a")
+	env.fog_density = 0.0045
+	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
-	# The fluorescent fitting, one tube lit, over the back of the room.
-	_box(Vector3(0.3, 0.05, 1.25), Vector3(1.2, 2.67, 1.6), _mat(BEIGE))
-	_tube_mat = _glow(Color("d8f0dc"))
-	_box(Vector3(0.04, 0.03, 1.15), Vector3(1.26, 2.635, 1.6), _tube_mat)
-	_tube = _omni(Vector3(1.2, 2.4, 1.6), Color("cfe6d2"), 0.75, 5.5)
-
-	_omni(SCREEN_AT + Vector3(0, 0.05, 0.35), Color("c4ded2"), 0.24, 1.6)
+	_tube = _omni(Vector3(1.2, 2.5, 1.5), Color("d6e6d2"), 0.8, 6.0)
+	if not OS.has_feature("mobile"):
+		_tube.shadow_enabled = true
+		var view := get_viewport()
+		view.positional_shadow_atlas_size = 4096
+		view.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+		view.set_positional_shadow_atlas_quadrant_subdiv(1, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+	_tube.shadow_blur = 2.0
+	_tube.shadow_opacity = 0.65
+	_omni(SCREEN_AT + Vector3(0, 0.0, 0.35), Color("c4ded2"), 0.22, 1.5)
 	var lamp := SpotLight3D.new()
-	lamp.position = Vector3(-0.73, 1.2, -0.17)
+	lamp.position = Vector3(-0.735, 1.18, -0.165)
 	lamp.light_color = Color("ffc27a")
-	lamp.light_energy = 1.5
+	lamp.light_energy = 1.35
 	lamp.spot_range = 1.8
-	lamp.spot_angle = 55.0
+	lamp.spot_angle = 58.0
+	lamp.spot_angle_attenuation = 0.6
 	lamp.shadow_enabled = true
+	lamp.shadow_blur = 1.5
 	add_child(lamp)
-	lamp.look_at(Vector3(-0.5, 0.74, 0.0))
-	_omni(Vector3(-0.7, 1.05, 0.0), Color("ffc27a"), 0.35, 1.6)
+	lamp.look_at(Vector3(-0.6, TOP, 0.0))
+	_omni(Vector3(-0.7, 1.05, 0.0), Color("ffc27a"), 0.32, 1.6)
 	for n in find_children("*", "Light3D", true, false):
 		if not n is DirectionalLight3D:
 			n.light_cull_mask = 1
 
 
+# --- things drawn on paper, dials and the moon ---
+
+## A material showing what `draw` paints, rendered once. `draw` gets the canvas.
+func _drawn(px: Vector2i, draw: Callable, opaque := true) -> StandardMaterial3D:
+	var view := SubViewport.new()
+	view.size = px
+	view.disable_3d = true
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(view)
+	var c := Control.new()
+	c.size = px
+	c.draw.connect(draw.bind(c))
+	view.add_child(c)
+	var m := _mat(Color.WHITE).duplicate() as StandardMaterial3D
+	m.albedo_texture = view.get_texture()
+	_papers.append({"view": view, "mat": m})
+	if not opaque:
+		_unshade(m)
+	return m
+
+
+func _write(c: Control, s: String, at: Vector2, fs: int, col: Color) -> void:
+	c.draw_string(c.get_theme_default_font(), at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+func _draw_note(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("e8d45c"))
+	for i in 3:
+		_write(c, ["RA 19 22", "+27 03", "again ??"][i], Vector2(12, 40 + i * 34), 24, Color("27345a"))
+
+
+func _draw_printout(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), PAPER)
+	for i in 8:
+		c.draw_rect(Rect2(30, i * 48, c.size.x - 60, 24), Color("c3d6bd"))
+	for i in 18:
+		for x in [14.0, c.size.x - 14.0]:
+			c.draw_circle(Vector2(x, 12 + i * 21), 4.5, Color("8f8b78"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for row in 16:
+		var s := ""
+		for i in 22:
+			s += " 1 2  1 3 1"[rng.randi() % 11] + " "
+		if row == 7:
+			s = " 1   2     3  7  M  R  M  7  3     1     1  2"
+		_write(c, s, Vector2(44, 19 + row * 24), 17, Color("30353a"))
+	c.draw_set_transform(Vector2(205, 180), 0.03, Vector2(1.0, 0.22))
+	c.draw_arc(Vector2.ZERO, 108, 0.2, TAU + 0.5, 60, Color("c22a20"), 7.0, true)
+	c.draw_set_transform(Vector2.ZERO)
+	_write(c, "3 beats!", Vector2(325, 170), 30, Color("c22a20"))
+
+
+func _draw_memo(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), PAPER)
+	_write(c, "NIGHT SHIFT", Vector2(14, 30), 20, Color("33363a"))
+	for i in 11:
+		c.draw_line(Vector2(14, 50 + i * 12), Vector2(146 - (i * 37) % 50, 50 + i * 12), Color(0.2, 0.22, 0.25, 0.65), 3.0)
+
+
+func _draw_plot(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("cfdcda"))
+	for i in 9:
+		c.draw_line(Vector2(20 + i * 20, 15), Vector2(20 + i * 20, 140), Color(0.3, 0.5, 0.5, 0.35), 1.0)
+		c.draw_line(Vector2(20, 15 + i * 15.6), Vector2(180, 15 + i * 15.6), Color(0.3, 0.5, 0.5, 0.35), 1.0)
+	var pts := PackedVector2Array()
+	for i in 81:
+		pts.append(Vector2(20 + i * 2, 118 - 80 * exp(-pow((i - 46) / 5.0, 2)) + sin(i * 1.9) * 5))
+	c.draw_polyline(pts, Color("2b3f7a"), 2.5, true)
+
+
+func _draw_calendar(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("e6e3d6"))
+	c.draw_rect(Rect2(0, 0, c.size.x, 44), Color("8c2f2a"))
+	_write(c, "OCTOBER 1994", Vector2(16, 31), 22, Color("f0ece0"))
+	for d in 31:
+		var at := Vector2(12 + ((d + 6) % 7) * 26, 72 + ((d + 6) / 7) * 27)
+		_write(c, str(d + 1), at, 15, Color("33363a"))
+		if d < 13:
+			c.draw_line(at + Vector2(-2, 2), at + Vector2(16, -13), Color(0.7, 0.15, 0.1, 0.7), 2.0)
+
+
+func _draw_chart(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("16283f"))
+	var mid := c.size * 0.5
+	var ink := Color("a9c4d6")
+	for i in range(1, 5):
+		c.draw_arc(mid, i * 56.0, 0, TAU, 80, Color(ink, 0.4), 1.5, true)
+	for i in 12:
+		c.draw_line(mid, mid + Vector2.from_angle(i * TAU / 12) * 224, Color(ink, 0.25), 1.2, true)
+	c.draw_arc(mid, 232, 0, TAU, 100, ink, 4.0, true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	for k in 9:
+		var at := mid + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(40, 180)
+		for i in 5:
+			var to := at + Vector2(rng.randf_range(-42, 42), rng.randf_range(-42, 42))
+			if to.distance_to(mid) < 220:
+				c.draw_line(at, to, Color(ink, 0.7), 1.5, true)
+				at = to
+			c.draw_circle(at, rng.randf_range(2.5, 5.0), Color("f2ecd2"))
+	_write(c, "NORTHERN SKY", Vector2(14, 30), 22, ink)
+
+
+func _draw_board(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("dfe3e0"))
+	var blue := Color("2b4a9a")
+	_write(c, "S/N = 14 dB ??", Vector2(30, 60), 36, blue)
+	_write(c, "not satellite - checked", Vector2(30, 110), 26, Color("33363a"))
+	_write(c, "drift = 0", Vector2(30, 155), 30, Color("b3261e"))
+	_write(c, "1, 1, 2, ...", Vector2(300, 170), 34, blue)
+	c.draw_line(Vector2(60, 290), Vector2(460, 290), blue, 3.0)
+	c.draw_line(Vector2(60, 290), Vector2(60, 195), blue, 3.0)
+	for i in 3:
+		c.draw_polyline(PackedVector2Array([Vector2(130 + i * 70, 288), Vector2(142 + i * 70, 210), Vector2(154 + i * 70, 288)]), Color("b3261e"), 3.0, true)
+
+
+func _draw_sign(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("e6e3d6"))
+	c.draw_rect(Rect2(0, 0, c.size.x, 40), Color("a8322a"))
+	_write(c, "QUIET ZONE", Vector2(30, 30), 24, Color("f0ece0"))
+	for i in 3:
+		_write(c, ["No radios", "No microwave", "Door stays shut"][i], Vector2(18, 68 + i * 27), 20, Color("33363a"))
+
+
+func _draw_scope(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("04140c"))
+	for i in 7:
+		c.draw_line(Vector2(20 + i * 20, 10), Vector2(20 + i * 20, 150), Color(0.3, 0.9, 0.5, 0.16), 1.0)
+		c.draw_line(Vector2(10, 20 + i * 20), Vector2(150, 20 + i * 20), Color(0.3, 0.9, 0.5, 0.16), 1.0)
+	var pts := PackedVector2Array()
+	for i in 71:
+		pts.append(Vector2(10 + i * 2, 80 + sin(i * 0.36) * 42 * exp(-pow((i - 35) / 20.0, 2))))
+	c.draw_polyline(pts, Color(0.3, 1.0, 0.5, 0.25), 7.0, true)
+	c.draw_polyline(pts, Color("9dffb8"), 2.0, true)
+
+
+func _draw_meter(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("eee3bf"))
+	var o := Vector2(80, 98)
+	c.draw_arc(o, 66, PI + 0.65, TAU - 0.95, 30, Color("33363a"), 2.5, true)
+	c.draw_arc(o, 66, TAU - 0.95, TAU - 0.65, 12, Color("c22a20"), 6.0, true)
+	for i in 9:
+		var d := Vector2.from_angle(PI + 0.65 + i * (PI - 1.3) / 8.0)
+		c.draw_line(o + d * 66, o + d * 76, Color("33363a"), 2.0, true)
+	_write(c, "dB", Vector2(70, 72), 17, Color("33363a"))
+
+
+func _draw_clock(c: Control) -> void:
+	var o := c.size * 0.5
+	c.draw_circle(o, 124, Color("e9e6d8"))
+	for i in 60:
+		var d := Vector2.from_angle(i * TAU / 60.0)
+		c.draw_line(o + d * (104 if i % 5 == 0 else 112), o + d * 119, Color("2a2c2e"), 4.0 if i % 5 == 0 else 1.5, true)
+	for h in range(1, 13):
+		var at := o + Vector2.from_angle(h * TAU / 12.0 - PI * 0.5) * 84
+		var w := c.get_theme_default_font().get_string_size(str(h), HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		_write(c, str(h), at + Vector2(-w * 0.5, 10), 28, Color("2a2c2e"))
+
+
+func _draw_speed(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("0c120d"))
+	_write(c, "66", Vector2(17, 38), 42, GREEN)
+
+
+func _draw_moon(c: Control) -> void:
+	var o := c.size * 0.5
+	c.draw_circle(o, 60, Color("e9efe6"), true, -1.0, true)
+	for m in [[-18, -16, 20], [8, -24, 12], [20, 2, 15], [-24, 14, 11], [2, 24, 16], [28, -20, 7]]:
+		c.draw_circle(o + Vector2(m[0], m[1]), m[2], Color(0.62, 0.7, 0.7, 0.4), true, -1.0, true)
+
+
 # --- pieces ---
+
+func _stain(c: Color) -> StandardMaterial3D:
+	var m := _flat(Color.WHITE)
+	m.albedo_texture = Shapes.radial(Color(c, c.a * 0.5), Color(c, 0), 0.8)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+
+func _decal(dims: Vector2, at: Vector3, rot: Vector3, m: Material) -> void:
+	_quad(dims, at, m).rotation = rot
+
+
+## A soft dark patch under something on the desk. `at.y` is above the desk top.
+func _shadow(dims: Vector2, at: Vector3) -> void:
+	_quad(dims, Vector3(at.x, TOP + 0.0012 + at.y, at.z), _blob).rotation.x = -PI * 0.5
+
+
+func _crumple(at: Vector3, r: float) -> void:
+	var ball := _ball(r, at, _mat(PAPER), null, 6)
+	ball.rotation = Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU
+
+
+func _knob(at: Vector3, r: float, parent: Node3D) -> void:
+	_mesh(Shapes.lathe([[r * 1.25, 0.0], [r * 1.25, 0.003], [r, 0.004], [r * 0.9, 0.022], [r * 0.75, 0.025], [0.0, 0.025]], 20), _mat(BLACK, 0.4), at, parent).rotation.x = PI * 0.5
+	var a := _rng.randf_range(-1.2, 1.2)
+	_box(Vector3(0.003, r * 0.8, 0.002), at + Vector3(-sin(a) * r * 0.5, cos(a) * r * 0.5, 0.0255), _mat(Color("e4e2d4")), parent).rotation.z = a
+
 
 func _omni(at: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -417,88 +1099,190 @@ func _omni(at: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
 	return l
 
 
+## Every distinct set of material features is another shader to compile, which
+## holds up the first frame. So all plain surfaces carry vertex colours (used by
+## the landscape) and emission (used by the lamps), whether they need them or not.
+func _share(m: StandardMaterial3D) -> void:
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.emission_enabled = true
+
+
+## A plain surface. The same colour and roughness always give the same material.
 func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
+	var key := "%s/%.2f" % [c.to_html(), rough]
+	if not _mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = rough
+		_share(m)
+		_mats[key] = m
+	return _mats[key]
+
+
+## A surface with grain from _grains, laid on from all sides so nothing needs UVs.
+func _grained(c: Color, kind: String, density: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
-	m.roughness = rough
+	m.albedo_texture = _grains[kind]
+	m.roughness = 0.92
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * density
 	return m
 
 
 func _flat(c: Color) -> StandardMaterial3D:
-	var m := _mat(c)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	_unshade(m)
 	return m
 
 
+func _unshade(m: StandardMaterial3D) -> void:
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.disable_fog = true
+
+
 func _glow(c: Color) -> StandardMaterial3D:
-	var m := _mat(c * 0.3)
-	m.emission_enabled = true
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c * 0.3
+	_share(m)
 	m.emission = c
 	return m
 
 
 func _led(at: Vector3, c: Color, rate: float, parent: Node3D) -> void:
 	var m := _glow(c)
-	_box(Vector3(0.012, 0.012, 0.006), at, m, parent)
-	_leds.append({"mat": m, "rate": rate, "phase": _rng.randf() * TAU})
+	_box(Vector3(0.009, 0.007, 0.005), at, m, parent)
+	_leds.append({"mat": m, "rate": rate, "phase": _rng.randf() * PI * 0.5})
 
 
-func _add(mesh: Mesh, at: Vector3, m: Material, parent: Node3D) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = m
-	mi.position = at
-	(parent if parent else self).add_child(mi)
-	return mi
+## Printed lettering, `h` metres tall.
+func _text(s: String, at: Vector3, h: float, c: Color, parent: Node3D) -> Label3D:
+	var l := Label3D.new()
+	l.text = s
+	l.font_size = 48
+	l.pixel_size = h / 48.0
+	l.outline_size = 0
+	l.modulate = c
+	l.shaded = true
+	l.double_sided = false
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	l.position = at
+	parent.add_child(l)
+	return l
 
 
-func _box(dims: Vector3, at: Vector3, m: Material, parent: Node3D = null) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
+func _mesh(arrays: Array, m: Material, at := Vector3.ZERO, parent: Node3D = null) -> Part:
+	var part := Part.new()
+	part.arrays = arrays
+	part.material = m
+	part.position = at
+	(parent if parent else self).add_child(part)
+	_parts.append(part)
+	return part
+
+
+func _box(dims: Vector3, at: Vector3, m: Material, parent: Node3D = null, bevel := -1.0) -> Part:
+	return _mesh(Shapes.box(dims, bevel), m, at, parent)
+
+
+func _quad(dims: Vector2, at: Vector3, m: Material, parent: Node3D = null) -> Part:
+	var mesh := QuadMesh.new()
 	mesh.size = dims
-	return _add(mesh, at, m, parent)
+	return _mesh(mesh.get_mesh_arrays(), m, at, parent)
 
 
-func _ball(r: float, at: Vector3, m: Material, parent: Node3D = null) -> MeshInstance3D:
+func _ball(r: float, at: Vector3, m: Material, parent: Node3D = null, segs := 20) -> Part:
 	var mesh := SphereMesh.new()
 	mesh.radius = r
 	mesh.height = r * 2.0
-	mesh.radial_segments = 24
-	mesh.rings = 12
-	return _add(mesh, at, m, parent)
+	mesh.radial_segments = segs
+	mesh.rings = maxi(3, segs / 2)
+	return _mesh(mesh.get_mesh_arrays(), m, at, parent)
 
 
-func _cylinder(r: float, h: float, at: Vector3, m: Material, parent: Node3D = null) -> MeshInstance3D:
+func _cylinder(r: float, h: float, at: Vector3, m: Material, parent: Node3D = null, r_top := -1.0, segs := 24) -> Part:
 	var mesh := CylinderMesh.new()
-	mesh.top_radius = r
+	mesh.top_radius = r_top if r_top >= 0.0 else r
 	mesh.bottom_radius = r
 	mesh.height = h
-	mesh.radial_segments = 28
-	return _add(mesh, at, m, parent)
+	mesh.radial_segments = segs
+	mesh.rings = 0
+	return _mesh(mesh.get_mesh_arrays(), m, at, parent)
 
 
 ## A round bar from a to b, `r_a` thick, or tapering to `r_b` at b.
-func _rod(a: Vector3, b: Vector3, r_a: float, m: Material, parent: Node3D = null, r_b := -1.0) -> MeshInstance3D:
-	var mi := _cylinder(r_a, a.distance_to(b), (a + b) * 0.5, m, parent)
-	(mi.mesh as CylinderMesh).top_radius = r_b if r_b >= 0.0 else r_a
-	mi.quaternion = Quaternion(Vector3.UP, (b - a).normalized())
-	return mi
+func _rod(a: Vector3, b: Vector3, r_a: float, m: Material, parent: Node3D = null, r_b := -1.0) -> Part:
+	var bar := _cylinder(r_a, a.distance_to(b), (a + b) * 0.5, m, parent, r_b, 8)
+	bar.quaternion = Quaternion(Vector3.UP, (b - a).normalized())
+	return bar
 
 
-## A shallow parabolic dish, opening upwards.
-func _bowl(radius: float, depth: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings := 8
-	var segs := 40
-	var p := func(i: int, j: int) -> Vector3:
-		var k := float(i) / rings
-		var a := float(j) / segs * TAU
-		return Vector3(cos(a) * radius * k, depth * k * k, sin(a) * radius * k)
-	for i in rings:
-		for j in segs:
-			for v in [p.call(i, j), p.call(i + 1, j), p.call(i + 1, j + 1),
-					p.call(i, j), p.call(i + 1, j + 1), p.call(i, j + 1)]:
-				st.add_vertex(v)
-	st.index()
-	st.generate_normals()
-	return st.commit()
+## Joins all parts that share a material and layer into one mesh.
+func _merge() -> void:
+	var groups := {}
+	for part in _parts:
+		var root: Node3D = self
+		for m in _moving:
+			if m.is_ancestor_of(part):
+				root = m
+		var xf := part.transform
+		var up := part.get_parent()
+		while up != root:
+			xf = (up as Node3D).transform * xf
+			up = up.get_parent()
+		var key := [root, part.material, part.layers]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append([part.arrays, xf])
+	for key in groups:
+		var joined := MeshInstance3D.new()
+		joined.mesh = Shapes.join(groups[key])
+		joined.material_override = key[1]
+		joined.layers = key[2]
+		key[0].add_child(joined)
+	for part in _parts:
+		part.queue_free()
+	_parts.clear()
+
+
+## Shaders are compiled the first time something is drawn with them, and the
+## Compatibility renderer can't do that ahead of time. Drawing one new kind of
+## material per frame spreads the work out, so the game never freezes for long.
+func _warm_up() -> void:
+	var kinds := {}
+	var all := find_children("*", "GeometryInstance3D", true, false)
+	for g: GeometryInstance3D in all:
+		g.visible = false
+		var m := g.material_override as StandardMaterial3D
+		var kind := g.get_class()
+		if m:
+			kind = str([m.shading_mode, m.transparency, m.uv1_triplanar])
+		elif g is MeshInstance3D:
+			kind = "glass"
+		if not kinds.has(kind):
+			kinds[kind] = []
+		kinds[kind].append(g)
+	for kind in kinds:
+		for g in kinds[kind]:
+			g.visible = true
+		await get_tree().process_frame
+	await get_tree().process_frame
+	warm = true
+
+
+## Swaps the drawn papers for copies with mipmaps, so small print doesn't shimmer.
+func _settle_papers() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	for p in _papers:
+		var img: Image = p.view.get_texture().get_image()
+		img.generate_mipmaps()
+		p.mat.albedo_texture = ImageTexture.create_from_image(img)
+		p.view.queue_free()
+	_papers.clear()

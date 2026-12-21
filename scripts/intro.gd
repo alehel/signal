@@ -21,7 +21,7 @@ const GAME_BG := Color(0.0196, 0.051, 0.047)
 
 const DOOR := Vector3(0.75, 1.66, 3.5)
 const ASIDE := Vector3(0.62, 1.62, 1.35)
-const SEAT := Vector3(0.0, 1.14, 0.98)
+const SEAT := Vector3(0.0, 1.21, 0.9)
 const SIT_SEC := 5.0
 const ZOOM_SEC := 3.2
 const TITLE_SEC := 4.0
@@ -81,7 +81,7 @@ func _ready() -> void:
 	_station.chair.rotation.y = deg_to_rad(-65)
 	_camera = Camera3D.new()
 	_camera.near = 0.02
-	_camera.far = 80.0
+	_camera.far = 400.0
 	_station.add_child(_camera)
 	_camera.make_current()
 
@@ -209,6 +209,9 @@ func _enter(phase: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if _station and not _station.warm:
+		_layout()  # still black
+		return
 	_t += delta
 	_clock += delta
 	match _phase:
@@ -302,13 +305,14 @@ func _place_camera() -> void:
 	var from_door := Vector3(0.0, 1.5, -0.7)
 	var eye := DOOR
 	var look := from_door
+	var sway := Vector3.ZERO
 	var calm := 1.0
 	match _phase:
 		"sit":
 			var walk := smoothstep(0.0, 2.9, _t)
 			var down := smoothstep(2.6, 4.4, _t)
 			eye = DOOR.lerp(ASIDE, walk).lerp(SEAT, down)
-			eye.y += sin(_t / 0.62 * TAU * 0.5) * 0.022 * smoothstep(0.0, 0.5, _t) * (1.0 - smoothstep(2.3, 2.9, _t))
+			sway.y = sin(_t / 0.62 * TAU * 0.5) * 0.008 * smoothstep(0.0, 0.5, _t) * (1.0 - smoothstep(2.3, 2.9, _t))
 			look = from_door.lerp(screen, smoothstep(0.8, 3.6, _t))
 			_station.chair.rotation.y = deg_to_rad(-65) * (1.0 - smoothstep(2.8, 4.4, _t))
 		"zoom":
@@ -321,9 +325,11 @@ func _place_camera() -> void:
 			eye = SEAT.lerp(screen + Vector3(0, 0, near), k)
 			look = screen
 			calm = 1.0 - k
-	# Breathing.
-	eye += Vector3(sin(_clock * 0.6) * 0.008, sin(_clock * 1.3) * 0.006, 0.0) * calm
+	# Steps and breathing move your head but don't turn it. Aiming from the swayed
+	# position would tilt the view, and swing everything far outside the window.
+	sway += Vector3(sin(_clock * 0.6) * 0.0012, sin(_clock * 1.3) * 0.001, 0.0) * calm
 	_camera.look_at_from_position(eye, look)
+	_camera.position += sway
 
 
 func _layout() -> void:
