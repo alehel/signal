@@ -176,6 +176,83 @@ static func grid(rows: Array[PackedVector3Array]) -> Array:
 	return st.commit_to_arrays()
 
 
+## A sheet of paper or a label facing +Z, showing `cut` (0 to 1) of its texture.
+## `lift` gives how far each point stands forward, from x and y between -1 and 1.
+static func sheet(d: Vector2, cut: Rect2, lift: Callable, cells := 6) -> Array:
+	var w := cells + 1
+	var h := d * 0.5
+	var e := 0.02
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for j in w:
+		for i in w:
+			var x := i * 2.0 / cells - 1.0
+			var y := 1.0 - j * 2.0 / cells
+			var z: float = lift.call(x, y)
+			verts.append(Vector3(x * h.x, y * h.y, z))
+			normals.append(Vector3((z - lift.call(x + e, y)) / (e * h.x), (z - lift.call(x, y + e)) / (e * h.y), 1.0).normalized())
+			uvs.append(cut.position + cut.size * Vector2(float(i) / cells, float(j) / cells))
+			if i < cells and j < cells:
+				var k := j * w + i
+				indices.append_array(PackedInt32Array([k, k + 1, k + w, k + 1, k + w + 1, k + w]))
+	return _flat_arrays(verts, normals, uvs, indices)
+
+
+## A round label facing +Z, showing the largest circle in `cut` (0 to 1) of its texture.
+static func disc(r: float, cut: Rect2, segs := 40) -> Array:
+	var verts := PackedVector3Array([Vector3.ZERO])
+	var normals := PackedVector3Array([Vector3.BACK])
+	var uvs := PackedVector2Array([cut.get_center()])
+	var indices := PackedInt32Array()
+	for i in segs:
+		var d := Vector2.from_angle(-i * TAU / segs)
+		verts.append(Vector3(d.x, d.y, 0) * r)
+		normals.append(Vector3.BACK)
+		uvs.append(cut.get_center() + Vector2(d.x, -d.y) * cut.size * 0.5)
+		indices.append_array(PackedInt32Array([0, i + 1, (i + 1) % segs + 1]))
+	return _flat_arrays(verts, normals, uvs, indices)
+
+
+## A soft shadow behind something rectangular, facing +Z: solid as far as `d`, then
+## fading out over `spread`. For a material that is darkest in the middle of its texture.
+static func halo(d: Vector2, spread: float, strength := 1.0) -> Array:
+	var h := d * 0.5
+	var xs := [-h.x - spread, -h.x, h.x, h.x + spread]
+	var ys := [h.y + spread, h.y, -h.y, -h.y - spread]
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	for j in 4:
+		for i in 4:
+			var inside: bool = i in [1, 2] and j in [1, 2]
+			verts.append(Vector3(xs[i], ys[j], 0))
+			normals.append(Vector3.BACK)
+			uvs.append(Vector2(0.5, 0.5))
+			colors.append(Color(1, 1, 1, strength if inside else 0.0))
+			if i < 3 and j < 3:
+				# The corners are split so that they fade evenly.
+				var k := j * 4 + i
+				indices.append_array(PackedInt32Array([k, k + 1, k + 4, k + 1, k + 5, k + 4] if i == j
+					else [k, k + 1, k + 5, k, k + 5, k + 4]))
+	var out := _flat_arrays(verts, normals, uvs, indices)
+	out[Mesh.ARRAY_COLOR] = colors
+	return out
+
+
+static func _flat_arrays(verts: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array, indices: PackedInt32Array) -> Array:
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = normals
+	out[Mesh.ARRAY_TEX_UV] = uvs
+	out[Mesh.ARRAY_INDEX] = indices
+	return out
+
+
 ## A sculpted keycap, standing on y = 0 with its front towards +Z. The sides lean in
 ## to a smaller face, moved by `shift` and hollowed by `dish` from side to side. A
 ## negative dish arches from front to back instead, like a space bar.
