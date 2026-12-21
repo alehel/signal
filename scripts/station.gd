@@ -158,26 +158,34 @@ void fragment() {
 const RACK_W := 0.56     ## Width of the panels in the rack.
 const RACK_FACE := 0.295 ## How far forward they are.
 const RACK_PX := 1800.0  ## Pixels per metre in the sheet of lettering for the rack.
-const RACK_SHEET := Vector2i(1008, 2494)
-const RACK_LIT := Vector2i(640, 712)  ## The sheet of things that glow.
-const RACK_EXTRAS := 1.290  ## Where the odds and ends start on the sheet, in metres.
+const RACK_SHEET := Vector2i(1008, 3050)
+const RACK_LIT := Vector2i(640, 872)  ## The sheet of things that glow.
+const RACK_EXTRAS := 1.599  ## Where the odds and ends start on the sheet, in metres.
 ## Units in the rack: the height of the middle, how tall it is, how far down the
 ## sheet its lettering is (or -1), and its colour. Blank panels fill the gaps.
 const RACK := {
 	"top": [1.9510, 0.032, -1.0, Color("4a5156")],
-	"deck": [1.6920, 0.476, -1.0, Color("24272a")],
-	"patch": [1.3240, 0.250, 0.090, Color("979e99")],
-	"scope": [1.0440, 0.300, 0.340, Color("88939a")],
+	"exhaust": [1.8965, 0.067, -1.0, Color("4a5156")],
+	"daq": [1.7255, 0.265, 0.0, Color("aeac9d")],
+	"drives": [1.5210, 0.134, 0.265, Color("aeac9d")],
+	"patch": [1.3240, 0.250, 0.399, Color("979e99")],
+	"scope": [1.0440, 0.300, 0.649, Color("88939a")],
 	"filler": [0.8640, 0.050, -1.0, Color("4a5156")],
-	"synth": [0.7210, 0.225, 0.640, Color("979e99")],
-	"notch": [0.4980, 0.210, 0.865, Color("a5a18c")],
-	"amp": [0.2805, 0.215, 1.075, Color("979e99")],
+	"synth": [0.7210, 0.225, 0.949, Color("979e99")],
+	"notch": [0.4980, 0.210, 1.174, Color("a5a18c")],
+	"amp": [0.2805, 0.215, 1.384, Color("979e99")],
 	"vent": [0.1390, 0.058, -1.0, Color("4a5156")],
 }
 const RAIL_STEP := 0.0889   ## Two units of rail.
-const DECK_STRIP := 0.090   ## Height of the strip of controls on the tape deck.
-const DECK_STRIP_Y := -0.182
-const DECK_KEYS := -0.082   ## The first of the transport keys. All these are from the middle.
+const DAQ_KEYS := Vector2(0.076, 0.078)  ## The top left key of the keypad. All these are from the middle.
+const DAQ_LAMPS := 0.186   ## The column of lamps beside it.
+const DAQ_CARDS := -0.068  ## The middle of the row of plug-in cards.
+const CARD_STEP := 0.056
+const DRIVE_SIZE := Vector2(0.148, 0.084)
+const DRIVES := [-0.140, 0.022]
+const DRIVE_Y := -0.010
+const SCSI_X := 0.125  ## The socket on the drives for the cable from the card.
+const DRIVE := Color("303336")
 const JACK_ROWS := [0.068, 0.002]
 const SCOPE_KNOBS := -0.191
 const SYNTH_KEYS := -0.203
@@ -196,7 +204,6 @@ var chair: Node3D
 var _glass: ShaderMaterial
 var _phone_mat: StandardMaterial3D
 var _leds: Array[Dictionary] = []
-var _reels: Array[Node3D] = []
 var _needles: Array[Node3D] = []
 var _second_hand: Node3D
 var _parts: Array[Part] = []
@@ -254,8 +261,6 @@ func _process(delta: float) -> void:
 	_phone_mat.emission_energy_multiplier = 1.1 if fmod(_t, 0.9) < 0.45 else 0.1
 	for led in _leds:
 		led.mat.emission_energy_multiplier = 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
-	for reel in _reels:
-		reel.rotation.z -= delta * 1.1
 	# The meters jump with the signal on the monitor: three beats, then a rest.
 	var beat := fmod(_t, 3.2)
 	var level := 0.15
@@ -2726,7 +2731,7 @@ func _build_chair_base(shell: Material) -> void:
 
 
 func _build_rack() -> void:
-	# The receiver: tape deck, patch bay, scope and meters, and three filter panels.
+	# The receiver: data acquisition unit, tape drives, patch bay, scope and meters, and three filter panels.
 	var rack := Node3D.new()
 	add_child(rack)
 	rack.position = Vector3(1.75, 0, -0.35)
@@ -2747,22 +2752,30 @@ func _build_rack() -> void:
 			for x in [-0.246, 0.246]:
 				_rack_handle(x, RACK[unit][1] * 0.33, u)
 		match unit:
-			"deck": _rack_deck(u, sheet, lit)
+			"daq": _rack_daq(u, lit)
+			"drives": _rack_drives(u, sheet, lit)
 			"patch": _rack_patch(u)
 			"scope": _rack_scope(u, lit)
 			"synth": _rack_synth(u, lit)
 			"notch": _rack_notch(u, lit)
 			"amp": _rack_amp(u, lit)
-	# Louvres in the lowest blank panel.
-	for i in 4:
-		for x in [-0.125, 0.125]:
-			_box(Vector3(0.21, 0.0055, 0.005), Vector3(x, 0.1195 + i * 0.012, RACK_FACE + 0.001), _mat(Color("4a5156"), 0.5), rack, 0.002)
-			_box(Vector3(0.206, 0.003, 0.001), Vector3(x, 0.1153 + i * 0.012, RACK_FACE + 0.0005), _mat(Color("101113")), rack, 0.0)
+	# Louvres in the blank panels at the top and bottom.
+	for unit in ["exhaust", "vent"]:
+		for i in 4:
+			for x in [-0.125, 0.125]:
+				var y: float = RACK[unit][0] - 0.0195 + i * 0.012
+				_box(Vector3(0.21, 0.0055, 0.005), Vector3(x, y, RACK_FACE + 0.001), _mat(Color("4a5156"), 0.5), rack, 0.002)
+				_box(Vector3(0.206, 0.003, 0.001), Vector3(x, y - 0.0042, RACK_FACE + 0.0005), _mat(Color("101113")), rack, 0.0)
 	# A coax cable joins the amplifier to the notch filter.
 	var from := Vector3(0.18, RACK.amp[0] - 0.055, RACK_FACE + 0.034)
 	var to := Vector3(0.18, RACK.notch[0] - 0.045, RACK_FACE + 0.034)
 	_mesh(Shapes.tube([from, from + Vector3(0, 0, 0.012), from + Vector3(0.012, 0.016, 0.030), (from + to) * 0.5 + Vector3(0.026, -0.006, 0.036),
 		to + Vector3(0.010, -0.018, 0.030), to + Vector3(0, 0, 0.012), to], 0.0032, 5), _mat(Color("26282b"), 0.4), Vector3.ZERO, rack)
+	# A thicker one joins the acquisition unit to the drives.
+	var card := Vector3(2.5 * CARD_STEP, RACK.daq[0] + DAQ_CARDS - 0.018, RACK_FACE + 0.022)
+	var drives := Vector3(SCSI_X, RACK.drives[0] + 0.008, RACK_FACE + 0.022)
+	_mesh(Shapes.tube([card, card + Vector3(0, 0, 0.010), card + Vector3(0, -0.016, 0.026), (card + drives) * 0.5 + Vector3(0.004, 0, 0.034),
+		drives + Vector3(0, 0.016, 0.026), drives + Vector3(0, 0, 0.010), drives], 0.0042, 5), _mat(Color("26282b"), 0.4), Vector3.ZERO, rack)
 	_rack_top(rack, sheet)
 
 
@@ -2832,113 +2845,84 @@ func _rack_handle(x: float, reach: float, u: Node3D) -> void:
 	_mesh(Shapes.tube(points, 0.0048, 2, 7), chrome, Vector3.ZERO, u)
 
 
-## The tape recorder. The tape runs from the right reel to the left one, over a
-## roller on a sprung arm at each side and past the heads in the middle.
-func _rack_deck(u: Node3D, sheet: Material, lit: Material) -> void:
-	var chrome := _mat(Color("b4b8ba"), 0.3)
-	var alu := _mat(Color("9da19f"), 0.5)
+## The computer that samples the signal: a display, a keypad, and a row of cards.
+func _rack_daq(u: Node3D, lit: Material) -> void:
 	var black := _mat(BLACK, 0.4)
-	var rubber := _mat(Color("26282b"), 0.4)
 	var hole := _mat(Color("101113"))
-	# A plate set on the panel, with the works on it.
-	_mesh(Shapes.loft([[0.514, 0.348, 0.012, 0.0035], [0.518, 0.352, 0.013, 0.002], [0.518, 0.352, 0.013, 0.0]], true, false), _mat(Color("33373a"), 0.4), Vector3(0, 0.052, 0), u)
-	var packs := [0.092, 0.070]
-	for i in 2:
-		_rack_reel(Vector3([-0.133, 0.133][i], 0.090, 0.005), packs[i], u)
-
-	var stops := [[Vector2(-0.133, 0.090), packs[0]]]
-	for x in [-1.0, 1.0]:
-		# The arm swings on a pivot, and its roller keeps the tape tight.
-		var roller := Vector3(x * 0.212, -0.072, 0.004)
-		var pivot := Vector3(x * 0.236, -0.026, 0.004)
-		_turned([[0.010, 0.0], [0.010, 0.004], [0.008, 0.006], [0.0, 0.006]], pivot, chrome, u, 18)
-		_rod(pivot + Vector3(0, 0, 0.004), roller + Vector3(0, 0, 0.004), 0.0032, chrome, u)
-		_turned([[0.012, 0.004], [0.012, 0.0055], [0.0105, 0.006], [0.0105, 0.0155], [0.012, 0.016], [0.012, 0.0175], [0.0055, 0.0185], [0.0, 0.0185]], roller, chrome, u, 20)
-		# A guide post, then the capstan under the tape with a rubber roller pressed on it.
-		_turned([[0.008, 0.0], [0.008, 0.005], [0.0055, 0.0055], [0.0055, 0.0155], [0.008, 0.016], [0.008, 0.0175], [0.0, 0.018]], Vector3(x * 0.140, -0.077, 0.004), chrome, u, 16)
-		_turned([[0.0125, 0.003], [0.013, 0.004], [0.013, 0.016], [0.0125, 0.017], [0.006, 0.017]], Vector3(x * 0.102, -0.0688, 0.004), rubber, u, 22)
-		_turned([[0.006, 0.0165], [0.006, 0.0185], [0.0025, 0.0195], [0.0, 0.0195]], Vector3(x * 0.102, -0.0688, 0.004), chrome, u, 14)
-		_turned([[0.007, 0.0], [0.007, 0.003], [0.0035, 0.004], [0.0035, 0.021], [0.0, 0.0215]], Vector3(x * 0.102, -0.0868, 0.004), chrome, u, 14)
-	stops.append_array([[Vector2(-0.212, -0.072), 0.0105], [Vector2(-0.140, -0.077), 0.0055], [Vector2(0.140, -0.077), 0.0055], [Vector2(0.212, -0.072), 0.0105],
-		[Vector2(0.133, 0.090), packs[1]]])
-	# Round metal, squashed flat, makes a ribbon.
-	var tape := _mesh(Shapes.tube(_tape_path(stops), 0.0009, 1, 6), _mat(Color("4a2c20"), 0.3), Vector3(0, 0, 0.0145), u)
-	tape.scale.z = 5.0
-	# Three heads, seen in the gap between their base and the cover.
-	_box(Vector3(0.150, 0.030, 0.004), Vector3(0, -0.082, 0.004), hole, u, 0.0)
-	_box(Vector3(0.150, 0.019, 0.022), Vector3(0, -0.1015, 0.014), alu, u, 0.003)
-	_mesh(Shapes.loft([[0.144, 0.028, 0.006, 0.027], [0.150, 0.034, 0.008, 0.024], [0.150, 0.034, 0.008, 0.002]], true, false), alu, Vector3(0, -0.0565, 0), u)
-	_box(Vector3(0.116, 0.012, 0.0012), Vector3(0, -0.0565, 0.0272), black, u, 0.0004)
-	for x in [-0.045, 0.0, 0.045]:
-		_box(Vector3(0.018, 0.012, 0.016), Vector3(x, -0.087, 0.012), chrome, u, 0.002)
-	for x in [-0.066, 0.066]:
-		_turned([[0.0035, 0.0], [0.003, 0.0012], [0.0, 0.0014]], Vector3(x, -0.0565, 0.027), chrome, u, 10)
-
-	# The strip of controls below, with a counter and two level meters.
-	var y := DECK_STRIP_Y
-	_box(Vector3(0.522, DECK_STRIP, 0.007), Vector3(0, y, 0.0035), alu, u, 0.002)
-	_facing(Vector2(0.518, DECK_STRIP - 0.004), Vector3(0, y, 0.008), sheet, _rack_cut("strip"), RACK_SHEET, u)
-	_bezel(Vector2(0.062, 0.021), 0.003, 0.004, 0.005, Vector3(-0.168, y + 0.014, 0.0075), black, u)
-	_turned([[0.004, 0.0], [0.004, 0.005], [0.0, 0.0055]], Vector3(-0.125, y + 0.014, 0.008), black, u, 12)
+	var key := _mat(Color("cfcdbf"), 0.5)
+	_facing(Vector2(0.242, 0.0605), Vector3(-0.098, 0.060, 0.002), lit, Rect2(0, 712, 640, 160), RACK_LIT, u)
+	_bezel(Vector2(0.240, 0.0585), 0.004, 0.007, 0.007, Vector3(-0.098, 0.060, 0.001), black, u)
+	# Five keys whose meaning is shown above them on the display.
 	for i in 5:
-		var at := Vector3(DECK_KEYS + i * 0.037, y + 0.010, 0.008)
-		_box(Vector3(0.034, 0.026, 0.002), at, hole, u, 0.0)
-		_box(Vector3(0.031, 0.023, 0.012), at + Vector3(0, 0, 0.004), _mat(Color("9a3a30") if i == 4 else Color("cfcdbf"), 0.5), u, 0.0025).rotation.x = 0.12
-	_lamp(Vector3(DECK_KEYS + 0.074, y + 0.031, 0.008), 0.0028, "green", lit, u)
-	_led(Vector3(DECK_KEYS + 0.148, y + 0.031, 0.009), RED, 3.2, u)
-	for i in 2:
-		var at := Vector3(0.142 + i * 0.073, y + 0.007, 0.008)
-		_facing(Vector2(0.058, 0.040), at + Vector3(0, 0, 0.001), lit, Rect2(400 + i * 116, 300, 116, 80), RACK_LIT, u)
-		_bezel(Vector2(0.058, 0.040), 0.003, 0.004, 0.006, at, black, u)
-
-
-## An aluminium reel, part full. It keeps turning, so it is a mesh of its own: one
-## roughness throughout keeps that to a single draw call.
-func _rack_reel(at: Vector3, pack: float, u: Node3D) -> void:
-	var reel := Node3D.new()
-	u.add_child(reel)
-	reel.position = at
-	_reels.append(reel)
-	_moving.append(reel)
-	var alu := _mat(Color("b4b8ba"), 0.3)
-	_turned([[0.1235, 0.0], [0.124, 0.001], [0.1235, 0.002], [0.0, 0.002]], Vector3.ZERO, _mat(Color("6f7475"), 0.3), reel, 46)
-	# The tape is wound in layers: some bands lie a hair prouder and catch the light.
-	var edges := [pack, pack - 0.007, pack - 0.010, pack - 0.021, pack - 0.023, 0.046]
-	for i in 5:
-		_turned([[edges[i], 0.002 if i == 0 else 0.0140], [edges[i], 0.0145], [edges[i + 1], 0.0145]], Vector3.ZERO,
-			_mat([Color("3b241b"), Color("553428"), Color("422920"), Color("5c3a2c"), Color("3f271e")][i], 0.3), reel, 42)
-	_turned([[0.046, 0.0145], [0.046, 0.0160]], Vector3.ZERO, _mat(Color("8c9192"), 0.3), reel, 36)
-	_mesh(Shapes.reel_flange(0.124, 0.0535, 0.106, 0.034, 0.0022), alu, Vector3(0, 0, 0.0182), reel)
-	# The lock on the spindle, and a label on one of the arms.
-	_turned([[0.0375, 0.0182], [0.0360, 0.0200], [0.0290, 0.0204], [0.0270, 0.0192], [0.0, 0.0192]], Vector3.ZERO, _mat(Color("8c9192"), 0.3), reel, 28)
-	_turned([[0.0200, 0.0190], [0.0190, 0.0250], [0.0165, 0.0265], [0.0070, 0.0265], [0.0060, 0.0245], [0.0, 0.0245]], Vector3.ZERO, _mat(BLACK, 0.3), reel, 24)
+		var at := Vector3(-0.194 + i * 0.048, 0.010, 0.001)
+		_box(Vector3(0.030, 0.012, 0.002), at, hole, u, 0.0)
+		_box(Vector3(0.0275, 0.0095, 0.007), at + Vector3(0, 0, 0.003), _mat(Color("8b9396"), 0.5), u, 0.002)
+	for i in 12:
+		var at := Vector3(DAQ_KEYS.x + (i % 4) * 0.026, DAQ_KEYS.y - (i / 4) * 0.025, 0.001)
+		_box(Vector3(0.0205, 0.0165, 0.002), at, hole, u, 0.0)
+		_box(Vector3(0.018, 0.014, 0.007), at + Vector3(0, 0, 0.003), _mat(Color("8b9396"), 0.5) if i in [3, 11] else key, u, 0.002)
 	for i in 3:
-		var a := i * TAU / 3.0 + PI / 3.0
-		_box(Vector3(0.007, 0.012, 0.007), Vector3(-sin(a), cos(a), 0) * 0.018 + Vector3(0, 0, 0.0235), _mat(BLACK, 0.3), reel, 0.002).rotation.z = a
-		_turned([[0.0028, 0.0182], [0.0024, 0.0212], [0.0, 0.0214]], Vector3(-sin(a), cos(a), 0) * 0.044, _mat(Color("6f7475"), 0.3), reel, 8)
-	_box(Vector3(0.020, 0.036, 0.0006), Vector3(0, 0.080, 0.0189), _mat(PAPER, 0.3), reel, 0.0)
-	_box(Vector3(0.020, 0.008, 0.0006), Vector3(0, 0.093, 0.0192), _mat(Color("a23b32"), 0.3), reel, 0.0)
+		_led(Vector3(DAQ_LAMPS, DAQ_KEYS.y - i * 0.025, 0.002), [GREEN, RED, AMBER][i], [0.0, 0.0, 2.1][i], u)
+	# The cards slide into a cage. Each has a lever at both ends to pull it out by.
+	_bezel(Vector2(CARD_STEP * 8.0, 0.106), 0.002, 0.004, 0.005, Vector3(0, DAQ_CARDS, 0.001), _mat(Color("6f7475"), 0.3), u)
+	for i in 8:
+		var x := (i - 3.5) * CARD_STEP
+		for y in [-0.0465, 0.0465]:
+			_box(Vector3(0.030, 0.007, 0.007), Vector3(x + 0.006, DAQ_CARDS + y, 0.004), black, u, 0.002)
+			_turned([[0.0036, 0.0], [0.0034, 0.003], [0.0, 0.0034]], Vector3(x - 0.0195, DAQ_CARDS + y, 0.001), _mat(Color("b4b8ba"), 0.3), u, 10)
+		if i == 7:
+			continue  # an empty slot, with a blank plate over it
+		_led(Vector3(x, DAQ_CARDS + 0.014, 0.002), AMBER if i == 6 else GREEN, [0.0, 4.3, 4.9, 5.6, 6.1, 0.0, 9.0][i], u)
+		if i in [1, 2, 3, 4, 5]:  # to look at a signal; it comes in at the back
+			_connector(Vector3(x, DAQ_CARDS - 0.012, 0.001), u, false)
+		elif i == 0:
+			_box(Vector3(0.008, 0.008, 0.005), Vector3(x, DAQ_CARDS - 0.012, 0.002), _mat(Color("9a3a30"), 0.5), u, 0.001)
+		else:
+			_scsi_socket(Vector3(x, DAQ_CARDS - 0.018, 0.001), u)
 
 
-## A tape pulled tight around the inside of a row of wheels, each [centre, radius].
-func _tape_path(wheels: Array) -> Array:
-	var angles := []
-	for i in wheels.size() - 1:
-		var d: Vector2 = wheels[i + 1][0] - wheels[i][0]
-		angles.append(d.angle() - asin((wheels[i + 1][1] - wheels[i][1]) / d.length()) - PI * 0.5)
-	var points := []
-	for i in wheels.size():
-		var a0: float = angles[maxi(i - 1, 0)]
-		var turn := wrapf(angles[mini(i, angles.size() - 1)] - a0, 0.0, TAU) if i > 0 and i < angles.size() else 0.0
-		var steps := ceili(turn / 0.3) if turn > 0.01 else 0
-		for k in steps + 1:
-			var p: Vector2 = wheels[i][0] + Vector2.from_angle(a0 + turn * k / maxi(steps, 1)) * wheels[i][1]
-			points.append(Vector3(p.x, p.y, 0))
-	return points
+## Two drives for 8 mm cartridges. The left one is recording, and the right one
+## has pushed its cartridge out.
+func _rack_drives(u: Node3D, sheet: Material, lit: Material) -> void:
+	var black := _mat(BLACK, 0.4)
+	var charcoal := _mat(DRIVE, 0.5)
+	var hole := _mat(Color("08090a"))
+	for i in 2:
+		var o := Vector3(DRIVES[i], DRIVE_Y, 0.001)
+		_mesh(Shapes.loft([[DRIVE_SIZE.x - 0.002, DRIVE_SIZE.y - 0.002, 0.003, 0.010], [DRIVE_SIZE.x, DRIVE_SIZE.y, 0.004, 0.008], [DRIVE_SIZE.x, DRIVE_SIZE.y, 0.004, 0.0]], true, false), charcoal, o, u)
+		var face := DRIVE_SIZE - Vector2(0.006, 0.006)
+		_facing(face, o + Vector3(0, 0, 0.0104), sheet, _area(_band("drives"), Vector2(o.x, o.y), face), RACK_SHEET, u)
+		# The door in the slot tips inwards when a cartridge is pushed at it.
+		var slot := o + Vector3(0, 0.017, 0.0106)
+		_box(Vector3(0.108, 0.023, 0.0006), slot, hole, u, 0.0)
+		_bezel(Vector2(0.106, 0.021), 0.002, 0.003, 0.003, slot, black, u)
+		if i == 0:
+			_box(Vector3(0.104, 0.018, 0.0016), slot + Vector3(0, -0.0008, 0.0008), _mat(Color("3a3d40"), 0.4), u, 0.0006)
+		else:
+			_box(Vector3(0.095, 0.015, 0.030), slot + Vector3(0, -0.001, 0.0145), _mat(Color("5b5f63"), 0.5), u, 0.0015)
+			_box(Vector3(0.072, 0.0095, 0.0006), slot + Vector3(0, -0.001, 0.0297), _mat(PAPER), u, 0.0)
+			_box(Vector3(0.072, 0.0018, 0.0004), slot + Vector3(0, 0.0022, 0.0301), _mat(Color("a23b32")), u, 0.0)
+		_facing(Vector2(0.0465, 0.0149), o + Vector3(-0.038, -0.017, 0.0110), lit, Rect2(400 + i * 116, 300, 112, 36), RACK_LIT, u)
+		_bezel(Vector2(0.0455, 0.0139), 0.001, 0.002, 0.002, o + Vector3(-0.038, -0.017, 0.0104), black, u)
+		if i == 0:
+			_led(o + Vector3(0.006, -0.017, 0.0115), GREEN, 0.0, u)
+			_led(o + Vector3(0.024, -0.017, 0.0115), AMBER, 7.3, u)
+		else:
+			_led_off(o + Vector3(0.006, -0.017, 0.0115), GREEN, u)
+			_led_off(o + Vector3(0.024, -0.017, 0.0115), AMBER, u)
+		_box(Vector3(0.020, 0.010, 0.006), o + Vector3(0.052, -0.017, 0.0120), _mat(Color("8b9396"), 0.5), u, 0.002)
+	_scsi_socket(Vector3(SCSI_X, 0.008, 0.001), u)
+	# The mains switch for both.
+	var at := Vector3(0.165, 0.008, 0.001)
+	_bezel(Vector2(0.017, 0.028), 0.002, 0.003, 0.004, at, black, u)
+	for s in [-1.0, 1.0]:
+		_box(Vector3(0.0165, 0.0145, 0.007), at + Vector3(0, s * 0.0065, 0.002), black, u, 0.0015).rotation.x = s * 0.25
+	_lamp(Vector3(0.205, 0.008, 0.001), 0.0038, "green", lit, u)
 
 
 func _rack_patch(u: Node3D) -> void:
-	# Two strips of jacks, and cords hanging between some of them.
+	# Two strips of jacks, and cords hanging between some of them: amplifier to mixer,
+	# oscillator to mixer, detector to scope, reference to clock, and filter to converter.
 	var chrome := _mat(Color("b4b8ba"), 0.3)
 	for y in JACK_ROWS:
 		_box(Vector3(0.436, 0.026, 0.005), Vector3(0, y, 0.0025), _mat(BLACK, 0.4), u, 0.0015)
@@ -2985,7 +2969,7 @@ func _rack_scope(u: Node3D, lit: Material) -> void:
 		_knob(Vector3(SCOPE_KNOBS + i * 0.046, -0.105, 0.001), 0.0095, u, [-0.6, 0.3, 0.0, 0.9][i])
 	for i in 2:
 		_rack_meter(Vector3([0.044, 0.158][i], 0.085, 0.001), Rect2(400, i * 150, 220, 148), u, lit)
-		_knob(Vector3([0.044, 0.158][i], -0.025, 0.001), 0.017, u, [-0.9, 0.45][i])
+		_knob(Vector3([0.044, 0.158][i], -0.025, 0.001), 0.017, u, [-1.575, 0.0][i])  # 2 V and 50 us, as on the screen
 	_toggle(Vector3(0.020, -0.108, 0.001), true, false, u)
 	_lamp(Vector3(0.053, -0.108, 0.001), 0.0038, "amber", lit, u)
 	for x in [0.100, 0.145, 0.190]:
@@ -3021,7 +3005,7 @@ func _rack_synth(u: Node3D, lit: Material) -> void:
 		_box(Vector3(0.024, 0.018, 0.002), at, _mat(Color("101113")), u, 0.0)
 		_box(Vector3(0.0215, 0.0155, 0.009), at + Vector3(0, 0, 0.003), _mat(Color("cfcdbf") if i != 3 else Color("8b9396"), 0.5), u, 0.0025)
 	_led(Vector3(SYNTH_KEYS, -0.022, 0.002), GREEN, 0.0, u)
-	_led(Vector3(SYNTH_KEYS + 0.062, -0.022, 0.002), AMBER, 5.1, u)
+	_led_off(Vector3(SYNTH_KEYS + 0.062, -0.022, 0.002), AMBER, u)
 	# The wheel is spun with a finger in the dimple.
 	var wheel := Vector3(0.074, 0.004, 0.001)
 	_turned([[0.037, 0.0], [0.037, 0.003], [0.034, 0.004], [0.034, 0.017], [0.032, 0.020], [0.029, 0.021]], wheel, black, u, 36)
@@ -3035,13 +3019,14 @@ func _rack_synth(u: Node3D, lit: Material) -> void:
 
 
 func _rack_notch(u: Node3D, lit: Material) -> void:
-	# Three filters, each with a stepped switch and a guarded toggle.
+	# Three notches for interference, each with a stepped switch and a guarded toggle.
+	# The middle one is out, as the hydrogen line is at 70 MHz here.
 	for i in 3:
 		var x := NOTCH_LEFT + i * NOTCH_STEP
-		_pointer(Vector3(x, 0.014, 0.001), [-0.9, 0.3, 1.5][i], u)
+		_pointer(Vector3(x, 0.014, 0.001), [-0.7, 0.0, 1.4][i], u)
 		_toggle(Vector3(x, -0.066, 0.001), i != 1, true, u)
 		_lamp(Vector3(x + 0.030, -0.066, 0.001), 0.0038, "off" if i == 1 else "green", lit, u)
-	_led(Vector3(0.180, 0.004, 0.002), RED, 1.9, u)
+	_led_off(Vector3(0.180, 0.004, 0.002), RED, u)
 	_connector(Vector3(0.180, 0.050, 0.001), u, false)
 	_connector(Vector3(0.180, -0.045, 0.001), u, true)
 
@@ -3133,10 +3118,7 @@ func _facing(dims: Vector2, at: Vector3, m: Material, cut: Rect2, whole: Vector2
 
 ## The part of the printed sheet with the lettering for a unit.
 func _rack_cut(unit: String) -> Rect2:
-	var w := 0.522 if unit == "strip" else RACK_W
-	var h: float = DECK_STRIP if unit == "strip" else RACK[unit][1]
-	var top: float = 0.0 if unit == "strip" else RACK[unit][2]
-	return Rect2((RACK_W - w) * 0.5 * RACK_PX, top * RACK_PX, w * RACK_PX, h * RACK_PX).grow(-0.0025 * RACK_PX)
+	return Rect2(0, RACK[unit][2] * RACK_PX, RACK_W * RACK_PX, RACK[unit][1] * RACK_PX).grow(-0.0025 * RACK_PX)
 
 
 ## A small round lamp that doesn't blink. It takes its colour from a spot on the
@@ -3175,6 +3157,12 @@ func _connector(at: Vector3, parent: Node3D, plugged: bool) -> void:
 		_turned([[0.0016, 0.004], [0.0012, 0.0105], [0.0, 0.0105]], at, _mat(Color("a9853f"), 0.3), parent, 8)
 		for x in [-0.0068, 0.0068]:
 			_box(Vector3(0.0022, 0.0022, 0.0022), at + Vector3(x, 0, 0.0095), chrome, parent, 0.0)
+
+
+## A wide socket with the plug of a thick cable in it.
+func _scsi_socket(at: Vector3, parent: Node3D) -> void:
+	_box(Vector3(0.018, 0.040, 0.006), at + Vector3(0, 0, 0.002), _mat(Color("6f7475"), 0.3), parent, 0.002)
+	_box(Vector3(0.013, 0.034, 0.018), at + Vector3(0, 0, 0.012), _mat(BLACK, 0.4), parent, 0.003)
 
 
 ## A bar-shaped knob for a switch with steps, turned `aim` from straight up.
@@ -4726,26 +4714,10 @@ func _draw_rack_sheet(c: Control) -> void:
 		if RACK[unit][2] >= 0.0:
 			c.draw_rect(Rect2(0, RACK[unit][2] * RACK_PX, c.size.x, RACK[unit][1] * RACK_PX), RACK[unit][3])
 
-	# The recorder: its name, a counter, and the keys.
-	var o := Vector2(RACK_W, DECK_STRIP) * 0.5 * RACK_PX
-	_print(c, o, "MAGNAR", Vector2(-0.2295, 0.019), 0.0105, ink)
-	_print(c, o, "MR-7", Vector2(-0.2295, 0.006), 0.0075, ink)
-	_print(c, o, "INSTRUMENTATION RECORDER", Vector2(-0.180, -0.030), 0.0072, ink)
-	_rule(c, o, Vector2(-0.245, -0.021), Vector2(-0.115, -0.021), ink)
-	_print(c, o, "TAPE", Vector2(-0.168, -0.007), 0.0055, ink)
-	c.draw_rect(_area(o, Vector2(-0.168, 0.014), Vector2(0.063, 0.022)), Color("0d0e0f"))
-	for i in 5:
-		var at := Vector2(-0.1924 + i * 0.0122, 0.014)
-		c.draw_rect(_area(o, at, Vector2(0.0108, 0.0165)), Color("2a2c2e") if i < 4 else Color("d8d4c4"))
-		_print(c, o, "04127"[i], at, 0.0145, Color("e4e2d4") if i < 4 else Color("9a2d24"))
-		_print(c, o, ["REW", "STOP", "PLAY", "F FWD", "REC"][i], Vector2(DECK_KEYS + i * 0.037, -0.013), 0.0068, ink)
-	_rule(c, o, Vector2(DECK_KEYS - 0.016, -0.021), Vector2(DECK_KEYS + 0.164, -0.021), ink)
-	_print(c, o, "TRANSPORT", Vector2(DECK_KEYS + 0.074, -0.030), 0.0068, ink)
-	for i in 2:
-		_print(c, o, ["LEVEL 1", "LEVEL 2"][i], Vector2(0.142 + i * 0.073, -0.0275), 0.0068, ink)
+	_draw_rack_recorder(c, ink)
 
 	# The patch bay: a number under each jack, and a strip of paper over it.
-	o = _band("patch")
+	var o := _band("patch")
 	_print(c, o, "SIGNAL PATCH", Vector2(-0.158, 0.106), 0.0095, ink)
 	_print(c, o, "50 OHM   KEEP CORDS SHORT", Vector2(0.130, 0.106), 0.0062, ink)
 	for row in 2:
@@ -4754,8 +4726,8 @@ func _draw_rack_sheet(c: Control) -> void:
 		for i in 12:
 			var x := -0.198 + i * 0.036
 			_print(c, o, str(row * 12 + i + 1), Vector2(x, y - 0.0185), 0.0068, ink)
-			_print(c, o, [["LNA A", "LNA B", "MIX A", "MIX B", "IF 1", "IF 2", "IF 3", "IF 4", "NOTCH", "SCOPE", "TAPE 1", "TAPE 2"],
-				["REF", "NOISE", "CAL", "LO", "DET 1", "DET 2", "ADC 1", "ADC 2", "TEST", "AUX", "SPKR", "GND"]][row][i], Vector2(x, y + 0.0205), 0.0076, Color("27345a"))
+			_print(c, o, [["LNA A", "LNA B", "LO", "NOISE", "CAL", "MIX A", "MIX B", "NOTCH", "IF 1", "IF 2", "ADC 1", "ADC 2"],
+				["TEST", "DET 1", "10 MHz", "DET 2", "A LO", "B LO", "ADC 3", "ADC 4", "SCOPE", "AUX", "SPKR", "CLOCK"]][row][i], Vector2(x, y + 0.0205), 0.0076, Color("27345a"))
 			if i:
 				_rule(c, o, Vector2(x - 0.018, y + 0.0145), Vector2(x - 0.018, y + 0.0265), Color("a5a28f"))
 	_draw_rack_controls(c, ink)
@@ -4781,6 +4753,40 @@ func _draw_rack_sheet(c: Control) -> void:
 		_print(c, o, ["H.R.O.  SKY LOG  1994", "H.R.O.  RECEIVER"][i], Vector2.ZERO, 0.012, Color("35322a"))
 
 
+## The lettering on the data acquisition unit, its cards, and the tape drives.
+func _draw_rack_recorder(c: Control, ink: Color) -> void:
+	var o := _band("daq")
+	_print(c, o, "DATA ACQUISITION", Vector2(-0.152, 0.117), 0.0105, ink)
+	_print(c, o, "KESTREL 2400", Vector2(0.180, 0.117), 0.0075, ink)
+	_rule(c, o, Vector2(-0.222, 0.104), Vector2(0.222, 0.104), ink)
+	for i in 12:
+		_print(c, o, ["7", "8", "9", "RUN", "4", "5", "6", "0", "1", "2", "3", "ENTER"][i],
+			DAQ_KEYS + Vector2((i % 4) * 0.026, -(i / 4) * 0.025 - 0.0122), 0.0058, ink)
+	for i in 3:
+		_print(c, o, ["LOCK", "REC", "DISK"][i], Vector2(DAQ_LAMPS + 0.019, DAQ_KEYS.y - i * 0.025), 0.0066, ink)
+	c.draw_rect(_area(o, Vector2(0, DAQ_CARDS), Vector2(CARD_STEP * 8.0 + 0.002, 0.108)), Color("141618"))
+	for i in 8:
+		var x := (i - 3.5) * CARD_STEP
+		c.draw_rect(_area(o, Vector2(x, DAQ_CARDS), Vector2(CARD_STEP - 0.0016, 0.104)), Color("bfc2bd") if i < 7 else Color("a4a8a5"))
+		_print(c, o, ["CPU", "A/D 1", "A/D 2", "A/D 3", "A/D 4", "CLOCK", "SCSI", ""][i], Vector2(x, DAQ_CARDS + 0.031), 0.0082, ink)
+		_print(c, o, ["RESET", "MON", "MON", "MON", "MON", "MON", "", ""][i], Vector2(x, DAQ_CARDS - 0.031), 0.0062, ink)
+
+	o = _band("drives")
+	_print(c, o, "8 mm DATA CARTRIDGE", Vector2(-0.142, 0.0505), 0.0085, ink)
+	_print(c, o, "MAGNAR 8500", Vector2(0.050, 0.0505), 0.0075, ink)
+	_print(c, o, "SCSI", Vector2(SCSI_X, -0.020), 0.0066, ink)
+	_print(c, o, "POWER", Vector2(0.165, -0.020), 0.0066, ink)
+	for i in 2:
+		var at := Vector2(DRIVES[i], DRIVE_Y)
+		c.draw_rect(_area(o, at, DRIVE_SIZE), DRIVE)
+		var pale := Color("b9bcb8")
+		_print(c, o, "MAGNAR", at + Vector2(-0.053, 0.0345), 0.0062, pale)
+		_print(c, o, "5.0 GB", at + Vector2(0.055, 0.0345), 0.0058, pale)
+		_print(c, o, "DRIVE %d" % (i + 1), at + Vector2(-0.038, -0.0325), 0.0062, pale)
+		for k in 3:
+			_print(c, o, ["READY", "WRITE", "UNLOAD"][k], at + Vector2([0.006, 0.026, 0.052][k], -0.0325), 0.0052, pale)
+
+
 ## The lettering around the knobs and switches of the four units below the patch bay.
 func _draw_rack_controls(c: Control, ink: Color) -> void:
 	var o := _band("scope")
@@ -4788,14 +4794,14 @@ func _draw_rack_controls(c: Control, ink: Color) -> void:
 		_print(c, o, ["INTEN", "FOCUS", "X POS", "Y POS"][i], Vector2(SCOPE_KNOBS + i * 0.046, -0.1265), 0.0066, ink)
 	for i in 2:
 		var x: float = [0.044, 0.158][i]
-		_scale(c, o, Vector2(x, -0.025), 0.0255, 9, [["5", "2", "1", ".5", ".2", ".1", "50", "20", "10"], ["1s", ".5", ".2", ".1", "50", "20", "10", "5", "2"]][i], ink)
+		_scale(c, o, Vector2(x, -0.025), 0.0255, 9, [["5", "2", "1", ".5", ".2", ".1", "50", "20", "10"], ["1ms", ".5", ".2", ".1", "50", "20", "10", "5", "2"]][i], ink)
 		_print(c, o, ["VOLTS/DIV", "TIME/DIV"][i], Vector2(x, -0.0565), 0.0075, ink)
 		_print(c, o, ["SIGNAL", "NOISE"][i], Vector2(x, 0.136), 0.0075, ink)
 	_rule(c, o, Vector2(-0.002, -0.074), Vector2(0.212, -0.074), ink)
 	_rule(c, o, Vector2(0.101, -0.066), Vector2(0.101, 0.010), ink)
 	_print(c, o, "POWER", Vector2(0.036, -0.0885), 0.0066, ink)
 	for i in 3:
-		_print(c, o, ["CH 1", "CH 2", "TRIG"][i], Vector2(0.100 + i * 0.045, -0.0885), 0.0066, ink)
+		_print(c, o, ["AUX 1", "AUX 2", "TRIG"][i], Vector2(0.100 + i * 0.045, -0.0885), 0.0066, ink)
 
 	o = _band("synth")
 	_print(c, o, "LO SYNTHESIZER", Vector2(-0.152, 0.089), 0.0105, ink)
@@ -4811,8 +4817,8 @@ func _draw_rack_controls(c: Control, ink: Color) -> void:
 		var d := Vector2.from_angle(i * TAU / 40.0)
 		_rule(c, o, Vector2(0.074, 0.004) + d * 0.0395, Vector2(0.074, 0.004) + d * (0.0465 if i % 5 == 0 else 0.043), ink)
 	_print(c, o, "TUNE", Vector2(0.074, -0.056), 0.0085, ink)
-	_print(c, o, "LO OUT", Vector2(0.180, 0.025), 0.0068, ink)
-	_print(c, o, "10 MHz REF", Vector2(0.180, -0.060), 0.0068, ink)
+	_print(c, o, "LO MON", Vector2(0.180, 0.025), 0.0068, ink)
+	_print(c, o, "REF MON", Vector2(0.180, -0.060), 0.0068, ink)
 
 	o = _band("notch")
 	_print(c, o, "NOTCH FILTER", Vector2(-0.160, 0.084), 0.0105, ink)
@@ -4820,13 +4826,13 @@ func _draw_rack_controls(c: Control, ink: Color) -> void:
 	_rule(c, o, Vector2(-0.222, 0.071), Vector2(0.222, 0.071), ink)
 	for i in 3:
 		var x := NOTCH_LEFT + i * NOTCH_STEP
-		_scale(c, o, Vector2(x, 0.014), 0.026, 7, [["50", "60", "100", "120", "150", "180", "300"], ["0", "10", "20", "30", "40", "50", "60"],
-			[".1", ".2", ".5", "1", "2", "5", "10"]][i], ink)
-		_print(c, o, ["HUM  Hz", "DEPTH  dB", "WIDTH  kHz"][i], Vector2(x, -0.029), 0.0072, ink)
+		_scale(c, o, Vector2(x, 0.014), 0.026, 7, [["55", "57", "59", "61", "63", "65", "67"], ["64", "66", "68", "70", "72", "74", "76"],
+			["73", "75", "77", "79", "81", "83", "85"]][i], ink)
+		_print(c, o, "NOTCH %d  MHz" % (i + 1), Vector2(x, -0.029), 0.0072, ink)
 		_print(c, o, "IN", Vector2(x - 0.0285, -0.058), 0.0066, ink)
 		_print(c, o, "OUT", Vector2(x - 0.0285, -0.074), 0.0066, ink)
 		_rule(c, o, Vector2(x + NOTCH_STEP * 0.5, -0.085), Vector2(x + NOTCH_STEP * 0.5, 0.060), ink)
-	_print(c, o, "OUT", Vector2(0.180, 0.030), 0.0068, ink)
+	_print(c, o, "MON", Vector2(0.180, 0.030), 0.0068, ink)
 	_print(c, o, "OVLD", Vector2(0.180, -0.009), 0.0066, ink)
 	_print(c, o, "IN", Vector2(0.180, -0.066), 0.0068, ink)
 
@@ -4884,19 +4890,21 @@ func _draw_rack_lit(c: Control) -> void:
 	_draw_scope(c)
 	_draw_meter(c, Vector2(400, 0), "dB")
 	_draw_meter(c, Vector2(400, 150), "K")
+	_draw_daq(c, Vector2(0, 712))
 	for i in 2:
-		_draw_level(c, Vector2(400 + i * 116, 300), [0.12, -0.25][i])
+		c.draw_rect(Rect2(400 + i * 116, 300, 112, 36), Color("0a1f16"))
+		_write(c, ["WR 3.1 GB", "EJECTED"][i], Vector2(408 + i * 116, 325), 19, Color("6fe0a0"))
 	for i in LAMPS.size():
 		c.draw_rect(Rect2(480 + i * 30, 410, 20, 20), Color(LAMPS.values()[i]))
-	# The frequency of the hydrogen line, in seven-segment digits.
+	# The local oscillator: 70 MHz below the hydrogen line, in seven-segment digits.
 	c.draw_rect(Rect2(0, 400, 458, 120), Color("170808"))
 	var x := 24.0
 	for i in 9:
-		if "1420.4058"[i] == ".":
+		if "1350.4058"[i] == ".":
 			c.draw_circle(Vector2(x - 6, 488), 4.5, Color("ff4a34"))
 			x += 8.0
 			continue
-		_draw_digit(c, Vector2(x, 430), int("1420.4058"[i]))
+		_draw_digit(c, Vector2(x, 430), int("1350.4058"[i]))
 		x += 44.0
 	_write(c, "MHz", Vector2(396, 490), 24, Color("c04030"))
 	# Twelve lamps for each channel of the amplifier; the last one lit is a real lamp.
@@ -4962,19 +4970,23 @@ func _draw_meter(c: Control, at: Vector2, unit: String) -> void:
 	c.draw_colored_polygon(PackedVector2Array([at + Vector2(12, 60), at + Vector2(70, 8), at + Vector2(105, 8), at + Vector2(12, 92)]), Color(1, 1, 1, 0.09))
 
 
-## A small level meter for the tape recorder, with a painted needle.
-func _draw_level(c: Control, at: Vector2, aim: float) -> void:
-	var ink := Color("2b2a26")
-	c.draw_rect(Rect2(at, Vector2(116, 80)), Color("b3a785"))
-	var o := at + Vector2(58, 82)
-	c.draw_arc(o, 48, PI * 1.5 - 0.8, PI * 1.5 + 0.3, 20, ink, 2.0, true)
-	c.draw_arc(o, 48, PI * 1.5 + 0.3, PI * 1.5 + 0.8, 10, Color("a8281e"), 5.0, true)
-	for i in 9:
-		var d := Vector2.from_angle(PI * 1.5 + lerpf(-0.8, 0.8, i / 8.0))
-		c.draw_line(o + d * 48, o + d * 55, ink, 1.5, true)
-	c.draw_line(o, o + Vector2(sin(aim), -cos(aim)) * 56, Color("1b1c1e"), 2.0, true)
-	c.draw_string(c.get_theme_default_font(), at + Vector2(0, 62), "VU", HORIZONTAL_ALIGNMENT_CENTER, 116, 13, ink)
-	c.draw_rect(Rect2(at + Vector2(0, 70), Vector2(116, 10)), Color("17181a"))
+## The display of the data acquisition unit: the scan being recorded, and its spectrum.
+func _draw_daq(c: Control, at: Vector2) -> void:
+	var glow := Color("62d8c4")
+	var dim := Color("2f7a70")
+	c.draw_rect(Rect2(at, Vector2(640, 160)), Color("04110f"))
+	_write(c, "SCAN 0127", at + Vector2(24, 40), 27, glow)
+	_write(c, "RECORDING", at + Vector2(24, 76), 27, glow)
+	_write(c, "1024 CH   INT 10 s", at + Vector2(24, 106), 18, dim)
+	# The hydrogen line stands out of the noise.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1024
+	for i in 48:
+		var h := 14.0 + rng.randf() * 12.0 + 66.0 * exp(-pow((i - 27) / 2.6, 2))
+		c.draw_rect(Rect2(at + Vector2(280 + i * 7, 112 - h), Vector2(5, h)), glow)
+	c.draw_line(at + Vector2(276, 115), at + Vector2(618, 115), dim, 2.0)
+	for i in 5:
+		c.draw_string(c.get_theme_default_font(), at + Vector2(2 + i * 127, 146), ["SCAN", "SPECT", "GAIN", "TAPE", "STOP"][i], HORIZONTAL_ALIGNMENT_CENTER, 128, 17, dim)
 
 
 func _draw_clock(c: Control, d: Vector2) -> void:
@@ -5153,6 +5165,11 @@ func _led(at: Vector3, c: Color, rate: float, parent: Node3D) -> void:
 	_leds.append({"mat": m, "rate": rate, "phase": _rng.randf() * PI * 0.5})
 
 
+## The same kind of light, not lit.
+func _led_off(at: Vector3, c: Color, parent: Node3D) -> void:
+	_box(Vector3(0.009, 0.007, 0.005), at, _mat(c.darkened(0.75), 0.4), parent)
+
+
 ## Printed lettering, `h` metres tall.
 func _text(s: String, at: Vector3, h: float, c: Color, parent: Node3D) -> Label3D:
 	var l := Label3D.new()
@@ -5245,7 +5262,7 @@ func _merge() -> void:
 		joined.material_override = key[1]
 		joined.layers = key[2]
 		# A lamp redraws all its shadows whenever something that casts one moves.
-		# The reels and needles never stop, and their shadows are too small to see.
+		# The needles never stop, and their shadows are too small to see.
 		# The chair turns as you sit down, and its shadow is hardly in view.
 		if key[0] != self:
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
