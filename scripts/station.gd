@@ -126,6 +126,7 @@ const FIELD_NEAR := 12.0
 const FIELD_FAR := 118.0
 const FIELD_LINES := Vector2(-0.92, 1.7)  ## The sheet of fields starts at this x per metre of distance, and is this wide.
 const FIELD_SHEET := Vector2i(2048, 512)
+const SLOPE_SHEET := Vector2i(2048, 256)
 
 const GLASS := """
 shader_type spatial;
@@ -849,9 +850,13 @@ func _fan(count: int, left := -0.92, right := 0.78) -> PackedFloat32Array:
 
 
 func _build_mountains() -> void:
-	var land := _painted()
-	land.albedo_texture = _grains["plaster"]
-	land.uv1_scale = Vector3(12.0, 1.5, 1.0)
+	# What the slopes look like is drawn on a sheet. Across, it follows the line of sight; from
+	# bottom to top it goes from woods to rock to snow, and each corner of the mesh says how far
+	# up that scale it is (in the alpha of its colour). So the edges of the snow and the gullies
+	# in the rock are as fine as the sheet, not as coarse as the mesh.
+	var land := _drawn(SLOPE_SHEET, _draw_slopes)
+	land.metallic_specular = 0.0
+	land.uv1_scale = Vector3(1.2, 1, 1)
 	var rough := FastNoiseLite.new()
 	rough.seed = 3
 	rough.frequency = 0.09
@@ -860,7 +865,7 @@ func _build_mountains() -> void:
 	n.seed = 21
 	n.frequency = 0.0115
 	n.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	n.fractal_octaves = 6
+	n.fractal_octaves = 5
 	n.fractal_gain = 0.58
 	n.domain_warp_enabled = true
 	n.domain_warp_amplitude = 14.0
@@ -869,16 +874,15 @@ func _build_mountains() -> void:
 		var rise := smoothstep(168.0, 226.0, -z)
 		return -1.0 + rise * (13.5 + n.get_noise_2d(x, z) * 11.0 + sin(x * 0.03 + 0.7) * 2.6)
 	var depths := PackedFloat32Array()
-	for i in 34:
-		depths.append(lerpf(250.0, 174.0, i / 33.0))
-	_mesh(Shapes.crisp(Shapes.terrain(_fan(235), depths, peaks, func(at: Vector3, up: Vector3) -> Color:
+	for i in 40:
+		depths.append(lerpf(250.0, 174.0, i / 39.0))
+	_slopes(Shapes.terrain(_fan(300), depths, peaks, func(at: Vector3, up: Vector3) -> Color:
 		var k := rough.get_noise_3dv(at)
-		var c := Color("3a4750").lerp(Color("66737a"), clampf(0.5 + k * 1.8, 0.0, 1.0))
-		c = Color("1f3a2c").lerp(c, smoothstep(5.5, 6.7, at.y + k * 6.0))
-		c = c.lerp(Color("ffffff"), smoothstep(-0.04, 0.04, (at.y - 17.0) * 0.1 + (up.y - 0.66) * 1.2 + k * 0.6))
+		var snow := (at.y - 17.0) * 0.1 + (up.y - 0.66) * 1.2 + k * 0.6
+		var scale := lerpf(0.1, clampf(0.6 + snow * 0.35, 0.24, 0.96), smoothstep(4.0, 8.0, at.y + k * 6.0))
 		# Darker still on the side away from the moon, so that every ridge shows through the haze.
-		return c.darkened(0.5 * (1.0 - smoothstep(0.25, 0.62, up.dot(Vector3(0.88, 0.3, 0.36))))))),
-		land).layers = OUTSIDE
+		return Color(Color.WHITE.darkened(0.28 * (1.0 - smoothstep(0.2, 0.65, up.dot(Vector3(0.88, 0.3, 0.36))))), scale)),
+		land)
 
 	# Wooded hills in front of them.
 	var hills := func(x: float, z: float) -> float:
@@ -888,10 +892,20 @@ func _build_mountains() -> void:
 	depths.clear()
 	for i in 12:
 		depths.append(lerpf(150.0, 98.0, i / 11.0))
-	_mesh(Shapes.terrain(_fan(110), depths, hills, func(at: Vector3, _up: Vector3) -> Color:
-		return Color("24452f").lerp(Color("41683c"), smoothstep(-0.1, 0.2, rough.get_noise_2d(at.x * 0.5, at.z * 0.5)))),
-		land).layers = OUTSIDE
+	_slopes(Shapes.terrain(_fan(110), depths, hills, func(at: Vector3, _up: Vector3) -> Color:
+		return Color(Color("a8b8a8").lerp(Color.WHITE, smoothstep(-0.1, 0.2, rough.get_noise_2d(at.x * 0.5, at.z * 0.5))), 0.01 + (150.0 + at.z) * 0.0034)),
+		land)
 	_plant_pines(hills)
+
+
+## Adds a slope whose colours hold in their alpha where on the sheet of slopes they are.
+func _slopes(arrays: Array, m: Material) -> void:
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for i in uvs.size():
+		uvs[i].y = 1.0 - colors[i].a
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	_mesh(arrays, m).layers = OUTSIDE
 
 
 func _plant_pines(hills: Callable) -> void:
@@ -1256,6 +1270,43 @@ func _draw_fields(c: Control) -> void:
 		_patch(c, _oval(tree + Vector2(-1.9, -0.7), Vector2(2.8, 0.9), 0.38), Color(0.05, 0.14, 0.1, 0.5))
 	_patch(c, _oval(DISH_AT + Vector2(-7, -2.6), Vector2(7.5, 2.8), 0.38), Color(0.05, 0.14, 0.1, 0.45))
 	_patch(c, _oval(DISH_AT + Vector2(3.6, 6.2), Vector2(2.2, 1.0), 0.38), Color(0.05, 0.14, 0.1, 0.45))
+
+
+## Woods at the bottom, then rock with gullies and ledges, then snow that reaches down between
+## ribs of bare rock. It repeats from side to side.
+func _draw_slopes(c: Control) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
+	var size := c.size
+	c.draw_rect(Rect2(Vector2.ZERO, size), Color("51606a"))
+	c.draw_rect(Rect2(0, size.y * 0.8, size.x, size.y * 0.2), Color("2b4e35"))
+	# Marks across the slope: [how many, highest and lowest start, longest, widest, colour]
+	for mark in [[700, 0.36, 0.8, 0.09, 16, Color(0.16, 0.21, 0.26, 0.3)], [700, 0.3, 0.76, 0.07, 13, Color(0.62, 0.69, 0.73, 0.28)],
+			[420, 0.72, 0.8, -0.06, 14, Color("2b4e35")], [260, 0.85, 1.0, -0.05, 10, Color("345a3b")], [260, 0.85, 1.0, -0.05, 9, Color("234430")]]:
+		for i in int(mark[0]):
+			_streak(c, Vector2(rng.randf(), rng.randf_range(mark[1], mark[2])) * size, mark[3] * size.y * rng.randf_range(0.3, 1.0),
+				mark[4] * rng.randf_range(0.3, 1.0), rng.randf_range(-26, 26), mark[5])
+	# The snow thins out downwards: patches of old snow first, then the whole cover.
+	var snow := Color("eef4f8")
+	c.draw_rect(Rect2(0, 0, size.x, size.y * 0.36), snow)
+	for i in 900:
+		var down := pow(rng.randf(), 2.0)
+		_streak(c, Vector2(rng.randf() * size.x, size.y * (0.355 + down * 0.16)), size.y * rng.randf_range(0.02, 0.07), rng.randf_range(4, 22) * (1.0 - down * 0.6),
+			rng.randf_range(-24, 24), Color(snow, 1.0 - down * 0.45))
+	# Bare rock and blue hollows in it, fewer towards the top.
+	for i in 620:
+		var top := 0.4 - 0.34 * pow(rng.randf(), 1.7)
+		var rock := Color("7c8b95").lerp(Color("b4c2cd"), rng.randf() * 0.6 + (0.4 - top))
+		_streak(c, Vector2(rng.randf() * size.x, size.y * top), size.y * rng.randf_range(-0.07, 0.05), rng.randf_range(3, 16), rng.randf_range(-26, 26), rock)
+
+
+## A long thin wedge from `at`, `length` pixels down (or up, if negative) to a point.
+func _streak(c: Control, at: Vector2, length: float, width: float, lean: float, color: Color) -> void:
+	for x in [at.x, at.x - c.size.x]:
+		if x > -50.0:
+			var from := Vector2(x, at.y)
+			c.draw_primitive(PackedVector2Array([from - Vector2(width * 0.5, 0), from + Vector2(width * 0.5, 0), from + Vector2(lean, length)]),
+				PackedColorArray([color, color, color]), PackedVector2Array())
 
 
 # --- the desk and what is on it ---
