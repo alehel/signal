@@ -596,20 +596,45 @@ func _build_keyboard() -> void:
 	_mesh(Shapes.tube(Shapes.coil(lead, tail, 24, 0.0075, 0.0), 0.0026, 2, 6), cord)
 	_mesh(Shapes.tube([tail, Vector3(-0.27, TOP + 0.005, -0.46), Vector3(-0.2, TOP + 0.004, -0.56), Vector3(-0.1, TOP + 0.02, -0.6)], 0.0026), cord)
 
-	# Mouse and mat.
-	_box(Vector3(0.23, 0.005, 0.2), Vector3(0.42, TOP + 0.003, 0.16), _grained(Color("2c4a66"), "carpet", 5.0))
+	_build_mouse()
+
+
+func _build_mouse() -> void:
+	# The mat: cloth on a slab of dark rubber, so its edge shows two layers.
+	var mat := Vector3(0.42, TOP, 0.16)
+	_mesh(Shapes.loft([[0.2300, 0.200, 0.010, 0.0034], [0.2310, 0.201, 0.010, 0.0028], [0.2310, 0.201, 0.010, 0.0004]], true, false),
+		_mat(Color("1f2226")), mat).rotation.x = -PI * 0.5
+	_mesh(Shapes.loft([[0.2285, 0.1985, 0.0095, 0.0054], [0.2295, 0.1995, 0.010, 0.0048], [0.2295, 0.1995, 0.010, 0.0034]], true, false),
+		_grained(Color("2c4a66"), "carpet", 5.0), mat).rotation.x = -PI * 0.5
 	var mouse := Node3D.new()
 	add_child(mouse)
-	mouse.position = Vector3(0.41, TOP + 0.006, 0.17)
+	mouse.position = Vector3(0.41, TOP + 0.0056, 0.17)
 	mouse.rotation.y = -0.15
-	var shell := _mesh(Shapes.loft([[0.044, 0.088, 0.018, 0.034], [0.056, 0.100, 0.022, 0.027], [0.060, 0.106, 0.024, 0.012],
-		[0.058, 0.104, 0.024, 0.0]]), _mat(BEIGE, 0.5), Vector3.ZERO, mouse)
-	shell.rotation.x = -PI * 0.5
-	_box(Vector3(0.0015, 0.002, 0.04), Vector3(0, 0.034, -0.026), _mat(Color("6d6552")), mouse)
-	_box(Vector3(0.046, 0.002, 0.0015), Vector3(0, 0.034, -0.005), _mat(Color("6d6552")), mouse)
-	_mesh(Shapes.tube([Vector3(0.41, 0.755, 0.12), Vector3(0.43, 0.75, 0.05), Vector3(0.36, 0.746, -0.02), Vector3(0.36, 0.745, -0.3),
-		Vector3(0.2, 0.745, -0.61)], 0.003), _mat(BEIGE_DARK))
-	_shadow(Vector2(0.11, 0.15), Vector3(0.41, 0.0065, 0.17))
+	var beige := _mat(BEIGE, 0.5)
+	var seam := _mat(Color("6d6552"))
+	# The base is a shade darker, with a groove where the two halves of the shell meet.
+	_mesh(Shapes.loft([[0.0585, 0.1045, 0.024, 0.0115], [0.0590, 0.105, 0.024, 0.0095], [0.0575, 0.1035, 0.024, 0.0]], false, false),
+		_mat(BEIGE_DARK, 0.5), Vector3.ZERO, mouse).rotation.x = -PI * 0.5
+	_mesh(Shapes.loft([[0.0575, 0.1035, 0.024, 0.0125], [0.0575, 0.1035, 0.024, 0.0105]], false, false), seam, Vector3.ZERO, mouse).rotation.x = -PI * 0.5
+	_mesh(Shapes.loft([[0.0300, 0.070, 0.012, 0.0355, -0.003], [0.0420, 0.084, 0.017, 0.0348, -0.002], [0.0510, 0.094, 0.021, 0.0320, -0.001],
+		[0.0565, 0.101, 0.0235, 0.0265], [0.0595, 0.105, 0.0245, 0.0190], [0.0600, 0.106, 0.0245, 0.0122]], true, true, true),
+		beige, Vector3.ZERO, mouse).rotation.x = -PI * 0.5
+	# The gaps around the buttons follow the shell down over its front and sides.
+	_mesh(Shapes.tube([Vector3(0, 0.0353, -0.005), Vector3(0, 0.0353, -0.031), Vector3(0, 0.0345, -0.040), Vector3(0, 0.0318, -0.0460), Vector3(0, 0.0265, -0.0505),
+		Vector3(0, 0.0190, -0.0525), Vector3(0, 0.0130, -0.0530)], 0.0007, 2, 4), seam, Vector3.ZERO, mouse)
+	_mesh(Shapes.tube([Vector3(-0.0298, 0.0190, -0.005), Vector3(-0.0283, 0.0265, -0.005), Vector3(-0.0255, 0.0320, -0.005), Vector3(-0.0210, 0.0346, -0.005), Vector3(-0.0150, 0.0353, -0.005),
+		Vector3(0.0150, 0.0353, -0.005), Vector3(0.0210, 0.0346, -0.005), Vector3(0.0255, 0.0320, -0.005), Vector3(0.0283, 0.0265, -0.005), Vector3(0.0298, 0.0190, -0.005)], 0.0007, 2, 4),
+		seam, Vector3.ZERO, mouse)
+	# The cord leaves through a ribbed sleeve, which keeps it from breaking.
+	var sleeve := []
+	for i in 5:
+		sleeve.append_array([[0.0040 - i * 0.0003, i * 0.0032], [0.0040 - i * 0.0003, i * 0.0032 + 0.0022], [0.0030 - i * 0.0002, i * 0.0032 + 0.0024], [0.0030 - i * 0.0002, i * 0.0032 + 0.0032]])
+	_mesh(Shapes.turned(sleeve, 12), _mat(BEIGE_DARK, 0.5), Vector3(0, 0.0115, -0.0515), mouse).rotation.x = -PI * 0.5
+	var exit := mouse.transform * Vector3(0, 0.0115, -0.062)
+	_mesh(Shapes.tube([exit, mouse.transform * Vector3(0, 0.0100, -0.075), Vector3(0.432, TOP + 0.0092, 0.075), Vector3(0.424, TOP + 0.0052, 0.035), Vector3(0.36, TOP + 0.003, -0.02),
+		Vector3(0.36, TOP + 0.003, -0.3), Vector3(0.2, TOP + 0.003, -0.61)], 0.0026, 8, 8), _mat(BEIGE_DARK, 0.5))
+	_shadow(Vector2(0.11, 0.15), Vector3(0.41, 0.0052, 0.17))
+	_shadow(Vector2(0.27, 0.24), mat - Vector3(0, TOP, 0))
 
 
 ## Height of the keyboard's rim, `z` in front of its middle.
@@ -731,24 +756,6 @@ func _build_pc() -> void:
 	_quad(Vector2(0.0445, 0.02), Vector3(-0.121, 0.0425, 0.0008), _drawn(Vector2i(285, 128), _draw_stickers), pc)
 	_shadow(Vector2(0.60, 0.56), Vector3(0, 0, SCREEN_AT.z - 0.14))
 
-	# Manuals, on the desk where there is room for them.
-	var pile := Node3D.new()
-	add_child(pile)
-	pile.position = Vector3(0.64, TOP, -0.2)
-	pile.rotation.y = deg_to_rad(-14)
-	var books := [[Color("7a2d2a"), 0.035, 0.05], [Color("ddd6c0"), 0.022, -0.12], [Color("31536e"), 0.03, 0.09]]
-	var y := 0.001
-	for b in books:
-		var pages := _box(Vector3(0.165, b[1] * 0.75, 0.225), Vector3(0.004, y + b[1] * 0.5, 0.0), _mat(PAPER), pile)
-		pages.rotation.y = b[2]
-		for e in [0.1, 0.9]:
-			_box(Vector3(0.175, b[1] * 0.12, 0.235), Vector3(0, y + b[1] * e, 0.0), _mat(b[0], 0.5), pile).rotation.y = b[2]
-		var spine := _box(Vector3(0.175, b[1] * 0.9, 0.008), Vector3(0, y + b[1] * 0.5, 0.0), _mat(b[0], 0.5), pile)
-		spine.rotation.y = b[2]
-		spine.position += Vector3(sin(b[2]), 0, cos(b[2])) * 0.114
-		y += b[1]
-	_shadow(Vector2(0.32, 0.38), Vector3(0.64, 0, -0.2))
-
 
 func _build_phone() -> void:
 	# A desk speakerphone. Its line lamp is blinking: somebody is on speaker.
@@ -838,81 +845,467 @@ func _build_phone() -> void:
 
 
 func _build_clutter() -> void:
-	# Mug, with a coffee ring where it stood before.
-	var mug := _mat(Color("a8452f"), 0.3)
-	_mesh(Shapes.lathe([[0.034, 0.0], [0.038, 0.006], [0.039, 0.09], [0.0375, 0.093], [0.035, 0.09], [0.034, 0.078]]), mug, Vector3(-0.36, TOP, 0.17))
-	_cylinder(0.0345, 0.002, Vector3(-0.36, TOP + 0.078, 0.17), _mat(Color("1d100a"), 0.15))
-	_mesh(Shapes.tube([Vector3(-0.325, TOP + 0.075, 0.175), Vector3(-0.297, TOP + 0.07, 0.18), Vector3(-0.293, TOP + 0.04, 0.18), Vector3(-0.323, TOP + 0.022, 0.175)], 0.0055, 6, 8), mug)
-	_shadow(Vector2(0.15, 0.15), Vector3(-0.36, 0, 0.17))
-	var ring := []
-	for i in 25:
-		ring.append(Vector3(-0.29 + cos(i * TAU / 24) * 0.036, TOP, 0.235 + sin(i * TAU / 24) * 0.036))
-	_mesh(Shapes.tube(ring, 0.0012, 1, 4), _mat(Color("4a2c18"), 0.4))
-
-	# Floppies and a CD case by the PC.
-	for i in 4:
-		var f := Node3D.new()
-		add_child(f)
-		f.position = Vector3(0.66, TOP + 0.003 + i * 0.0045, 0.17)
-		f.rotation.y = 0.2 + i * 0.4
-		_box(Vector3(0.09, 0.0035, 0.094), Vector3.ZERO, _mat([Color("23262b"), Color("2f5d8a"), Color("23262b"), Color("a23b32")][i], 0.5), f)
-		_box(Vector3(0.05, 0.004, 0.028), Vector3(0.005, 0.0003, -0.033), _mat(Color("b9bcbc"), 0.25), f)
-		_box(Vector3(0.07, 0.004, 0.046), Vector3(0, 0.0003, 0.022), _mat(PAPER), f)
-	_text("SKY 07\nBACKUP", Vector3(0.665, TOP + 0.0205, 0.186), 0.011, Color("26324a"), self).rotation = Vector3(-PI * 0.5, 1.4, 0)
-	_shadow(Vector2(0.18, 0.18), Vector3(0.66, 0, 0.17))
-
-	# Fan-fold printout with something circled in red, half under the lamp.
-	for i in 5:
-		_box(Vector3(0.3, 0.003, 0.24), Vector3(-0.92, TOP + 0.003 + i * 0.004, 0.04), _mat(PAPER)).rotation.y = 0.14 + 0.02 * i
-	var sheet := _quad(Vector2(0.3, 0.24), Vector3(-0.92, TOP + 0.0225, 0.04), _drawn(Vector2i(480, 384), _draw_printout))
-	sheet.rotation = Vector3(-PI * 0.5, 0.22, 0)
-	_shadow(Vector2(0.46, 0.4), Vector3(-0.92, 0, 0.04))
-	# Pen cup.
-	_mesh(Shapes.lathe([[0.032, 0.0], [0.034, 0.1], [0.031, 0.1], [0.03, 0.01]]), _mat(Color("2b3b52"), 0.4), Vector3(-0.51, TOP, -0.3))
-	for i in 6:
-		var a := i * 1.1
-		var base := Vector3(-0.51, TOP + 0.01, -0.3)
-		_rod(base, base + Vector3(cos(a) * 0.035, 0.15 + (i % 3) * 0.012, sin(a) * 0.035), 0.0035,
-			_mat([Color("d9a62c"), Color("23262b"), Color("a23b32"), Color("d9a62c"), Color("2f5d8a"), Color("d9d6c6")][i], 0.5))
-	_shadow(Vector2(0.13, 0.13), Vector3(-0.51, 0, -0.3))
-	# A pencil left on the desk, and a pocket calculator.
-	_rod(Vector3(-0.62, TOP + 0.005, 0.255), Vector3(-0.47, TOP + 0.005, 0.24), 0.004, _mat(Color("d9a62c"), 0.5))
-	var calc := Node3D.new()
-	add_child(calc)
-	calc.position = Vector3(0.93, TOP, 0.13)
-	calc.rotation.y = -0.3
-	_box(Vector3(0.08, 0.014, 0.14), Vector3(0, 0.007, 0), _mat(Color("30343a"), 0.5), calc)
-	_box(Vector3(0.062, 0.003, 0.022), Vector3(0, 0.0145, -0.048), _mat(Color("8e9c86"), 0.25), calc)
-	for i in 20:
-		_box(Vector3(0.011, 0.005, 0.01), Vector3(-0.024 + (i % 4) * 0.016, 0.0155, -0.02 + (i / 4) * 0.018),
-			_mat(Color("b9663a") if i % 4 == 3 else Color("9b9c98")), calc)
-	_shadow(Vector2(0.14, 0.2), Vector3(0.93, 0, 0.13))
-
-	# Anglepoise lamp: weighted base, two sprung arms, enamel shade.
-	var enamel := _mat(Color("2a5548"), 0.35)
-	var steel := _mat(Color("a4a6a6"), 0.25)
-	_mesh(Shapes.lathe([[0.085, 0.0], [0.088, 0.012], [0.08, 0.02], [0.02, 0.026], [0.014, 0.05], [0.0, 0.05]]), enamel, Vector3(-0.95, TOP, -0.35))
-	var elbow := Vector3(-1.04, 1.1, -0.38)
-	var neck := Vector3(-0.8, 1.31, -0.24)
-	for d in [-0.012, 0.012]:
-		var o := Vector3(0, 0, d)
-		_rod(Vector3(-0.95, TOP + 0.045, -0.35) + o, elbow + o, 0.005, enamel)
-		_rod(elbow + o, neck + o, 0.005, enamel)
-		_rod(Vector3(-0.965, TOP + 0.09, -0.35) + o * 1.8, Vector3(-1.0, 0.95, -0.365) + o * 1.8, 0.006, steel)
-	for j in [elbow, neck]:
-		var knob := _cylinder(0.014, 0.045, j, steel)
-		knob.rotation.x = PI * 0.5
-	var shade := _mesh(Shapes.lathe([[0.085, 0.0], [0.087, 0.004], [0.075, 0.045], [0.045, 0.09], [0.03, 0.105], [0.028, 0.14], [0.0, 0.145]]), enamel, Vector3(-0.735, 1.195, -0.17))
-	shade.quaternion = Quaternion(Vector3.UP, (neck - Vector3(-0.735, 1.2, -0.17)).normalized())
-	var liner := _mesh(Shapes.lathe([[0.03, 0.1], [0.072, 0.045], [0.084, 0.001]]), _glow(Color("ffcf90")), Vector3(-0.735, 1.195, -0.17))
-	liner.quaternion = shade.quaternion
-	(liner.material as StandardMaterial3D).emission_energy_multiplier = 0.55
-	_ball(0.03, Vector3(-0.742, 1.212, -0.176), _glow(Color("fff0d0")))
-	_mesh(Shapes.tube([Vector3(-0.97, TOP + 0.01, -0.42), Vector3(-1.0, TOP + 0.005, -0.52), Vector3(-0.8, TOP + 0.005, -0.62), Vector3(-0.7, 0.6, -0.69)], 0.004), _mat(BLACK))
-	_shadow(Vector2(0.26, 0.26), Vector3(-0.95, 0, -0.35))
+	# Everything printed or written on the small things is on one sheet.
+	var sheet := _drawn(DESK_SHEET, _draw_desk_sheet)
+	_build_mug(sheet)
+	_build_printout(sheet)
+	_build_manuals(sheet)
+	_build_notebook(sheet)
+	_build_floppies(sheet)
+	_build_calculator(sheet)
+	_build_pens()
+	_build_lamp()
 	# A cactus on the window sill.
 	_mesh(Shapes.lathe([[0.03, 0.0], [0.042, 0.06], [0.046, 0.06], [0.046, 0.07], [0.036, 0.068]]), _mat(Color("a65a3a")), Vector3(0.62, 1.38, -0.66))
 	_mesh(Shapes.lathe([[0.024, 0.06], [0.034, 0.09], [0.034, 0.14], [0.022, 0.175], [0.0, 0.185]], 10), _mat(Color("4e7a4a")), Vector3(0.62, 1.38, -0.66))
+
+
+## Something of its own that stands along `up`, with its X axis turned towards `side`.
+func _stand(at: Vector3, up: Vector3, side := Vector3.RIGHT) -> Node3D:
+	var node := Node3D.new()
+	add_child(node)
+	var y := up.normalized()
+	var x := (side - y * side.dot(y)).normalized()
+	node.transform = Transform3D(Basis(x, y, x.cross(y)), at)
+	return node
+
+
+## The place of `cut` (pixels) on the sheet for the desk, as fractions.
+func _desk_cut(cut: Rect2) -> Rect2:
+	return Rect2(cut.position / Vector2(DESK_SHEET), cut.size / Vector2(DESK_SHEET))
+
+
+func _build_mug(sheet: Material) -> void:
+	var at := Vector3(-0.36, TOP, 0.17)
+	var glaze := _mat(Color("a8452f"), 0.3)
+	_mesh(Shapes.turned([[0.0300, 0.0030], [0.0305, 0.0], [0.0325, 0.0], [0.0330, 0.0030], [0.0360, 0.0050], [0.0382, 0.0085], [0.0390, 0.014],
+		[0.0390, 0.0885], [0.0394, 0.0915], [0.0390, 0.0935], [0.0377, 0.0945], [0.0364, 0.0935], [0.0358, 0.0910], [0.0352, 0.0860], [0.0350, 0.070]], 36), glaze, at)
+	# Unglazed clay where it stands on the desk.
+	_mesh(Shapes.turned([[0.0328, 0.0002], [0.0332, 0.0030]], 32), _mat(Color("b08a6a")), at)
+	# Coffee creeps up the wall a little, and is paler where it is thin.
+	_mesh(Shapes.turned([[0.0352, 0.0790], [0.0344, 0.0781], [0.0330, 0.0778]], 36), _mat(Color("4a2712"), 0.25), at)
+	_mesh(Shapes.turned([[0.0330, 0.0778], [0.0, 0.0778]], 36), _mat(Color("1d100a"), 0.25), at)
+	# The handle is a flat strap that widens where it joins the body.
+	var ear := Node3D.new()
+	add_child(ear)
+	ear.position = at
+	ear.rotation.y = -0.14
+	ear.scale = Vector3(1, 1, 1.6)
+	_mesh(Shapes.tube([Vector3(0.0375, 0.0755, 0), Vector3(0.0480, 0.0775, 0), Vector3(0.0610, 0.0735, 0), Vector3(0.0680, 0.0600, 0), Vector3(0.0660, 0.0440, 0),
+		Vector3(0.0560, 0.0300, 0), Vector3(0.0450, 0.0235, 0), Vector3(0.0370, 0.0215, 0)], 0.0044, 4, 10), glaze, Vector3.ZERO, ear)
+	for end in [[0.0755, 0.12], [0.0215, 0.24]]:
+		_mesh(Shapes.turned([[0.0086, -0.0010], [0.0066, 0.0012], [0.0054, 0.0040], [0.0047, 0.0080], [0.0043, 0.0130]], 12), glaze, Vector3(0.0375, end[0], 0), ear).rotation.z = -PI * 0.5 + end[1]
+	# The observatory's badge, wrapped around the side.
+	var wrap := func(p: Vector2) -> Vector3:
+		var a := 1.12 - (p.x - 0.5) * 1.05
+		return Vector3(cos(a) * 0.0393, 0.0705 - p.y * 0.041, sin(a) * 0.0393)
+	_mesh(Shapes.printed(wrap, Vector2i(10, 10), _desk_cut(Rect2(590, 584, 170, 170)), true), sheet, at)
+	_shadow(Vector2(0.15, 0.15), Vector3(-0.36, 0, 0.17))
+
+	# The ring it left where it stood before: darkest at its rim, and not quite closed.
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var steps := 48
+	for i in steps:
+		for lane in 3:
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
+				var a := (i + c.x) % steps * TAU / steps
+				var thick := 1.0 + 0.45 * sin(a * 2.0 + 0.6) + 0.2 * sin(a * 5.0)
+				var r: float = 0.0325 + [-0.0070, -0.0014, 0.0006, 0.0024][lane + c.y] * thick
+				verts.append(Vector3(cos(a) * r, 0, sin(a) * r))
+				normals.append(Vector3.UP)
+				var strength := clampf(0.62 + 0.35 * sin(a + 2.2) + 0.15 * sin(a * 3.0), 0.12, 1.0)
+				colors.append(Color(1, 1, 1, [0.0, 0.42, 0.85, 0.0][lane + c.y] * strength))
+				uvs.append(Vector2(0.5, 0.5))
+	var stain := []
+	stain.resize(Mesh.ARRAY_MAX)
+	stain[Mesh.ARRAY_VERTEX] = verts
+	stain[Mesh.ARRAY_NORMAL] = normals
+	stain[Mesh.ARRAY_COLOR] = colors
+	stain[Mesh.ARRAY_TEX_UV] = uvs
+	_mesh(stain, _blob, Vector3(-0.29, TOP + 0.0012, 0.235))
+
+
+## Fan-fold paper with something circled in red, half under the lamp.
+func _build_printout(sheet: Material) -> void:
+	var stack := Node3D.new()
+	add_child(stack)
+	stack.position = Vector3(-0.92, TOP, 0.04)
+	stack.rotation.y = 0.2
+	# Toned down, since the lamp is right above it.
+	var tones := [_mat(LAMP_PAPER), _mat(LAMP_PAPER.darkened(0.18))]
+	for i in 9:
+		var leaf := _box(Vector3(0.300, 0.0017, 0.240), Vector3([0.0, 0.0012, -0.0008][i % 3], 0.0010 + i * 0.0021, [0.0008, -0.0008][i % 2]), tones[i % 2], stack, 0.0007)
+		leaf.rotation.y = [-0.05, -0.04, -0.032, -0.02, -0.022, -0.012, -0.004, 0.003, 0.0][i]
+	# The top page has been pulled up and read, so it doesn't lie quite flat.
+	var page := func(p: Vector2) -> Vector3:
+		var lift := 0.0200 + 0.013 * pow(p.y, 3.0) * (0.45 + 0.55 * p.x) + 0.0016 * sin(p.y * 7.0)
+		return Vector3((p.x - 0.5) * 0.3, lift, (p.y - 0.5) * 0.24)
+	_mesh(Shapes.printed(page, Vector2i(4, 14), _desk_cut(Rect2(0, 0, 720, 576))), sheet, Vector3.ZERO, stack)
+	var under := func(p: Vector2) -> Vector3:
+		return page.call(Vector2(1.0 - p.x, p.y)) - Vector3(0, 0.0004, 0)
+	_mesh(Shapes.printed(under, Vector2i(4, 14), Rect2()), tones[1], Vector3.ZERO, stack)
+	_shadow(Vector2(0.46, 0.4), Vector3(-0.92, 0, 0.04))
+
+
+## Two books with their spines towards you, and the computer's guide on top.
+func _build_manuals(sheet: StandardMaterial3D) -> void:
+	var pile := Node3D.new()
+	add_child(pile)
+	pile.position = Vector3(0.64, TOP, -0.2)
+	pile.rotation.y = deg_to_rad(-14)
+	var paper := _mat(DESK_PAPER)
+	var gap := _mat(DESK_PAPER.darkened(0.3))
+	var y := 0.0008
+	# [colour, thickness, turn, height of the book, depth, place of the spine on the sheet]
+	for b in [[BOOK_RED, 0.036, 0.05, 0.236, 0.172, Rect2(348, 750, 472, 58)], [BOOK_CREAM, 0.023, -0.09, 0.226, 0.162, Rect2(348, 818, 472, 34)]]:
+		var book := Node3D.new()
+		pile.add_child(book)
+		book.position.y = y
+		book.rotation.y = b[2]
+		var cloth := _mat(b[0])
+		var t: float = b[1]
+		for v in [0.0014, t - 0.0014]:
+			_box(Vector3(b[3], 0.0028, b[4]), Vector3(0, v, 0), cloth, book, 0.0008)
+		# The pages stop short of the covers, and show as a bundle with fine lines in it.
+		_box(Vector3(b[3] - 0.008, t - 0.0056, b[4] - 0.008), Vector3(0, t * 0.5, 0), paper, book, 0.0)
+		for i in 4:
+			_box(Vector3(b[3] - 0.0074, 0.0005, b[4] - 0.0074), Vector3(0, 0.0028 + (t - 0.0056) * (i + 1) / 5.0, 0), gap, book, 0.0)
+		# A rounded spine, with the groove of the hinge behind it.
+		_mesh(Shapes.loft([[t * 0.72, b[3], 0.001, 0.0040], [t * 0.90, b[3], 0.001, 0.0026], [t, b[3], 0.001, 0.0], [t, b[3], 0.001, -0.0060], [t * 0.9, b[3], 0.001, -0.0062]], true, true, true),
+			cloth, Vector3(0, t * 0.5, b[4] * 0.5), book).rotation.z = PI * 0.5
+		_box(Vector3(b[3] - 0.002, 0.0004, 0.0016), Vector3(0, t, b[4] * 0.5 - 0.0095), _mat((b[0] as Color).darkened(0.35)), book, 0.0)
+		var face := Node3D.new()
+		book.add_child(face)
+		face.position = Vector3(0, t * 0.5, b[4] * 0.5 + 0.0045)
+		face.rotation.x = PI * 0.5
+		_sticker(Vector2(b[3] - 0.004, t * 0.68), Vector3.ZERO, sheet, b[5], face, DESK_SHEET)
+		y += t + 0.0004
+	# A strip of paper marks a page in the middle book.
+	_box(Vector3(0.014, 0.0006, 0.05), Vector3(0.127, y - 0.012, -0.03), _mat(Color("b98a3c")), pile, 0.0).rotation = Vector3(0, PI * 0.5 - 0.09, 0.1)
+
+	# The guide: a paperback, with its cover up. One corner has been bent by use.
+	var guide := Node3D.new()
+	pile.add_child(guide)
+	guide.position.y = y
+	guide.rotation.y = 0.10
+	var d := Vector3(0.172, 0.021, 0.222)
+	var blue := _mat(BOOK_BLUE)
+	_box(Vector3(d.x, 0.0010, d.z), Vector3(0, 0.0005, 0), blue, guide, 0.0)
+	_box(Vector3(d.x - 0.002, d.y - 0.0026, d.z - 0.0016), Vector3(0.0006, d.y * 0.5, 0), paper, guide, 0.0)
+	for i in 5:
+		_box(Vector3(d.x - 0.0016, 0.0005, d.z - 0.0010), Vector3(0.0006, 0.003 + i * 0.0036, 0), gap, guide, 0.0)
+	_box(Vector3(0.0014, d.y, d.z), Vector3(-d.x * 0.5, d.y * 0.5, 0), blue, guide, 0.0004)
+	var cover := func(p: Vector2) -> Vector3:
+		var curl := maxf(0.0, p.x + p.y - 1.62)
+		return Vector3((p.x - 0.5) * d.x, d.y + 0.0004 + curl * curl * 0.085 + 0.0012 * p.x * p.x, (p.y - 0.5) * d.z)
+	_mesh(Shapes.printed(cover, Vector2i(10, 12), _desk_cut(Rect2(728, 0, 360, 464))), sheet, Vector3.ZERO, guide)
+	var inside := func(p: Vector2) -> Vector3:
+		return cover.call(Vector2(1.0 - p.x, p.y)) - Vector3(0, 0.0008, 0)
+	_mesh(Shapes.printed(inside, Vector2i(10, 12), Rect2()), paper, Vector3.ZERO, guide)
+	# Flags stuck to pages worth finding again.
+	for i in 3:
+		_box(Vector3(0.012, 0.0004, 0.008), Vector3(d.x * 0.5 + 0.003, d.y - 0.004 - i * 0.003, -0.07 + i * 0.021), _mat([Color("c9b154"), Color("b5604a"), Color("6f9a72")][i]), guide, 0.0)
+	_shadow(Vector2(0.38, 0.33), Vector3(0.64, 0, -0.2))
+
+
+## A wire-bound notebook, open at tonight's notes, with a pen on it.
+func _build_notebook(sheet: Material) -> void:
+	var book := Node3D.new()
+	add_child(book)
+	book.position = Vector3(0.925, TOP, -0.27)
+	book.rotation.y = deg_to_rad(-20)
+	_mesh(Shapes.loft([[0.150, 0.210, 0.006, 0.0014], [0.150, 0.210, 0.006, 0.0002]], true, false), _mat(Color("5b4a36")), Vector3.ZERO, book).rotation.x = -PI * 0.5
+	for i in 3:
+		_box(Vector3(0.145, 0.0014, 0.204), Vector3(0.0004 * i, 0.0024 + i * 0.0018, 0.0003 * (i % 2)), _mat(DESK_PAPER.darkened(0.12 * (i % 2))), book, 0.0004)
+	var page := func(p: Vector2) -> Vector3:
+		return Vector3((p.x - 0.5) * 0.145, 0.0074 + 0.003 * pow(maxf(p.x + p.y - 1.0, 0.0), 2.0), (p.y - 0.5) * 0.204)
+	_mesh(Shapes.printed(page, Vector2i(6, 8), _desk_cut(Rect2(0, 584, 340, 470))), sheet, Vector3.ZERO, book)
+	# The wire goes through holes along the top.
+	var wire := _mat(Color("8e9090"), 0.25)
+	for i in 17:
+		var loop := []
+		for k in 7:
+			var a := k * TAU / 6.0
+			loop.append(Vector3(sin(a * 0.5) * 0.0006, 0.0045 + sin(a) * 0.0058, cos(a) * 0.0062))
+		_mesh(Shapes.tube(loop, 0.00055, 1, 4), wire, Vector3(-0.064 + i * 0.008, 0.0012, -0.1010), book)
+	_shadow(Vector2(0.20, 0.27), Vector3(0.925, 0, -0.27))
+	var from := book.transform * Vector3(0.085, 0.0115, 0.075)
+	_clicker(_stand(from, book.transform * Vector3(0.028, 0.0125, -0.055) - from, Vector3.DOWN), _mat(Color("23262b"), 0.4))
+
+
+## Floppy disks: three in a pile and one with its back up, which shows the hub.
+func _build_floppies(sheet: StandardMaterial3D) -> void:
+	var pile := Vector3(0.655, TOP, 0.045)
+	var slate := Color("2b2e34")
+	for i in 3:
+		_floppy(pile + Vector3([0.004, -0.003, 0.0][i], 0.0004 + i * 0.0037, [0.002, -0.002, 0.0][i]), [0.42, -0.3, 0.12][i], [slate, Color("355a7c"), Color("8f3a32")][i], sheet, false)
+	_floppy(pile + Vector3(0.115, 0.0004, 0.012), -0.5, slate, sheet, true)
+	_shadow(Vector2(0.16, 0.16), Vector3(pile.x, 0, pile.z))
+	_shadow(Vector2(0.14, 0.14), Vector3(pile.x + 0.115, 0, pile.z + 0.012))
+
+
+## One 3.5-inch disk, 90 by 94 mm, with its shutter away from you.
+func _floppy(at: Vector3, turn: float, c: Color, sheet: StandardMaterial3D, over: bool) -> void:
+	var f := Node3D.new()
+	add_child(f)
+	f.position = at
+	f.rotation.y = turn
+	var shell := _mat(c, 0.5)
+	var dark := _mat(c.darkened(0.45), 0.5)
+	var steel := _mat(Color("a4a6a6"), 0.25)
+	_mesh(Shapes.loft([[0.0888, 0.0928, 0.0022, 0.0033], [0.0900, 0.0940, 0.0026, 0.0027], [0.0900, 0.0940, 0.0026, 0.0006], [0.0888, 0.0928, 0.0022, 0.0]], true, false),
+		shell, Vector3.ZERO, f).rotation.x = -PI * 0.5
+	# The shutter slides in a shallow track, and has a window that lines up with the disk.
+	_box(Vector3(0.062, 0.0004, 0.030), Vector3(0.004, 0.0033, -0.0318), dark, f, 0.0)
+	_box(Vector3(0.049, 0.0040, 0.0300), Vector3(-0.002 if over else 0.002, 0.00175, -0.0322), steel, f, 0.0005)
+	_box(Vector3(0.0105, 0.0004, 0.0215), Vector3(0.012, 0.0037, -0.0320), _mat(BLACK), f, 0.0)
+	# The hole for write protection has its tab shut; the one opposite says it is high density.
+	for x in [-0.0395, 0.0395]:
+		_box(Vector3(0.0042, 0.0004, 0.0046), Vector3(x, 0.0033, 0.0405), _mat(BLACK), f, 0.0)
+	_box(Vector3(0.0034, 0.0004, 0.0024), Vector3(-0.0395, 0.0036, 0.0412), dark, f, 0.0)
+	if over:
+		# The steel hub, with the hole and slot that the drive grips.
+		_mesh(Shapes.turned([[0.0148, 0.0], [0.0148, 0.0004], [0.0134, 0.0004], [0.0134, 0.0001]], 28), dark, Vector3(0, 0.0032, 0.0040), f)
+		_mesh(Shapes.turned([[0.0126, 0.0], [0.0122, 0.0006], [0.0, 0.0006]], 28), steel, Vector3(0, 0.0032, 0.0040), f)
+		_box(Vector3(0.0040, 0.0004, 0.0040), Vector3(0, 0.0038, 0.0040), _mat(BLACK), f, 0.0)
+		_box(Vector3(0.0060, 0.0004, 0.0026), Vector3(0.0055, 0.0038, 0.0085), _mat(BLACK), f, 0.0).rotation.y = -0.6
+	else:
+		_box(Vector3(0.0715, 0.0004, 0.0485), Vector3(0, 0.0033, 0.0205), dark, f, 0.0)
+		_sticker(Vector2(0.070, 0.047), Vector3(0, 0.0038, 0.0205), sheet, Rect2(348, 584, 234, 158), f, DESK_SHEET)
+
+
+func _build_calculator(sheet: StandardMaterial3D) -> void:
+	var calc := Node3D.new()
+	add_child(calc)
+	calc.position = Vector3(0.93, TOP, 0.10)
+	calc.rotation.y = -0.3
+	var body := Node3D.new()
+	calc.add_child(body)
+	body.rotation.x = 0.035  # It stands on two feet at the back.
+	body.position.y = 0.0032
+	var black := _mat(BLACK, 0.4)
+	_mesh(Shapes.loft([[0.0740, 0.1340, 0.0055, 0.0112], [0.0775, 0.1375, 0.0065, 0.0100], [0.0785, 0.1385, 0.0070, 0.0060], [0.0785, 0.1385, 0.0070, 0.0054]], true, false),
+		_mat(Color("3a3f46"), 0.5), Vector3.ZERO, body).rotation.x = -PI * 0.5
+	_mesh(Shapes.loft([[0.0778, 0.1378, 0.0070, 0.0054], [0.0760, 0.1360, 0.0070, 0.0004]], false, false), _mat(Color("23262a"), 0.5), Vector3.ZERO, body).rotation.x = -PI * 0.5
+	for x in [-0.028, 0.028]:
+		_cylinder(0.004, 0.004, Vector3(x, 0.0018, -0.056), black, calc, -1.0, 10)
+	var y := 0.0112
+	# A brushed plate with the maker's name, the solar cells, and the display under a lens.
+	_box(Vector3(0.0685, 0.0006, 0.0425), Vector3(0, y, -0.0425), black, body, 0.0)
+	_sticker(Vector2(0.0665, 0.0095), Vector3(0, y + 0.0008, -0.0575), sheet, Rect2(548, 962, 240, 34), body, DESK_SHEET)
+	_box(Vector3(0.0660, 0.0016, 0.0240), Vector3(0, y + 0.0004, -0.0375), _mat(Color("16181a"), 0.25), body, 0.0)
+	_sticker(Vector2(0.0600, 0.0175), Vector3(0, y + 0.0016, -0.0372), sheet, Rect2(548, 870, 240, 70), body, DESK_SHEET)
+	for i in 20:
+		var column := i % 4
+		var row := i / 4
+		var at := Vector3(-0.0246 + column * 0.0164, y + 0.0012, -0.0125 + row * 0.0162)
+		_box(Vector3(0.0136, 0.0010, 0.0118), at - Vector3(0, 0.0010, 0), black, body, 0.0)
+		var key := KEY_RUST if i == 0 else (KEY_SLATE if column == 3 else KEY_STONE)
+		_box(Vector3(0.0126, 0.0040, 0.0108), at, _mat(key, 0.5), body, 0.0011)
+		_sticker(Vector2(0.0102, 0.0084), at + Vector3(0, 0.0022, 0), sheet, Rect2(350 + column * 48, 872 + row * 40, 44, 36), body, DESK_SHEET)
+	_shadow(Vector2(0.14, 0.2), Vector3(0.93, 0, 0.10))
+
+
+## A cup with pens and pencils, a pencil left on the desk, an eraser and paper clips.
+func _build_pens() -> void:
+	var cup := Vector3(-0.51, TOP, -0.3)
+	var navy := _mat(Color("2b3b52"), 0.4)
+	_mesh(Shapes.turned([[0.0300, 0.0], [0.0318, 0.0008], [0.0325, 0.0030], [0.0338, 0.0940], [0.0346, 0.0955], [0.0348, 0.0975], [0.0340, 0.0992], [0.0326, 0.0994],
+		[0.0316, 0.0982], [0.0312, 0.0950], [0.0298, 0.0040], [0.0, 0.0040]], 30), navy, cup)
+	for v in [0.012, 0.086]:
+		_mesh(Shapes.turned([[0.0325, v - 0.002], [0.0341, v - 0.0008], [0.0341, v + 0.0008], [0.0325, v + 0.002]], 30), _mat(Color("40536e"), 0.4), cup)
+	_shadow(Vector2(0.13, 0.13), Vector3(cup.x, 0, cup.z))
+	for i in 7:
+		var a: float = [0.5, 1.45, 2.5, 3.4, 4.2, 5.0, 5.85][i]
+		var out := Vector3(cos(a), 0, sin(a))
+		var foot := cup + Vector3(0, 0.0055, 0) - out * 0.016
+		var pen := _stand(foot, cup + Vector3(0, 0.0975, 0) + out * 0.0265 - foot, out.cross(Vector3.UP))
+		match i:
+			0: _pencil(pen, Color("c79a33"), 0.158, true)
+			1: _stick_pen(pen, Color("8f3a32"))
+			2: _clicker(pen, _mat(Color("23262b"), 0.4))
+			3: _pencil(pen, Color("3d6650"), 0.176, false)
+			4: _ruler(pen)
+			5: _stick_pen(pen, Color("355a7c"))
+			6: _pencil(pen, Color("c79a33"), 0.172, false)
+	var from := Vector3(-0.625, TOP + 0.0034, 0.258)
+	_pencil(_stand(from, Vector3(0.988, 0, -0.10), Vector3(0, 1, 0)), Color("c79a33"), 0.166, true)
+	_quad(Vector2(0.18, 0.018), Vector3(-0.54, TOP + 0.0014, 0.250), _blob).rotation = Vector3(-PI * 0.5, 0.10, 0)
+
+	# An eraser in its paper sleeve, worn round at one end.
+	var rubber := Node3D.new()
+	add_child(rubber)
+	rubber.position = Vector3(-0.695, TOP, 0.222)
+	rubber.rotation.y = 0.5
+	_mesh(Shapes.loft([[0.0150, 0.0060, 0.0026, 0.0250], [0.0190, 0.0095, 0.0036, 0.0235], [0.0205, 0.0112, 0.0026, 0.0200], [0.0205, 0.0112, 0.0012, -0.0200], [0.0195, 0.0102, 0.0012, -0.0208]], true, true, true),
+		_mat(Color("8c8a84")), Vector3(0, 0.0058, 0), rubber)
+	for part in [[0.0216, 0.0195, -0.0072, Color("3a5673")], [0.0219, 0.0060, -0.0072, Color("85827a")]]:
+		_box(Vector3(part[0], part[0] * 0.565, part[1] + 0.008), Vector3(0, 0.0062, part[2]), _mat(part[3], 0.6), rubber, 0.0006)
+	_shadow(Vector2(0.045, 0.065), Vector3(-0.695, 0, 0.222))
+	# Paper clips by the computer.
+	var wire := []
+	for p in [[-6, 2.2], [8, 2.2], [10.5, 0], [8, -2.2], [-10, -2.2], [-13.5, 0.9], [-10, 4], [10, 4], [14, 0.5], [10, -3.4], [-3, -3.4]]:
+		wire.append(Vector3(p[0], 0, p[1]) * 0.00105)
+	for clip in [[-0.352, -0.150, 0.5], [-0.372, -0.178, 1.9], [-0.336, -0.186, -0.5]]:
+		_mesh(Shapes.tube(wire, 0.0006, 2, 5), _mat(Color("a4a6a6"), 0.25), Vector3(clip[0], TOP + 0.0014, clip[1])).rotation.y = clip[2]
+
+
+## A wooden pencil along Y. `point` puts the sharpened end up, instead of the eraser.
+func _pencil(p: Node3D, c: Color, length: float, point: bool) -> void:
+	var one := Node3D.new()
+	p.add_child(one)
+	if not point:
+		one.rotation.x = PI
+		one.position.y = length
+	var paint := _mat(c, 0.5)
+	_mesh(Shapes.turned([[0.0039, 0.016], [0.0039, length - 0.0185]], 6, true), paint, Vector3.ZERO, one)
+	# Sharpening cuts deeper into the flats than the corners, so the paint ends in a collar.
+	_mesh(Shapes.turned([[0.0039, length - 0.0185], [0.0034, length - 0.0170]], 6, true), paint, Vector3.ZERO, one)
+	_mesh(Shapes.turned([[0.0034, length - 0.0172], [0.0010, length - 0.0035]], 14), _mat(Color("c9a274")), Vector3.ZERO, one)
+	_mesh(Shapes.turned([[0.0010, length - 0.0035], [0.0003, length]], 8), _mat(Color("2a2a2c"), 0.4), Vector3.ZERO, one)
+	var band := [[0.0036, 0.0055]]
+	for y in [0.0070, 0.0135]:
+		band.append_array([[0.0040, y], [0.0040, y + 0.0007], [0.0037, y + 0.0011]])
+	band.append([0.0040, 0.0168])
+	_mesh(Shapes.turned(band, 12), _mat(Color("a4a6a6"), 0.25), Vector3.ZERO, one)
+	_mesh(Shapes.turned([[0.0, 0.0], [0.0022, 0.0003], [0.0032, 0.0014], [0.0034, 0.0060]], 14), _mat(Color("b8766c")), Vector3.ZERO, one)
+
+
+## A cheap ballpoint with its cap on, cap up.
+func _stick_pen(p: Node3D, c: Color) -> void:
+	_mesh(Shapes.turned([[0.0016, 0.0], [0.0040, 0.006], [0.0040, 0.110]], 6, true), _mat(Color("c9c5b5"), 0.4), Vector3.ZERO, p)
+	var cap := _mat(c, 0.4)
+	_mesh(Shapes.turned([[0.0046, 0.096], [0.0049, 0.0970], [0.0049, 0.1000], [0.0046, 0.1010], [0.0043, 0.1440], [0.0036, 0.1500], [0.0024, 0.1520], [0.0, 0.1525]], 14), cap, Vector3.ZERO, p)
+	_box(Vector3(0.0034, 0.0026, 0.0040), Vector3(0, 0.1470, 0.0055), cap, p, 0.0005)
+	_box(Vector3(0.0034, 0.0380, 0.0014), Vector3(0, 0.1295, 0.0071), cap, p, 0.0006)
+
+
+## A retractable ballpoint, button up.
+func _clicker(p: Node3D, barrel: Material) -> void:
+	var steel := _mat(Color("a4a6a6"), 0.25)
+	_mesh(Shapes.turned([[0.0008, 0.0], [0.0012, 0.003], [0.0030, 0.011]], 14), steel, Vector3.ZERO, p)
+	_mesh(Shapes.turned([[0.0034, 0.011], [0.0044, 0.022], [0.0047, 0.045], [0.0046, 0.072]], 16), barrel, Vector3.ZERO, p)
+	_mesh(Shapes.turned([[0.0050, 0.072], [0.0050, 0.0755]], 16), steel, Vector3.ZERO, p)
+	_mesh(Shapes.turned([[0.0046, 0.0755], [0.0046, 0.124], [0.0038, 0.1275], [0.0022, 0.1280]], 16), barrel, Vector3.ZERO, p)
+	_mesh(Shapes.turned([[0.0021, 0.127], [0.0021, 0.1360], [0.0016, 0.1370], [0.0, 0.1372]], 12), steel, Vector3.ZERO, p)
+	_box(Vector3(0.0036, 0.0020, 0.0040), Vector3(0, 0.1210, 0.0050), steel, p, 0.0004)
+	_box(Vector3(0.0036, 0.0400, 0.0010), Vector3(0, 0.1020, 0.0066), steel, p, 0.0004)
+
+
+## A short steel rule.
+func _ruler(p: Node3D) -> void:
+	_box(Vector3(0.0190, 0.1650, 0.0009), Vector3(0, 0.0825, 0), _mat(Color("8e9090"), 0.4), p, 0.0002)
+	for i in 15:
+		var long := 0.0075 if i % 5 == 0 else 0.0045
+		for side in [-1.0, 1.0]:
+			_box(Vector3(long, 0.0006, 0.0002), Vector3(0.0092 - long * 0.5, 0.162 - i * 0.005, side * 0.0005), _mat(BLACK), p, 0.0)
+
+
+## A spring-balanced lamp: a heavy base, two arms and an enamel shade.
+func _build_lamp() -> void:
+	var enamel := _mat(Color("2a5548"), 0.35)
+	var shadow := _mat(Color("1d3f36"), 0.35)
+	var steel := _mat(Color("a4a6a6"), 0.25)
+	var base := Vector3(-0.95, TOP, -0.35)
+	var foot := base + Vector3(0, 0.066, 0)
+	var elbow := Vector3(-1.04, 1.1, -0.38)
+	var neck := Vector3(-0.8, 1.31, -0.24)
+	# Both arms bend in one plane; `side` points out of it, away from you.
+	var side := (elbow - foot).cross(neck - elbow).normalized()
+	_mesh(Shapes.turned([[0.0820, 0.0], [0.0820, 0.0030]], 36), _mat(BLACK), base)
+	_mesh(Shapes.turned([[0.0830, 0.0026], [0.0866, 0.0034], [0.0880, 0.0056], [0.0880, 0.0130], [0.0870, 0.0165], [0.0838, 0.0195], [0.0780, 0.0214],
+		[0.0600, 0.0238], [0.0360, 0.0262], [0.0260, 0.0285], [0.0215, 0.0320], [0.0200, 0.0370], [0.0196, 0.0410], [0.0184, 0.0425], [0.0, 0.0425]], 36), enamel, base)
+	# A steel collar, which the whole lamp turns on, and the fork that holds the arm.
+	_mesh(Shapes.turned([[0.0140, 0.0420], [0.0140, 0.0470], [0.0130, 0.0480], [0.0090, 0.0482], [0.0090, 0.0600]], 24), steel, base)
+	_lamp_joint(foot + Vector3(0, 0.004, 0), Vector3.UP, side, shadow, steel, true)
+	_lamp_arm(foot, elbow, side, enamel, steel, 0.030)
+	_lamp_joint(elbow, neck - foot, side, shadow, steel, true)
+	_lamp_arm(elbow, neck, side, enamel, steel, 0.034)
+
+	# The shade. Its axis runs from the middle of its mouth to the end of the arm.
+	var mouth := Vector3(-0.735, 1.195, -0.17)
+	var shade := _stand(mouth, neck - mouth, side)
+	var reach := mouth.distance_to(neck)
+	_lamp_joint(neck, neck - mouth, side, shadow, steel, false)
+	_mesh(Shapes.turned([[0.0862, 0.0], [0.0842, 0.012], [0.0796, 0.028], [0.0720, 0.045], [0.0610, 0.061], [0.0490, 0.0745], [0.0395, 0.0850], [0.0338, 0.0935], [0.0318, 0.1010],
+		[0.0300, 0.1020], [0.0300, 0.1270], [0.0288, 0.1310], [0.0250, 0.1335], [0.0100, 0.1350], [0.0, 0.1350]], 36), enamel, Vector3.ZERO, shade)
+	_mesh(Shapes.turned([[0.0300, 0.1005], [0.0326, 0.1012], [0.0326, 0.1034], [0.0300, 0.1042]], 36), shadow, Vector3.ZERO, shade)
+	# The lip is rolled over a wire.
+	var lip := []
+	for i in 7:
+		var a := i * TAU / 6.0
+		lip.append([0.0866 + sin(a) * 0.0019, 0.0002 - cos(a) * 0.0019])
+	_mesh(Shapes.turned(lip, 36), enamel, Vector3.ZERO, shade)
+	_cylinder(0.0075, reach - 0.138, Vector3(0, (reach + 0.132) * 0.5, 0), steel, shade, -1.0, 16)
+	for i in 14:
+		var a := i * TAU / 14.0
+		_box(Vector3(0.0028, 0.0150, 0.0010), Vector3(sin(a) * 0.0300, 0.1155, cos(a) * 0.0300), _mat(BLACK), shade, 0.0).rotation.y = a
+	# A switch to turn, on top.
+	_mesh(Shapes.turned([[0.0060, 0.0], [0.0060, 0.0020], [0.0044, 0.0022], [0.0040, 0.0100], [0.0032, 0.0108], [0.0, 0.0108]], 14), _mat(BLACK, 0.4), Vector3(-0.0175, 0.1340, 0.0), shade)
+
+	var liner := _glow(Color("ffcf90"))
+	liner.emission_energy_multiplier = 0.55
+	_mesh(Shapes.turned([[0.0, 0.0900], [0.0300, 0.0900], [0.0372, 0.0845], [0.0468, 0.0738], [0.0590, 0.0600], [0.0702, 0.0440], [0.0780, 0.0274], [0.0828, 0.0114], [0.0852, 0.0002]], 36),
+		liner, Vector3.ZERO, shade)
+	# The bulb hangs from a brass cap in a black holder.
+	var glass := []
+	for i in 10:
+		var a := i * 0.253
+		glass.append([sin(a) * 0.0287, 0.0197 - cos(a) * 0.0287])
+	glass.append_array([[0.0180, 0.0480], [0.0150, 0.0540], [0.0132, 0.0600]])
+	_mesh(Shapes.turned(glass, 28), _glow(Color("fff0d0")), Vector3.ZERO, shade)
+	var thread := []
+	for i in 3:
+		thread.append_array([[0.0122, 0.0595 + i * 0.0040], [0.0134, 0.0610 + i * 0.0040], [0.0134, 0.0618 + i * 0.0040]])
+	_mesh(Shapes.turned(thread, 12), _mat(Color("a8894e"), 0.25), Vector3.ZERO, shade)
+	_mesh(Shapes.turned([[0.0130, 0.0720], [0.0180, 0.0720], [0.0190, 0.0740], [0.0190, 0.0920]], 24), _mat(BLACK, 0.4), Vector3.ZERO, shade)
+
+	# The flex follows the arms down, with slack at the joints, and goes off behind the desk.
+	var black := _mat(BLACK, 0.6)
+	var off := side * 0.017
+	var cap: Vector3 = shade.transform * Vector3(0.016, 0.1330, -0.012)
+	_mesh(Shapes.tube([cap, cap + Vector3(-0.012, 0.022, -0.012), neck + (elbow - neck) * 0.16 + off, elbow + (neck - elbow) * 0.22 + off, elbow + off * 1.2 + Vector3(-0.034, 0.004, -0.015),
+		elbow + (foot - elbow) * 0.25 + off, foot + (elbow - foot) * 0.25 + off, base + Vector3(0.012, 0.040, -0.045), base + Vector3(0.006, 0.0140, -0.090), base + Vector3(-0.004, 0.0030, -0.118), Vector3(-0.98, TOP + 0.003, -0.52),
+		Vector3(-0.8, TOP + 0.003, -0.62), Vector3(-0.7, 0.6, -0.69)], 0.0026, 5, 5), black)
+	_shadow(Vector2(0.26, 0.26), Vector3(-0.95, 0, -0.35))
+
+
+## One arm of the lamp: two square bars side by side, with a spring on either side of them.
+func _lamp_arm(a: Vector3, b: Vector3, side: Vector3, enamel: Material, steel: Material, start: float) -> void:
+	var arm := _stand(a, b - a, side)
+	var length := a.distance_to(b)
+	for z in [-0.0105, 0.0105]:
+		_box(Vector3(0.0070, length - 0.026, 0.0070), Vector3(0, length * 0.5, z), enamel, arm, 0.0012)
+	# The springs hang between two pins, by a straight end of wire.
+	var from := start + 0.018
+	var to := from + 0.125
+	for y in [start, to + 0.030]:
+		_cylinder(0.0019, 0.035, Vector3(0, y, 0), steel, arm, -1.0, 8).rotation.z = PI * 0.5
+		_box(Vector3(0.0090, 0.0080, 0.0200), Vector3(0, y, 0), enamel, arm, 0.0010)
+	var spring := Shapes.tube(Shapes.coil(Vector3.ZERO, Vector3(to - from, 0, 0), 20, 0.0044, 0.0), 0.0011, 1, 3)
+	for x in [-0.0128, 0.0128]:
+		_mesh(spring, steel, Vector3(x, from, 0), arm).rotation.z = PI * 0.5
+		_rod(Vector3(x, start, 0), Vector3(x, from + 0.001, 0), 0.0010, steel, arm)
+		_rod(Vector3(x, to - 0.001, 0), Vector3(x, to + 0.030, 0), 0.0010, steel, arm)
+
+
+## The plates that hold two parts of the lamp together. `nut` adds a wing nut on your side.
+func _lamp_joint(at: Vector3, up: Vector3, side: Vector3, plate: Material, steel: Material, nut: bool) -> void:
+	var joint := _stand(at, up, side)
+	for x in [-0.0052, 0.0052]:
+		_mesh(Shapes.loft([[0.0352, 0.0442, 0.0131, 0.0010], [0.0362, 0.0452, 0.0136, 0.0003], [0.0362, 0.0452, 0.0136, -0.0010]]),
+			plate, Vector3(x, 0, 0), joint).rotation.y = PI * 0.5
+	for y in [-0.0130, 0.0130]:
+		_mesh(Shapes.turned([[0.0, -0.0086], [0.0028, -0.0082], [0.0036, -0.0068], [0.0036, 0.0068], [0.0028, 0.0082], [0.0, 0.0086]], 10), steel, Vector3(0, y, 0), joint).rotation.z = PI * 0.5
+	if not nut:
+		return
+	_mesh(Shapes.turned([[0.0062, 0.0060], [0.0062, 0.0072], [0.0050, 0.0074], [0.0040, 0.0140], [0.0022, 0.0142], [0.0022, 0.0170], [0.0, 0.0172]], 14), steel, Vector3.ZERO, joint).rotation.z = PI * 0.5
+	for s in [-1.0, 1.0]:
+		var wing := _mesh(Shapes.loft([[0.0110, 0.0075, 0.0030, 0.0009], [0.0110, 0.0075, 0.0030, -0.0009]]), steel, Vector3(-0.0135, s * 0.0040, s * 0.0058), joint)
+		wing.rotation = Vector3(s * 0.6, PI * 0.5, 0.0)
 
 
 func _build_chair() -> void:
@@ -1309,26 +1702,196 @@ func _draw_grille(c: Control) -> void:
 		c.draw_circle(at, 10.5, Color("2b2923"), true, -1.0, true)
 
 
+const DESK_SHEET := Vector2i(1092, 1072)  ## Pixels in the sheet of print for the small things on the desk.
+const DESK_PAPER := Color("b9b5a2")  ## Darker than PAPER, since the lamp is close.
+const LAMP_PAPER := Color("868a8c")  ## Darker still, for the pages right under it.
+const BOOK_RED := Color("6f2f2b")
+const BOOK_CREAM := Color("b3ab92")
+const BOOK_BLUE := Color("2d4d68")
+const KEY_STONE := Color("a3a298")
+const KEY_SLATE := Color("6d7278")
+const KEY_RUST := Color("a5583a")
+
+
+## Everything printed or written on the small things on the desk, side by side.
+func _draw_desk_sheet(c: Control) -> void:
+	var font := c.get_theme_default_font()
+	var ink := Color("2a2c30")
+	var pen := Color("27345a")
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), DESK_PAPER)
+	_draw_printout(c)
+	_draw_guide(c, Vector2(728, 0))
+	_draw_notes(c, Vector2(0, 584))
+
+	# The label of a floppy disk.
+	var o := Vector2(348, 584)
+	c.draw_rect(Rect2(o, Vector2(234, 158)), Color("c4c0ae"))
+	c.draw_rect(Rect2(o, Vector2(234, 26)), Color("8f3a32"))
+	_write(c, "HELION  2HD", o + Vector2(10, 20), 17, Color("d8d3c0"))
+	for i in 4:
+		c.draw_line(o + Vector2(10, 62 + i * 28), o + Vector2(224, 62 + i * 28), Color("85949c"), 1.5)
+	_jot(c, "SKY 07", o + Vector2(16, 60), 33, pen)
+	_jot(c, "BACKUP", o + Vector2(16, 90), 33, pen)
+	_jot(c, "14 Oct", o + Vector2(126, 145), 24, pen)
+
+	# The badge on the mug: a dish under the stars.
+	o = Vector2(675, 669)
+	c.draw_rect(Rect2(590, 584, 170, 170), Color("d3cbb3"))
+	c.draw_arc(o, 76, 0, TAU, 48, pen, 4.0, true)
+	c.draw_set_transform(o + Vector2(4, -6), -0.6)
+	var bowl := PackedVector2Array()
+	for i in 17:
+		var a := i * PI / 16.0
+		bowl.append(Vector2(cos(a) * 42, sin(a) * 25))
+	c.draw_colored_polygon(bowl, pen)
+	c.draw_line(Vector2(-26, 0), Vector2(0, -34), pen, 3.0, true)
+	c.draw_line(Vector2(26, 0), Vector2(0, -34), pen, 3.0, true)
+	c.draw_circle(Vector2(0, -35), 5, pen, true, -1.0, true)
+	c.draw_set_transform(Vector2.ZERO)
+	c.draw_colored_polygon(PackedVector2Array([o + Vector2(12, 10), o + Vector2(32, 44), o + Vector2(-8, 44)]), pen)
+	c.draw_string(font, Vector2(590, 733), "H.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 170, 22, pen)
+	for p in [[-46, -24, 4], [-30, -48, 3], [44, 4, 3.5]]:
+		c.draw_circle(o + Vector2(p[0], p[1]), p[2], Color("a8452f"), true, -1.0, true)
+
+	# The spines of two books.
+	c.draw_rect(Rect2(346, 748, 476, 62), BOOK_RED)
+	var gold := Color("c0a263")
+	for x in [366, 374, 792, 800]:
+		c.draw_line(Vector2(x, 750), Vector2(x, 808), gold, 2.5)
+	c.draw_string(font, Vector2(390, 791), "ATLAS OF RADIO SOURCES", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, gold)
+	c.draw_string(font, Vector2(390, 790), "II", HORIZONTAL_ALIGNMENT_RIGHT, 388, 24, gold)
+	c.draw_rect(Rect2(346, 814, 476, 42), BOOK_CREAM)
+	c.draw_rect(Rect2(348, 814, 54, 42), Color("4c6b58"))
+	c.draw_string(font, Vector2(348, 842), "H.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 54, 17, BOOK_CREAM)
+	_write(c, "RECEIVER HANDBOOK", Vector2(420, 845), 26, Color("3a4a40"))
+	c.draw_string(font, Vector2(420, 844), "1991", HORIZONTAL_ALIGNMENT_RIGHT, 385, 21, Color("3a4a40"))
+
+	# The keys, display, name and solar cells of the calculator.
+	for i in 20:
+		var column := i % 4
+		var r := Rect2(348 + column * 48, 870 + i / 4 * 40, 48, 40)
+		c.draw_rect(r, KEY_RUST if i == 0 else (KEY_SLATE if column == 3 else KEY_STONE))
+		var sign: String = ["C", "√", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "±", "="][i]
+		c.draw_string(font, r.position + Vector2(0, 31), sign, HORIZONTAL_ALIGNMENT_CENTER, 48, 31, Color("e2dfd2") if i == 0 or column == 3 else ink)
+	c.draw_rect(Rect2(546, 868, 244, 76), Color("87937a"))
+	_draw_digits(c, "1420.4057", Vector2(566, 882), Vector2(17, 23), Color("20281d"))
+	c.draw_rect(Rect2(546, 960, 244, 38), BLACK)
+	_write(c, "NUMERA", Vector2(552, 986), 21, Color("cfccbe"))
+	c.draw_rect(Rect2(668, 965, 116, 28), Color("3a2a26"))
+	for i in 3:
+		c.draw_line(Vector2(697 + i * 29, 965), Vector2(697 + i * 29, 993), Color("6e5a4e"), 2.0)
+
+
+## Handwriting: slanted, and not quite on the line.
+func _jot(c: Control, s: String, at: Vector2, fs: int, col: Color, tilt := -0.03) -> void:
+	c.draw_set_transform_matrix(Transform2D(Vector2(cos(tilt), sin(tilt)), Vector2(-0.22, 1.0), at))
+	_write(c, s, Vector2.ZERO, fs, col)
+	c.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Digits made of seven bars, as on a liquid crystal display.
+func _draw_digits(c: Control, s: String, at: Vector2, size: Vector2, ink: Color) -> void:
+	var bars := [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 1, 2], [0, 2, 1, 2], [0, 1, 0, 2], [0, 0, 0, 1], [0, 1, 1, 1]]
+	var lit := ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcfgd"]
+	for ch in s:
+		if ch == ".":
+			c.draw_circle(at + Vector2(-4, size.y * 2.0), 2.6, ink, true, -1.0, true)
+			continue
+		for i in 7:
+			if "abcdefg"[i] in lit[int(ch)]:
+				var a := Vector2(bars[i][0], bars[i][1]) * size
+				var b := Vector2(bars[i][2], bars[i][3]) * size
+				var trim := (b - a).normalized() * 1.8
+				c.draw_line(at + a + trim, at + b - trim, ink, 3.8)
+		at.x += size.x + 9
+
+
+## The cover of the computer's guide, rubbed pale along its edges.
+func _draw_guide(c: Control, o: Vector2) -> void:
+	var font := c.get_theme_default_font()
+	var pale := Color("c4c3b4")
+	c.draw_rect(Rect2(o, Vector2(364, 468)), BOOK_BLUE)
+	c.draw_rect(Rect2(o + Vector2(0, 300), Vector2(364, 96)), Color("3d6482"))
+	c.draw_rect(Rect2(o + Vector2(30, 34), Vector2(40, 40)), pale)
+	c.draw_string(font, o + Vector2(30, 66), "H", HORIZONTAL_ALIGNMENT_CENTER, 40, 34, BOOK_BLUE)
+	_write(c, "HELION", o + Vector2(82, 68), 40, pale)
+	_write(c, "Meridian", o + Vector2(30, 150), 54, pale)
+	_write(c, "Operator's Guide", o + Vector2(31, 196), 32, Color("9fb2bd"))
+	# A line drawing of the machine it is about.
+	for r in [[190, 222, 112, 82], [202, 233, 88, 58], [168, 316, 156, 34], [252, 324, 60, 10]]:
+		c.draw_rect(Rect2(o + Vector2(r[0], r[1]), Vector2(r[2], r[3])), pale, false, 2.5)
+	c.draw_line(o + Vector2(226, 304), o + Vector2(226, 316), pale, 2.5)
+	c.draw_line(o + Vector2(266, 304), o + Vector2(266, 316), pale, 2.5)
+	_write(c, "Release 3", o + Vector2(31, 434), 22, Color("9fb2bd"))
+	# The observatory's own sticker.
+	c.draw_rect(Rect2(o + Vector2(28, 322), Vector2(116, 52)), Color("c4c0ae"))
+	c.draw_string(font, o + Vector2(28, 348), "H.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 116, 25, Color("2a2c30"))
+	c.draw_string(font, o + Vector2(28, 367), "CONTROL ROOM", HORIZONTAL_ALIGNMENT_CENTER, 116, 13, Color("2a2c30"))
+	var worn := Color(0.62, 0.66, 0.66, 0.55)
+	c.draw_line(o + Vector2(358, 0), o + Vector2(358, 464), worn, 2.0)
+	c.draw_line(o + Vector2(0, 462), o + Vector2(360, 462), worn, 2.5)
+	c.draw_line(o + Vector2(360, 396), o + Vector2(292, 464), worn, 2.0, true)
+	c.draw_line(o + Vector2(12, 0), o + Vector2(12, 464), BOOK_BLUE.darkened(0.3), 2.0)
+
+
+## A page of tonight's notes.
+func _draw_notes(c: Control, o: Vector2) -> void:
+	var pen := Color("27345a")
+	c.draw_rect(Rect2(o, Vector2(344, 474)), Color("bcb8a6"))
+	for i in 12:
+		c.draw_line(o + Vector2(0, 72 + i * 34), o + Vector2(344, 72 + i * 34), Color("8fa3ab"), 1.5)
+	c.draw_line(o + Vector2(52, 24), o + Vector2(52, 474), Color("b0847a"), 1.5)
+	for i in 17:
+		c.draw_circle(o + Vector2(20 + i * 18.76, 12), 4.5, Color("4b463b"), true, -1.0, true)
+	var lines := ["Fri 14 Oct", "02:10  dish 2 on", "RA 19 22", "+27 03", "02:31  again!", "3 beats, rest", "3 beats, rest", "", "", "NOT from here", "ask Dr. Moe"]
+	for i in lines.size():
+		_jot(c, lines[i], o + Vector2(60 + (i * 7) % 5, 68 + i * 34), 29, pen, -0.02 + 0.006 * (i % 3))
+	c.draw_line(o + Vector2(58, 213), o + Vector2(236, 210), pen, 2.5, true)
+	c.draw_string(c.get_theme_default_font(), o + Vector2(0, 48), "H.R.O.", HORIZONTAL_ALIGNMENT_RIGHT, 324, 24, Color("55666e"))
+	# A sketch of the signal.
+	var trace := PackedVector2Array([o + Vector2(62, 330)])
+	for x in [92, 116, 140, 226, 250, 274]:
+		trace.append_array([o + Vector2(x - 5, 330), o + Vector2(x, 282), o + Vector2(x + 5, 330)])
+	trace.append(o + Vector2(318, 329))
+	c.draw_polyline(trace, Color("9c3027"), 3.0, true)
+
+
+## A page of line printer paper: a column of numbers for each channel, blank where it
+## is quiet. Fills the top left of the sheet for the desk.
 func _draw_printout(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), PAPER)
-	for i in 8:
-		c.draw_rect(Rect2(30, i * 48, c.size.x - 60, 24), Color("c3d6bd"))
-	for i in 18:
-		for x in [14.0, c.size.x - 14.0]:
-			c.draw_circle(Vector2(x, 12 + i * 21), 4.5, Color("8f8b78"))
+	var page := Vector2(720, 576)
+	var ink := Color("15181c")
+	var font := c.get_theme_default_font()
+	c.draw_rect(Rect2(Vector2.ZERO, page), LAMP_PAPER)
+	for i in 6:
+		c.draw_rect(Rect2(38, 24 + i * 96, page.x - 76, 48), Color("70817f"))
+	# Holes for the tractor that feeds it, in a strip that tears off.
+	for i in 24:
+		for x in [18.0, page.x - 18.0]:
+			c.draw_circle(Vector2(x, 12 + i * 24), 6.0, Color("35322a"), true, -1.0, true)
+	for x in [36.0, page.x - 36.0]:
+		c.draw_dashed_line(Vector2(x, 0), Vector2(x, page.y), Color("55513f"), 1.5, 5.0)
+	for y in [1.0, page.y - 1.0]:
+		c.draw_dashed_line(Vector2(0, y), Vector2(page.x, y), Color("55513f"), 2.0, 5.0)
+	_write(c, "H.R.O.  DISH 2    1420.405 MHz    14 OCT 94    PAGE 7", Vector2(52, 19), 18, ink)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	for row in 16:
-		var s := ""
-		for i in 22:
-			s += " 1 2  1 3 1"[rng.randi() % 11] + " "
-		if row == 7:
-			s = " 1   2     3  7  M  R  M  7  3     1     1  2"
-		_write(c, s, Vector2(44, 19 + row * 24), 17, Color("30353a"))
-	c.draw_set_transform(Vector2(205, 180), 0.03, Vector2(1.0, 0.22))
-	c.draw_arc(Vector2.ZERO, 108, 0.2, TAU + 0.5, 60, Color("c22a20"), 7.0, true)
+	for row in 22:
+		var y := 43 + row * 24
+		c.draw_string(font, Vector2(46, y), "%02d:%02d" % [2, 20 + row], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("3a3e3c"))
+		for i in 24:
+			var s := " 1 2  1 3 1  "[rng.randi() % 13]
+			if row == 11:
+				s = " 1  2   37MRM73    1  2  "[i]
+			elif absi(row - 11) < 3 and i > 15:
+				s = " "
+			if s != " ":
+				c.draw_string(font, Vector2(104 + i * 24, y), s, HORIZONTAL_ALIGNMENT_CENTER, 24, 21, ink)
+	var red := Color("951c14")
+	c.draw_set_transform(Vector2(392, 300), 0.03, Vector2(1.0, 0.2))
+	c.draw_arc(Vector2.ZERO, 112, 0.2, TAU + 0.5, 60, red, 9.0, true)
 	c.draw_set_transform(Vector2.ZERO)
-	_write(c, "3 beats!", Vector2(325, 170), 30, Color("c22a20"))
+	_jot(c, "3 beats!", Vector2(520, 292), 42, red, -0.08)
 
 
 func _draw_memo(c: Control) -> void:
