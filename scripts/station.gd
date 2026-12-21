@@ -1,7 +1,7 @@
 class_name Station
 extends Node3D
 ## The control room of a radio observatory at night, some time in the 1990s:
-## beige plastic, wood laminate, a corkboard, one tired fluorescent tube, and
+## beige plastic, wood laminate, a corkboard, one working fluorescent tube, and
 ## green fields and mountains outside the window. Built in code, like everything else;
 ## the mesh recipes are in shapes.gd.
 ##
@@ -62,8 +62,6 @@ var screen_texture: Texture2D
 var chair: Node3D
 
 var _glass: ShaderMaterial
-var _tube: OmniLight3D
-var _tube_mat: StandardMaterial3D
 var _phone_mat: StandardMaterial3D
 var _leds: Array[Dictionary] = []
 var _reels: Array[Node3D] = []
@@ -109,7 +107,7 @@ func _ready() -> void:
 	_warm_up()
 
 
-## For computers that can't keep up: the same room without the lamps' shadows.
+## For computers that can't keep up: the same room without shadows.
 func lighten() -> void:
 	for l: Light3D in find_children("*", "Light3D", true, false):
 		l.shadow_enabled = false
@@ -121,11 +119,6 @@ func set_glass_fade(v: float) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	# The tube mostly behaves, with a stutter every few seconds.
-	var c := fmod(_t, 7.3)
-	var on := 0.35 if c < 0.06 or (c > 0.14 and c < 0.19) else 1.0
-	_tube.light_energy = 0.8 * on
-	_tube_mat.emission_energy_multiplier = 1.4 * on
 	_phone_mat.emission_energy_multiplier = 2.5 if fmod(_t, 0.9) < 0.45 else 0.1
 	for led in _leds:
 		led.mat.emission_energy_multiplier = 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
@@ -198,8 +191,9 @@ func _build_room() -> void:
 		_box(Vector3(0.44, 0.008, 0.022), Vector3(-0.3, 2.692, -0.2 + i * 0.056), _mat(Color("4d4b44")))
 
 	# Fluorescent fittings with louvres. Only one still works.
-	_tube_mat = _glow(Color("d8f0dc"))
-	for fit in [[Vector3(1.2, 2.67, 1.5), _tube_mat], [Vector3(-1.2, 2.67, 1.5), _mat(Color("8f938c"), 0.3)]]:
+	var tube_mat := _glow(Color("d8f0dc"))
+	tube_mat.emission_energy_multiplier = 1.4
+	for fit in [[Vector3(1.2, 2.67, 1.5), tube_mat], [Vector3(-1.2, 2.67, 1.5), _mat(Color("8f938c"), 0.3)]]:
 		var at: Vector3 = fit[0]
 		_box(Vector3(0.58, 0.03, 1.2), at + Vector3(0, 0.03, 0), _mat(Color("d5d3c6"), 0.5))
 		for x in [-0.28, 0.28]:
@@ -867,15 +861,19 @@ func _build_lights() -> void:
 	we.environment = env
 	add_child(we)
 
-	_tube = _omni(Vector3(1.2, 2.5, 1.5), Color("d6e6d2"), 0.8, 6.0)
-	if not OS.has_feature("mobile"):
-		_tube.shadow_enabled = true
+	# Only one light casts shadows: a second one makes the renderer draw most of
+	# the room again. The tube's shape the whole room; phones get the lamp's,
+	# which reach less far and are cheaper.
+	var phone := OS.has_feature("mobile")
+	var tube := _omni(Vector3(1.2, 2.5, 1.5), Color("d6e6d2"), 0.8, 6.0)
+	if not phone:
+		tube.shadow_enabled = true
 		var view := get_viewport()
 		view.positional_shadow_atlas_size = 4096
 		view.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
 		view.set_positional_shadow_atlas_quadrant_subdiv(1, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
-	_tube.shadow_blur = 2.0
-	_tube.shadow_opacity = 0.65
+	tube.shadow_blur = 2.0
+	tube.shadow_opacity = 0.65
 	_omni(SCREEN_AT + Vector3(0, 0.0, 0.35), Color("c4ded2"), 0.22, 1.5)
 	var lamp := SpotLight3D.new()
 	lamp.position = Vector3(-0.735, 1.18, -0.165)
@@ -884,7 +882,7 @@ func _build_lights() -> void:
 	lamp.spot_range = 1.8
 	lamp.spot_angle = 58.0
 	lamp.spot_angle_attenuation = 0.6
-	lamp.shadow_enabled = true
+	lamp.shadow_enabled = phone
 	lamp.shadow_blur = 1.5
 	add_child(lamp)
 	lamp.look_at(Vector3(-0.6, TOP, 0.0))
@@ -1261,7 +1259,8 @@ func _merge() -> void:
 		joined.layers = key[2]
 		# A lamp redraws all its shadows whenever something that casts one moves.
 		# The reels and needles never stop, and their shadows are too small to see.
-		if key[0] != self and key[0] != chair:
+		# The chair turns as you sit down, and its shadow is hardly in view.
+		if key[0] != self:
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		key[0].add_child(joined)
 	for part in _parts:

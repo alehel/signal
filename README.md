@@ -60,7 +60,7 @@ Everything can be played with a mouse or a finger. On a keyboard:
 
 ## Slow computers
 
-The game watches its own frame rate. If it stays under 40 frames per second, the intro drops the lamps' shadows and some edge smoothing, then renders the room at a lower resolution. In the game itself, the monitor switches to the phone version of the CRT effect, behind a burst of static. Nothing changes on a computer that keeps up. The choice isn't saved, so each start begins at full quality.
+The game watches its own frame rate. If it stays under 40 frames per second, the intro drops its shadows and some edge smoothing, then renders the room at a lower resolution. In the game itself, the monitor switches to the phone version of the CRT effect, behind a burst of static. Nothing changes on a computer that keeps up. The choice isn't saved, so each start begins at full quality.
 
 To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or antialiased `draw_line()` calls, because each of those is a draw call of its own. Put what doesn't move in `draw_still()` in `picture.gd`, and what does in `draw_live()`.
 

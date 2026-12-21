@@ -58,7 +58,8 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_old_msaa = get_viewport().msaa_3d
-	get_viewport().msaa_3d = Viewport.MSAA_4X
+	# 4× takes over 100 MB on a big screen, which a phone may not have to spare.
+	get_viewport().msaa_3d = Viewport.MSAA_2X if OS.has_feature("mobile") else Viewport.MSAA_4X
 	get_viewport().scaling_3d_scale = Quality.room_scale(get_viewport())
 	crt.visible = false
 
