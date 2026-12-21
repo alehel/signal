@@ -21,7 +21,8 @@ const GAME_BG := Color(0.0196, 0.051, 0.047)
 
 const DOOR := Vector3(0.75, 1.66, 3.5)
 const ASIDE := Vector3(0.62, 1.62, 1.35)
-const SEAT := Vector3(0.0, 1.21, 0.9)
+const SEAT := Vector3(0.0, 1.3, 0.83)
+const GLANCE := Vector3(0.0, -0.125, 0.0)  ## From the glass to where you look once seated, so the desk is in view.
 const SIT_SEC := 5.0
 const ZOOM_SEC := 3.2
 const TITLE_SEC := 4.0
@@ -333,7 +334,7 @@ func _place_camera() -> void:
 			var down := smoothstep(2.6, 4.4, _t)
 			eye = DOOR.lerp(ASIDE, walk).lerp(SEAT, down)
 			sway.y = sin(_t / 0.62 * TAU * 0.5) * 0.008 * smoothstep(0.0, 0.5, _t) * (1.0 - smoothstep(2.3, 2.9, _t))
-			look = from_door.lerp(screen, smoothstep(0.8, 3.6, _t))
+			look = from_door.lerp(screen + GLANCE, smoothstep(0.8, 3.6, _t))
 			_station.chair.rotation.y = deg_to_rad(-65) * (1.0 - smoothstep(2.8, 4.4, _t))
 		"zoom":
 			# Stop where the glass just overfills the view, whatever its shape.
@@ -343,7 +344,7 @@ func _place_camera() -> void:
 			var near := minf(Station.SCREEN_SIZE.y * 0.5 / tan_v, Station.SCREEN_SIZE.x * 0.5 / tan_h) * 0.94
 			var k := smoothstep(0.0, 1.0, _t / ZOOM_SEC)
 			eye = SEAT.lerp(screen + Vector3(0, 0, near), k)
-			look = screen
+			look = screen + GLANCE * (1.0 - k)
 			calm = 1.0 - k
 	# Steps and breathing move your head but don't turn it. Aiming from the swayed
 	# position would tilt the view, and swing everything far outside the window.

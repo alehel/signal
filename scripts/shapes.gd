@@ -93,15 +93,17 @@ static func _bevelled_box(h: Vector3, b: float) -> Array:
 
 
 ## A housing with rounded corners, lofted through sections from front to back.
-## Each section is [width, height, corner radius, z, y offset (optional)].
-static func loft(sections: Array, cap_front := true, cap_back := true) -> Array:
+## Each section is [width, height, corner radius, z, y offset, belly]. The last two
+## are optional; `belly` is how far the bottom edge bows down, for all sections or none.
+## `soft` shades it as one curved surface, instead of with an edge at every section.
+static func loft(sections: Array, cap_front := true, cap_back := true, soft := false) -> Array:
 	var st := _begin()
 	var rings := []
 	for s in sections:
-		rings.append(_outline(s[0], s[1], s[2], s[3], s[4] if s.size() > 4 else 0.0))
+		rings.append(_outline(s[0], s[1], s[2], s[3], s[4] if s.size() > 4 else 0.0, s[5] if s.size() > 5 else -1.0))
 	var count: int = rings[0].size()
 	for k in rings.size() - 1:
-		st.set_smooth_group(k)
+		st.set_smooth_group(0 if soft else k)
 		for i in count:
 			var j := (i + 1) % count
 			for v in [rings[k][i], rings[k][j], rings[k + 1][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]]:
@@ -118,7 +120,7 @@ static func loft(sections: Array, cap_front := true, cap_back := true) -> Array:
 	return st.commit_to_arrays()
 
 
-static func _outline(w: float, h: float, r: float, z: float, oy: float) -> PackedVector3Array:
+static func _outline(w: float, h: float, r: float, z: float, oy: float, belly: float) -> PackedVector3Array:
 	var pts := PackedVector3Array()
 	var rr := maxf(r, 0.0002)
 	var e := rr * 0.05  # an extra point just before and after each curve keeps the flats flat
@@ -134,6 +136,10 @@ static func _outline(w: float, h: float, r: float, z: float, oy: float) -> Packe
 		var a1 := a0 + PI * 0.5
 		var last := c + Vector2(cos(a1), sin(a1)) * rr + Vector2(-sin(a1), cos(a1)) * e
 		pts.append(Vector3(last.x, last.y + oy, z))
+		if q == 2 and belly >= 0.0:
+			for i in range(1, 16):
+				var k := i / 8.0 - 1.0
+				pts.append(Vector3(k * (w * 0.5 - rr - e), last.y + oy - belly * (1.0 - k * k), z))
 	return pts
 
 

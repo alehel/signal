@@ -16,11 +16,14 @@ class Part extends Node3D:
 	var layers := 1
 
 ## The monitor's glass: centre and size. The camera ends up right in front of it.
-const SCREEN_AT := Vector3(0.0, 1.115, 0.0)
+const SCREEN_AT := Vector3(0.0, 1.175, -0.2)
 const SCREEN_SIZE := Vector2(0.44, 0.33)
 
 const OUTSIDE := 2  ## Render layer of the world beyond the window.
 const TOP := 0.74   ## Height of the desk.
+const CASE_TOP := TOP + 0.124  ## Top of the computer, which the monitor stands on.
+
+const PHONE_SHEET := Vector2i(392, 348)  ## Pixels in the sheet of lettering for the phone.
 
 const BEIGE := Color("d3c8aa")
 const BEIGE_DARK := Color("a99e82")
@@ -119,7 +122,7 @@ func set_glass_fade(v: float) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_phone_mat.emission_energy_multiplier = 2.5 if fmod(_t, 0.9) < 0.45 else 0.1
+	_phone_mat.emission_energy_multiplier = 1.1 if fmod(_t, 0.9) < 0.45 else 0.1
 	for led in _leds:
 		led.mat.emission_energy_multiplier = 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
 	for reel in _reels:
@@ -311,20 +314,21 @@ func _painted() -> StandardMaterial3D:
 # --- the desk and what is on it ---
 
 func _build_desk() -> void:
+	# 1.1 m deep: a tube monitor needs that much to stand at a comfortable distance.
 	var top := _grained(Color("9a6a42"), "wood", 1.0)
 	top.roughness = 0.45
 	top.uv1_scale = Vector3(0.7, 9.0, 9.0)
 	var metal := _mat(Color("605d52"), 0.5)
-	_box(Vector3(2.3, 0.04, 0.95), Vector3(0, 0.72, -0.2), top)
-	_box(Vector3(2.3, 0.045, 0.014), Vector3(0, 0.72, 0.28), _mat(Color("38281c"), 0.6))
+	_box(Vector3(2.3, 0.04, 1.1), Vector3(0, 0.72, -0.125), top)
+	_box(Vector3(2.3, 0.045, 0.014), Vector3(0, 0.72, 0.43), _mat(Color("38281c"), 0.6))
 	for x in [-1.1, 1.1]:
-		_box(Vector3(0.05, 0.7, 0.85), Vector3(x, 0.35, -0.2), metal)
+		_box(Vector3(0.05, 0.7, 1.0), Vector3(x, 0.35, -0.125), metal)
 	_box(Vector3(2.15, 0.35, 0.02), Vector3(0, 0.52, -0.55), metal)
-	_box(Vector3(0.42, 0.66, 0.8), Vector3(0.86, 0.36, -0.2), metal)
+	_box(Vector3(0.42, 0.66, 0.95), Vector3(0.86, 0.36, -0.125), metal)
 	for i in 3:
-		_box(Vector3(0.39, 0.2, 0.025), Vector3(0.86, 0.14 + i * 0.215, 0.205), _mat(Color("b6ab8c"), 0.5))
-		_box(Vector3(0.13, 0.012, 0.022), Vector3(0.86, 0.2 + i * 0.215, 0.226), _mat(Color("a4a6a6"), 0.25))
-	_cylinder(0.011, 0.01, Vector3(0.99, 0.62, 0.22), _mat(Color("a4a6a6"), 0.25)).rotation.x = PI * 0.5
+		_box(Vector3(0.39, 0.2, 0.025), Vector3(0.86, 0.14 + i * 0.215, 0.355), _mat(Color("b6ab8c"), 0.5))
+		_box(Vector3(0.13, 0.012, 0.022), Vector3(0.86, 0.2 + i * 0.215, 0.376), _mat(Color("a4a6a6"), 0.25))
+	_cylinder(0.011, 0.01, Vector3(0.99, 0.62, 0.37), _mat(Color("a4a6a6"), 0.25)).rotation.x = PI * 0.5
 	# Under it: a bin with crumpled paper, a power strip, and cables.
 	_mesh(Shapes.lathe([[0.1, 0.0], [0.135, 0.28], [0.13, 0.28], [0.095, 0.02]]), _mat(Color("3a4148"), 0.6), Vector3(-0.82, 0, 0.1))
 	for i in 5:
@@ -344,49 +348,84 @@ func _build_monitor() -> void:
 	var m := Node3D.new()
 	add_child(m)
 	m.position = SCREEN_AT
-	# One moulded shell: in from the glass, over the bezel, and back round the tube.
+	var line := _mat(Color("6d6552"))
+	var ink := Color("5c5747")
+	# A square cabinet: a soft dish round the glass, a flat front with crisp edges
+	# whose chin bows down, then straight back before it narrows round the tube.
+	var low := -0.008  # the front reaches further below the glass than above it
 	_mesh(Shapes.loft([
-		[s.x - 0.004, s.y - 0.004, 0.028, -0.004],
-		[s.x + 0.006, s.y + 0.006, 0.032, 0.016],
-		[s.x + 0.034, s.y + 0.034, 0.036, 0.034],
-		[s.x + 0.088, s.y + 0.108, 0.020, 0.037, -0.017],
-		[s.x + 0.104, s.y + 0.124, 0.028, 0.026, -0.017],
-		[s.x + 0.104, s.y + 0.124, 0.028, -0.085, -0.017],
-		[s.x + 0.090, s.y + 0.110, 0.028, -0.090, -0.017],
-		[s.x + 0.090, s.y + 0.110, 0.028, -0.096, -0.017],
-		[s.x + 0.098, s.y + 0.116, 0.034, -0.102, -0.017],
-		[s.x + 0.080, s.y + 0.090, 0.045, -0.170, -0.020],
-		[s.x - 0.080, s.y - 0.050, 0.060, -0.340, -0.026],
-		[s.x - 0.130, s.y - 0.090, 0.060, -0.395, -0.028],
+		[s.x - 0.004, s.y - 0.004, 0.008, -0.004],
+		[s.x + 0.004, s.y + 0.004, 0.009, 0.010],
+		[s.x + 0.014, s.y + 0.014, 0.011, 0.022],
+		[s.x + 0.030, s.y + 0.030, 0.015, 0.032],
+		[s.x + 0.046, s.y + 0.046, 0.018, 0.037],
+	], false, false, true), beige, Vector3.ZERO, m)
+	_mesh(Shapes.loft([
+		[s.x + 0.046, s.y + 0.046, 0.018, 0.037, 0.0, 0.0],
+		[0.564, 0.460, 0.005, 0.037, low, 0.014],
+		[0.570, 0.466, 0.007, 0.033, low, 0.014],
+		[0.570, 0.466, 0.007, -0.070, low, 0.014],
+		[0.560, 0.456, 0.006, -0.072, low, 0.012],
+		[0.560, 0.456, 0.006, -0.077, low, 0.012],
+		[0.564, 0.460, 0.007, -0.079, low, 0.012],
+		[0.550, 0.446, 0.010, -0.120, low, 0.0],
+		[0.530, 0.420, 0.012, -0.290, low, 0.0],
+		[0.400, 0.310, 0.014, -0.365, low, 0.0],
+		[0.400, 0.310, 0.014, -0.420, low, 0.0],
 	], false), beige, Vector3.ZERO, m)
-	# Vents over the top and down the sides of the tube housing.
-	for i in 9:
-		var z := -0.135 - i * 0.014
-		var drop := maxf(0.0, -0.170 - z) * 0.38
-		_box(Vector3(0.26, 0.004, 0.005), Vector3(0, 0.197 - drop - maxf(0.0, minf(0.068, -0.102 - z)) * 0.21, z), _mat(Color("6d6552")), m)
+	# The seam between the front and the back shell, then vents over the top.
+	_mesh(Shapes.loft([[0.562, 0.458, 0.006, -0.072, low, 0.012], [0.562, 0.458, 0.006, -0.077, low, 0.012]], false, false), line, Vector3.ZERO, m)
+	for i in 11:
+		var z := -0.135 - i * 0.0125
+		var top := low + 0.223 - (-0.120 - z) * 0.0765
+		for x in [-0.118, 0.118]:
+			_box(Vector3(0.2, 0.003, 0.005), Vector3(x, top, z), line, m)
 
-	# Under the glass: maker's badge, brightness wheels, power button and light.
-	var chin := -0.198
-	_box(Vector3(0.062, 0.014, 0.003), Vector3(-0.17, chin, 0.038), _mat(Color("4d5a78"), 0.35), m)
-	_text("HELION", Vector3(-0.17, chin, 0.0402), 0.0085, Color("e4e2d4"), m)
-	_text("MULTISCAN 15", Vector3(-0.1, chin, 0.0376), 0.0055, Color("7d745d"), m)
-	for i in 4:
-		_box(Vector3(0.015, 0.006, 0.006), Vector3(0.045 + i * 0.023, chin, 0.038), dark, m, 0.002)
-	_box(Vector3(0.026, 0.014, 0.01), Vector3(0.19, chin, 0.038), dark, m, 0.003)
-	_box(Vector3(0.006, 0.004, 0.003), Vector3(0.163, chin, 0.038), _glow(GREEN), m)
+	# The speakers: a pod on each side, set back and turned outwards, with a
+	# perforated metal grille over the whole front.
+	var holes := _drawn(Vector2i(64, 64), _draw_grille)
+	var face := Vector2(0.093, 0.362)
+	for side in [-1.0, 1.0]:
+		var pod := Node3D.new()
+		m.add_child(pod)
+		pod.position = Vector3(side * 0.304, -0.012, 0.0)
+		pod.rotation.y = side * 0.28
+		_mesh(Shapes.loft([[face.x - 0.001, face.y - 0.001, 0.003, -0.002], [face.x, face.y, 0.003, 0.0], [0.097, 0.366, 0.004, 0.0],
+			[0.100, 0.369, 0.005, -0.003], [0.100, 0.369, 0.005, -0.075], [0.080, 0.340, 0.010, -0.115]], false), beige, Vector3.ZERO, pod)
+		var grille := _quad(face, Vector3(0, 0, -0.001), holes, pod)
+		var uvs: PackedVector2Array = grille.arrays[Mesh.ARRAY_TEX_UV]
+		for i in uvs.size():
+			uvs[i] *= (face / 0.0066).round()  # the drawing is one 6.6 mm tile
+		grille.arrays[Mesh.ARRAY_TEX_UV] = uvs
 
-	# The tilt-and-swivel stand: a ball joint in a collar, on a wide round foot.
-	var foot := Vector3(0, TOP - SCREEN_AT.y, -0.15)
-	_mesh(Shapes.lathe([[0.158, 0.0], [0.160, 0.010], [0.152, 0.019], [0.085, 0.030], [0.070, 0.036], [0.066, 0.058],
-		[0.074, 0.062], [0.078, 0.070], [0.074, 0.076], [0.0, 0.078]], 40), beige, foot, m)
-	_mesh(Shapes.lathe([[0.060, 0.070], [0.092, 0.092], [0.118, 0.122], [0.124, 0.140]], 40), dark, foot, m)
-	for i in 5:
-		_box(Vector3(0.14, 0.004, 0.005), Vector3(0, -0.243, -0.03 - i * 0.012), _mat(Color("6d6552")), m)
-	_shadow(Vector2(0.62, 0.5), Vector3(0, 0, -0.12))
+	# On the chin: maker's mark, mode lights, picture buttons and power.
+	_box(Vector3(0.017, 0.017, 0.002), Vector3(-0.193, -0.210, 0.0375), _mat(Color("4d5a78"), 0.35), m, 0.0005)
+	_text("H", Vector3(-0.193, -0.210, 0.0388), 0.015, Color("e4e2d4"), m)
+	_text("HELION", Vector3(-0.148, -0.2085, 0.0376), 0.016, ink, m)
+	for i in 6:
+		_box(Vector3(0.0036, 0.0036, 0.002), Vector3(-0.158 + i * 0.0115, -0.224, 0.0372), _mat(BLACK), m, 0.0)
+	for i in 3:
+		_round_button(Vector3(-0.074 + i * 0.022, -0.224, 0.037), 0.0066, beige, line, m)
+	var power := Vector3(0.134, -0.222, 0.037)
+	_round_button(power, 0.0125, beige, line, m)
+	var ring := []
+	for i in 13:
+		var a := lerpf(0.6, TAU - 0.6, i / 12.0)
+		ring.append(power + Vector3(sin(a) * 0.0042, cos(a) * 0.0042, 0.0042))
+	_mesh(Shapes.tube(ring, 0.0005, 1, 4), dark, Vector3.ZERO, m)
+	_box(Vector3(0.001, 0.005, 0.001), power + Vector3(0, 0.0032, 0.0042), dark, m, 0.0)
+	_box(Vector3(0.006, 0.004, 0.003), Vector3(0.164, -0.222, 0.0375), _glow(GREEN), m)
 
-	# A sticky note with the bearing, stuck to the edge of the bezel.
-	var note := _quad(Vector2(0.05, 0.05), Vector3(-0.247, 0.06, 0.0405), _drawn(Vector2i(128, 128), _draw_note), m)
-	note.rotation = Vector3(-0.12, 0, 0.07)
+	# The tilt-and-swivel stand: a ball joint in a collar, on a low round foot.
+	var foot := Vector3(0, CASE_TOP - SCREEN_AT.y, -0.12)
+	_mesh(Shapes.lathe([[0.150, 0.0], [0.153, 0.008], [0.146, 0.014], [0.102, 0.023], [0.092, 0.029], [0.090, 0.040],
+		[0.0, 0.042]], 48), beige, foot, m)
+	_mesh(Shapes.lathe([[0.076, 0.040], [0.105, 0.056], [0.135, 0.090]], 48), dark, foot, m)
+	_shadow(Vector2(0.42, 0.40), Vector3(0, CASE_TOP - TOP, SCREEN_AT.z - 0.13))
+
+	# A sticky note with the bearing, stuck to the corner of the bezel.
+	var note := _quad(Vector2(0.05, 0.05), Vector3(-0.262, 0.194, 0.0405), _drawn(Vector2i(128, 128), _draw_note), m)
+	note.rotation = Vector3(-0.1, 0, 0.07)
 
 	var glass_mesh := PlaneMesh.new()
 	glass_mesh.orientation = PlaneMesh.FACE_Z
@@ -399,7 +438,7 @@ func _build_monitor() -> void:
 	_glass.shader = sh
 	_glass.set_shader_parameter("tex", screen_texture)
 	_mesh(glass_mesh.get_mesh_arrays(), _glass, Vector3.ZERO, m)
-	_mesh(Shapes.tube([Vector3(0.05, -0.05, -0.39), Vector3(0.12, -0.2, -0.47), Vector3(0.3, -0.36, -0.46), Vector3(0.6, -0.3, -0.45)], 0.006),
+	_mesh(Shapes.tube([Vector3(0.05, -0.05, -0.418), Vector3(0.09, -0.16, -0.45), Vector3(0.12, -0.36, -0.46), Vector3(0.14, -0.6, -0.49)], 0.006),
 		_mat(BLACK, 0.6), Vector3.ZERO, m)
 
 
@@ -446,8 +485,8 @@ func _build_keyboard() -> void:
 			_mesh(Shapes.loft([[width * u - 0.0065, u - 0.007, 0.002, 0.006], [width * u - 0.0015, u - 0.002, 0.002, -0.005]]), m, at, kb).rotation.x = -PI * 0.5
 	for i in 3:
 		_box(Vector3(0.005, 0.002, 0.003), Vector3(0.155 + i * 0.022, 0.0245, -0.062), _glow(GREEN) if i == 0 else _mat(Color("4c5a4c")), kb)
-	_mesh(Shapes.tube([Vector3(0.12, 0.755, 0.09), Vector3(0.17, 0.746, 0.04), Vector3(0.27, 0.746, 0.02), Vector3(0.4, 0.746, -0.2),
-		Vector3(0.45, 0.746, -0.5)], 0.0035), _mat(BEIGE_DARK))
+	_mesh(Shapes.tube([Vector3(0.12, 0.755, 0.085), Vector3(0.16, 0.745, 0.04), Vector3(0.25, 0.745, -0.03), Vector3(0.27, 0.745, -0.3),
+		Vector3(0.18, 0.745, -0.6)], 0.0035), _mat(BEIGE_DARK))
 
 	# Mouse and mat.
 	_box(Vector3(0.23, 0.005, 0.2), Vector3(0.42, TOP + 0.003, 0.16), _grained(Color("2c4a66"), "carpet", 5.0))
@@ -460,102 +499,185 @@ func _build_keyboard() -> void:
 	shell.rotation.x = -PI * 0.5
 	_box(Vector3(0.0015, 0.002, 0.04), Vector3(0, 0.034, -0.026), _mat(Color("6d6552")), mouse)
 	_box(Vector3(0.046, 0.002, 0.0015), Vector3(0, 0.034, -0.005), _mat(Color("6d6552")), mouse)
-	_mesh(Shapes.tube([Vector3(0.41, 0.755, 0.12), Vector3(0.43, 0.75, 0.05), Vector3(0.36, 0.746, -0.02), Vector3(0.42, 0.746, -0.2),
-		Vector3(0.47, 0.746, -0.5)], 0.003), _mat(BEIGE_DARK))
+	_mesh(Shapes.tube([Vector3(0.41, 0.755, 0.12), Vector3(0.43, 0.75, 0.05), Vector3(0.36, 0.746, -0.02), Vector3(0.36, 0.745, -0.3),
+		Vector3(0.2, 0.745, -0.61)], 0.003), _mat(BEIGE_DARK))
 	_shadow(Vector2(0.11, 0.15), Vector3(0.41, 0.0065, 0.17))
 
 
 func _build_pc() -> void:
+	# A flat desktop case, lying under the monitor. Its front is at z = 0.
 	var beige := _mat(BEIGE, 0.55)
+	var grey := _mat(Color("b9b4a2"), 0.55)
 	var dark := _mat(BEIGE_DARK, 0.6)
 	var line := _mat(Color("6d6552"))
+	var black := _mat(BLACK)
 	var pc := Node3D.new()
 	add_child(pc)
-	pc.position = Vector3(0.7, TOP, -0.2)
-	pc.rotation.y = deg_to_rad(-9)
-	_box(Vector3(0.192, 0.43, 0.4), Vector3(0, 0.23, -0.01), dark, pc)
-	_mesh(Shapes.loft([[0.176, 0.416, 0.010, 0.226], [0.196, 0.436, 0.016, 0.216], [0.200, 0.440, 0.016, 0.190]]), beige, Vector3(0, 0.232, 0), pc)
-	for x in [-0.075, 0.075]:
-		for z in [-0.15, 0.17]:
-			_cylinder(0.014, 0.014, Vector3(x, 0.007, z), _mat(BLACK), pc)
-	# CD-ROM drive, a blank bay, and the 3.5-inch floppy.
-	for y in [0.405, 0.357]:
-		_box(Vector3(0.156, 0.044, 0.006), Vector3(0, y, 0.226), beige, pc, 0.002)
-	_box(Vector3(0.138, 0.017, 0.004), Vector3(0, 0.413, 0.230), dark, pc)
-	_box(Vector3(0.012, 0.006, 0.004), Vector3(0.056, 0.393, 0.230), dark, pc)
-	_cylinder(0.004, 0.004, Vector3(-0.05, 0.393, 0.230), _mat(BLACK), pc).rotation.x = PI * 0.5
-	_text("COMPACT DISC", Vector3(-0.005, 0.393, 0.2295), 0.005, Color("7d745d"), pc)
-	_box(Vector3(0.108, 0.03, 0.006), Vector3(0, 0.312, 0.226), beige, pc, 0.002)
-	_box(Vector3(0.094, 0.004, 0.004), Vector3(0, 0.316, 0.2285), _mat(BLACK), pc)
-	_box(Vector3(0.013, 0.006, 0.005), Vector3(0.036, 0.305, 0.2295), dark, pc)
-	# The clock-speed display, turbo and reset, the power switch.
-	_box(Vector3(0.045, 0.026, 0.004), Vector3(-0.045, 0.262, 0.2265), _mat(Color("0c120d"), 0.2), pc)
-	_quad(Vector2(0.04, 0.022), Vector3(-0.045, 0.262, 0.2288), _drawn(Vector2i(80, 44), _draw_speed, false), pc)
-	_box(Vector3(0.018, 0.01, 0.006), Vector3(0.005, 0.267, 0.228), dark, pc, 0.002)
-	_box(Vector3(0.018, 0.01, 0.006), Vector3(0.03, 0.267, 0.228), dark, pc, 0.002)
-	_text("TURBO   RESET", Vector3(0.0175, 0.256, 0.2272), 0.0042, Color("7d745d"), pc)
-	_box(Vector3(0.03, 0.03, 0.01), Vector3(0.065, 0.262, 0.228), dark, pc, 0.004)
-	_led(Vector3(-0.055, 0.232, 0.227), GREEN, 0.0, pc)
-	_led(Vector3(-0.035, 0.232, 0.227), AMBER, 11.0, pc)
-	_box(Vector3(0.022, 0.022, 0.002), Vector3(0.06, 0.06, 0.2265), _mat(Color("38537a"), 0.3), pc)
-	for i in 9:
-		_box(Vector3(0.15, 0.004, 0.003), Vector3(0, 0.09 + i * 0.013, 0.2265), line, pc)
-	# Side panel seam and vents; a stack of manuals on top.
-	for i in 8:
-		_box(Vector3(0.003, 0.05, 0.005), Vector3(-0.0965, 0.12, -0.12 + i * 0.014), line, pc)
+	pc.position = Vector3(0, TOP, SCREEN_AT.z + 0.058)
+	# The painted steel cover, and the moulded front that is a little larger.
+	_box(Vector3(0.426, 0.114, 0.39), Vector3(0, 0.066, -0.215), _mat(Color("bdbcbe"), 0.45), pc, 0.003)
+	_mesh(Shapes.loft([[0.432, 0.108, 0.004, 0.0, 0.0675], [0.440, 0.116, 0.006, -0.004, 0.0655], [0.440, 0.117, 0.006, -0.026, 0.0655],
+		[0.432, 0.112, 0.005, -0.030, 0.0655]]), beige, Vector3.ZERO, pc)
+	for x in [-0.19, 0.19]:
+		for z in [-0.04, -0.38]:
+			_cylinder(0.013, 0.010, Vector3(x, 0.005, z), black, pc)
+	# The seam across the front, and the undercut that slants up to the right.
+	_box(Vector3(0.163, 0.001, 0.001), Vector3(-0.1345, 0.0672, 0), line, pc, 0.0)
+	_box(Vector3(0.355, 0.0011, 0.001), Vector3(0.036, 0.0245, 0), line, pc, 0.0).rotation.z = 0.032
+
+	# Maker's mark and the model's name plate.
+	_box(Vector3(0.012, 0.010, 0.0015), Vector3(-0.200, 0.1055, 0.0002), _mat(Color("4d5a78"), 0.35), pc, 0.0004)
+	_text("H", Vector3(-0.200, 0.1055, 0.0013), 0.0095, Color("e4e2d4"), pc)
+	_text("HELION", Vector3(-0.1765, 0.1055, 0.0004), 0.0085, Color("5c5747"), pc)
+	_mesh(Shapes.loft([[0.0475, 0.0155, 0.002, 0.0006], [0.0475, 0.0155, 0.002, -0.001]]), line, Vector3(-0.130, 0.1055, 0), pc)
+	_mesh(Shapes.loft([[0.0460, 0.0140, 0.0015, 0.0012], [0.0460, 0.0140, 0.0015, -0.001]]), beige, Vector3(-0.130, 0.1055, 0), pc)
+	var slanted := FontVariation.new()
+	slanted.base_font = ThemeDB.fallback_font
+	slanted.variation_transform = Transform2D(Vector2(1, 0.28), Vector2(0, 1), Vector2.ZERO)
+	_text("Meridian", Vector3(-0.1305, 0.1055, 0.0015), 0.0095, Color("3b4fae"), pc).font = slanted
+
+	# The power switch and three lights, in a grey strip.
+	_mesh(Shapes.loft([[0.084, 0.0195, 0.0095, 0.0008], [0.0855, 0.021, 0.0104, -0.001]]), grey, Vector3(-0.0925, 0.0815, 0), pc)
+	_round_button(Vector3(-0.1225, 0.0815, 0.0008), 0.0080, beige, line, pc)
+	_box(Vector3(0.0008, 0.004, 0.0006), Vector3(-0.1225, 0.0815, 0.0049), line, pc, 0.0)
+	_led(Vector3(-0.103, 0.0815, 0.0005), GREEN, 0.0, pc)
+	_led(Vector3(-0.0825, 0.0815, 0.0005), AMBER, 11.0, pc)
+	_box(Vector3(0.009, 0.007, 0.005), Vector3(-0.062, 0.0815, 0.0005), _mat(Color("4a4a40"), 0.3), pc)
+
+	# The floppy drive, behind a plate of its own with a scoop for your thumb.
+	var fd := Vector3(0.0066, 0.0715, 0.0)
+	_mesh(Shapes.loft([[0.1225, 0.0525, 0.004, 0.0006], [0.1225, 0.0525, 0.004, -0.001]]), line, fd, pc)
+	_mesh(Shapes.loft([[0.1185, 0.0485, 0.004, 0.0030], [0.1210, 0.0510, 0.004, 0.0018], [0.1210, 0.0510, 0.004, 0.0]]), beige, fd, pc)
+	_mesh(Shapes.loft([[0.054, 0.002, 0.0008, 0.0034, 0.0, 0.0155], [0.055, 0.002, 0.0008, 0.0028, 0.0, 0.0165]]), dark, fd + Vector3(0, -0.0015, 0), pc)
+	_box(Vector3(0.094, 0.0075, 0.001), fd + Vector3(0, 0.0035, 0.0034), black, pc, 0.0)
+	_box(Vector3(0.090, 0.0012, 0.001), fd + Vector3(0, 0.0015, 0.0038), _mat(Color("3d4a5c"), 0.4), pc, 0.0)
+	_mesh(Shapes.loft([[0.0100, 0.004, 0.001, 0.0062, 0.0, 0.0035], [0.0112, 0.005, 0.001, 0.0028, 0.0, 0.004]]), grey, fd + Vector3(0.0425, -0.0095, 0), pc)
+	_box(Vector3(0.004, 0.003, 0.001), fd + Vector3(-0.037, -0.013, 0.0032), _mat(Color("2c4a34"), 0.3), pc, 0.0)
+
+	# The CD-ROM drive, with a blank bay below it.
+	var cd := Vector3(0.143, 0.0955, 0.0)
+	_box(Vector3(0.137, 0.039, 0.001), cd, line, pc, 0.0)
+	_box(Vector3(0.134, 0.036, 0.003), cd, grey, pc, 0.001)
+	_box(Vector3(0.1225, 0.0165, 0.001), cd + Vector3(-0.001, 0.0075, 0.0013), line, pc, 0.0)
+	_box(Vector3(0.1205, 0.0145, 0.003), cd + Vector3(-0.001, 0.0075, 0.0013), grey, pc, 0.001)
+	_cylinder(0.0026, 0.001, cd + Vector3(-0.0525, -0.0105, 0.0016), black, pc, -1.0, 12).rotation.x = PI * 0.5
+	_box(Vector3(0.013, 0.0045, 0.004), cd + Vector3(-0.036, -0.0105, 0.001), dark, pc, 0.001)
+	_box(Vector3(0.006, 0.0025, 0.001), cd + Vector3(-0.018, -0.0105, 0.0014), _mat(Color("4a3a1c"), 0.3), pc, 0.0)
+	_text("COMPACT DISC", cd + Vector3(0.0135, -0.0105, 0.0017), 0.0052, Color("6d6552"), pc)
+	_box(Vector3(0.0145, 0.005, 0.004), cd + Vector3(0.0495, -0.0105, 0.0014), beige, pc, 0.001)
+	_box(Vector3(0.137, 0.040, 0.001), Vector3(0.143, 0.0535, 0), line, pc, 0.0)
+	_box(Vector3(0.1355, 0.0385, 0.002), Vector3(0.143, 0.0535, 0), beige, pc, 0.0008)
+
+	# Air slots, and the two stickers every computer came with.
+	for i in 3:
+		_box(Vector3(0.052, 0.0022, 0.001), Vector3(-0.176, 0.0325 + i * 0.0092, 0), black, pc, 0.0)
+	_quad(Vector2(0.0445, 0.02), Vector3(-0.121, 0.0425, 0.0008), _drawn(Vector2i(285, 128), _draw_stickers), pc)
+	_shadow(Vector2(0.60, 0.56), Vector3(0, 0, SCREEN_AT.z - 0.14))
+
+	# Manuals, on the desk where there is room for them.
+	var pile := Node3D.new()
+	add_child(pile)
+	pile.position = Vector3(0.64, TOP, -0.2)
+	pile.rotation.y = deg_to_rad(-14)
 	var books := [[Color("7a2d2a"), 0.035, 0.05], [Color("ddd6c0"), 0.022, -0.12], [Color("31536e"), 0.03, 0.09]]
-	var y := 0.445
+	var y := 0.001
 	for b in books:
-		var pages := _box(Vector3(0.165, b[1] * 0.75, 0.225), Vector3(0.004, y + b[1] * 0.5, 0.0), _mat(PAPER), pc)
+		var pages := _box(Vector3(0.165, b[1] * 0.75, 0.225), Vector3(0.004, y + b[1] * 0.5, 0.0), _mat(PAPER), pile)
 		pages.rotation.y = b[2]
 		for e in [0.1, 0.9]:
-			_box(Vector3(0.175, b[1] * 0.12, 0.235), Vector3(0, y + b[1] * e, 0.0), _mat(b[0], 0.5), pc).rotation.y = b[2]
-		var spine := _box(Vector3(0.175, b[1] * 0.9, 0.008), Vector3(0, y + b[1] * 0.5, 0.0), _mat(b[0], 0.5), pc)
+			_box(Vector3(0.175, b[1] * 0.12, 0.235), Vector3(0, y + b[1] * e, 0.0), _mat(b[0], 0.5), pile).rotation.y = b[2]
+		var spine := _box(Vector3(0.175, b[1] * 0.9, 0.008), Vector3(0, y + b[1] * 0.5, 0.0), _mat(b[0], 0.5), pile)
 		spine.rotation.y = b[2]
 		spine.position += Vector3(sin(b[2]), 0, cos(b[2])) * 0.114
 		y += b[1]
-	_shadow(Vector2(0.42, 0.7), Vector3(0.7, 0, -0.2))
-
-	# Little desktop speakers either side of the monitor.
-	for x in [-0.4, 0.45]:
-		var sp := Node3D.new()
-		add_child(sp)
-		sp.position = Vector3(x, TOP, -0.17)
-		sp.rotation.y = -signf(x) * 0.25
-		_mesh(Shapes.loft([[0.07, 0.17, 0.008, 0.055], [0.085, 0.185, 0.012, 0.045], [0.085, 0.185, 0.012, -0.03], [0.065, 0.16, 0.012, -0.05]]),
-			beige, Vector3(0, 0.0925, 0), sp)
-		_mesh(Shapes.lathe([[0.029, 0.0], [0.031, 0.004], [0.026, 0.004], [0.010, -0.006], [0.008, 0.0], [0.0, 0.002]]), _mat(Color("2d2f30"), 0.5),
-			Vector3(0, 0.115, 0.055), sp).rotation.x = PI * 0.5
-		_mesh(Shapes.lathe([[0.013, 0.0], [0.014, 0.003], [0.0, 0.004]]), _mat(Color("2d2f30"), 0.5), Vector3(0, 0.055, 0.055), sp).rotation.x = PI * 0.5
-		_shadow(Vector2(0.18, 0.2), Vector3(x, 0, -0.17))
-	_led(Vector3(0.45, TOP + 0.03, -0.114), GREEN, 0.0, self)
+	_shadow(Vector2(0.32, 0.38), Vector3(0.64, 0, -0.2))
 
 
 func _build_phone() -> void:
-	# Its line lamp is blinking: somebody is on speaker.
+	# A desk speakerphone. Its line lamp is blinking: somebody is on speaker.
 	var ph := Node3D.new()
 	add_child(ph)
-	ph.position = Vector3(-0.6, TOP, 0.1)
+	ph.position = Vector3(-0.52, TOP, -0.01)
 	ph.rotation.y = deg_to_rad(16)
-	var grey := _mat(Color("55585c"), 0.55)
-	var black := _mat(Color("26282b"), 0.45)
-	var body := _mesh(Shapes.loft([[0.196, 0.20, 0.014, 0.040], [0.208, 0.215, 0.018, 0.032], [0.212, 0.22, 0.018, 0.0]]), grey, Vector3(0, 0.008, 0), ph)
-	body.rotation.x = -PI * 0.5 + 0.09
-	# Handset: two cups and a curved grip.
-	_mesh(Shapes.tube([Vector3(-0.066, 0.075, -0.095), Vector3(-0.066, 0.09, -0.05), Vector3(-0.066, 0.092, 0.05), Vector3(-0.066, 0.07, 0.095)], 0.017, 6, 12), black, Vector3.ZERO, ph)
-	for z in [-0.088, 0.088]:
-		_mesh(Shapes.lathe([[0.02, 0.0], [0.028, 0.006], [0.029, 0.026], [0.018, 0.036], [0.0, 0.037]]), black, Vector3(-0.066, 0.052 - z * 0.08, z), ph)
-	for i in 12:
-		_box(Vector3(0.019, 0.009, 0.014), Vector3(0.0 + (i % 3) * 0.027, 0.05 - (i / 3) * 0.0022, -0.005 + (i / 3) * 0.021), _mat(Color("dcd8ca"), 0.5), ph, 0.003)
-	for i in 5:
-		_box(Vector3(0.012, 0.006, 0.01), Vector3(0.082, 0.052 - i * 0.0018, -0.045 + i * 0.025), _mat(Color("9b9c98")), ph)
-	_box(Vector3(0.07, 0.003, 0.028), Vector3(0.027, 0.0535, -0.045), _mat(Color("8e9c86"), 0.3), ph)
-	_text("LINE 1", Vector3(0.025, 0.0558, -0.045), 0.012, Color("1d241c"), ph).rotation.x = -PI * 0.5
+	var grey := _mat(Color("6a6d70"), 0.55)
+	var dark := _mat(Color("3a3d41"), 0.55)
+	var black := _mat(Color("26282b"), 0.4)
+	var hole := _mat(Color("101113"))
+	# Everything sits on the sloping case, whose top is at `y`.
+	var deck := Node3D.new()
+	ph.add_child(deck)
+	deck.position.y = 0.010
+	deck.rotation.x = 0.09
+	var y := 0.040
+	_mesh(Shapes.loft([[0.222, 0.211, 0.012, y], [0.232, 0.221, 0.016, y - 0.005], [0.236, 0.225, 0.017, 0.015], [0.231, 0.220, 0.015, 0.014],
+		[0.231, 0.220, 0.015, 0.011]], true, false), grey, Vector3.ZERO, deck).rotation.x = -PI * 0.5
+	_mesh(Shapes.loft([[0.236, 0.225, 0.017, 0.011], [0.234, 0.223, 0.017, 0.0]]), dark, Vector3.ZERO, deck).rotation.x = -PI * 0.5
+
+	# The cradle: two raised beds with cups sunk in them, and the hook switch.
+	var hx := -0.079
+	for z in [-0.080, 0.080]:
+		_mesh(Shapes.loft([[0.052, 0.046, 0.008, 0.008], [0.058, 0.052, 0.009, 0.004], [0.060, 0.054, 0.009, -0.001]]), grey,
+			Vector3(hx, y, z), deck).rotation.x = -PI * 0.5
+		_mesh(Shapes.lathe([[0.0235, 0.0], [0.0225, 0.001], [0.0, 0.0012]]), hole, Vector3(hx, y + 0.008, z), deck)
+	_box(Vector3(0.012, 0.012, 0.008), Vector3(hx, y + 0.004, -0.046), _mat(Color("dcd8ca"), 0.5), deck, 0.002)
+	# The handset: a squared-off grip that bends down to an earpiece and a mouthpiece.
+	var half := [[0.040, 0.016, 0.007, 0.107, 0.066], [0.048, 0.026, 0.010, 0.103, 0.065], [0.052, 0.030, 0.011, 0.094, 0.066],
+		[0.052, 0.030, 0.011, 0.070, 0.068], [0.047, 0.026, 0.010, 0.054, 0.075], [0.041, 0.022, 0.009, 0.036, 0.081], [0.038, 0.020, 0.009, 0.012, 0.083]]
+	var back := half.map(func(q): return [q[0], q[1], q[2], -q[3], q[4]])
+	back.reverse()
+	_mesh(Shapes.loft(half + back, true, true, true), black, Vector3(hx, y - 0.036, 0), deck)
+	for z in [-0.080, 0.080]:
+		_mesh(Shapes.lathe([[0.019, 0.0], [0.0215, 0.003], [0.0225, 0.012]]), black, Vector3(hx, y + 0.008, z), deck)
+	_box(Vector3(0.022, 0.001, 0.07), Vector3(hx, y + 0.0572, 0), dark, deck, 0.0)
+
+	# The display, the maker's name, and the big message lamp.
+	_box(Vector3(0.106, 0.007, 0.040), Vector3(0.008, y + 0.002, -0.082), black, deck, 0.002)
+	_quad(Vector2(0.092, 0.027), Vector3(0.008, y + 0.0058, -0.084), _drawn(Vector2i(276, 81), _draw_lcd, false), deck).rotation.x = -PI * 0.5
 	_phone_mat = _glow(RED)
-	_box(Vector3(0.028, 0.009, 0.011), Vector3(0.028, 0.056, -0.075), _phone_mat, ph)
-	_mesh(Shapes.tube(Shapes.coil(Vector3(-0.07, 0.045, 0.115), Vector3(-0.19, 0.012, 0.07), 9, 0.008, 0.02)
-		+ Shapes.coil(Vector3(-0.19, 0.012, 0.07), Vector3(-0.11, 0.015, -0.07), 11, 0.008, 0.0), 0.0025, 2, 5), black, Vector3.ZERO, ph)
-	_shadow(Vector2(0.33, 0.33), Vector3(-0.6, 0, 0.1))
+	_box(Vector3(0.030, 0.008, 0.013), Vector3(0.086, y + 0.002, -0.092), _phone_mat, deck, 0.003)
+	_text("MESSAGE", Vector3(0.086, y + 0.0006, -0.079), 0.0055, Color("d8d6cc"), deck).rotation.x = -PI * 0.5
+
+	# All the lettering on the keys is on one sheet, drawn in _draw_phone_sheet().
+	var sheet := _drawn(PHONE_SHEET, _draw_phone_sheet)
+	var ivory := _mat(Color("dcd8ca"), 0.5)
+	_box(Vector3(0.068, 0.002, 0.084), Vector3(0.0, y, -0.012), dark, deck, 0.001)
+	for i in 12:
+		var at := Vector3((i % 3 - 1) * 0.022, y + 0.004, -0.042 + (i / 3) * 0.020)
+		_box(Vector3(0.0185, 0.009, 0.0155), at, ivory, deck, 0.0015)
+		_sticker(Vector2(0.0155, 0.0125), at + Vector3(0, 0.0047, 0), sheet, Rect2((i % 3) * 96, (i / 3) * 78, 96, 78), deck)
+	# One-touch keys, each with a lamp, beside a card with names on it.
+	for i in 6:
+		var z := -0.0485 + i * 0.0146
+		_box(Vector3(0.013, 0.007, 0.0095), Vector3(0.049, y + 0.003, z), _mat(Color("a9aaa5"), 0.5), deck, 0.0015)
+		_box(Vector3(0.0035, 0.003, 0.0035), Vector3(0.0605, y + 0.001, z), _phone_mat if i == 0 else _mat(Color("4a1c16"), 0.3), deck, 0.0008)
+	_box(Vector3(0.043, 0.002, 0.090), Vector3(0.0865, y, -0.012), dark, deck, 0.0008)
+	_sticker(Vector2(0.038, 0.0855), Vector3(0.0865, y + 0.0014, -0.012), sheet, Rect2(288, 0, 104, 234), deck)
+
+	# Hold, mute, redial and speaker, which is lit.
+	for i in 4:
+		var at := Vector3(-0.020 + i * 0.034, y + 0.003, 0.047)
+		_box(Vector3(0.029, 0.007, 0.0125), at, _mat(Color("a9aaa5"), 0.5), deck, 0.0015)
+		_sticker(Vector2(0.026, 0.0095), at + Vector3(0, 0.0037, 0), sheet, Rect2(i * 98, 312, 98, 36), deck)
+	_box(Vector3(0.012, 0.0025, 0.0028), Vector3(0.082, y + 0.0008, 0.0585), _glow(GREEN), deck, 0.0008)
+
+	# The loudspeaker, its volume rocker, and the hole for the microphone.
+	for i in 6:
+		_box(Vector3(0.094, 0.0016, 0.0026), Vector3(0.013, y, 0.070 + i * 0.0056), hole, deck, 0.0)
+	_box(Vector3(0.014, 0.006, 0.030), Vector3(0.088, y + 0.002, 0.084), _mat(Color("a9aaa5"), 0.5), deck, 0.002)
+	for z in [0.076, 0.092]:
+		_box(Vector3(0.006, 0.001, 0.0013), Vector3(0.088, y + 0.0052, z), black, deck, 0.0)
+	_box(Vector3(0.0013, 0.001, 0.006), Vector3(0.088, y + 0.0052, 0.076), black, deck, 0.0)
+	_cylinder(0.0016, 0.001, Vector3(0.104, y + 0.0002, 0.084), hole, deck, -1.0, 8)
+
+	# The curly cord to the handset, and the line out of the back.
+	_rod(Vector3(hx, 0.069, 0.104), Vector3(hx, 0.066, 0.122), 0.004, black, ph)
+	var bend := Vector3(-0.135, 0.011, 0.122)
+	_mesh(Shapes.tube(Shapes.coil(Vector3(hx, 0.066, 0.122), bend, 10, 0.007, 0.008)
+		+ Shapes.coil(bend, Vector3(-0.128, 0.011, -0.06), 17, 0.007, 0.0), 0.0022, 2, 5), black, Vector3.ZERO, ph)
+	_box(Vector3(0.014, 0.012, 0.008), Vector3(0.05, 0.022, -0.112), black, deck, 0.001)
+	_mesh(Shapes.tube([Vector3(-0.505, TOP + 0.024, -0.13), Vector3(-0.44, TOP + 0.004, -0.19), Vector3(-0.42, TOP + 0.003, -0.35),
+		Vector3(-0.47, TOP + 0.003, -0.52), Vector3(-0.48, TOP + 0.004, -0.67), Vector3(-0.48, TOP - 0.15, -0.69)], 0.002), dark)
+	_shadow(Vector2(0.36, 0.34), Vector3(-0.52, 0, -0.01))
 
 
 func _build_clutter() -> void:
@@ -589,13 +711,13 @@ func _build_clutter() -> void:
 	sheet.rotation = Vector3(-PI * 0.5, 0.22, 0)
 	_shadow(Vector2(0.46, 0.4), Vector3(-0.92, 0, 0.04))
 	# Pen cup.
-	_mesh(Shapes.lathe([[0.032, 0.0], [0.034, 0.1], [0.031, 0.1], [0.03, 0.01]]), _mat(Color("2b3b52"), 0.4), Vector3(-0.55, TOP, -0.2))
+	_mesh(Shapes.lathe([[0.032, 0.0], [0.034, 0.1], [0.031, 0.1], [0.03, 0.01]]), _mat(Color("2b3b52"), 0.4), Vector3(-0.51, TOP, -0.3))
 	for i in 6:
 		var a := i * 1.1
-		var base := Vector3(-0.55, TOP + 0.01, -0.2)
+		var base := Vector3(-0.51, TOP + 0.01, -0.3)
 		_rod(base, base + Vector3(cos(a) * 0.035, 0.15 + (i % 3) * 0.012, sin(a) * 0.035), 0.0035,
 			_mat([Color("d9a62c"), Color("23262b"), Color("a23b32"), Color("d9a62c"), Color("2f5d8a"), Color("d9d6c6")][i], 0.5))
-	_shadow(Vector2(0.13, 0.13), Vector3(-0.55, 0, -0.2))
+	_shadow(Vector2(0.13, 0.13), Vector3(-0.51, 0, -0.3))
 	# A pencil left on the desk, and a pocket calculator.
 	_rod(Vector3(-0.62, TOP + 0.005, 0.255), Vector3(-0.47, TOP + 0.005, 0.24), 0.004, _mat(Color("d9a62c"), 0.5))
 	var calc := Node3D.new()
@@ -924,6 +1046,42 @@ func _draw_note(c: Control) -> void:
 		_write(c, ["RA 19 22", "+27 03", "again ??"][i], Vector2(12, 40 + i * 34), 24, Color("27345a"))
 
 
+## The lettering for the phone: digits, a card of names, and the function keys.
+func _draw_phone_sheet(c: Control) -> void:
+	var font := c.get_theme_default_font()
+	var ink := Color("2a2c30")
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("dcd8ca"))
+	var letters := ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PRS", "TUV", "WXY", "", "OPER", ""]
+	for i in 12:
+		var at := Vector2((i % 3) * 96, (i / 3) * 78)
+		var tall: bool = letters[i] == ""
+		c.draw_string(font, at + Vector2(0, 58 if tall else 46), "123456789*0#"[i], HORIZONTAL_ALIGNMENT_CENTER, 96, 52 if tall else 46, ink)
+		c.draw_string(font, at + Vector2(0, 70), letters[i], HORIZONTAL_ALIGNMENT_CENTER, 96, 20, ink)
+	c.draw_rect(Rect2(288, 0, 104, 234), PAPER)
+	var names := ["Control", "Dish 2", "Gate", "Weather", "Dr. Moe", "Home"]
+	for i in names.size():
+		_write(c, names[i], Vector2(296, 27 + i * 39), 22, Color("27345a"))
+		c.draw_line(Vector2(292, 37 + i * 39), Vector2(388, 37 + i * 39), Color("a5a28f"), 1.5)
+	c.draw_rect(Rect2(0, 312, 392, 36), Color("a9aaa5"))
+	for i in 4:
+		c.draw_string(font, Vector2(i * 98, 338), ["HOLD", "MUTE", "REDIAL", "SPKR"][i], HORIZONTAL_ALIGNMENT_CENTER, 98, 23, ink)
+
+
+func _draw_lcd(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("8fa07c"))
+	var ink := Color("1d271a")
+	_write(c, "CONTROL ROOM", Vector2(12, 34), 27, ink)
+	_write(c, "LINE 1", Vector2(12, 68), 24, ink)
+	c.draw_string(c.get_theme_default_font(), Vector2(0, 68), "02:47", HORIZONTAL_ALIGNMENT_RIGHT, c.size.x - 12, 24, ink)
+
+
+## One tile of a speaker grille: staggered holes punched in painted metal.
+func _draw_grille(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("c4bca4"))
+	for at in [Vector2(16, 16), Vector2(48, 16), Vector2(0, 48), Vector2(32, 48), Vector2(64, 48)]:
+		c.draw_circle(at, 10.5, Color("2b2923"), true, -1.0, true)
+
+
 func _draw_printout(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), PAPER)
 	for i in 8:
@@ -1053,9 +1211,22 @@ func _draw_clock(c: Control) -> void:
 		_write(c, str(h), at + Vector2(-w * 0.5, 10), 28, Color("2a2c2e"))
 
 
-func _draw_speed(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("0c120d"))
-	_write(c, "66", Vector2(17, 38), 42, GREEN)
+## The two stickers on the front of the computer, with a gap between them.
+func _draw_stickers(c: Control) -> void:
+	var font := c.get_theme_default_font()
+	var blue := Color("2d5a86")
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), BEIGE)
+	c.draw_rect(Rect2(0, 0, 134, 128), Color("b4bcc4"))
+	c.draw_set_transform(Vector2(67, 52), -0.15, Vector2(1.0, 0.72))
+	c.draw_arc(Vector2.ZERO, 50, 0.3, TAU - 0.2, 40, blue, 6.0, true)
+	c.draw_set_transform(Vector2.ZERO)
+	c.draw_string(font, Vector2(0, 68), "586", HORIZONTAL_ALIGNMENT_CENTER, 134, 42, blue)
+	c.draw_string(font, Vector2(0, 118), "PROCESSOR", HORIZONTAL_ALIGNMENT_CENTER, 134, 18, blue)
+	c.draw_rect(Rect2(151, 0, 134, 128), Color("d2d6d8"))
+	c.draw_string(font, Vector2(151, 24), "Ready for", HORIZONTAL_ALIGNMENT_CENTER, 134, 18, BLACK)
+	for i in 5:
+		c.draw_rect(Rect2(170 + i * 20, 76 - i * 9, 15, 14 + i * 9), [Color("c23b2e"), Color("d9a62c"), Color("3f8f4f"), Color("2f5d8a"), Color("6a4a8a")][i])
+	c.draw_string(font, Vector2(151, 116), "MULTIMEDIA", HORIZONTAL_ALIGNMENT_CENTER, 134, 18, BLACK)
 
 
 func _draw_moon(c: Control) -> void:
@@ -1078,6 +1249,16 @@ func _decal(dims: Vector2, at: Vector3, rot: Vector3, m: Material) -> void:
 	_quad(dims, at, m).rotation = rot
 
 
+## A label lying flat, face up, showing the part of a drawn sheet inside `cut` (pixels).
+func _sticker(dims: Vector2, at: Vector3, m: StandardMaterial3D, cut: Rect2, parent: Node3D) -> void:
+	var label := _quad(dims, at, m, parent)
+	label.rotation.x = -PI * 0.5
+	var uvs: PackedVector2Array = label.arrays[Mesh.ARRAY_TEX_UV]
+	for i in uvs.size():
+		uvs[i] = (cut.position + uvs[i] * cut.size) / Vector2(PHONE_SHEET)
+	label.arrays[Mesh.ARRAY_TEX_UV] = uvs
+
+
 ## A soft dark patch under something on the desk. `at.y` is above the desk top.
 func _shadow(dims: Vector2, at: Vector3) -> void:
 	_quad(dims, Vector3(at.x, TOP + 0.0012 + at.y, at.z), _blob).rotation.x = -PI * 0.5
@@ -1092,6 +1273,12 @@ func _knob(at: Vector3, r: float, parent: Node3D) -> void:
 	_mesh(Shapes.lathe([[r * 1.25, 0.0], [r * 1.25, 0.003], [r, 0.004], [r * 0.9, 0.022], [r * 0.75, 0.025], [0.0, 0.025]], 20), _mat(BLACK, 0.4), at, parent).rotation.x = PI * 0.5
 	var a := _rng.randf_range(-1.2, 1.2)
 	_box(Vector3(0.003, r * 0.8, 0.002), at + Vector3(-sin(a) * r * 0.5, cos(a) * r * 0.5, 0.0255), _mat(Color("e4e2d4")), parent).rotation.z = a
+
+
+## A push button in a dark ring, facing you.
+func _round_button(at: Vector3, r: float, m: Material, gap: Material, parent: Node3D) -> void:
+	_mesh(Shapes.lathe([[r * 1.15, 0.0], [r * 1.15, 0.0006], [0.0, 0.0006]], 24), gap, at, parent).rotation.x = PI * 0.5
+	_mesh(Shapes.lathe([[r, 0.0], [r, 0.003], [r * 0.85, 0.004], [0.0, 0.004]], 24), m, at, parent).rotation.x = PI * 0.5
 
 
 func _omni(at: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
