@@ -268,6 +268,36 @@ static func lathe(profile: Array, segs := 28) -> Array:
 	return st.commit_to_arrays()
 
 
+## A strip of paper along `path`, which runs across the X axis. It shows on both
+## sides, with the last point at the top of `cut`, the part of the texture it carries.
+static func ribbon(path: PackedVector3Array, width: float, cut: Rect2) -> Array:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var along := PackedFloat32Array([0.0])
+	for i in range(1, path.size()):
+		along.append(along[-1] + path[i].distance_to(path[i - 1]))
+	for face in [1.0, -1.0]:
+		var first := verts.size()
+		for i in path.size():
+			var dir := path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]
+			for side in 2:
+				verts.append(path[i] + Vector3((side - 0.5) * width, 0, 0))
+				normals.append(Vector3.RIGHT.cross(dir).normalized() * face)
+				uvs.append(Vector2(cut.position.x + side * cut.size.x, cut.end.y - cut.size.y * along[i] / along[-1]))
+		for i in path.size() - 1:
+			var k := first + i * 2
+			indices.append_array(PackedInt32Array([k, k + 2, k + 1, k + 1, k + 2, k + 3] if face > 0.0 else [k, k + 1, k + 2, k + 1, k + 3, k + 2]))
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = normals
+	out[Mesh.ARRAY_TEX_UV] = uvs
+	out[Mesh.ARRAY_INDEX] = indices
+	return out
+
+
 ## A cable through the points, smoothed.
 static func tube(points: Array, r: float, steps := 6, sides := 6) -> Array:
 	var path := PackedVector3Array()
