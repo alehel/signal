@@ -1645,7 +1645,6 @@ func _build_rack() -> void:
 	_mesh(Shapes.tube([from, from + Vector3(0, 0, 0.012), from + Vector3(0.012, 0.016, 0.030), (from + to) * 0.5 + Vector3(0.026, -0.006, 0.036),
 		to + Vector3(0.010, -0.018, 0.030), to + Vector3(0, 0, 0.012), to], 0.0032, 5), _mat(Color("26282b"), 0.4), Vector3.ZERO, rack)
 	_rack_top(rack, sheet)
-	# What comes after was laid out with the random numbers that follow these.
 
 
 ## The case: rounded posts, side panels with louvres, rails full of holes, and castors.
