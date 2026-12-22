@@ -82,7 +82,7 @@ Progress is saved at the start of each chapter. If you leave partway through, yo
 
 A new game opens in the dark, with a phone ringing. The light comes on, and you are standing next to your bed in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing, across the hall in the control room. You can see it from the bed, through two open doors. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
-There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light, a door, a drawer or a star chart.
+There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light, a door, a drawer, a star chart, or the sky once you have the star goggles.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
@@ -98,7 +98,7 @@ The door at the end of the hall leads to the stairs, and those go up to the roof
 | --- | --- | --- |
 | Walk | Point at the floor and click | W A S D, or the up and down arrows |
 | Look around | Move it | Left and right arrows, Page Up and Page Down |
-| Use the phone, computer, printer, bed, lights, doors, drawers or star charts | Point at it and click | Face it and press Space, Enter or E |
+| Use the phone, computer, printer, bed, lights, doors, drawers, star charts or star goggles | Point at it and click | Face it and press Space, Enter or E |
 
 The game holds the mouse while you are in the room. Esc frees it for the menu. In a browser, you may need to click the room before you can look around, at first and after the menu.
 
@@ -112,7 +112,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 
 | Room | What is in it |
 | --- | --- |
-| Control room | The desk, the computer, the phone, the receivers, and the hook for a star chart. A table with some rolls on it. |
+| Control room | The desk, the computer, the phone, the receivers, and the hook for a star chart. A table with some rolls and the star goggles on it. |
 | Hall | The doors to all the other rooms, and to the stairs. Coats and lockers. |
 | Bedroom | The bed, where the game begins. |
 | Bathroom | Toilet, basin and shower. |
@@ -133,6 +133,12 @@ Any chart can go on the hook, and nothing tells you that you have the wrong one.
 Click the front of a drawer to open or close it, and click a chart to take it. You carry one at a time, rolled up, with its name on the outside. Click a hook, an open drawer or the top of the cabinet to put it there. If there is a chart already, the two change places. The signal can be found without a chart, by someone who knows where to point the dish.
 
 `scripts/charts.gd` has the part of the sky on each chart (`CHARTS`), which one is needed (`NEEDED`), where each is at first (`START`), and the stars in the catalogue (`STARS`). The catalogue works out the chart numbers from these, so they always match what is drawn.
+
+### The star goggles
+
+A pair of goggles lies on the table in the control room. Click them to take them; you carry them in your left hand, and can still carry a chart in the other. On the roof, click the sky, or look at it and press Space, Enter or E, to put them on. Through them the constellations light up between the stars, and the one you look at is brighter and shows its name. Click the sky again to take them off. They come off by themselves when you go back in.
+
+`scripts/goggles.gd` has all of it. The figures are those on the star charts, in `scripts/charts.gd` and `scripts/station.gd`, and some that don't fit on any chart, in `FIGURES` there. Each is a list of lines through stars: right ascension in hours, then declination. They are placed in the same sky as the stars, so they always match it.
 
 ## Finding the signal
 
@@ -190,6 +196,7 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/rooftop.gd` | The stairs at the end of the hall, and the roof. |
 | `scripts/floor_plan.gd` | Where the rooms, doors and furniture are, where you can walk, and what a wall hides. |
 | `scripts/charts.gd` | The star charts: where each one is, the one you carry, the drawers, and how they are drawn. |
+| `scripts/goggles.gd` | The star goggles, and the constellations they show on the sky. |
 | `scripts/night_sky.gd` | The sky outside: the stars, the planets, the moon and the Milky Way, and where they are. |
 | `scripts/skyline.gd` | The fjord, the mountains and the lights beyond the plain. |
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |

@@ -101,6 +101,7 @@ void fragment() {
 }"
 
 var _sky: NightSky
+var _tops := PackedFloat32Array()  ## How high the land comes, in degrees, all the way round from north.
 
 
 func _init(sky: NightSky) -> void:
@@ -110,6 +111,9 @@ func _init(sky: NightSky) -> void:
 func _ready() -> void:
 	var image := Image.new()
 	image.load_png_from_buffer(Marshalls.base64_to_raw(Valley.PICTURE))
+	for x in image.get_width():
+		var c := image.get_pixel(x, Valley.TALL * 2)
+		_tops.append(lerpf(Valley.LOW, Valley.HIGH, (c.r8 * 256 + c.g8) / 65535.0))
 	var shader := Shader.new()
 	shader.code = LAND.replace("SNOW", "%.1f" % SNOW_LINE)
 	var m := ShaderMaterial.new()
@@ -150,6 +154,11 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		global_position = camera.global_position
+
+
+## Whether a direction leads to the sky, and not to the land.
+func is_clear(way: Vector3) -> bool:
+	return NightSky.height(way) > _tops[int(NightSky.compass(way) / 360.0 * _tops.size()) % _tops.size()]
 
 
 ## A direction in the room as one on the map: east, north and up.

@@ -11,6 +11,7 @@ extends Control
 ##
 ## You can also make the bed, in two goes, turn the lights on and off, and open and close the doors.
 ## The one at the end of the hall leads to the stairs, and those to the roof, where you can look at the stars.
+## On the table in the control room are goggles that show you the constellations there (see goggles.gd).
 ##
 ## Phases: "dark" (the phone rings), "light" (the light comes on), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
@@ -40,7 +41,7 @@ const STOPS := {               ## Where --autoplay stands to use things.
 	"ceiling light": Vector2(-0.70, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-1.87, 8.60),
 	"hall light": Vector2(-2.2, 5.4), "bedroom light": Vector2(-2.0, 6.9), "bathroom light": Vector2(0.3, 6.9), "archive light": Vector2(2.4, 6.9),
 	"control door": Vector2(-1.0, 4.1), "bedroom door": Vector2(-1.7, 7.4), "bathroom door": Vector2(0.0, 5.4), "archive door": Vector2(1.7, 5.4), "stair door": Vector2(1.9, 5.4),
-	Charts.HOOK: Vector2(1.5, 0.75)}
+	Charts.HOOK: Vector2(1.5, 0.75), "goggles": Vector2(1.8, 3.45)}
 const AT_CABINET := Vector2(2.6, 8.2)  ## And for the drawers.
 const CABINET_REACH := 2.1     ## The hooks behind the cabinet, and its top, are further away than REACH.
 const HIGHEST := 1.5           ## How far up you can look, in radians: almost straight up.
@@ -80,7 +81,7 @@ var _letters := 0.0
 var _shot_done := {}
 ## What is left for --autoplay to try.
 var _chores := ["bed lamp", "bedroom light", "bedroom light", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "drawer 7", "in drawer 7", Charts.HOOK, "drawer 6", "in drawer 6", Charts.HOOK, "hall light",
-	"hall light", "ceiling light", "desk lamp", "ceiling light"]
+	"hall light", "ceiling light", "desk lamp", "ceiling light", "goggles"]
 
 var _at := START
 var _strolled := false     ## Whether --autoplay has been to the roof,
@@ -155,6 +156,7 @@ func _ready() -> void:
 	_dimming.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dimming.draw.connect(_draw_dimming)
 	add_child(_dimming)
+	_station.goggles.add_visor(self)
 	_shade = ColorRect.new()
 	_shade.color = Color.BLACK
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -378,6 +380,7 @@ func _enter(phase: String) -> void:
 			room.surround()
 			_station.aim_dish(Console.TARGET)
 			_station.feed(0.0)
+			_station.goggles.remove_visor()
 			_station = null
 			main.glass.whole = false
 			_scan_view.queue_free()
@@ -487,6 +490,7 @@ func _process(delta: float) -> void:
 				return
 	if _station:
 		_place_camera()
+		_station.goggles.carry(delta, _camera.transform, _phase in ["roam", "tidy"])
 		if _dimmed > 0.0:
 			_dimming.queue_redraw()
 	_layout()
@@ -586,6 +590,12 @@ func _stroll() -> void:
 			await _pause(0.05)
 		await _pause(0.5)
 		_shot_once(leg[3])
+		if leg[3] == "00b-roof-west":
+			assert(_target() == "sky")
+			_use("sky")
+			await _pause(2.0)
+			_shot_once("00b-roof-goggles")
+	assert(_station.goggles.held and not _station.goggles.worn)
 	_use("stair door")
 	_strolling = false
 
@@ -871,6 +881,8 @@ func _things() -> Array:
 	if _printing > PRINT_SEC and is_finite(_printing):
 		things.append("printer")
 	things += _station.charts.things()
+	if not _station.goggles.held:
+		things.append("goggles")
 	return (things + Station.LIGHTS + FloorPlan.DOORS.keys()).filter(_in_reach)
 
 
@@ -882,6 +894,8 @@ func _boxes(thing: String) -> Array:
 		return [Station.switch_box(thing)]
 	if _station.charts.has(thing):
 		return [_station.charts.box(thing)]
+	if thing == "goggles":
+		return [_station.goggles.box()]
 	var boxes: Array = Station.USABLE[thing]
 	return boxes + [Station.CUSHION] if thing == "bed" and _station.bed_made == 0 else boxes
 
@@ -922,6 +936,16 @@ func _use(thing: String) -> void:
 			synth.tone(1661.2, 0.03, "tri", 0.05)  # paper, and the wooden rail
 			synth.tone(415.3, 0.04, "tri", 0.08, 0.08)
 		return
+	if thing == "goggles":
+		_station.goggles.take()
+		synth.tone(392.0, 0.04, "tri", 0.08)  # off the table
+		synth.tone(1318.5, 0.05, "sin", 0.05, 0.12)
+		return
+	if thing == "sky":
+		var on := _station.goggles.use()
+		synth.tone(1318.5 if on else 1760.0, 0.05, "sin", 0.06)
+		synth.tone(1760.0 if on else 1318.5, 0.08, "sin", 0.06, 0.08)
+		return
 	if thing == "printer":
 		_printing = INF
 		_station.feed(0.0)
@@ -949,7 +973,21 @@ func _middle(thing: String) -> Vector3:
 ## What a click or a key would use now, or "". The arrow keys turn in
 ## coarser steps, so with those it is enough to face it.
 func _target() -> String:
+	if _is_at_sky():
+		return "sky"
 	return _thing_ahead() if _by_keys else _thing_pointed_at()
+
+
+## Whether you stand on the roof with the goggles and look at the sky, which you use them on.
+func _is_at_sky() -> bool:
+	if _phase != "roam" or _station.room != "roof" or not _station.goggles.held:
+		return false
+	var ahead := _direction(_yaw, _pitch)
+	if not _station.skyline.is_clear(ahead):
+		return false
+	var h := Rooftop.HOUSE
+	var house := AABB(Vector3(h.position.x, Rooftop.HEIGHT, h.position.y), Vector3(h.size.x, Rooftop.HOUSE_HIGH, h.size.y))
+	return house.intersects_ray(_camera.position, ahead) == null
 
 
 ## The thing in the very middle of your view, or "".
@@ -1049,7 +1087,7 @@ func _place_camera() -> void:
 	_camera.look_at_from_position(eye, look)
 	_camera.position += sway
 	_station.hold_handset(_camera.transform, _lifted())
-	_station.charts.carry(_camera.transform, _phase in ["roam", "talk", "tidy", "pick up", "hang up"])
+	_station.charts.carry(_camera.transform, _phase in ["roam", "talk", "tidy", "pick up", "hang up"] and not _station.goggles.worn)
 
 
 ## A dark sheet over the view, with a hole where the monitor's glass is, so that its light

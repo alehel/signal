@@ -396,6 +396,7 @@ var plan := FloorPlan.new()  ## Where the rooms are, and which doors are open.
 ## The room you are in. Only what can be in view from there is drawn.
 var room := "control"
 var charts := Charts.new(self)
+var goggles := Goggles.new(self)
 var _quarters: Quarters
 ## How much your eyes are used to the dark outside, 0 to 1.
 var outdoors := 0.0
@@ -410,6 +411,7 @@ var _layer := 1            ## and its render layer.
 var _heights := Marshalls.base64_to_raw(Valley.GROUND)
 var _woods := Marshalls.base64_to_raw(Valley.WOODS)
 var sky := NightSky.new()  ## What is up there, and where.
+var skyline := Skyline.new(sky)  ## The land against it.
 var _moon: DirectionalLight3D
 var _needles: Array[Node3D] = []
 var _second_hand: Node3D
@@ -461,11 +463,12 @@ func _ready() -> void:
 	_build_walls()
 	_quarters.build()
 	charts.build()
+	goggles.build()
 	Rooftop.new(self).build()
 	_build_lights()
 	_merge()
 	for part in get_children():
-		if part is Node3D and not part is Part and not part is Light3D and part != _cord and not part in charts.nodes() and not part in _rooms.values():
+		if part is Node3D and not part is Part and not part is Light3D and part != _cord and not part in charts.nodes() + goggles.nodes() and not part in _rooms.values():
 			var is_land: bool = part == sky or part is Skyline or part == _dish or part is GeometryInstance3D and part.layers == OUTSIDE
 			(_land if is_land else _control).append(part)
 	charts.settle()
@@ -692,6 +695,7 @@ func leave_be() -> void:
 	outdoors = 0.0
 	hold_handset(Transform3D.IDENTITY, 0.0)
 	charts.carry(Transform3D.IDENTITY, false)
+	goggles.carry(INF, Transform3D.IDENTITY, false)
 	show_on_screen(null)
 
 
@@ -1253,7 +1257,7 @@ func _from_clearing(at: Vector2) -> float:
 
 func _build_outside() -> void:
 	_build_sky()
-	add_child(Skyline.new(sky))
+	add_child(skyline)
 	_build_ground()
 	_plant_woods()
 	_plant_behind()
