@@ -46,6 +46,7 @@ const QUILT_FOOT := -0.915  ## Where the quilt starts, from the middle of the be
 const QUILT_HEAD := 0.36   ## And where it ends when the bed is made.
 
 const OUTSIDE := 2  ## Render layer of the world beyond the window.
+const OVERHEAD := 4  ## Render layer of the ceiling, which the tube doesn't light directly.
 const TOP := 0.74   ## Height of the desk.
 const CASE_TOP := TOP + 0.124  ## Top of the computer, which the monitor stands on.
 
@@ -189,6 +190,82 @@ void fragment() {
 }
 """
 
+## The inside of a ceiling fitting, lit by its tube: a point light can't stand in for a long
+## tube this close. It adds up the light from the whole tube, as far as the louvre lets it
+## through, and mirrors the tube in the metal. Everything is in room space.
+const FITTING_SHADER := """
+shader_type spatial;
+uniform vec3 paint : source_color;
+uniform float gloss = 0.1;  // how clearly the tube is mirrored
+uniform vec3 tube_at;       // the middle of the tube, which runs along Z
+uniform vec3 middle;        // the middle of the fitting, at the height of the ceiling
+uniform float level = 0.0;  // how bright the tube is
+uniform float reach;        // half the length of the tube
+uniform float cell;         // from one blade to the next
+uniform float blade_top;    // how far up the louvre goes
+uniform float depth;        // how far up the fitting goes
+const vec3 TINT = vec3(0.90, 1.0, 0.90);
+varying vec3 at;
+varying vec3 facing;
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+void fragment() {
+	vec3 n = normalize(facing);
+	float up = at.y - middle.y;
+	float inside = smoothstep(-0.004, 0.012, up);
+	// Which cell of the louvre this is in, stepping off the face of the blade.
+	vec3 p = at + n * 0.006;
+	float mid = (floor((p.z - middle.z) / cell) + 0.5) * cell + middle.z;
+	float side = sign(p.x - middle.x);
+	float below = max(blade_top - up, 0.0) / max(tube_at.y - at.y, 0.001);
+	// The part of the tube that is seen from here, as distances along it. Further down in
+	// the louvre, the blades on both sides hide more of it.
+	vec2 seen = vec2(-reach, reach) + tube_at.z - at.z;
+	vec2 span = seen;
+	if (below > 0.0) {
+		vec2 gate = (mid + vec2(-0.5, 0.5) * cell - p.z) / below;
+		span = vec2(max(seen.x, gate.x), min(seen.y, gate.y));
+	}
+	// And only what is in front of the surface.
+	vec2 to = tube_at.xy - at.xy;
+	float facing_it = dot(n.xy, to);
+	if (abs(n.z) > 0.001) {
+		float edge = -facing_it / n.z;
+		span = n.z > 0.0 ? vec2(max(span.x, edge), span.y) : vec2(span.x, min(span.y, edge));
+	} else if (facing_it < 0.0) {
+		span = vec2(0.0);
+	}
+	span.y = max(span.x, span.y);
+	// The light from that part of a glowing line, exactly.
+	float r2 = dot(to, to) + 0.0001;
+	float r = sqrt(r2);
+	vec2 d2 = r2 + span * span;
+	vec2 even = span / (2.0 * r2 * d2) + atan(span / r) / (2.0 * r2 * r);
+	vec2 slant = -0.5 / d2;
+	float direct = r * (facing_it * (even.y - even.x) + n.z * (slant.y - slant.x)) * 0.034;
+	// The spine keeps it from the other side.
+	direct *= mix(1.0, smoothstep(-0.01, 0.01, (p.x + to.x * below - middle.x) * side), step(0.001, below));
+	// What the white inside throws around, less of it away from the tube.
+	float away = abs(at.x - tube_at.x);
+	float fill = inside * mix(0.60, 0.19, smoothstep(0.04, 0.34, away)) * (0.7 + 0.3 * smoothstep(0.0, depth, up));
+	// The tube mirrored in the metal, softly: how close the mirrored view passes it.
+	vec3 eye = normalize(at - CAMERA_POSITION_WORLD);
+	vec3 ray = reflect(eye, n);
+	vec2 off = tube_at.xy - at.xy;
+	vec2 way = ray.xy / max(length(ray.xy), 0.001);
+	float miss = abs(off.x * way.y - off.y * way.x) / 0.022;
+	float mirrored = exp(-miss * miss) * step(0.0, dot(off, way)) * step(0.0, side * (tube_at.x - middle.x)) * inside;
+	ALBEDO = paint * mix(1.0, 0.42, smoothstep(0.0, depth, up));
+	ROUGHNESS = 0.6;
+	SPECULAR = 0.2;
+	// Rolled off at the top, so that the tube itself still stands out against the white.
+	vec3 lit = paint * (direct + fill) * 1.7 + gloss * mirrored;
+	EMISSION = TINT * level * 0.9 * (1.0 - exp(-lit / 0.9));
+}
+"""
+
 ## The curly cord while you hold the handset: a coil along a curve from `jack` to
 ## `hand`, pulled towards `bend`. UV is how far along the cord a point is and the angle round the coil;
 ## UV2.x is the angle round the wire.
@@ -264,6 +341,7 @@ var warm := false
 var chair: Node3D
 
 var _glass: ShaderMaterial
+var _fitting_mats: Array[ShaderMaterial] = []  ## The insides of the ceiling light that works.
 ## How far the bed has been made: 0 slept in, 1 with the pillows in place, 2 with the quilt too.
 var bed_made := 0
 var _bed: Node3D
@@ -385,6 +463,8 @@ func _dim(delta: float) -> void:
 	var tube: float = _lights["ceiling light"].level
 	var lamp: float = _lights["desk lamp"].level
 	_glass.set_shader_parameter("tube", tube)
+	for m in _fitting_mats:
+		m.set_shader_parameter("level", tube)
 	_glass.set_shader_parameter("lamp", lamp)
 	var lit: float = tube * 0.7 + lamp * 0.15 + _lights["bed lamp"].level * 0.15
 	_env.ambient_light_energy = lerpf(NIGHT_AMBIENT, 0.2, lit)
@@ -525,7 +605,10 @@ func _build_room() -> void:
 	_build_blinds()
 	_build_trunking()
 	_build_carpet()
+	var first := _parts.size()
 	_build_ceiling(film)
+	for i in range(first, _parts.size()):
+		_parts[i].layers = OVERHEAD
 	_build_radiator()
 
 
@@ -730,14 +813,19 @@ func _build_carpet() -> void:
 ## A suspended ceiling: mineral-fibre tiles that hang a little below a metal grid.
 func _build_ceiling(film: Material) -> void:
 	var metal := _mat(Color("b3b0a0"), 0.5)
-	_box(Vector3(6.0, 0.1, 6.0), Vector3(0, 2.763, 2.0), _mat(Color("4b4a42")), null, 0.0)
+	# The dark above the tiles, with openings for the light fittings.
+	for r: Rect2 in [Rect2(-3.0, -1.0, 6.0, 1.9), Rect2(-3.0, 2.1, 6.0, 2.9), Rect2(-3.0, 0.9, 1.5, 1.2), Rect2(-0.9, 0.9, 1.8, 1.2), Rect2(1.5, 0.9, 1.5, 1.2)]:
+		var mid := r.get_center()
+		_box(Vector3(r.size.x, 0.1, r.size.y), Vector3(mid.x, 2.763, mid.y), _mat(Color("4b4a42")), null, 0.0)
 	# Whole tiles in the middle, cut ones along the walls.
 	var xs := [-2.6, -2.1, -1.5, -0.9, -0.3, 0.3, 0.9, 1.5, 2.1, 2.6]
 	var zs := [-0.75, -0.3, 0.3, 0.9, 1.5, 2.1, 2.7, 3.3, 3.9, 4.65]
 	for x in xs.slice(1, -1):
 		_box(Vector3(0.024, 0.004, 5.4), Vector3(x, 2.7118, 1.95), metal, null, 0.0)
 	for z in zs.slice(1, -1):
-		_box(Vector3(5.2, 0.004, 0.024), Vector3(0, 2.7115, z), metal, null, 0.0)
+		# The one at 1.5 stops at the light fittings.
+		for run in ([[-2.6, -1.5], [-0.9, 0.9], [1.5, 2.6]] if z == 1.5 else [[-2.6, 2.6]]):
+			_box(Vector3(run[1] - run[0], 0.004, 0.024), Vector3((run[0] + run[1]) * 0.5, 2.7115, z), metal, null, 0.0)
 	var fibre := _grained(Color("c9c6b4"), "speck", 4.5)
 	# Where the light fittings and the vent take the place of tiles.
 	var taken := [Vector2i(2, 3), Vector2i(2, 4), Vector2i(6, 3), Vector2i(6, 4), Vector2i(3, 1)]
@@ -786,47 +874,75 @@ func _build_ceiling(film: Material) -> void:
 	_cylinder(0.014, 0.002, head + Vector3(0, -0.046, 0), brass, null, -1.0, 16)
 
 
-## A fluorescent fitting: a steel tray with a shaped reflector, two tubes and a louvre.
+## A fluorescent fitting, set into the ceiling in place of two tiles: a white tray with a
+## trough over each of two tubes, and an aluminium louvre flush with the tiles.
 ## In the working one only a single tube still burns.
 func _light_fitting(at: Vector3, works: bool) -> void:
-	var enamel := _mat(Color("d5d3c6"), 0.5)
-	var bright := _mat(Color("c3c4bb"), 0.4)
+	const INSIDE := Vector2(0.54, 1.14)
+	const DEEP := 0.115
+	const BLADE := 0.045  # how tall the louvre is
+	const CELLS := 8
+	const TUBE_X := 0.135
+	const TUBE_Z := -0.082
+	const TUBE_LONG := 1.06
 	var fit := Node3D.new()
 	add_child(fit)
 	fit.position = at
 	fit.rotation.x = PI * 0.5  # x across, y along the tubes, z down
-	var tray := PackedVector2Array([Vector2(0.012, 0.0), Vector2(0.066, 0.0), Vector2(0.07, 0.003), Vector2(0.07, 0.016), Vector2(0.066, 0.02),
-		Vector2(0.02, 0.026), Vector2(0.014, 0.029), Vector2(0.0, 0.029)])
-	_frame(Vector2(0.53, 1.142), Vector3.ZERO, tray, enamel, fit)
-	_box(Vector3(0.578, 1.19, 0.014), Vector3(0, 0, 0.007), enamel, fit, 0.0)  # keeps the light in
-	# The reflector curves up around each tube, with a ridge between them.
-	var wings := PackedVector2Array()
-	for i in 25:
-		var x := i / 24.0 * 2.0 - 1.0
-		wings.append(Vector2(0.008 + 0.042 * pow(absf(absf(x) * 2.0 - 1.0), 2.2), x * 0.265))
-	_mesh(Shapes.moulding(wings, 1.142), bright, Vector3.ZERO, fit).rotation.z = PI * 0.5
 
-	var glow: StandardMaterial3D
+	var shader := Shader.new()
+	shader.code = FITTING_SHADER
+	var coats: Array[ShaderMaterial] = []
+	for coat in [[Color("dcdbd0"), 0.06], [Color("c6c8c4"), 0.42]]:
+		var m := ShaderMaterial.new()
+		m.shader = shader
+		m.set_shader_parameter("paint", coat[0])
+		m.set_shader_parameter("gloss", coat[1])
+		m.set_shader_parameter("middle", at)
+		m.set_shader_parameter("tube_at", at + Vector3(-TUBE_X, -TUBE_Z, 0))
+		m.set_shader_parameter("level", 1.0 if works else 0.0)
+		m.set_shader_parameter("reach", TUBE_LONG * 0.5)
+		m.set_shader_parameter("cell", INSIDE.y / CELLS)
+		m.set_shader_parameter("blade_top", BLADE)
+		m.set_shader_parameter("depth", DEEP)
+		coats.append(m)
 	if works:
-		glow = _glow(Color("d8f0dc"))
+		_fitting_mats = coats
+	var enamel := coats[0]
+	var metal := coats[1]
+
+	# The sides, and the narrow rim that shows between the louvre and the grid.
+	_frame(INSIDE, Vector3.ZERO, PackedVector2Array([Vector2(-DEEP, 0.0), Vector2(0.003, 0.0), Vector2(0.006, 0.003),
+		Vector2(0.006, 0.014), Vector2(0.002, 0.017)]), enamel, fit)
+	# A trough over each tube, with a ridge between them.
+	var troughs := PackedVector2Array()
+	for i in 49:
+		var x := i / 48.0 * 2.0 - 1.0
+		troughs.append(Vector2(-DEEP + 0.055 * pow(absf(absf(x) * 2.0 - 1.0), 2.2), x * INSIDE.x * 0.5))
+	_mesh(Shapes.moulding(troughs, INSIDE.y), enamel, Vector3.ZERO, fit).rotation.z = PI * 0.5
+
+	var dead := _mat(Color("b9bdb4"), 0.3)
+	var glow := dead
+	if works:
+		glow = _glow(Color("e4f7e6"))
 		glow.emission_energy_multiplier = 1.4
 		_shine("ceiling light", glow, Color("a3a79e"))
 	for side in [-1.0, 1.0]:
-		var x: float = side * 0.1325
+		var x: float = side * TUBE_X
 		var lit: bool = works and side < 0.0
-		_cylinder(0.013, 1.06, Vector3(x, 0, 0.032), glow if lit else _mat(Color("a3a79e"), 0.3), fit, -1.0, 16)
+		_cylinder(0.013, TUBE_LONG, Vector3(x, 0, TUBE_Z), glow if lit else dead, fit, -1.0, 20)
 		for end in [-1.0, 1.0]:
 			if not lit:  # burnt dark at the ends
-				_cylinder(0.0132, 0.05, Vector3(x, end * 0.505, 0.032), _mat(Color("55564f"), 0.3), fit, -1.0, 16)
-			_cylinder(0.0137, 0.018, Vector3(x, end * 0.537, 0.032), _mat(Color("a4a6a6"), 0.25), fit, -1.0, 16)
-			_box(Vector3(0.036, 0.022, 0.04), Vector3(x, end * 0.558, 0.028), enamel, fit)
+				_cylinder(0.0132, 0.05, Vector3(x, end * 0.505, TUBE_Z), _mat(Color("55564f"), 0.3), fit, -1.0, 20)
+			_cylinder(0.0137, 0.018, Vector3(x, end * 0.537, TUBE_Z), _mat(Color("a4a6a6"), 0.25), fit, -1.0, 20)
+			_box(Vector3(0.036, 0.022, 0.05), Vector3(x, end * 0.558, TUBE_Z), enamel, fit)
 
-	# The louvre: blades that are thickest at the bottom, and a spine.
-	var blade := PackedVector2Array([Vector2(0.044, -0.0008), Vector2(0.066, -0.0035), Vector2(0.068, 0.0), Vector2(0.066, 0.0035), Vector2(0.044, 0.0008)])
-	for i in 11:
-		_mesh(Shapes.moulding(blade, 0.53), bright, Vector3(0, (i - 5) * 0.1035, 0), fit)
-	for x in [-0.26, 0.0, 0.26]:
-		_mesh(Shapes.moulding(blade, 1.142), bright, Vector3(x, 0, 0.0005), fit).rotation.z = PI * 0.5
+	# The louvre: blades that taper towards the bottom, and a spine.
+	var blade := PackedVector2Array([Vector2(-BLADE, -0.005), Vector2(-0.028, -0.0034), Vector2(-0.012, -0.0022), Vector2(0.002, -0.0016),
+		Vector2(0.002, 0.0016), Vector2(-0.012, 0.0022), Vector2(-0.028, 0.0034), Vector2(-BLADE, 0.005)])
+	for i in range(1, CELLS):
+		_mesh(Shapes.moulding(blade, INSIDE.x), metal, Vector3(0, (float(i) / CELLS - 0.5) * INSIDE.y, 0), fit)
+	_mesh(Shapes.moulding(blade, INSIDE.y), metal, Vector3(0, 0, 0.0005), fit).rotation.z = PI * 0.5
 
 
 ## An old leak that spread from the edge of a tile: pale, with a tide line where it dried.
@@ -4466,6 +4582,11 @@ func _build_lights() -> void:
 	tube.shadow_enabled = true
 	var view := get_viewport()
 	_switched("ceiling light", tube)
+	# The fittings are set into the ceiling, so it only gets what the room throws back up.
+	var upward := _omni(Vector3(0.7, 0.6, 1.8), Color("d6dfce"), 0.8, 5.0)
+	upward.omni_attenuation = 0.5
+	upward.light_specular = 0.0
+	_switched("ceiling light", upward)
 	view.positional_shadow_atlas_size = 4096
 	view.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
 	view.set_positional_shadow_atlas_quadrant_subdiv(1, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
@@ -4491,7 +4612,9 @@ func _build_lights() -> void:
 	_switched("bed lamp", bounce)
 	for n in find_children("*", "Light3D", true, false):
 		if not n is DirectionalLight3D:
-			n.light_cull_mask = 1
+			n.light_cull_mask = 1 | OVERHEAD
+	tube.light_cull_mask = 1
+	upward.light_cull_mask = OVERHEAD
 
 
 ## Makes a light go on and off with one of LIGHTS.
@@ -5966,6 +6089,8 @@ func _warm_up() -> void:
 			kind = str([m.shading_mode, m.transparency, m.uv1_triplanar])
 		elif g == _cord:
 			kind = "cord"
+		elif g.material_override is ShaderMaterial and g.layers == OVERHEAD:
+			kind = "fitting"
 		elif g is MeshInstance3D:
 			kind = "glass"
 		if not kinds.has(kind):

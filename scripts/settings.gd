@@ -10,6 +10,7 @@ signal changed(what: String)  ## "master", "music", "effects", "resolution" or "
 signal closed
 
 const PATH := "user://settings.cfg"
+const STARTUP_PATH := "user://startup.cfg"
 const STEP := 0.05
 const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080),
 	Vector2i(2560, 1440), Vector2i(3840, 2160)]
@@ -21,7 +22,7 @@ var music := 1.0
 var effects := 1.0
 ## Zero: chosen by the game, from the size of the screen.
 var resolution := Vector2i.ZERO
-var fullscreen := false
+var fullscreen := true
 ## Whether to keep changes; --autoplay doesn't.
 var keep := true
 
@@ -212,7 +213,7 @@ func load_saved() -> void:
 	effects = clampf(float(cfg.get_value("sound", "effects", 1.0)), 0.0, 1.0)
 	var size_px := Vector2i(cfg.get_value("screen", "resolution", Vector2i.ZERO))
 	resolution = size_px if size_px in SIZES else Vector2i.ZERO
-	fullscreen = cfg.get_value("screen", "fullscreen", false)
+	fullscreen = cfg.get_value("screen", "fullscreen", true)
 
 
 func save() -> void:
@@ -225,6 +226,12 @@ func save() -> void:
 	cfg.set_value("screen", "resolution", resolution)
 	cfg.set_value("screen", "fullscreen", fullscreen)
 	cfg.save(PATH)
+	# Godot reads this one before it opens the window (see project_settings_override in the
+	# project settings), so that the game starts the way it was left.
+	var startup := ConfigFile.new()
+	startup.set_value("display", "window/size/mode",
+		Window.MODE_EXCLUSIVE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED)
+	startup.save(STARTUP_PATH)
 
 
 func _changed(what: String) -> void:

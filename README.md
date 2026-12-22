@@ -4,11 +4,11 @@ You are a radio astronomer on the night shift, some time in the 1990s. The phone
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
 
-Built with Godot 4.7 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code, so the project has no image or audio assets.
+Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code, so the project has no image or audio assets.
 
 ## Running it
 
-Open the folder in Godot 4.7 and press Play, or:
+Open the folder in Godot 4.8 and press Play, or:
 
 ```sh
 godot --path .
@@ -33,7 +33,7 @@ godot --headless --path . -- --autoplay --fast
 
 ## Window and controls
 
-The layout has a 1280×720 design size and stretches to fill the window. The game itself is played on the monitor's 4:3 screen, which is nearly as high as the window, with a little of the bezel above and below (`FILL` in `scripts/glass.gd` says how much). On a wider window you see the monitor's bezel and speakers beside it, and on a very wide one the wall behind. On a window narrower than 4:3 the screen is nearly as wide as the window instead. On desktop the window opens at three quarters of the screen, and there is a fullscreen button next to the sound button.
+The layout has a 1280×720 design size and stretches to fill the window. The game itself is played on the monitor's 4:3 screen, which is nearly as high as the window, with a little of the bezel above and below (`FILL` in `scripts/glass.gd` says how much). On a wider window you see the monitor's bezel and speakers beside it, and on a very wide one the wall behind. On a window narrower than 4:3 the screen is nearly as wide as the window instead. On desktop the game starts in fullscreen, unless you turned that off in the settings; the window is then three quarters of the screen. There is a fullscreen button next to the sound button. In the browser it starts in the page, because browsers only allow fullscreen after a key press or a click.
 
 Everything can be played with a mouse. On a keyboard:
 
@@ -46,7 +46,7 @@ Everything can be played with a mouse. On a keyboard:
 | O | Open or close the settings. |
 | R | Start over. Press it twice; the first press asks. |
 | Esc | Close "Decoded so far", or leave fullscreen. In the intro, free the mouse, and then skip. |
-| F11 or Alt+Enter | Toggle fullscreen. On a Mac, use the window's green button. |
+| F11 or Alt+Enter | Toggle fullscreen. On a Mac, Alt+Enter or Ctrl+Cmd+F. This is Godot's own shortcut: change its keys under `ui_toggle_fullscreen` in the Input Map. |
 
 ## Slow computers
 
@@ -68,9 +68,9 @@ Open them from the menu, with the gear button (top right) or with O. The arrow k
 | Music | The volume of the drone and the swelling chord. |
 | Effects | The volume of everything else: the phone, the bells, footsteps and so on. |
 | Resolution | The size of the window. In fullscreen, which always fills the screen, it is how finely the 3D room is drawn; text and glyphs stay sharp. Automatic picks a size that suits the screen. Only on a computer. |
-| Fullscreen | On or off. Only on a computer. |
+| Fullscreen | On or off. On to begin with. Only on a computer. |
 
-They are kept in `user://settings.cfg`, apart from the save, so starting over doesn't touch them. `scripts/settings.gd` has the screen and the file; `_apply_setting()` in `main.gd` puts a change into effect.
+They are kept in `user://settings.cfg`, apart from the save, so starting over doesn't touch them. Whether to start in fullscreen is also kept in `user://startup.cfg`, which Godot reads before it opens the window. `scripts/settings.gd` has the screen and the file; `_apply_setting()` in `main.gd` puts a change into effect.
 
 ## Saving and starting over
 

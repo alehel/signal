@@ -52,7 +52,7 @@ var menu: Menu    ## Only while it is up, or giving way to the game.
 static var _past_menu := false
 static var _fitted := false  ## The window is only set up once, not when the scene loads again.
 
-var _refit := false  ## The resolution was changed while in fullscreen.
+static var _refit := false  ## The window must be sized when it comes back from fullscreen.
 var _started := false
 var _autoplay := false
 var _force_returning := false
@@ -77,12 +77,13 @@ func _ready() -> void:
 	settings.keep = not _autoplay
 	if settings.keep:
 		settings.load_saved()
+	else:
+		settings.fullscreen = false
 	Quality.room_lines = settings.resolution.y
 	if not _fitted:
 		_fitted = true
-		_fit_window()
-		if settings.fullscreen and _has_window() and get_window().mode == Window.MODE_WINDOWED:
-			get_window().mode = Window.MODE_FULLSCREEN
+		if _has_window():
+			_set_up_window()
 	get_window().size_changed.connect(_on_window_resized)
 	_on_window_resized()
 
@@ -133,8 +134,8 @@ func _ready() -> void:
 		fullscreen_button.offset_right = -66
 		fullscreen_button.offset_top = 16
 		fullscreen_button.offset_bottom = 60
-		# F11 is taken by the system on a Mac; the green window button works there.
-		fullscreen_button.tooltip_text = "Fullscreen" if OS.has_feature("macos") else "Fullscreen (F11)"
+		# F11 is taken by the system on a Mac.
+		fullscreen_button.tooltip_text = "Fullscreen (Ctrl+Cmd+F)" if OS.has_feature("macos") else "Fullscreen (F11)"
 		fullscreen_button.pressed.connect(_toggle_fullscreen)
 		fullscreen_button.inward = _is_fullscreen()
 
@@ -326,13 +327,18 @@ func _play_intro() -> void:
 	intro = null
 
 
+## Godot has already switched to or from fullscreen when this runs (see
+## ui_toggle_fullscreen in the Input Map). Before the GUI sees it, so that the Enter in
+## Alt+Enter doesn't press anything as well.
 func _input(event: InputEvent) -> void:
-	# Before the GUI sees it, so it also works while a key has focus.
-	var k := event as InputEventKey
-	if fullscreen_button and k and k.pressed and not k.echo \
-			and (k.keycode == KEY_F11 or (k.alt_pressed and k.keycode in [KEY_ENTER, KEY_KP_ENTER])):
+	if event.is_action_pressed("ui_toggle_fullscreen"):
 		get_viewport().set_input_as_handled()
-		_toggle_fullscreen()
+		if not _has_window():
+			return  # a browser hasn't finished switching yet, so don't ask it
+		if _is_fullscreen():
+			get_window().mode = Window.MODE_EXCLUSIVE_FULLSCREEN  # what Godot advises for games
+		_keep_fullscreen(_is_fullscreen())
+		_refit_window()
 
 
 ## A click or tap anywhere the buttons don't catch, plus the keyboard:
@@ -426,6 +432,16 @@ static func _is_plain_key(event: InputEvent, key: Key) -> bool:
 		and not (k.ctrl_pressed or k.meta_pressed or k.alt_pressed)
 
 
+## The project starts in fullscreen, or as the settings were left (see Settings.save()).
+## Run from the editor it starts in a window, so this switches it.
+func _set_up_window() -> void:
+	if settings.fullscreen:
+		get_window().mode = Window.MODE_EXCLUSIVE_FULLSCREEN
+		_refit = true
+	else:
+		_fit_window()
+
+
 ## On desktop, sizes the window to the resolution in the settings, as far as the screen
 ## has room for it. If that is automatic, to three quarters of the screen. Leaves it
 ## alone in the browser, when embedded in the editor, or when it already started fullscreen.
@@ -451,8 +467,9 @@ static func _has_window() -> bool:
 
 
 func _on_window_resized() -> void:
+	var full := _is_fullscreen()  # also tells Godot when the browser has left fullscreen
 	if fullscreen_button:
-		fullscreen_button.inward = _is_fullscreen()
+		fullscreen_button.inward = full
 	if intro and intro.has_room():
 		intro.rescale()
 	if room:
@@ -464,10 +481,22 @@ func _is_fullscreen() -> bool:
 
 
 func _toggle_fullscreen() -> void:
-	settings.fullscreen = not _is_fullscreen()
+	_keep_fullscreen(not _is_fullscreen())
+	_apply_setting("fullscreen")
+
+
+func _keep_fullscreen(on: bool) -> void:
+	settings.fullscreen = on
 	settings.save()
 	settings.refresh()
-	_apply_setting("fullscreen")
+
+
+## Back from fullscreen, gives the window the resolution that was chosen meanwhile.
+func _refit_window() -> void:
+	if _refit and not _is_fullscreen():
+		_refit = false
+		get_window().mode = Window.MODE_WINDOWED  # it may be maximised
+		_fit_window.call_deferred()
 
 
 func _open_settings() -> void:
@@ -509,10 +538,8 @@ func _apply_setting(what: String) -> void:
 				win.mode = Window.MODE_WINDOWED  # it may be maximised
 				_fit_window()
 		"fullscreen":
-			win.mode = Window.MODE_FULLSCREEN if settings.fullscreen else Window.MODE_WINDOWED
-			if _refit and not settings.fullscreen:
-				_refit = false
-				_fit_window.call_deferred()
+			win.mode = Window.MODE_EXCLUSIVE_FULLSCREEN if settings.fullscreen else Window.MODE_WINDOWED
+			_refit_window()
 
 
 func _start() -> void:
