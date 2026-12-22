@@ -10,8 +10,8 @@ extends Control
 ## Phases: "dark" (the phone rings), "light" (the light comes on), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
 ## as far as the cord lets you), "go back" (to the phone), "hang up" (you put the handset
-## down), "roam" again, and then "sit", "zoom", "title", "reveal". In "tidy", the view
-## dims for a blink while the bed changes. The computer can be used without answering
+## down), "roam" again, and then "sit", "zoom", "title", "reveal". In "tidy", the
+## pillows or the quilt move to their place. The computer can be used without answering
 ## the phone.
 ## skip() jumps to the title.
 
@@ -45,9 +45,7 @@ const RING_EVERY := 4.0
 const DARK_SEC := 2.2          ## Until the light is switched on: long enough to hear one ring.
 const LIGHT_SEC := 1.2         ## From the click of the switch to a steady light.
 const LIFT_SEC := 0.65         ## For the handset to get from the phone to your ear, or back.
-const BLINK_SEC := 0.42        ## The dimmed moment when you tidy the bed.
-const BLINK_AT := 0.18         ## When the bed changes: at the darkest.
-const BLINK_DARK := 0.6        ## How dark that is.
+const TIDY_SEC := [1.3, 0.9]   ## For the pillows to get to their place, and then the quilt.
 const CORD_REACH := 1.2        ## How far from the phone you can go with the handset, along the floor.
 const CALL_VIEW := Vector3(-0.42, 0.74, 0.08)  ## Where you look when the call begins: the phone, the cord and the computer.
 
@@ -82,7 +80,6 @@ var _walked := 0.0         ## Metres, for the footsteps.
 var _from := Vector3.ZERO  ## Where your eyes were when you began to sit down.
 var _answered := false
 var _next_ring := 0.5
-var _moved := false        ## Whether the bed has changed in this blink.
 var _pressed := false
 var _dragged := 0.0
 var _by_keys := false      ## Whether the keyboard was used last, and not the mouse.
@@ -348,7 +345,14 @@ func _enter(phase: String) -> void:
 			_use("phone")
 			_errand = "hang up"
 		"tidy":
-			_moved = false
+			if _station.bed_made == 0:
+				# A soft pat as each pillow lands.
+				for i in 3:
+					synth.tone([73.4, 69.3, 82.4][i], 0.12, "tri", 0.11, Station.PILLOW_LANDS[i] * TIDY_SEC[0] - 0.08)
+			else:
+				# Two, to smooth it out.
+				synth.tone(73.4, 0.12, "tri", 0.12, TIDY_SEC[1] - 0.2)
+				synth.tone(65.4, 0.14, "tri", 0.10, TIDY_SEC[1] - 0.03)
 		"sit":
 			_from = Vector3(_at.x, EYES, _at.y)
 			synth.tone(82.4, 0.2, "tri", 0.1, 1.3)  # the chair takes your weight
@@ -405,7 +409,7 @@ func _process(delta: float) -> void:
 				else:
 					_use("phone")
 		"tidy":
-			_blink()
+			_tidy()
 		"pick up":
 			_shot_at(LIFT_SEC * 0.5, "00b-intro-lift")
 			if _t >= LIFT_SEC:
@@ -459,8 +463,6 @@ func _darkness() -> float:
 			if _t < 0.6:
 				return 0.55 if _t > 0.15 and _t < 0.24 else 1.0
 			return 0.35 * (1.0 - smoothstep(0.6, LIGHT_SEC, _t))
-		"tidy":
-			return BLINK_DARK * smoothstep(0.0, BLINK_AT, _t) * (1.0 - smoothstep(BLINK_AT + 0.03, BLINK_SEC, _t))
 	return 0.0
 
 
@@ -501,15 +503,13 @@ func _talk(delta: float) -> void:
 			tap()
 
 
-## Tidying the bed, which changes while the view is dimmed.
-func _blink() -> void:
-	if not _moved and _t >= BLINK_AT:
-		_moved = true
-		_station.make_bed()
-		# Two soft pats.
-		synth.tone(73.4, 0.12, "tri", 0.12)
-		synth.tone(65.4, 0.14, "tri", 0.10, 0.17)
-	if _t >= BLINK_SEC:
+## Tidying the bed.
+func _tidy() -> void:
+	var part: float = _t / TIDY_SEC[_station.bed_made]
+	_station.make_bed(part)
+	if part >= 0.5:
+		_shot_at(0.0, "00b-intro-tidy%d" % _station.bed_made)
+	if part >= 1.0:
 		_shot_at(0.0, "00b-intro-bed%d" % _station.bed_made)
 		_enter("roam")
 

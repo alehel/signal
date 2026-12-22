@@ -84,7 +84,7 @@ A new game opens in the dark, with a phone ringing. The light comes on, and you 
 
 There are no instructions on screen: players are expected to know how to move around in a game. The only help is a short label on the phone, computer or bed when you point at it with a mouse, or face it on the keyboard.
 
-You can also make the bed: the first click puts the pillows in place, the second the duvet. The view dims for a blink each time, while the bed changes.
+You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
 | To | Mouse | Keyboard |
 | --- | --- | --- |

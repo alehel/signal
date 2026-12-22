@@ -31,6 +31,8 @@ const BED := Rect2(-2.58, 2.64, 0.92, 1.98)
 const NIGHT_STAND := Rect2(-1.61, 4.28, 0.42, 0.34)
 ## The cushion on the floor: part of the bed until it is picked up.
 const CUSHION := AABB(Vector3(-1.70, 0.0, 3.84), Vector3(0.42, 0.12, 0.42))
+const PILLOW_LANDS := [0.6, 0.8, 1.0]  ## When each pillow is in its place, as parts of the time it takes to do them all.
+const PILLOW_TAKES := 0.6
 const QUILT_FOOT := -0.915  ## Where the quilt starts, from the middle of the bed.
 const QUILT_HEAD := 0.36   ## And where it ends when the bed is made.
 
@@ -256,7 +258,8 @@ var _glass: ShaderMaterial
 ## How far the bed has been made: 0 slept in, 1 with the pillows in place, 2 with the quilt too.
 var bed_made := 0
 var _bed: Node3D
-var _bed_layers := {}  ## The pillows and the quilt, each as [slept in, made].
+var _pillows: Array[Dictionary] = []  ## Each with its shape, where it goes `from` and `to`, and the point it passes `over`.
+var _cloths: Array[MeshInstance3D] = []  ## The sheets and the quilt.
 
 ## What the phone is doing: "ringing", "call" (you are holding the handset) or "idle".
 var phone := "ringing":
@@ -322,17 +325,29 @@ func lighten() -> void:
 		l.shadow_enabled = false
 
 
-## Puts the next thing on the bed in its place: first the pillows, then the quilt.
-func make_bed() -> void:
-	bed_made = mini(bed_made + 1, 2)
-	_show_bed()
+## Moves the next things on the bed towards their place: first the pillows, then the
+## quilt. `part` goes from 0 to 1, when they are there.
+func make_bed(part: float) -> void:
+	if part >= 1.0:
+		bed_made = mini(bed_made + 1, 2)
+		part = 0.0
+	_move_bed(part)
 
 
-func _show_bed() -> void:
-	for layer in _bed_layers:
-		var made := bed_made >= (1 if layer == "pillows" else 2)
-		_bed_layers[layer][0].visible = not made
-		_bed_layers[layer][1].visible = made
+func _move_bed(part := 0.0) -> void:
+	var pillows := clampf(bed_made + part, 0.0, 1.0)
+	var quilt := clampf(bed_made + part - 1.0, 0.0, 1.0)
+	for i in _pillows.size():
+		# One after the other.
+		var p := _pillows[i]
+		var k := smoothstep(PILLOW_LANDS[i] - PILLOW_TAKES, PILLOW_LANDS[i], pillows)
+		var from: Transform3D = p.from
+		var to: Transform3D = p.to
+		var at := from.origin.lerp(p.over, k).lerp((p.over as Vector3).lerp(to.origin, k), k)
+		p.mesh.transform = Transform3D(Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), k)), at)
+		p.mesh.set_blend_shape_value(0, k)
+	for cloth in _cloths:
+		cloth.set_blend_shape_value(0, smoothstep(0.0, 1.0, quilt))
 
 
 ## The phone's lamps go with one ring.
@@ -3772,8 +3787,8 @@ func _build_walls() -> void:
 
 
 ## For the long nights: a steel bed in the corner by the door, its head to the wall.
-## Somebody got up in a hurry: the phone rang. The pillows and the quilt are built
-## twice, as they were left and in their place; see make_bed().
+## Somebody got up in a hurry: the phone rang. The pillows and the quilt are built as
+## they were left, and can move to their place; see make_bed().
 func _build_bed() -> void:
 	var bed := Node3D.new()
 	_bed = bed
@@ -3802,12 +3817,6 @@ func _build_bed() -> void:
 			_cylinder(0.021, 0.035, Vector3(side * x, 0.0175, z), _mat(BLACK), bed, -1.0, 12)
 	for side in [-1.0, 1.0]:
 		_box(Vector3(0.022, 0.045, l * 2.0 - 0.05), Vector3(side * (w - 0.022), 0.285, 0), enamel, bed, 0.004)
-	for layer in ["pillows", "quilt"]:
-		_bed_layers[layer] = [Node3D.new(), Node3D.new()]
-		for n: Node3D in _bed_layers[layer]:
-			bed.add_child(n)
-			_moving.append(n)
-	_show_bed()
 	# The mattress, in its sheet.
 	var level := func(v: Vector3) -> Vector3: return v
 	_mesh(Shapes.cushion(Vector2(w * 2.0 - 0.06, l * 2.0 - 0.08), 0.06, [[0.05, 0.16], [0.02, 0.153], [0.005, 0.135], [0.0, 0.11], [0.0, 0.05], [0.005, 0.02], [0.03, 0.0]], level),
@@ -3815,41 +3824,70 @@ func _build_bed() -> void:
 	var rust := _mat(Color("a8604a"))
 	var white := _mat(Color("e2dac6"))
 	var mustard := _grained(Color("c08a35"), "speck", 5.0)
-	# The pillows as they were left, with the cushion on the floor.
-	var left: Node3D = _bed_layers.pillows[0]
-	_pillow(Vector2(0.66, 0.42), 0.22, Vector3(-0.07, 0.605, l - 0.085), Vector3(-2.50, 0.0, 0.10), rust, left)
-	_pillow(Vector2(0.62, 0.40), 0.62, Vector3(0.05, 0.480, l - 0.315), Vector3(-1.72, 0.0, -0.20), white, left)
-	_pillow(Vector2(0.33, 0.33), 0.22, Vector3(w + 0.17, 0.012, 0.42), Vector3(-1.50, 0.05, 0.5), mustard, left)
-	# And shaken out, leaning on the head of the bed.
-	var placed: Node3D = _bed_layers.pillows[1]
-	_pillow(Vector2(0.66, 0.42), 0.08, Vector3(-0.01, 0.640, l - 0.075), Vector3(-2.62, 0.0, 0.0), rust, placed)
-	_pillow(Vector2(0.62, 0.40), 0.08, Vector3(0.01, 0.600, l - 0.205), Vector3(-2.36, 0.0, 0.0), white, placed)
-	_pillow(Vector2(0.33, 0.33), 0.12, Vector3(0.0, 0.590, l - 0.345), Vector3(-2.25, 0.0, 0.0), mustard, placed)
+	# The pillows as they were left, with the cushion on the floor, and shaken out,
+	# leaning on the head of the bed. In between they are lifted over each other.
+	_pillow(Vector2(0.66, 0.42), rust, [0.22, Vector3(-0.07, 0.605, l - 0.085), Vector3(-2.50, 0.0, 0.10)],
+		[0.08, Vector3(-0.01, 0.640, l - 0.075), Vector3(-2.62, 0.0, 0.0)], Vector3(0.0, 0.10, -0.02))
+	_pillow(Vector2(0.62, 0.40), white, [0.62, Vector3(0.05, 0.480, l - 0.315), Vector3(-1.72, 0.0, -0.20)],
+		[0.08, Vector3(0.01, 0.600, l - 0.205), Vector3(-2.36, 0.0, 0.0)], Vector3(0.0, 0.26, -0.14))
+	_pillow(Vector2(0.33, 0.33), mustard, [0.22, Vector3(w + 0.17, 0.012, 0.42), Vector3(-1.50, 0.05, 0.5)],
+		[0.12, Vector3(0.0, 0.590, l - 0.345), Vector3(-2.25, 0.0, 0.0)], Vector3(0.24, 0.62, -0.10))
 	# The creased sheet, and a plump tartan quilt thrown back from it, showing its lining.
+	# Then smoothed out, with the sheet folded down over its end.
 	var tartan := _grained(Color.WHITE, "speck", 1.0 / 0.24)
 	tartan.albedo_texture = _tartan()
 	var foot := func(_u): return QUILT_FOOT
-	left = _bed_layers.quilt[0]
-	_mesh(_drape(w, func(_u): return -0.45, func(_u): return l - 0.10, "sheet"), sheet, Vector3.ZERO, left)
-	_mesh(_drape(w, foot, _quilt_edge, "quilt"), tartan, Vector3.ZERO, left)
-	_mesh(_turned_back(w), _mat(Color("c9a77c")), Vector3.ZERO, left)
-	# And smoothed out, with the sheet folded down over its end.
-	placed = _bed_layers.quilt[1]
-	_mesh(_drape(w, foot, func(_u): return QUILT_HEAD, "smooth quilt"), tartan, Vector3.ZERO, placed)
-	_mesh(_drape(w, func(_u): return QUILT_HEAD - 0.11, func(_u): return QUILT_HEAD + 0.06, "fold"), sheet, Vector3.ZERO, placed)
+	var low := func(_u): return -0.45
+	var high := func(_u): return l - 0.10
+	_cloth(_drape(w, low, high, "sheet"), _drape(w, low, high, "smooth sheet"), sheet)
+	_cloth(_drape(w, foot, _quilt_edge, "quilt"), _drape(w, foot, func(_u): return QUILT_HEAD, "smooth quilt"), tartan)
+	_cloth(_turned_back(w, false), _turned_back(w, true), _mat(Color("c9a77c")))
+	_cloth(_drape(w, func(u): return _quilt_edge(u) - 0.06, func(u): return _quilt_edge(u) + 0.01, "tucked fold"),
+		_drape(w, func(_u): return QUILT_HEAD - 0.11, func(_u): return QUILT_HEAD + 0.06, "fold"), sheet)
+	_move_bed()
 	_shadow(Vector2(w * 2.0 + 0.30, l * 2.0 + 0.30), Vector3(bed.position.x, 0.0024 - TOP, bed.position.z))
 
 
 ## A pillow, a little lumpy, with a dent in the middle where a head has been.
-func _pillow(dims: Vector2, dent: float, at: Vector3, turn: Vector3, m: Material, bed: Node3D) -> void:
-	var bend := func(v: Vector3) -> Vector3:
+## `left` and `placed` are how deep that is, where the pillow is and how it is turned,
+## before and after. On the way it rises by about half of `lift`.
+func _pillow(dims: Vector2, m: Material, left: Array, placed: Array, lift: Vector3) -> void:
+	var bend := func(v: Vector3, dent: float) -> Vector3:
 		var in_dent := exp(-pow(v.x / 0.13, 2.0) - pow(v.y / 0.10, 2.0))
 		return Vector3(v.x, v.y, v.z * (1.0 - dent * in_dent) + 0.006 * sin(v.x * 21.0 + v.y * 9.0) + 0.004 * sin(v.x * 47.0 - v.y * 30.0) * smoothstep(0.03, 0.08, v.z))
 	var half := minf(dims.x, dims.y) * 0.5
 	var profile := []
 	for q in [[0.92, 0.114], [0.78, 0.113], [0.64, 0.111], [0.50, 0.107], [0.36, 0.098], [0.24, 0.084], [0.13, 0.066], [0.04, 0.046], [0.0, 0.032], [0.06, 0.014], [0.3, 0.0]]:
 		profile.append([q[0] * half, q[1]])
-	_mesh(Shapes.cushion(dims, 0.07, profile, bend), m, at, bed).rotation = turn
+	var from := Transform3D(Basis.from_euler(left[2]), left[1])
+	var to := Transform3D(Basis.from_euler(placed[2]), placed[1])
+	var mesh := _morph(Shapes.cushion(dims, 0.07, profile, bend.bind(left[0])), Shapes.cushion(dims, 0.07, profile, bend.bind(placed[0])), m)
+	_pillows.append({"mesh": mesh, "from": from, "to": to, "over": (from.origin + to.origin) * 0.5 + lift})
+
+
+## A piece of cloth on the bed, as it was left and in its place.
+func _cloth(left: Array, placed: Array, m: Material) -> void:
+	_cloths.append(_morph(left, placed, m))
+
+
+## Something on the bed that can change from one shape to another, made of the same points.
+func _morph(from: Array, to: Array, m: Material) -> MeshInstance3D:
+	var before := []
+	before.resize(Mesh.ARRAY_MAX)
+	var after := []
+	after.resize(3)  # points, normals and tangents
+	for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
+		before[i] = from[i]
+		after[i] = to[i]
+	var mesh := ArrayMesh.new()
+	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	mesh.add_blend_shape("placed")
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, before, [after])
+	var shown := MeshInstance3D.new()
+	shown.mesh = mesh
+	shown.material_override = m
+	_bed.add_child(shown)
+	return shown
 
 
 ## One repeat of a red tartan: broad bands both ways, and thin lines over them.
@@ -3911,8 +3949,9 @@ func _lie(q: Vector2, z: float, up: float) -> Vector3:
 
 
 ## Cloth lying over the bed and hanging down its open side. `from` and `to` give where it
-## starts and ends along the bed for each `u`. `kind` is "sheet", "quilt", "smooth quilt"
-## or "fold", the sheet folded over a smooth quilt. A quilt also hangs down over the foot of the mattress.
+## starts and ends along the bed for each `u`. `kind` is "sheet" or "quilt", either of them
+## "smooth", or "fold", the sheet folded over a smooth quilt. That comes out from inside
+## the turned back end of the quilt, where it is a "tucked fold". A quilt also hangs down over the foot of the mattress.
 func _drape(w: float, from: Callable, to: Callable, kind: String) -> Array:
 	var line := _across(w)
 	var rows: Array[PackedVector3Array] = []
@@ -3932,7 +3971,9 @@ func _drape(w: float, from: Callable, to: Callable, kind: String) -> Array:
 			var up := 0.0
 			match kind:
 				"sheet": up = 0.013 * _creases(Vector2(line[i].x * 0.5 + z * 0.8, z * 0.25 - line[i].x * 0.9), 0.26)
+				"smooth sheet": up = 0.001
 				"quilt": up = _quilt_height(u, z)
+				"tucked fold": up = _quilt_height(u, z) + 0.010
 				"smooth quilt": up = _smooth_height(z)
 				"fold": up = _smooth_height(minf(z, QUILT_HEAD)) * (1.0 - smoothstep(QUILT_HEAD, QUILT_HEAD + 0.05, z)) + 0.006
 			row.append(_lie(line[i], z, up))
@@ -3941,7 +3982,8 @@ func _drape(w: float, from: Callable, to: Callable, kind: String) -> Array:
 
 
 ## The end of the quilt, rolled over at its edge and lying back on top of itself.
-func _turned_back(w: float) -> Array:
+## When the quilt is `pulled_up`, nothing is left of that but a strip hidden under the sheet's fold.
+func _turned_back(w: float, pulled_up: bool) -> Array:
 	var line := _across(w)
 	var rows: Array[PackedVector3Array] = []
 	for j in 31:
@@ -3950,7 +3992,10 @@ func _turned_back(w: float) -> Array:
 			var u := i / (line.size() - 1.0)
 			var edge := _quilt_edge(u)
 			var high := _quilt_height(u, edge) + 0.034
-			if j <= 10:
+			if pulled_up:
+				var under := QUILT_HEAD - 0.02 - 0.02 * j / 30.0
+				row.append(_lie(line[i], under, _smooth_height(under) + 0.002))
+			elif j <= 10:
 				# Round the edge, from the sheet up to the top.
 				var a := j / 10.0 * PI
 				row.append(_lie(line[i], edge + sin(a) * 0.032, high * 0.5 * (1.0 - cos(a))))
@@ -5765,7 +5810,7 @@ func _merge() -> void:
 		# A lamp redraws all its shadows whenever something that casts one moves.
 		# The needles never stop, and their shadows are too small to see.
 		# The chair turns as you sit down, and its shadow is hardly in view.
-		if key[0] != self and key[0] != _handset and key[0] != _rest_cord and key[0].get_parent() != _bed:
+		if key[0] != self and key[0] != _handset and key[0] != _rest_cord:
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		key[0].add_child(joined)
 	for part in _parts:
