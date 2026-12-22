@@ -4,7 +4,7 @@ You are a radio astronomer on the night shift, some time in the 1990s. The phone
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
 
-Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Nearly everything is drawn and synthesised in code: the project has no image or audio assets, and one model, of the coats in the hall.
+Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code, so the project has no image or audio assets.
 
 ## Running it
 
@@ -114,7 +114,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 | Room | What is in it |
 | --- | --- |
 | Control room | The desk, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee machine, a bookcase, and a table with some rolls and the star goggles on it. |
-| Hall | The doors to all the other rooms, and to the stairs. Coats and lockers. |
+| Hall | The doors to all the other rooms, and to the stairs. An empty coat rail, boots and lockers. |
 | Bedroom | The bed, where the game begins. |
 | Bathroom | Toilet, basin and shower. |
 | Archive | Star charts: some on the walls, some rolled up in pigeonholes, and a cabinet with a drawer for each chart. Boxes of papers. |
@@ -196,8 +196,6 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/quarters.gd` | The rooms behind the control room: the hall, the bedroom, the bathroom and the archive with its star charts. |
-| `scripts/coats.gd` | The coats on the rail in the hall. |
-| `models/coats.glb` | Their shapes, made by `tools/coats` with a cloth simulation in Blender. |
 | `scripts/lounge.gd` | The back of the control room: the sofa, the coffee, the books, and the prints on the walls. |
 | `scripts/rooftop.gd` | The stairs at the end of the hall, and the roof. |
 | `scripts/floor_plan.gd` | Where the rooms, doors and furniture are, where you can walk, and what a wall hides. |
