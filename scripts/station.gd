@@ -3,7 +3,8 @@ extends Node3D
 ## The control room of a radio observatory at night, some time in the 1990s:
 ## beige plastic, wood laminate, a corkboard, one working fluorescent tube, and
 ## green fields and mountains outside the window. Built in code, like everything else;
-## the mesh recipes are in shapes.gd.
+## the mesh recipes are in shapes.gd. The rooms behind it are in quarters.gd, and
+## floor_plan.gd says where the rooms and the doors are.
 ##
 ## Used only by the intro. Units are metres; the desk faces +Z, towards you.
 ## Everything that doesn't move is merged by material at the end of _ready(),
@@ -22,25 +23,31 @@ const SCREEN_SIZE := Vector2(0.44, 0.33)
 ## What the player can use, as boxes to click on. The first is the thing itself.
 const USABLE := {
 	"phone": [AABB(Vector3(-0.66, 0.74, -0.15), Vector3(0.28, 0.11, 0.28))],
-	"bed": [AABB(Vector3(-2.58, 0.25, 2.64), Vector3(0.92, 0.50, 1.98))],
+	"bed": [AABB(Vector3(-3.58, 0.25, 7.34), Vector3(0.92, 0.50, 1.98))],
 	"computer": [AABB(Vector3(-0.29, 0.74, -0.65), Vector3(0.58, 0.69, 0.52)), AABB(Vector3(-0.24, 0.74, -0.13), Vector3(0.48, 0.05, 0.32))],
-	"ceiling light": [AABB(SWITCH_AT - Vector3(0.04, 0.06, 0.02), Vector3(0.08, 0.12, 0.02))],
 	"desk lamp": [AABB(Vector3(-0.86, 1.15, -0.30), Vector3(0.22, 0.18, 0.23)), AABB(Vector3(-1.06, 0.74, -0.44), Vector3(0.20, 0.38, 0.18))],
-	"bed lamp": [AABB(Vector3(-1.59, 0.56, 4.37), Vector3(0.23, 0.33, 0.23))],
+	"bed lamp": [AABB(Vector3(-2.59, 0.56, 9.07), Vector3(0.23, 0.33, 0.23))],
 	"printer": [AABB(Vector3(-2.12, 1.12, -0.56), Vector3(0.58, 0.40, 0.46))],
 }
-## Those of them that turn a light on and off. The ceiling light has a switch by the door.
-const LIGHTS := ["ceiling light", "desk lamp", "bed lamp"]
-const DOOR_X := 0.7        ## The middle of the door in the wall behind you.
-const SWITCH_AT := Vector3(DOOR_X + 0.71, 1.2, 4.65)
+## The lights. The first one of each room is on the ceiling and has a switch by the door.
+const ROOM_LIGHTS := {
+	"control": ["ceiling light", "desk lamp"], "hall": ["hall light"], "bedroom": ["bedroom light", "bed lamp"],
+	"bathroom": ["bathroom light"], "archive": ["archive light"]}
+const LIGHTS := ["ceiling light", "desk lamp", "hall light", "bedroom light", "bed lamp", "bathroom light", "archive light"]
+const LEFT_OFF := ["bathroom light", "archive light"]  ## Those that nobody left on.
+## Where the switches are, on the wall, and whether they face the window (or away from it).
+const SWITCHES := {
+	"ceiling light": [Vector3(-0.64, 1.2, 4.65), true], "hall light": [Vector3(-2.06, 1.2, 6.05), true],
+	"bedroom light": [Vector3(-2.06, 1.2, 6.15), false], "bathroom light": [Vector3(0.56, 1.2, 6.15), false],
+	"archive light": [Vector3(2.46, 1.2, 6.15), false]}
 const STRIKE_SEC := 1.2    ## From the click of the switch to a steady ceiling light.
 const NIGHT_AMBIENT := 0.07  ## What is left of the light from everywhere when all of them are off.
 
 ## Where the bed stands on the floor: x and z.
-const BED := Rect2(-2.58, 2.64, 0.92, 1.98)
-const NIGHT_STAND := Rect2(-1.61, 4.28, 0.42, 0.34)
+const BED := Rect2(-3.58, 7.34, 0.92, 1.98)
+const NIGHT_STAND := Rect2(-2.61, 8.98, 0.42, 0.34)
 ## The cushion on the floor: part of the bed until it is picked up.
-const CUSHION := AABB(Vector3(-1.70, 0.0, 3.84), Vector3(0.42, 0.12, 0.42))
+const CUSHION := AABB(Vector3(-2.70, 0.0, 8.54), Vector3(0.42, 0.12, 0.42))
 const PILLOW_LANDS := [0.6, 0.8, 1.0]  ## When each pillow is in its place, as parts of the time it takes to do them all.
 const PILLOW_TAKES := 0.6
 const QUILT_FOOT := -0.915  ## Where the quilt starts, from the middle of the bed.
@@ -378,8 +385,18 @@ var _leds: Array[Dictionary] = []
 ## Each of LIGHTS: whether it is `on`, how bright it is now (`level`), when it was last
 ## `flipped`, its `lights` with their full energy, and the things that glow (see _shine()).
 var _lights := {}
-var _rocker: Node3D
+var _lit := 1.0  ## How bright the light from everywhere is.
+var _rockers := {}  ## Of the switches.
 var _env: Environment
+var plan := FloorPlan.new()  ## Where the rooms are, and which doors are open.
+## The room you are in. Only what can be in view from there is drawn.
+var room := "control"
+var _quarters: Quarters
+var _rooms := {}           ## The rooms behind the control room, as nodes to show and hide.
+var _control: Array[Node3D] = []  ## Everything in the control room and outside, for the same.
+var _leaves := {}          ## The doors.
+var _here: Node3D = self   ## The room that is being built,
+var _layer := 1            ## and its render layer.
 var _heights := Marshalls.base64_to_raw(Valley.GROUND)
 var _woods := Marshalls.base64_to_raw(Valley.WOODS)
 var sky := NightSky.new()  ## What is up there, and where.
@@ -392,6 +409,7 @@ var _mats := {}
 var _plain := {}  ## The materials in _mats, to look them up by.
 var _grains := {}
 var _papers: Array[Dictionary] = []
+var _exit: StandardMaterial3D  ## The face of the fire exit signs.
 var _blob: StandardMaterial3D
 var _crease_noise := FastNoiseLite.new()  ## For rumpled cloth.
 var _t := 0.0
@@ -405,9 +423,13 @@ func _ready() -> void:
 		"speck": Shapes.grain(0.2, 0.35, 2),
 		"carpet": Shapes.grain(0.3, 0.5, 2),
 		"wood": Shapes.grain(0.02, 0.3),
+		"tiles": Shapes.tiles(8),
 	}
-	for light in LIGHTS:
-		_lights[light] = {"on": true, "level": 1.0, "flipped": -10.0, "lights": [], "glows": []}
+	_quarters = Quarters.new(self)
+	for light: String in LIGHTS:
+		var on := not light in LEFT_OFF
+		# All of them start bright, and _dim() turns down those that are off.
+		_lights[light] = {"on": on, "level": 1.0, "flipped": -10.0, "lights": [], "glows": []}
 	_blob = _flat(Color.WHITE)
 	_blob.albedo_texture = Shapes.radial(Color(0, 0, 0, 0.62), Color(0, 0, 0, 0))
 	_blob.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -422,11 +444,13 @@ func _ready() -> void:
 	_build_chair()
 	_build_rack()
 	_build_cabinet()
-	_build_bed()
-	_build_night_stand()
 	_build_walls()
+	_quarters.build()
 	_build_lights()
 	_merge()
+	for part in get_children():
+		if part is Node3D and not part is Part and not part is Light3D and part != _cord and not part in _rooms.values():
+			_control.append(part)
 	_settle_papers()
 	_warm_up()
 
@@ -435,6 +459,9 @@ func _ready() -> void:
 func lighten() -> void:
 	for l: Light3D in find_children("*", "Light3D", true, false):
 		l.shadow_enabled = false
+	# Without shadows, the walls don't stop light from falling into the next room.
+	for light: String in ["ceiling light", "hall light"]:
+		_lights[light].lights[0][0].light_cull_mask = 1 if light == "ceiling light" else Quarters.HALL
 
 
 ## Turns one of LIGHTS on or off. Returns whether it is on now.
@@ -442,9 +469,49 @@ func flip(light: String) -> bool:
 	var l: Dictionary = _lights[light]
 	l.on = not l.on
 	l.flipped = _t
-	if light == "ceiling light":
-		_rocker.rotation.x = 0.09 if l.on else -0.09
+	if _rockers.has(light):
+		_rockers[light].rotation.x = 0.09 if l.on else -0.09
 	return l.on
+
+
+## Opens or closes a door. Returns whether it is to be open now.
+func use_door(door: String) -> bool:
+	plan.doors[door].open = not plan.doors[door].open
+	return plan.doors[door].open
+
+
+## Moves the doors that are on their way, past you at `you`. Returns those that just closed.
+func swing_doors(delta: float, you: Vector2) -> Array[String]:
+	var shut := plan.swing(delta, you)
+	for door: String in _leaves:
+		var d: Dictionary = FloorPlan.DOORS[door]
+		var turn: float = d.hinge * d.way * plan.angle(door)
+		if _leaves[door].rotation.y != turn:  # or its lamps would draw their shadows again
+			_leaves[door].rotation.y = turn
+	return shut
+
+
+## Where a door is now, as a box to click on.
+func door_box(door: String) -> AABB:
+	var a := FloorPlan.hinge_at(door)
+	var b := FloorPlan.edge_at(door, plan.angle(door))
+	return AABB(Vector3(a.x, 0.0, a.y), Vector3.ZERO).expand(Vector3(b.x, FloorPlan.DOORWAY.y, b.y)).grow(0.03)
+
+
+## The box to click on for the switch of a ceiling light.
+static func switch_box(light: String) -> AABB:
+	var at: Vector3 = SWITCHES[light][0]
+	return AABB(at - Vector3(0.04, 0.06, 0.02 if SWITCHES[light][1] else 0.0), Vector3(0.08, 0.12, 0.02))
+
+
+## Hides the rooms that can't be in view.
+func _show_rooms() -> void:
+	var seen := plan.in_view(room)
+	for r: String in FloorPlan.ROOMS:
+		if r != "control":
+			_rooms[r].visible = r in seen
+	for part in _control:
+		part.visible = "control" in seen
 
 
 ## How bright the ceiling light is, `t` seconds after it is switched on. The tube tries once
@@ -464,7 +531,7 @@ func _dim(delta: float) -> void:
 	for light in LIGHTS:
 		var l: Dictionary = _lights[light]
 		var level: float = move_toward(l.level, float(l.on), delta * 12.0)
-		if light == "ceiling light" and l.on:
+		if _rockers.has(light) and l.on:
 			level = strike(_t - l.flipped)
 		if level == l.level:
 			continue
@@ -475,6 +542,16 @@ func _dim(delta: float) -> void:
 		for g: Dictionary in l.glows:
 			g.mat.emission_energy_multiplier = g.energy * level
 			g.mat.albedo_color = (g.off as Color).lerp(g.on, level)
+	# The light from everywhere is that of the room you are in.
+	var own: Array = ROOM_LIGHTS[room]
+	var lit: float = _lights[own[0]].level
+	if own.size() > 1:
+		lit = lit * 0.75 + _lights[own[1]].level * 0.25
+	if lit != _lit:
+		_lit = move_toward(_lit, lit, delta * 4.0) if warm else lit
+		_env.ambient_light_energy = lerpf(NIGHT_AMBIENT, 0.2, _lit)
+		# The landscape gets that light too. More moon makes up for it, as if your eyes adapt.
+		_moon.light_energy = lerpf(1.2, 0.95, _lit)
 	if not changed:
 		return
 	var tube: float = _lights["ceiling light"].level
@@ -483,10 +560,6 @@ func _dim(delta: float) -> void:
 	for m in _fitting_mats:
 		m.set_shader_parameter("level", tube)
 	_glass.set_shader_parameter("lamp", lamp)
-	var lit: float = tube * 0.7 + lamp * 0.15 + _lights["bed lamp"].level * 0.15
-	_env.ambient_light_energy = lerpf(NIGHT_AMBIENT, 0.2, lit)
-	# The landscape gets that light too. More moon makes up for it, as if your eyes adapt.
-	_moon.light_energy = lerpf(1.2, 0.95, lit)
 
 
 ## Makes a glowing material go on and off with one of LIGHTS. `off` is its colour then.
@@ -591,6 +664,7 @@ func feed(part: float) -> void:
 ## no longer shows anything by itself.
 func leave_be() -> void:
 	phone = "idle"
+	room = "control"
 	hold_handset(Transform3D.IDENTITY, 0.0)
 	show_on_screen(null)
 
@@ -602,6 +676,8 @@ func set_glass_fade(v: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_dim(delta)
+	if warm:
+		_show_rooms()
 	# Its lamps flicker with each ring, and blink slowly during a call.
 	var lit := fmod(_t, 0.9) < 0.45 if phone == "call" else phone == "ringing" and _t - _rang < 1.1 and fmod(_t - _rang, 0.18) < 0.11
 	_phone_mat.emission_energy_multiplier = 1.4 if lit else 0.1
@@ -626,7 +702,7 @@ func _build_room() -> void:
 	_box(Vector3(1.8, 0.94, 0.1), Vector3(2.1, 1.83, -0.8), wall, null, 0.0)
 	_box(Vector3(0.1, 2.7, 6.0), Vector3(-2.65, 1.35, 2.0), wall, null, 0.0)
 	_box(Vector3(0.1, 2.7, 6.0), Vector3(2.65, 1.35, 2.0), wall, null, 0.0)
-	_box(Vector3(6.0, 2.7, 0.1), Vector3(0, 1.35, 4.7), wall, null, 0.0)
+	_quarters.build_wall("control", 2, 2.7, wall)
 
 	_along_walls(_skirting(), 0.0, _mat(Color("6b6250"), 0.6))
 
@@ -3923,18 +3999,22 @@ func _build_walls() -> void:
 		for y in [-0.076, 0.076]:
 			_screw(Vector3(x, y, 0.0055), 0.0034, notice)
 
-	_build_door(_on_wall(Vector3(DOOR_X, 0, 4.65), PI))
+	_exit_sign(_on_wall(Vector3(FloorPlan.DOORS["control door"].x, 0, 4.65), PI))
+	_build_switch("ceiling light")
 
-	# The switch for the ceiling light, by the handle of the door: a plate with a rocker in a recess.
-	var sw := _on_wall(SWITCH_AT, PI)
+
+## The switch for a ceiling light, by the handle of the door: a plate with a rocker in a recess.
+func _build_switch(light: String) -> void:
+	var sw := _on_wall(SWITCHES[light][0], PI if SWITCHES[light][1] else 0.0)
 	_mesh(Shapes.loft([[0.074, 0.114, 0.007, 0.009], [0.08, 0.12, 0.009, 0.006], [0.08, 0.12, 0.009, 0.0]], true, false), _mat(BEIGE, 0.5), Vector3.ZERO, sw)
 	_box(Vector3(0.034, 0.058, 0.002), Vector3(0, 0, 0.0088), _mat(Color("6d654f")), sw, 0.0)
-	_rocker = Node3D.new()
-	sw.add_child(_rocker)
-	_moving.append(_rocker)
-	_rocker.position.z = 0.0105
-	_rocker.rotation.x = 0.09
-	_box(Vector3(0.03, 0.054, 0.007), Vector3.ZERO, _mat(Color("e0d8c0"), 0.4), _rocker, 0.002)
+	var rocker := Node3D.new()
+	sw.add_child(rocker)
+	_moving.append(rocker)
+	_rockers[light] = rocker
+	rocker.position.z = 0.0105
+	rocker.rotation.x = 0.09 if _lights[light].on else -0.09
+	_box(Vector3(0.03, 0.054, 0.007), Vector3.ZERO, _mat(Color("e0d8c0"), 0.4), rocker, 0.002)
 	for y in [-0.045, 0.045]:
 		_screw(Vector3(0, y, 0.009), 0.0032, sw)
 
@@ -3945,7 +4025,7 @@ func _build_walls() -> void:
 func _build_bed() -> void:
 	var bed := Node3D.new()
 	_bed = bed
-	add_child(bed)
+	_here.add_child(bed)
 	bed.position = Vector3(BED.get_center().x, 0, BED.get_center().y)
 	_crease_noise.seed = 7
 	_crease_noise.frequency = 1.0
@@ -4038,6 +4118,7 @@ func _morph(from: Array, to: Array, m: Material) -> MeshInstance3D:
 	var shown := MeshInstance3D.new()
 	shown.mesh = mesh
 	shown.material_override = m
+	shown.layers = _layer
 	_bed.add_child(shown)
 	return shown
 
@@ -4213,8 +4294,8 @@ func _build_night_stand() -> void:
 
 	# The rug: woven in bands, with a fringe at both ends.
 	var rug := Node3D.new()
-	add_child(rug)
-	rug.position = Vector3(-1.22, 0, 3.30)
+	_here.add_child(rug)
+	rug.position = Vector3(-2.22, 0, 8.00)
 	rug.rotation.y = 0.05
 	var red := _grained(Color("8f4334"), "carpet", 3.4)
 	var cream := _grained(Color("cdb98c"), "carpet", 3.4)
@@ -4243,48 +4324,80 @@ func _book(c: Color, dims: Vector3, at: Vector3, turn: float, parent: Node3D) ->
 	return at.y + dims.y
 
 
-## The way in, behind you: a painted door in a wooden frame, with a sign over it,
-## and the skirting on either side.
+## The way out, at the end of the hall: a painted door in a wooden frame, with a sign over it.
+## It stays shut.
 func _build_door(n: Node3D) -> void:
 	var trim := _mat(Color("6b6250"), 0.6)
-	var paint := _mat(Color("59686b"), 0.5)
-	var groove := _mat(Color("3a4648"), 0.6)
 	var steel := _mat(Color("b4b8ba"), 0.25)
-	var d := Vector2(0.90, 2.05)
+	var d := FloorPlan.DOORWAY
 	for x in [-1.0, 1.0]:
 		_box(Vector3(0.075, d.y + 0.075, 0.030), Vector3(x * (d.x + 0.075) * 0.5, (d.y + 0.075) * 0.5, 0.015), trim, n, 0.006)
 	_box(Vector3(d.x, 0.075, 0.030), Vector3(0, d.y + 0.0375, 0.015), trim, n, 0.006)
 	# The gap round the door, and the door itself.
 	_box(Vector3(d.x, d.y, 0.004), Vector3(0, d.y * 0.5, 0.002), _mat(Color("15181a")), n, 0.0)
-	_box(Vector3(d.x - 0.010, d.y - 0.014, 0.014), Vector3(0, d.y * 0.5 + 0.002, 0.007), paint, n, 0.002)
+	_box(Vector3(d.x - 0.010, d.y - 0.014, 0.014), Vector3(0, d.y * 0.5 + 0.002, 0.007), _mat(Color("59686b"), 0.5), n, 0.002)
+	_door_face(n, -1.0)
+	for y in [0.25, 1.02, 1.80]:
+		_cylinder(0.008, 0.09, Vector3(0.447, y, 0.017), steel, n, -1.0, 10)
+	_exit_sign(n)
+
+
+## What is on one side of a door, whose surface is at z = 0.014: two panels, a kick plate, and
+## the handle, on the right (1) or the left (-1).
+func _door_face(n: Node3D, side: float) -> void:
+	var paint := _mat(Color("59686b"), 0.5)
+	var groove := _mat(Color("3a4648"), 0.6)
+	var steel := _mat(Color("b4b8ba"), 0.25)
 	for y in [0.62, 1.50]:
 		var h := 0.72 if y < 1.0 else 0.80
 		_box(Vector3(0.64, h, 0.002), Vector3(0, y, 0.0142), groove, n, 0.0)
 		_box(Vector3(0.625, h - 0.015, 0.004), Vector3(0, y, 0.0145), paint, n, 0.0015)
 	_box(Vector3(0.80, 0.17, 0.002), Vector3(0, 0.105, 0.0150), steel, n, 0.0008)
-	for y in [0.25, 1.02, 1.80]:
-		_cylinder(0.008, 0.09, Vector3(0.447, y, 0.017), steel, n, -1.0, 10)
 	# The handle: a plate with a lever and a keyhole.
-	var hand := Vector3(-0.395, 1.03, 0.014)
+	var hand := Vector3(side * 0.395, 1.03, 0.014)
 	_box(Vector3(0.042, 0.20, 0.006), hand + Vector3(0, -0.02, 0.003), steel, n, 0.002)
 	_rod(hand + Vector3(0, 0.02, 0.0), hand + Vector3(0, 0.02, 0.050), 0.009, steel, n)
-	_rod(hand + Vector3(-0.006, 0.02, 0.046), hand + Vector3(0.115, 0.02, 0.046), 0.0085, steel, n)
+	_rod(hand + Vector3(side * 0.006, 0.02, 0.046), hand + Vector3(-side * 0.115, 0.02, 0.046), 0.0085, steel, n)
 	_box(Vector3(0.006, 0.016, 0.001), hand + Vector3(0, -0.07, 0.0064), _mat(BLACK), n, 0.0)
-	# The fire exit sign, always lit from inside, and what it casts on the wall and the floor.
-	var sign_at := Vector3(0, d.y + 0.205, 0.0)
+
+
+## The fire exit sign over a door, always lit from inside, and what it casts on the wall and the floor.
+func _exit_sign(n: Node3D) -> void:
+	if not _exit:
+		_exit = _drawn(EXIT_SHEET, _draw_exit_sign, false)
+	var sign_at := Vector3(0, FloorPlan.DOORWAY.y + 0.205, 0.0)
 	_box(Vector3(0.40, 0.17, 0.040), sign_at + Vector3(0, 0, 0.020), _mat(Color("d5d3c6"), 0.5), n, 0.005)
-	_mesh(Shapes.sheet(Vector2(0.38, 0.15), Rect2(0, 0, 1, 1), _level, 1), _drawn(EXIT_SHEET, _draw_exit_sign, false), sign_at + Vector3(0, 0, 0.0405), n)
+	_mesh(Shapes.sheet(Vector2(0.38, 0.15), Rect2(0, 0, 1, 1), _level, 1), _exit, sign_at + Vector3(0, 0, 0.0405), n)
 	_omni(n.transform * (sign_at + Vector3(0, -0.10, 0.30)), Color("5fe0a0"), 0.08, 2.2)
-	# Skirting from the frame to each corner of the room, which is 5.2 m wide.
-	var edge := d.x * 0.5 + 0.075
-	for x: Vector2 in [Vector2(n.position.x - 2.6, -edge), Vector2(edge, n.position.x + 2.6)]:
-		_mesh(Shapes.moulding(_skirting(), x.y - x.x), trim, Vector3((x.x + x.y) * 0.5, 0, 0), n)
+
+
+## A door that opens: its node turns around the hinges. What is built with it moves with it.
+func add_door(door: String) -> Node3D:
+	var leaf := Node3D.new()
+	_here.add_child(leaf)
+	var at := FloorPlan.hinge_at(door)
+	leaf.position = Vector3(at.x, 0, at.y)
+	_leaves[door] = leaf
+	_moving.append(leaf)
+	return leaf
+
+
+## Whatever is built from now on belongs to this room, or to this door, and gets its light from
+## the lamps on `layer`. An empty name means the control room.
+func enter_room(which: String, layer: int) -> void:
+	_layer = layer
+	_here = self
+	if which:
+		_here = Node3D.new()
+		add_child(_here)
+		_moving.append(_here)
+		_rooms[which] = _here
 
 
 ## Something flat against a wall: +Z leads away from the wall, and y is up.
 func _on_wall(at: Vector3, turn: float) -> Node3D:
 	var n := Node3D.new()
-	add_child(n)
+	_here.add_child(n)
 	n.position = at
 	n.rotation.y = turn
 	return n
@@ -4519,7 +4632,7 @@ func _build_lights() -> void:
 	we.environment = env
 	add_child(we)
 
-	# Only one light casts shadows: a second one makes the renderer draw most of
+	# Only one light in each room casts shadows: a second one makes the renderer draw most of
 	# the room again. The tube's shape the whole room.
 	var tube := _omni(Vector3(1.2, 2.5, 1.5), Color("d6e6d2"), 0.8, 6.0)
 	tube.shadow_enabled = true
@@ -4533,6 +4646,8 @@ func _build_lights() -> void:
 	view.positional_shadow_atlas_size = 4096
 	view.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
 	view.set_positional_shadow_atlas_quadrant_subdiv(1, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+	view.set_positional_shadow_atlas_quadrant_subdiv(2, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+	view.set_positional_shadow_atlas_quadrant_subdiv(3, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4)
 	tube.shadow_blur = 2.0
 	tube.shadow_opacity = 0.65
 	_omni(SCREEN_AT + Vector3(0, 0.0, 0.35), Color("c4ded2"), 0.22, 1.5)
@@ -4547,16 +4662,8 @@ func _build_lights() -> void:
 	lamp.look_at(Vector3(-0.6, TOP, 0.0))
 	_switched("desk lamp", lamp)
 	_switched("desk lamp", _omni(Vector3(-0.7, 1.05, 0.0), Color("ffc27a"), 0.32, 1.6))
-	# What the lamp by the bed throws back off the walls. Without it, the pillows lose
-	# their colour as they are turned away from the lamp.
-	var bounce := _omni(Vector3(-1.4, 1.3, 2.4), Color("ffbe80"), 0.36, 2.8)
-	bounce.omni_attenuation = 0.5
-	bounce.light_specular = 0.0
-	_switched("bed lamp", bounce)
-	for n in find_children("*", "Light3D", true, false):
-		if not n is DirectionalLight3D:
-			n.light_cull_mask = 1 | OVERHEAD
-	tube.light_cull_mask = 1
+	lamp.light_cull_mask = 1 | OVERHEAD
+	tube.light_cull_mask = 1 | Quarters.HALL  # it falls out through the door
 	upward.light_cull_mask = OVERHEAD
 
 
@@ -5814,7 +5921,8 @@ func _omni(at: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
 	l.light_color = c
 	l.light_energy = energy
 	l.omni_range = reach
-	add_child(l)
+	l.light_cull_mask = (1 | OVERHEAD) if _layer == 1 else _layer
+	_here.add_child(l)
 	return l
 
 
@@ -5897,6 +6005,7 @@ func _text(s: String, at: Vector3, h: float, c: Color, parent: Node3D) -> Label3
 	l.double_sided = false
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	l.position = at
+	l.layers = _layer
 	parent.add_child(l)
 	return l
 
@@ -5906,7 +6015,8 @@ func _mesh(arrays: Array, m: Material, at := Vector3.ZERO, parent: Node3D = null
 	part.arrays = arrays
 	part.material = m
 	part.position = at
-	(parent if parent else self).add_child(part)
+	part.layers = _layer
+	(parent if parent else _here).add_child(part)
 	_parts.append(part)
 	return part
 
@@ -5952,6 +6062,7 @@ func _merge() -> void:
 	var groups := {}
 	for part in _parts:
 		var root: Node3D = self
+		# What moves inside a room comes after the room itself, and wins.
 		for m in _moving:
 			if m.is_ancestor_of(part):
 				root = m
@@ -5979,7 +6090,7 @@ func _merge() -> void:
 		# A lamp redraws all its shadows whenever something that casts one moves.
 		# The needles never stop, and their shadows are too small to see.
 		# The chair turns as you sit down, and its shadow is hardly in view.
-		if not key[0] in [self, _handset, _rest_cord, _dish, _dish_head]:
+		if not key[0] in [self, _handset, _rest_cord, _dish, _dish_head] + _rooms.values() + _leaves.values():
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		key[0].add_child(joined)
 	for part in _parts:
@@ -5995,6 +6106,7 @@ func _warm_up() -> void:
 	var all := find_children("*", "GeometryInstance3D", true, false)
 	for g: GeometryInstance3D in all:
 		g.visible = false
+		g.extra_cull_margin = 1000.0  # so that it is drawn even if the camera looks elsewhere
 		var m := g.material_override as StandardMaterial3D
 		var kind := g.get_class()
 		if m:
@@ -6013,6 +6125,9 @@ func _warm_up() -> void:
 			g.visible = true
 		await get_tree().process_frame
 	await get_tree().process_frame
+	for g: GeometryInstance3D in all:
+		g.extra_cull_margin = 0.0
+	swing_doors(0.0, Vector2.INF)
 	_show_handset()
 	warm = true
 

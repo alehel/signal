@@ -790,6 +790,23 @@ static func grain(freq: float, strength: float, octaves := 4) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## Square tiles with grout between them, to multiply over a colour: `count` of them each way.
+## No two are quite as bright.
+static func tiles(count: int) -> ImageTexture:
+	const PX := 64
+	var img := Image.create_empty(count * PX, count * PX, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.74, 0.73, 0.69))
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	for i in count * count:
+		var at := Vector2i(i % count, i / count) * PX
+		var shade := dice.randf_range(0.93, 1.0)
+		img.fill_rect(Rect2i(at + Vector2i(1, 1), Vector2i(PX - 2, PX - 2)), Color(shade, shade, shade) * 0.93)
+		img.fill_rect(Rect2i(at + Vector2i(3, 3), Vector2i(PX - 6, PX - 6)), Color(shade, shade, shade))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 ## Wood laminate to multiply over a colour: bands and fine fibres that run along the width.
 ## One picture covers a whole desk top, so nothing repeats.
 static func laminate() -> ImageTexture:

@@ -80,21 +80,23 @@ Progress is saved at the start of each chapter. If you leave partway through, yo
 
 ## The intro
 
-A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
+A new game opens in the dark, with a phone ringing. The light comes on, and you are standing next to your bed in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing, across the hall in the control room. You can see it from the bed, through two open doors. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
-There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed or a light.
+There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light or a door.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
 You use everything from where you stand, as long as it is within reach. The game never walks you to a set spot first. Clicking something further away is like clicking the floor there: you walk that way, but nothing is used.
 
-The lights go on and off. Click the lamp on the desk or the one by the bed, or the switch by the door for the ceiling light. The fire exit sign over the door is always lit.
+The lights go on and off. Click the lamp on the desk or the one by the bed, or the switch by the door of each room for its ceiling light. The lights in the bathroom and the archive are off at first. The fire exit signs are always lit.
+
+The doors open and close with a click too. A door that meets you on its way waits until you step aside. The door out, at the end of the hall, stays shut.
 
 | To | Mouse | Keyboard |
 | --- | --- | --- |
 | Walk | Point at the floor and click | W A S D, or the up and down arrows |
 | Look around | Move it | Left and right arrows |
-| Use the phone, computer, printer, bed or lights | Point at it and click | Face it and press Space, Enter or E |
+| Use the phone, computer, printer, bed, lights or doors | Point at it and click | Face it and press Space, Enter or E |
 
 The game holds the mouse while you are in the room. Esc frees it for the menu. In a browser, you may need to click the room before you can look around, at first and after the menu.
 
@@ -102,7 +104,21 @@ The game holds the mouse while you are in the room. Esc frees it for the menu. I
 
 The room is 3D, and its shaders compile while it is dark, which takes a second or two the first time. The light waits for that.
 
-The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BED_CORNER` and `STAND_CORNER` there say where you can walk, `REACH` how close you must be to use something, and `USABLE` in `scripts/station.gd` says where the things you can use are. `LIGHTS` there lists the lights; `_switched()` and `_shine()` tie a light source or a glowing material to one of them.
+The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says how close you must be to use something, and `USABLE` and `SWITCHES` in `scripts/station.gd` say where the things you can use are. `LIGHTS` there lists the lights; `_switched()` and `_shine()` tie a light source or a glowing material to one of them.
+
+### The rooms
+
+| Room | What is in it |
+| --- | --- |
+| Control room | The desk, the computer, the phone, the receivers and the star chart. A table to unroll charts on. |
+| Hall | The doors to all the other rooms, and the way out. Coats and lockers. |
+| Bedroom | The bed, where the game begins. |
+| Bathroom | Toilet, basin and shower. |
+| Archive | Star charts: some on the walls, some rolled up in pigeonholes, and a cabinet with a drawer for each part of the sky. Boxes of papers. |
+
+The charts in the archive are in the style of the one in the control room, and show the real stars from `scripts/stars.gd`. Together with that one, they cover the whole way round the sky. For now they are only there to look at: the drawers don't open, and nothing can be taken down or hung up.
+
+`scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The rooms themselves are built in `scripts/quarters.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
 
 ## Finding the signal
 
@@ -156,6 +172,8 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/glass.gd` | The part of the window that is the monitor's screen. The game is laid out inside it. |
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
+| `scripts/quarters.gd` | The rooms behind the control room: the hall, the bedroom, the bathroom and the archive with its star charts. |
+| `scripts/floor_plan.gd` | Where the rooms, doors and furniture are, where you can walk, and what a wall hides. |
 | `scripts/night_sky.gd` | The sky outside: the stars, the planets, the moon and the Milky Way, and where they are. |
 | `scripts/skyline.gd` | The fjord, the mountains and the lights beyond the plain. |
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |

@@ -1,13 +1,14 @@
 class_name Intro
 extends Control
 ## The opening. It is dark, and a phone starts to ring. The light comes on, and you
-## are standing in the station at night, free to walk around. Answer the phone, and
+## are standing in the bedroom of the station at night, free to walk around. The phone is
+## across the hall, in the control room. Answer it, and
 ## someone tells you what hobbyists are talking about. Use the computer, and you sit down
 ## at it, and look for the signal (see console.gd). You can get up again at any time: to
 ## fetch what the printer has printed, and to read the star chart. Once you have the
 ## signal, you lean into the screen, and the game begins on it.
 ##
-## You can also make the bed, in two goes, and turn the lamps and the ceiling light on and off.
+## You can also make the bed, in two goes, turn the lights on and off, and open and close the doors.
 ##
 ## Phases: "dark" (the phone rings), "light" (the light comes on), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
@@ -30,16 +31,13 @@ const LETTERS_PER_SEC := 38.0
 const GAME_BG := Color(0.0196, 0.051, 0.047)
 
 const EYES := 1.64             ## Height of your eyes when standing.
-const START := Vector2(-0.35, 3.6)  ## Where you start: just out of bed, with a clear view of the phone. On the floor: x and z.
+const START := Vector2(-1.75, 7.9)  ## Where you start: just out of bed, with a view of the phone through both doors. On the floor: x and z.
 const REACH := 1.25            ## How close, along the floor, something must be for you to use it.
 const STOPS := {               ## Where --autoplay stands to use things.
-	"phone": Vector2(-0.66, 0.82), "bed": Vector2(-1.0, 2.75), "computer": Vector2(0.62, 1.35),
-	"ceiling light": Vector2(Station.SWITCH_AT.x - 0.06, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-0.97, 3.95), "printer": Vector2(-1.7, 0.75)}
-const FLOOR := Rect2(-2.3, 0.7, 4.6, 3.6)  ## Where you can walk: clear of the walls and all but the chair, the bed and the night stand.
-const CHAIR := Vector2(0.0, 0.98)
-const CHAIR_ROOM := 0.56       ## How close to the middle of the chair you can get.
-const BED_CORNER := Vector2(-1.4, 2.38)  ## You can't be both left of this and behind it.
-const STAND_CORNER := Vector2(-0.98, 4.04)  ## The same for the night stand.
+	"phone": Vector2(-0.66, 0.82), "bed": Vector2(-2.0, 7.45), "computer": Vector2(0.62, 1.35), "printer": Vector2(-1.7, 0.75),
+	"ceiling light": Vector2(-0.70, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-1.87, 8.60),
+	"hall light": Vector2(-2.2, 5.4), "bedroom light": Vector2(-2.0, 6.9), "bathroom light": Vector2(0.3, 6.9), "archive light": Vector2(2.4, 6.9),
+	"control door": Vector2(-1.0, 4.1), "bedroom door": Vector2(-1.7, 7.4), "bathroom door": Vector2(0.0, 5.4), "archive door": Vector2(1.7, 5.4)}
 const SPEED := 1.5             ## Metres per second.
 const TURN_SPEED := 1.7        ## Radians per second, with the arrow keys.
 const STEP := 0.72             ## Metres between footsteps.
@@ -74,7 +72,9 @@ var _clock := 0.0
 var _line := -1
 var _letters := 0.0
 var _shot_done := {}
-var _chores := ["bed lamp", "ceiling light", "desk lamp", "ceiling light"]  ## Lights left for --autoplay.
+## What is left for --autoplay to try.
+var _chores := ["bed lamp", "bedroom light", "bedroom light", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "hall light",
+	"hall light", "ceiling light", "desk lamp", "ceiling light"]
 
 var _at := START
 var _yaw := 0.0            ## 0 faces the desk; positive is to the left.
@@ -158,7 +158,7 @@ func _ready() -> void:
 	_pointer.modulate.a = 0.0
 	_pointer.draw.connect(_draw_pointer)
 	add_child(_pointer)
-	_face(Vector3(-0.1, 1.35, -0.7), 1.0)
+	_face(Vector3(-0.6, 1.2, 0.0), 1.0)
 	_place_camera()
 	# Right away, and not when the light comes on: a browser only allows it soon after a click.
 	hold_mouse()
@@ -282,7 +282,7 @@ func _click() -> void:
 		var ray := _direction(_yaw, _pitch)
 		if ray.y < -0.02:
 			var spot := _camera.position - ray * (_camera.position.y / ray.y)
-			_goal = _clear(Vector2(spot.x, spot.z))
+			_goal = _clear(_station.plan.sight(_at, Vector2(spot.x, spot.z)))
 
 
 ## Space, Enter or E: use what you point at. During the call, or for a tap then:
@@ -401,6 +401,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_clock += delta
 	if _station:
+		_station.room = FloorPlan.room_at(_at)
 		_shade.color.a = _darkness()
 		if _phase != "talk":
 			_box.modulate.a = move_toward(_box.modulate.a, 0.0, delta * 4.0)
@@ -531,8 +532,8 @@ func _talk(delta: float) -> void:
 			tap()
 
 
-## What --autoplay does after the call: makes the bed, turns every light off, and the ceiling
-## light on again, and sits down.
+## What --autoplay does after the call: makes the bed, looks into every room, turns lights off
+## and on, and sits down.
 func _play_on() -> void:
 	if _station.bed_made < 2:
 		_visit("bed")
@@ -544,8 +545,8 @@ func _play_on() -> void:
 			_visit("printer")
 		elif _t > 2.0:
 			_visit("computer")
-	elif _t > 1.5:
-		_shot_at(0.0, "00b-intro-lights%d" % _chores.size())
+	elif _t > 1.5 and _station.plan.is_still():
+		_shot_at(0.0, "00b-intro-chores%02d" % _chores.size())
 		_t = 0.0
 		_visit(_chores.pop_front())
 
@@ -596,7 +597,7 @@ func _shot_once(shot_name: String) -> void:
 ## Walks up to something, and then uses it.
 func _visit(thing: String) -> void:
 	_errand = thing
-	_goal = STOPS[thing]
+	_goal = _clear(STOPS[thing])
 	_gaze = _middle(thing)
 
 
@@ -617,7 +618,7 @@ func _ring() -> void:
 		return
 	_next_ring = _clock + RING_EVERY
 	_station.ring()
-	synth.ring(0.12 / maxf(1.0, _at.distance_to(PHONE) * 0.6))
+	synth.ring(0.12 / maxf(1.0, _at.distance_to(PHONE) * 0.3))
 
 
 ## The modem needs the line, so a phone that you didn't answer goes quiet.
@@ -658,7 +659,11 @@ func _can_walk() -> bool:
 
 func _walk(delta: float) -> void:
 	var before := _at
+	for door in _station.swing_doors(delta, _at):
+		synth.tone(92.5, 0.10, "tri", 0.14)
+		synth.tone(740.0, 0.03, "tri", 0.05, 0.02)
 	if _can_walk():
+		var ahead := Vector3.INF  # what --autoplay looks at on a longer way
 		var steer := _steer(delta)
 		if steer != Vector2.ZERO:
 			_goal = Vector2.INF
@@ -669,15 +674,20 @@ func _walk(delta: float) -> void:
 				to = _tethered(to)
 			_at = to
 		elif _goal.is_finite():
-			_at = _clear(_at.move_toward(_way_to(_goal), SPEED * delta))
-			if _at.distance_to(_goal) < 0.02:
-				_goal = Vector2.INF
-		if _gaze.is_finite() and _face(_gaze, 1.0 - exp(-4.0 * delta)):
+			var next := _station.plan.way(_at, _goal)
+			_at = _at.move_toward(next, SPEED * delta)
+			if next == before or _at.distance_to(_goal) < 0.02:
+				_goal = Vector2.INF  # there, or as near as it gets
+			elif _errand and _at.distance_to(_goal) > 1.5:
+				ahead = Vector3(next.x, EYES - 0.15, next.y)
+		if ahead.is_finite():
+			_face(ahead, 1.0 - exp(-4.0 * delta))
+		elif _gaze.is_finite() and _face(_gaze, 1.0 - exp(-4.0 * delta)) and not _goal.is_finite():
 			_gaze = Vector3.INF
 		if _errand and not _goal.is_finite() and not _gaze.is_finite():
 			var thing := _errand
 			_errand = ""
-			assert(_in_reach(thing))
+			assert(_in_reach(thing), "%s from %s" % [thing, _at])
 			_use(thing)
 	var moved := _at.distance_to(before)
 	_pace = move_toward(_pace, minf(1.0, moved / maxf(delta * SPEED, 0.0001)), delta * 5.0)
@@ -702,49 +712,13 @@ func _steer(delta: float) -> Vector2:
 
 ## The nearest place to `p` where there is room to stand.
 func _clear(p: Vector2) -> Vector2:
-	p = p.clamp(FLOOR.position, FLOOR.end)
-	# The bed first: stepping out from it can lead to the night stand, but not back.
-	for corner: Vector2 in [BED_CORNER, STAND_CORNER]:
-		if p.x < corner.x and p.y > corner.y:
-			if corner.x - p.x < p.y - corner.y:
-				p.x = corner.x
-			else:
-				p.y = corner.y
-	var out := p - CHAIR
-	if out.length() >= CHAIR_ROOM:
-		return p
-	p = CHAIR + (out.normalized() if out else Vector2.DOWN) * CHAIR_ROOM
-	if p.y < FLOOR.position.y:
-		# Pushed against the desk: stand beside the chair.
-		var dy := FLOOR.position.y - CHAIR.y
-		p = Vector2(CHAIR.x + (1.0 if out.x >= 0.0 else -1.0) * sqrt(CHAIR_ROOM * CHAIR_ROOM - dy * dy), FLOOR.position.y)
-	return p
+	return _station.plan.clear(p)
 
 
 ## The nearest place to `p` that the cord of the phone reaches, or where you are.
 func _tethered(p: Vector2) -> Vector2:
 	p = _clear(PHONE + (p - PHONE).limit_length(CORD_REACH))
 	return p if p.distance_to(PHONE) <= CORD_REACH + 0.001 else _at
-
-
-## Where to head for to reach `goal`: straight there, or past the bed or the chair if
-## one is in the way.
-func _way_to(goal: Vector2) -> Vector2:
-	if (_at.y > BED_CORNER.y) != (goal.y > BED_CORNER.y):
-		# Where the straight line passes the foot of the bed.
-		var x := lerpf(_at.x, goal.x, (BED_CORNER.y - _at.y) / (goal.y - _at.y))
-		if x < BED_CORNER.x - 0.001:
-			goal = BED_CORNER
-	var near := Geometry2D.get_closest_point_to_segment(CHAIR, _at, goal)
-	if near.distance_to(CHAIR) >= CHAIR_ROOM - 0.01:
-		return goal
-	# You can't get between the chair and the desk, so always go round behind it.
-	# Angles are from straight behind the chair, so they never need to wrap.
-	var here := _at - CHAIR
-	var there := goal - CHAIR
-	var sense := signf(atan2(there.x, there.y) - atan2(here.x, here.y))
-	var past := asin(minf(1.0, (CHAIR_ROOM + 0.02) / here.length()))
-	return _at + (-here.normalized()).rotated(sense * past) * maxf(0.1, here.length() * cos(past))
 
 
 ## Turns your head by hand, which stops it turning by itself.
@@ -772,7 +746,7 @@ static func _direction(yaw: float, pitch: float) -> Vector3:
 	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 
 
-# --- the phone, the computer, the bed and the lights ---
+# --- the phone, the computer, the bed, the lights and the doors ---
 
 ## What can be used now, from where you are.
 func _things() -> Array:
@@ -783,11 +757,15 @@ func _things() -> Array:
 		things.append("bed")
 	if _printing > PRINT_SEC and is_finite(_printing):
 		things.append("printer")
-	return (things + Station.LIGHTS).filter(_in_reach)
+	return (things + Station.LIGHTS + FloorPlan.DOORS.keys()).filter(_in_reach)
 
 
 ## The boxes to click on.
 func _boxes(thing: String) -> Array:
+	if FloorPlan.DOORS.has(thing):
+		return [_station.door_box(thing)]
+	if Station.SWITCHES.has(thing):
+		return [Station.switch_box(thing)]
 	var boxes: Array = Station.USABLE[thing]
 	return boxes + [Station.CUSHION] if thing == "bed" and _station.bed_made == 0 else boxes
 
@@ -797,15 +775,27 @@ func _in_reach(thing: String) -> bool:
 		"phone":
 			return _at.distance_to(PHONE) <= CORD_REACH  # or the cord would pull you in
 		"computer":
-			return _at.distance_to(CHAIR) <= REACH  # you use it by sitting down
+			return _at.distance_to(FloorPlan.CHAIR) <= REACH  # you use it by sitting down
+	var near := func(box: AABB) -> Vector2:
+		return _at.clamp(Vector2(box.position.x, box.position.z), Vector2(box.end.x, box.end.z))
+	if FloorPlan.DOORS.has(thing):
+		# From either side of it, but not through a wall.
+		return FloorPlan.room_at(_at) in ["hall", FloorPlan.DOORS[thing].room] and _at.distance_to(near.call(_boxes(thing)[0])) <= REACH
 	return _boxes(thing).any(func(box: AABB):
-		return _at.distance_to(_at.clamp(Vector2(box.position.x, box.position.z), Vector2(box.end.x, box.end.z))) <= REACH)
+		var to: Vector2 = near.call(box)
+		return _at.distance_to(to) <= REACH and _station.plan.sight(_at, to).distance_to(to) < 0.05)
 
 
 ## Uses something that is within reach, from where you are.
 func _use(thing: String) -> void:
 	if thing in Station.LIGHTS:
 		_flip(thing)
+		return
+	if FloorPlan.DOORS.has(thing):
+		# The latch. It clicks again when the door falls shut.
+		if _station.use_door(thing):
+			synth.tone(880.0, 0.03, "tri", 0.08)
+			synth.tone(587.3, 0.04, "tri", 0.07, 0.06)
 		return
 	if thing == "printer":
 		_printing = INF
@@ -820,15 +810,15 @@ func _use(thing: String) -> void:
 
 func _flip(light: String) -> void:
 	var on := _station.flip(light)
-	if light == "ceiling light":
+	if Station.SWITCHES.has(light):
 		_click_switch(on)
 	else:
 		# A smaller switch than the one on the wall.
 		synth.tone(1760.0 if on else 1480.0, 0.025, "tri", 0.07)
 
 
-static func _middle(thing: String) -> Vector3:
-	return (Station.USABLE[thing][0] as AABB).get_center()
+func _middle(thing: String) -> Vector3:
+	return (_boxes(thing)[0] as AABB).get_center()
 
 
 ## What a click or a key would use now, or "". The arrow keys can't look up or down, so
