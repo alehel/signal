@@ -5,6 +5,7 @@ extends Control
 ## a save can continue it, or start again from the beginning.
 
 signal chosen(what: String)  ## "new" or "continue".
+signal settings_asked
 
 const UNPICKED := 0.5  ## How bright the lines are that aren't selected.
 const ARM_SEC := 3.0  ## How long "New game" waits to be pressed again.
@@ -54,6 +55,7 @@ func _ready() -> void:
 		_new = _add("New game", _ask_new)
 	else:
 		_add("Start", _choose.bind("new"))
+	_add("Settings", settings_asked.emit)
 	if OS.has_feature("pc"):
 		_add("Quit", func(): get_tree().quit())
 	(_rows.get_child(0) as Button).grab_focus()
@@ -126,12 +128,16 @@ func hide_words(sec: float) -> void:
 	await fade.finished
 
 
+static func left_edge(view: Vector2) -> float:
+	return maxf(36.0, view.x * 0.09)
+
+
 ## Everything starts from one line down the left side.
 func _layout() -> void:
 	var view := get_viewport_rect().size
 	position = Vector2.ZERO
 	size = view
-	var left := maxf(36.0, view.x * 0.09)
+	var left := left_edge(view)
 	_title.size = Vector2(view.x - left, 100.0)
 	_title.position = Vector2(left - 4.0, view.y * 0.36 - 50.0)  # big letters have a wider margin of their own
 	_rows.size = _rows.get_combined_minimum_size()

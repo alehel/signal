@@ -1,0 +1,246 @@
+class_name Settings
+extends Control
+## The settings: how loud the music and the effects are, and on a computer the
+## resolution and fullscreen. Opened from the menu, or on top of the game.
+##
+## Holds the values and keeps them in a file of their own, so that starting over
+## doesn't wipe them. main.gd puts them into effect whenever `changed` is emitted.
+
+signal changed(what: String)  ## "music", "effects", "resolution" or "fullscreen".
+signal closed
+
+const PATH := "user://settings.cfg"
+const STEP := 0.05
+const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080),
+	Vector2i(2560, 1440), Vector2i(3840, 2160)]
+const COLUMN := 170.0  ## From the names to the values.
+
+var music := 1.0
+var effects := 1.0
+## Zero: chosen by the game, from the size of the screen.
+var resolution := Vector2i.ZERO
+var fullscreen := false
+## Whether to keep changes; --autoplay doesn't.
+var keep := true
+
+var _dark: ColorRect
+var _title: Label
+var _rows: VBoxContainer
+var _before: Control  ## What had the focus when this was opened.
+
+
+## One line: a name, and a value to its right. The selected one is bright, like in
+## the menu. Left and right change it, and so does a click or a drag.
+class Line extends Control:
+	var label := ""
+	var is_level := false
+	var level := 0.0            ## For a volume, 0 to 1.
+	var value: Callable         ## For the rest, returns the text to show.
+	var change: Callable        ## Called with the new level, or with -1 or 1.
+	var _held := false
+
+	func _init() -> void:
+		custom_minimum_size.y = 46  # room for a finger
+		focus_mode = Control.FOCUS_ALL
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		modulate.a = Menu.UNPICKED
+		focus_entered.connect(func(): modulate.a = 1.0)
+		focus_exited.connect(func(): modulate.a = Menu.UNPICKED)
+
+	func _track() -> Vector2:  ## Where the slider starts and ends.
+		return Vector2(COLUMN + 6.0, size.x - 76.0)
+
+	func _gui_input(event: InputEvent) -> void:
+		var button := event as InputEventMouseButton
+		if event is InputEventMouseMotion:
+			grab_focus()
+			if _held:
+				_slide(event.position.x)
+		elif button and button.button_index == MOUSE_BUTTON_LEFT:
+			_held = button.pressed and is_level
+			if _held:
+				_slide(button.position.x)
+			elif button.pressed and not is_level:
+				change.call(-1 if value and button.position.x > COLUMN - 12.0 and button.position.x < COLUMN + 24.0 else 1)
+				queue_redraw()
+			accept_event()
+		elif event.is_action_pressed("ui_left", true) or event.is_action_pressed("ui_right", true):
+			var way := 1 if event.is_action("ui_right") else -1
+			if is_level:
+				_set_level(level + way * STEP)
+			elif value:
+				change.call(way)
+				queue_redraw()
+			accept_event()
+		elif event.is_action_pressed("ui_accept"):
+			if not is_level:
+				change.call(1)
+				queue_redraw()
+			accept_event()
+
+	func _slide(x: float) -> void:
+		var track := _track()
+		_set_level((x - track.x) / (track.y - track.x))
+
+	func _set_level(v: float) -> void:
+		v = clampf(snappedf(v, STEP), 0.0, 1.0)
+		if not is_equal_approx(v, level):
+			level = v
+			change.call(v)
+			queue_redraw()
+
+	func _draw() -> void:
+		var font := get_theme_default_font()
+		var y := size.y * 0.5 + 9.0
+		draw_string(font, Vector2(0, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Token.INK)
+		if is_level:
+			var track := _track()
+			var mid := size.y * 0.5
+			var x := lerpf(track.x, track.y, level)
+			draw_line(Vector2(track.x, mid), Vector2(track.y, mid), Color(Token.INK, 0.3), 2.0)
+			draw_line(Vector2(track.x, mid), Vector2(x, mid), Token.INK, 2.0)
+			draw_circle(Vector2(x, mid), 6.0, Token.INK, true, -1.0, true)
+			draw_string(font, Vector2(track.y + 20.0, y - 2.0), "%d%%" % roundi(level * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Token.INK)
+		elif value:
+			draw_string(font, Vector2(COLUMN, y - 2.0), "‹  %s  ›" % value.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Token.INK)
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+	_dark = ColorRect.new()
+	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_dark)
+	_dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_title = Label.new()
+	_title.text = "Settings"
+	_title.add_theme_font_size_override("font_size", 44)
+	_title.add_theme_color_override("font_color", Token.INK)
+	add_child(_title)
+	_rows = VBoxContainer.new()
+	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rows.add_theme_constant_override("separation", 2)
+	add_child(_rows)
+
+	_add_level("Music", "music")
+	_add_level("Effects", "effects")
+	if OS.has_feature("pc") and not Engine.is_embedded_in_editor():
+		_add("Resolution", _change_resolution, _resolution_text)
+		_add("Fullscreen", func(_way: int):
+			fullscreen = not fullscreen
+			_changed("fullscreen"), func(): return "On" if fullscreen else "Off")
+	_add("Back", func(_way: int): close())
+	# The keyboard goes round these lines, and not to what is underneath.
+	var n := _rows.get_child_count()
+	for i in n:
+		var line := _rows.get_child(i) as Control
+		var up := line.get_path_to(_rows.get_child((i + n - 1) % n))
+		var down := line.get_path_to(_rows.get_child((i + 1) % n))
+		line.focus_neighbor_top = up
+		line.focus_previous = up
+		line.focus_neighbor_bottom = down
+		line.focus_next = down
+
+
+func _add(label: String, change: Callable, value := Callable()) -> Line:
+	var line := Line.new()
+	line.label = label
+	line.change = change
+	line.value = value
+	_rows.add_child(line)
+	return line
+
+
+func _add_level(label: String, what: String) -> void:
+	var line := _add(label, func(v: float):
+		set(what, v)
+		_changed(what))
+	line.is_level = true
+	line.level = get(what)
+
+
+## Nothing underneath shows through when it is opened from the menu.
+func open(over_menu: bool) -> void:
+	if visible:
+		return
+	_before = get_viewport().gui_get_focus_owner()
+	_dark.color = Color(0, 0, 0, 1.0 if over_menu else 0.9)
+	visible = true
+	_layout()
+	(_rows.get_child(0) as Control).grab_focus()
+
+
+func close() -> void:
+	if not visible:
+		return
+	visible = false
+	if is_instance_valid(_before) and _before.is_visible_in_tree():
+		_before.grab_focus()
+	else:
+		get_viewport().gui_release_focus()
+	closed.emit()
+
+
+## Shows values that were changed from elsewhere.
+func refresh() -> void:
+	for line: Control in _rows.get_children():
+		line.queue_redraw()
+
+
+func load_saved() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(PATH)
+	music = clampf(float(cfg.get_value("sound", "music", 1.0)), 0.0, 1.0)
+	effects = clampf(float(cfg.get_value("sound", "effects", 1.0)), 0.0, 1.0)
+	var size_px := Vector2i(cfg.get_value("screen", "resolution", Vector2i.ZERO))
+	resolution = size_px if size_px in SIZES else Vector2i.ZERO
+	fullscreen = cfg.get_value("screen", "fullscreen", false)
+
+
+func save() -> void:
+	if not keep:
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("sound", "music", music)
+	cfg.set_value("sound", "effects", effects)
+	cfg.set_value("screen", "resolution", resolution)
+	cfg.set_value("screen", "fullscreen", fullscreen)
+	cfg.save(PATH)
+
+
+func _changed(what: String) -> void:
+	save()
+	changed.emit(what)
+
+
+## Automatic, and then the sizes that this screen has room for.
+func _change_resolution(way: int) -> void:
+	var screen := DisplayServer.screen_get_size(get_window().current_screen)
+	var sizes: Array[Vector2i] = [Vector2i.ZERO]
+	for s in SIZES:
+		if s == SIZES[0] or (s.x <= screen.x and s.y <= screen.y):
+			sizes.append(s)
+	resolution = sizes[posmod(maxi(sizes.find(resolution), 0) + way, sizes.size())]
+	_changed("resolution")
+
+
+func _resolution_text() -> String:
+	return "%d × %d" % [resolution.x, resolution.y] if resolution else "Automatic"
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		_layout()
+
+
+## On the same left edge as the menu.
+func _layout() -> void:
+	var view := get_viewport_rect().size
+	position = Vector2.ZERO
+	size = view
+	var left := Menu.left_edge(view)
+	var high := _rows.get_combined_minimum_size().y + 84.0
+	var top := maxf(24.0, (view.y - high) * 0.42)
+	_title.position = Vector2(left - 2.0, top)
+	_rows.position = Vector2(left, top + 84.0)
+	_rows.size = Vector2(minf(view.x - left - 24.0, 540.0), high - 84.0)

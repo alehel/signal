@@ -54,6 +54,7 @@ Everything can be played with a mouse or a finger. On a keyboard:
 | Arrow keys or Tab | Move between the glyph keys. |
 | L | Open or close "Decoded so far". |
 | M | Turn sound on or off. |
+| O | Open or close the settings. |
 | R | Start over. Press it twice; the first press asks. |
 | Esc | Skip the intro, close "Decoded so far", or leave fullscreen. |
 | F11 or Alt+Enter | Toggle fullscreen. On a Mac, use the window's green button. |
@@ -66,7 +67,20 @@ To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or
 
 ## The menu
 
-The game opens on a menu on a black screen, as if you were already standing in the dark station. Starting turns on the light. A new player sees **Start**. Someone with a save sees **Continue** and **New game**, which wipes the save, so it has to be pressed twice. On a computer there is also **Quit**. The arrow keys and Enter work too.
+The game opens on a menu on a black screen, as if you were already standing in the dark station. Starting turns on the light. A new player sees **Start**. Someone with a save sees **Continue** and **New game**, which wipes the save, so it has to be pressed twice. **Settings** is there as well, and on a computer **Quit**. The arrow keys and Enter work too.
+
+## Settings
+
+Open them from the menu, with the gear button (top right) or with O. The arrow keys select and change; so do clicks and drags.
+
+| Setting | What it does |
+| --- | --- |
+| Music | The volume of the drone and the swelling chord. |
+| Effects | The volume of everything else: the phone, the bells, footsteps and so on. |
+| Resolution | The size of the window. In fullscreen, which always fills the screen, it is how finely the 3D room is drawn; text and glyphs stay sharp. Automatic picks a size that suits the screen. Only on a computer. |
+| Fullscreen | On or off. Only on a computer. |
+
+They are kept in `user://settings.cfg`, apart from the save, so starting over doesn't touch them. `scripts/settings.gd` has the screen and the file; `_apply_setting()` in `main.gd` puts a change into effect.
 
 ## Saving and starting over
 
@@ -118,6 +132,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BE
 | `scripts/picture.gd` | The pictures the signal sends, drawn in code and received line by line like slow-scan radio. |
 | `scripts/crt.gd` | The monitor: scanlines, curved glass, static, and switching on and off. One shader over the screen, under the buttons. |
 | `scripts/menu.gd` | The first screen: start, continue, new game, quit. |
+| `scripts/settings.gd` | The settings screen, and the file they are kept in. |
 | `scripts/intro.gd` | The opening: the dark and the light, walking around, the phone call, the first-person camera, the title, and the handover to the game. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/shapes.gd` | Mesh and texture recipes for that room. |

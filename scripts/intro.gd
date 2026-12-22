@@ -83,6 +83,7 @@ var _by_keys := false      ## Whether the keyboard was used last, and not the mo
 var _pointing := false     ## Whether the mouse has moved since the keyboard was used.
 
 var _old_msaa: Viewport.MSAA
+var _coarser := 1.0        ## Less than 1 on a computer that can't keep up.
 
 var _station: Station
 var _camera: Camera3D
@@ -104,7 +105,7 @@ func _ready() -> void:
 	_old_msaa = get_viewport().msaa_3d
 	# 4× takes over 100 MB on a big screen, which a phone may not have to spare.
 	get_viewport().msaa_3d = Viewport.MSAA_2X if OS.has_feature("mobile") else Viewport.MSAA_4X
-	get_viewport().scaling_3d_scale = Quality.room_scale(get_viewport())
+	rescale()
 	crt.visible = false
 
 	_scan_view = SubViewport.new()
@@ -183,7 +184,13 @@ func lighten(level: int) -> void:
 	_station.lighten()
 	get_viewport().msaa_3d = Viewport.MSAA_2X
 	if level > 1:
-		get_viewport().scaling_3d_scale = Quality.room_scale(get_viewport()) * 0.65
+		_coarser = 0.65
+		rescale()
+
+
+## Fits the room's resolution to the window and the settings.
+func rescale() -> void:
+	get_viewport().scaling_3d_scale = Quality.room_scale(get_viewport()) * _coarser
 
 
 func _build_dialog() -> void:
@@ -539,6 +546,8 @@ func _walk(delta: float) -> void:
 
 ## Which way the keys say to walk, on the floor. Left and right arrow turn you instead.
 func _steer(delta: float) -> Vector2:
+	if main.settings.visible:
+		return Vector2.ZERO  # the keys are for that
 	var turn := Input.get_axis("ui_right", "ui_left")
 	if turn:
 		_turn(turn * TURN_SPEED * delta, 0.0)

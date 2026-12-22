@@ -39,17 +39,21 @@ var lexicon: Lexicon
 var lex_button: CornerButton
 var sound_button: CornerButton
 var fullscreen_button: CornerButton  ## Only on desktop platforms.
+var settings_button: CornerButton
 var again_button: CornerButton
 var restart_button: CornerButton
 var _restart_label: Label
 var _restart_armed := 0.0  ## Seconds left to confirm "start over".
 var transmission: Transmission
 var intro: Intro  ## Only while the opening plays.
+var settings: Settings
 var menu: Menu    ## Only while it is up, or giving way to the game.
 
 ## Set by "start over", which goes past the menu when the scene loads again.
 static var _past_menu := false
+static var _fitted := false  ## The window is only set up once, not when the scene loads again.
 
+var _refit := false  ## The resolution was changed while in fullscreen.
 var _started := false
 var _autoplay := false
 var _force_returning := false
@@ -70,7 +74,16 @@ func _ready() -> void:
 		elif a.begins_with("--chapter="):
 			_force_chapter = int(a.trim_prefix("--chapter="))
 
-	_fit_window("--phone" in args)
+	settings = Settings.new()
+	settings.keep = not _autoplay
+	if settings.keep:
+		settings.load_saved()
+	Quality.room_lines = settings.resolution.y
+	if not _fitted:
+		_fitted = true
+		_fit_window("--phone" in args)
+		if settings.fullscreen and _has_window() and get_window().mode == Window.MODE_WINDOWED:
+			get_window().mode = Window.MODE_FULLSCREEN
 	get_window().size_changed.connect(_on_window_resized)
 	_on_window_resized()
 
@@ -87,6 +100,8 @@ func _ready() -> void:
 	add_child(crt)
 	synth = Synth.new()
 	add_child(synth)
+	synth.set_volume("Music", settings.music)
+	synth.set_volume("Effects", settings.effects)
 	kb = GlyphKeyboard.new()
 	add_child(kb)
 	receiver.keys = kb
@@ -121,12 +136,22 @@ func _ready() -> void:
 		fullscreen_button.pressed.connect(_toggle_fullscreen)
 		fullscreen_button.inward = _is_fullscreen()
 
+	var rx := -162 if fullscreen_button else -110
+	settings_button = CornerButton.make("settings")
+	add_child(settings_button)
+	settings_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	settings_button.offset_left = rx
+	settings_button.offset_right = rx + 44
+	settings_button.offset_top = 16
+	settings_button.offset_bottom = 60
+	settings_button.tooltip_text = "Settings (O)"
+	settings_button.pressed.connect(_open_settings)
+
 	restart_button = CornerButton.make("restart")
 	add_child(restart_button)
 	restart_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	var rx := -162 if fullscreen_button else -110
-	restart_button.offset_left = rx
-	restart_button.offset_right = rx + 44
+	restart_button.offset_left = rx - 52
+	restart_button.offset_right = rx - 8
 	restart_button.offset_top = 16
 	restart_button.offset_bottom = 60
 	restart_button.tooltip_text = "Start over (R)"
@@ -159,6 +184,9 @@ func _ready() -> void:
 
 	lexicon = Lexicon.new()
 	add_child(lexicon)
+	add_child(settings)
+	settings.changed.connect(_apply_setting)
+	settings.closed.connect(synth.end_sample)
 
 	transmission = Transmission.new()
 	transmission.main = self
@@ -202,6 +230,8 @@ func _show_menu() -> String:
 	restart_button.visible = false
 	menu = Menu.new()
 	menu.has_save = has_progress()
+	menu.settings_asked.connect(_open_settings)
+	settings_button.visible = false  # the menu has a line for it
 	add_child(menu)
 	move_child(menu, lex_button.get_index())
 	if _autoplay:
@@ -215,6 +245,7 @@ func _show_menu() -> String:
 		await menu.hide_words(0.35)
 		menu.queue_free()
 		menu = null
+		show_corners(true)
 		if DisplayServer.get_name() != "headless":
 			crt.switch_on()
 	return what
@@ -227,9 +258,10 @@ func _autoplay_menu() -> void:
 	menu.press_first()
 
 
-## The sound and fullscreen buttons, which would spoil the dark.
+## The buttons that are always there, which would spoil the dark.
 func show_corners(on: bool) -> void:
 	sound_button.visible = on
+	settings_button.visible = on
 	if fullscreen_button:
 		fullscreen_button.visible = on
 
@@ -267,11 +299,19 @@ func _input(event: InputEvent) -> void:
 ##   arrows, Tab     move between the glyph keys
 ##   L               open or close "Decoded so far"
 ##   M               sound on or off
+##   O               open or close the settings
 ##   R               start over (press twice)
 ## In the intro's room, W A S D or the arrows walk and turn instead, a drag looks
 ## around, and E does the same as Space (see intro.gd).
 ##   Esc             skip the intro, close the sheet, or leave fullscreen
 func _unhandled_input(event: InputEvent) -> void:
+	if settings.visible:
+		if event.is_action_pressed("ui_cancel") or _is_plain_key(event, KEY_O):
+			settings.close()
+		elif _is_plain_key(event, KEY_M):
+			_toggle_sound()
+		get_viewport().set_input_as_handled()
+		return
 	if intro and intro.handle(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -304,6 +344,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			lexicon.open_sheet()
 	elif _is_plain_key(event, KEY_M):
 		_toggle_sound()
+	elif _is_plain_key(event, KEY_O) and (menu or settings_button.visible):
+		_open_settings()
 	elif _is_plain_key(event, KEY_R) and restart_button.visible:
 		_ask_restart()
 	else:
@@ -341,21 +383,29 @@ static func _is_plain_key(event: InputEvent, key: Key) -> bool:
 		and not (k.ctrl_pressed or k.meta_pressed or k.alt_pressed)
 
 
-## On desktop, opens the window at three quarters of the screen: landscape, or
+## On desktop, sizes the window to the resolution in the settings, as far as the screen
+## has room for it. If that is automatic, to three quarters of the screen: landscape, or
 ## portrait with --phone. Leaves it alone on phones, in the browser, when
 ## embedded in the editor, or when it already started fullscreen.
 func _fit_window(phone: bool) -> void:
 	var win := get_window()
-	if not OS.has_feature("pc") or DisplayServer.get_name() == "headless" \
-			or Engine.is_embedded_in_editor() or win.mode != Window.MODE_WINDOWED:
+	if not _has_window() or win.mode != Window.MODE_WINDOWED:
 		return
 	var screen := win.current_screen
 	var area := DisplayServer.screen_get_usable_rect(screen)
 	var aspect := 9.0 / 16.0 if phone else 16.0 / 9.0
 	var h := minf(area.size.y * 0.75, area.size.x * 0.75 / aspect)
 	win.size = Vector2i(roundi(h * aspect), roundi(h))
+	if settings.resolution and not phone:
+		var px := Vector2(settings.resolution)
+		win.size = Vector2i(px * minf(1.0, minf(area.size.x / px.x, area.size.y / px.y)))
 	win.min_size = Vector2i(Vector2(360, 360) * DisplayServer.screen_get_scale(screen))
 	win.move_to_center()
+
+
+## Whether there is a window of our own to size.
+static func _has_window() -> bool:
+	return OS.has_feature("pc") and DisplayServer.get_name() != "headless" and not Engine.is_embedded_in_editor()
 
 
 ## Picks the design size that matches the window's shape.
@@ -366,6 +416,8 @@ func _on_window_resized() -> void:
 		win.content_scale_size = design
 	if fullscreen_button:
 		fullscreen_button.inward = _is_fullscreen()
+	if intro and intro.has_room():
+		intro.rescale()
 
 
 func _is_fullscreen() -> bool:
@@ -373,7 +425,43 @@ func _is_fullscreen() -> bool:
 
 
 func _toggle_fullscreen() -> void:
-	get_window().mode = Window.MODE_WINDOWED if _is_fullscreen() else Window.MODE_FULLSCREEN
+	settings.fullscreen = not _is_fullscreen()
+	settings.save()
+	settings.refresh()
+	_apply_setting("fullscreen")
+
+
+func _open_settings() -> void:
+	settings.fullscreen = _is_fullscreen()  # the system can change it, too
+	settings.open(menu != null)
+
+
+func _apply_setting(what: String) -> void:
+	var win := get_window()
+	match what:
+		"music", "effects":
+			if sound_button.crossed:
+				_toggle_sound()  # you can't judge a volume you can't hear
+			if what == "music":
+				synth.set_volume("Music", settings.music)
+				synth.sample_music()
+			else:
+				synth.set_volume("Effects", settings.effects)
+				synth.glyph("q")
+		"resolution":
+			Quality.room_lines = settings.resolution.y
+			if intro and intro.has_room():
+				intro.rescale()
+			if _is_fullscreen():
+				_refit = true  # the window changes when you get back to it
+			elif _has_window():
+				win.mode = Window.MODE_WINDOWED  # it may be maximised
+				_fit_window(false)
+		"fullscreen":
+			win.mode = Window.MODE_FULLSCREEN if settings.fullscreen else Window.MODE_WINDOWED
+			if _refit and not settings.fullscreen:
+				_refit = false
+				_fit_window.call_deferred(false)
 
 
 func _start() -> void:

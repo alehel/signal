@@ -6,11 +6,14 @@ extends Node
 ## of players, so nothing heavy runs per audio frame. Sounds are pre-rendered on
 ## a thread of their own. In a browser without threads they are rendered a few
 ## milliseconds per frame instead, while the opening screen waits for a tap.
+##
+## The drone and the swell are the music; the rest are effects. Each has a volume.
 
 const RATE := 22050
 const BOOST := 1.6          ## overall loudness
 const LN_FLOOR := -9.2103   ## log(0.0001): where exponential decays end
 
+var _sample: AudioStreamPlayer  ## Lets you hear the music's volume, from the settings.
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 var _streams := {}          ## key -> {"s": AudioStreamWAV, "scale": float}
@@ -29,12 +32,19 @@ var _quit := false
 
 
 func _ready() -> void:
+	for bus in ["Music", "Effects"]:
+		# They outlive this scene, which is loaded again when you start over.
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 	for i in 24:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
 	_drone = AudioStreamPlayer.new()
 	_drone_warm = AudioStreamPlayer.new()
+	_drone.bus = "Music"
+	_drone_warm.bus = "Music"
 	add_child(_drone)
 	add_child(_drone_warm)
 	_queue("drone", _spec_drone())
@@ -84,6 +94,27 @@ func start() -> void:
 
 func set_muted(m: bool) -> void:
 	AudioServer.set_bus_mute(0, m)
+
+
+## `bus` is "Music" or "Effects". Squared, because hearing isn't linear: half way
+## along should sound about half as loud.
+func set_volume(bus: String, v: float) -> void:
+	var i := AudioServer.get_bus_index(bus)
+	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v * v, 0.00001)))
+	AudioServer.set_bus_mute(i, v <= 0.0)
+
+
+## A bit of music to judge the volume by. The drone alone is too quiet for that, and
+## it doesn't play in the menu.
+func sample_music() -> void:
+	if not _sample or not _sample.playing:
+		_sample = _play("swell", _spec_swell(), 1.0, 0.0)
+
+
+func end_sample() -> void:
+	if _sample and _sample.stream == _streams["swell"].s:
+		_sample.stop()
+	_sample = null
 
 
 func drone_level(v: float, warmth := 0.0) -> void:
@@ -292,16 +323,18 @@ func _stream_for(key: String, spec: Dictionary) -> Dictionary:
 	return _streams[key]
 
 
-func _play(key: String, spec: Dictionary, gain: float, delay: float) -> void:
+func _play(key: String, spec: Dictionary, gain: float, delay: float) -> AudioStreamPlayer:
 	if delay > 0.0:
 		get_tree().create_timer(delay).timeout.connect(_play.bind(key, spec, gain, 0.0))
-		return
+		return null
 	var st := _stream_for(key, spec)
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = st.s
+	p.bus = "Music" if key == "swell" else "Effects"
 	p.volume_db = linear_to_db(maxf(gain * 0.8 * BOOST / st.scale, 0.00001))
 	p.play()
+	return p
 
 
 func _process(delta: float) -> void:
