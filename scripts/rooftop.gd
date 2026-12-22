@@ -135,19 +135,23 @@ func _build_stairs() -> void:
 		_st._rod(at, at + Vector3(0, -0.06, 0), 0.007, steel, n)
 		_st._rod(at + Vector3(0, -0.06, 0), at + Vector3(-0.075, -0.06, 0), 0.007, steel, n)
 
-	# The door that leads down and out, on the landing. It is shut.
+	# The door that leads down and out, on the landing. It is shut. Like the others, but with a bar to push.
 	var down := Node3D.new()
 	n.add_child(down)
 	down.position = Vector3(WELL.y, 0, 0.61)
 	down.rotation.y = -PI * 0.5
-	var grey := _st._mat(Color("7a8386"), 0.5)
 	for side in [-1.0, 1.0]:
 		_st._box(Vector3(0.06, 2.06, 0.03), Vector3(side * 0.43, 1.03, 0.012), line, down, 0.004)
 	_st._box(Vector3(0.92, 0.06, 0.03), Vector3(0, 2.05, 0.012), line, down, 0.004)
-	_st._box(Vector3(0.79, 2.0, 0.02), Vector3(0, 1.01, 0.004), grey, down, 0.002)
+	_st._box(Vector3(0.81, 2.03, 0.02), Vector3(0, 1.015, 0.004), _st._mat(Color("59686b"), 0.5), down, 0.002)
+	var panels := Node3D.new()
+	down.add_child(panels)
+	panels.scale.x = 0.79 / Quarters.PLATE.x
+	_st._door_face(panels, 0.0)
 	for side in [-1.0, 1.0]:
-		_st._box(Vector3(0.03, 0.09, 0.05), Vector3(side * 0.31, 1.0, 0.035), steel, down, 0.004)
-	_st._rod(Vector3(-0.31, 1.0, 0.06), Vector3(0.31, 1.0, 0.06), 0.013, _st._mat(Color("a8322a"), 0.4), down)
+		_st._box(Vector3(0.03, 0.09, 0.05), Vector3(side * 0.31, 1.04, 0.035), steel, down, 0.004)
+	_st._rod(Vector3(-0.31, 1.04, 0.06), Vector3(0.31, 1.04, 0.06), 0.013, _st._mat(Color("a8322a"), 0.4), down)
+	_st._exit_sign(_st._on_wall(Vector3(DOOR_AT.x + down.position.z, 0, DOOR_AT.y - WELL.y), 0.0))
 
 	# The lamps: a plain one below, and a red one above, so that you keep your night vision.
 	for lamp in [[Vector3(mid, 2.55, 0.6), Color("ffe2b0"), 1.3], [Vector3(mid, HEIGHT + 2.26, OUT - 0.45), Station.RED, 0.8]]:

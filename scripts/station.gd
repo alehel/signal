@@ -4447,7 +4447,7 @@ func _build_night_stand() -> void:
 	radio.rotation.y = -0.18
 	_box(Vector3(0.150, 0.052, 0.085), Vector3(0, 0.028, 0), _mat(Color("2b2622"), 0.5), radio, 0.006)
 	_box(Vector3(0.090, 0.032, 0.002), Vector3(-0.018, 0.028, 0.0425), _mat(Color("140907"), 0.3), radio, 0.0)
-	_text("3:07", Vector3(-0.018, 0.028, 0.0440), 0.030, Color("ff5a3c"), radio).shaded = false
+	_text("22:07", Vector3(-0.018, 0.028, 0.0440), 0.030, Color("ff5a3c"), radio).shaded = false
 	_book(Color("5d3a52"), Vector3(0.115, 0.022, 0.170), Vector3(-0.115, top, 0.245), 0.25, n)
 	_mesh(Shapes.lathe([[0.0, 0.004], [0.030, 0.0], [0.034, 0.004], [0.036, 0.082], [0.034, 0.084], [0.032, 0.082], [0.031, 0.066], [0.0, 0.066]], 24), _mat(Color("d8c9a4"), 0.4), Vector3(0.10, top, 0.275), n)
 	_mesh(Shapes.tube([Vector3(0.134, top + 0.066, 0.275), Vector3(0.158, top + 0.060, 0.275), Vector3(0.160, top + 0.034, 0.275), Vector3(0.134, top + 0.022, 0.275)], 0.0048, 5, 7), _mat(Color("d8c9a4"), 0.4), Vector3.ZERO, n)
@@ -4486,7 +4486,7 @@ func _book(c: Color, dims: Vector3, at: Vector3, turn: float, parent: Node3D) ->
 
 
 ## What is on one side of a door, whose surface is at z = 0.014: two panels, a kick plate, and
-## the handle, on the right (1) or the left (-1).
+## the handle, on the right (1), the left (-1) or nowhere (0).
 func _door_face(n: Node3D, side: float) -> void:
 	var paint := _mat(Color("59686b"), 0.5)
 	var groove := _mat(Color("3a4648"), 0.6)
@@ -4496,6 +4496,8 @@ func _door_face(n: Node3D, side: float) -> void:
 		_box(Vector3(0.64, h, 0.002), Vector3(0, y, 0.0142), groove, n, 0.0)
 		_box(Vector3(0.625, h - 0.015, 0.004), Vector3(0, y, 0.0145), paint, n, 0.0015)
 	_box(Vector3(0.80, 0.17, 0.002), Vector3(0, 0.105, 0.0150), steel, n, 0.0008)
+	if side == 0.0:
+		return
 	# The handle: a plate with a lever and a keyhole.
 	var hand := Vector3(side * 0.395, 1.03, 0.014)
 	_box(Vector3(0.042, 0.20, 0.006), hand + Vector3(0, -0.02, 0.003), steel, n, 0.002)

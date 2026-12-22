@@ -147,6 +147,7 @@ func _build_doors() -> void:
 func _batten(light: String, at: Vector2, long: float, across: bool, energy: float, reach: float) -> void:
 	var fit := Node3D.new()
 	_st._here.add_child(fit)
+	_st._moving.append(fit)  # so that it casts no shadow: its lamp hangs under it, and would draw it on the ceiling
 	fit.position = Vector3(at.x, HEIGHT, at.y)
 	fit.rotation.y = 0.0 if across else PI * 0.5
 	_st._box(Vector3(long, 0.035, 0.11), Vector3(0, -0.0175, 0), _st._mat(Color("d5d3c6"), 0.5), fit, 0.004)
@@ -279,10 +280,11 @@ func _build_bedroom() -> void:
 	# The curtains are drawn: at this hour there is nothing to see but the dark.
 	n = _st._on_wall(Vector3(-1.62, 0, r.end.y), PI)
 	_st._rod(Vector3(-0.78, 2.12, 0.07), Vector3(0.78, 2.12, 0.07), 0.011, brass, n)
+	# They overlap a little in the middle.
 	for s in [-1.0, 1.0]:
 		_st._ball(0.020, Vector3(s * 0.79, 2.12, 0.07), brass, n, 12)
 		_st._rod(Vector3(s * 0.72, 2.12, 0.0), Vector3(s * 0.72, 2.12, 0.07), 0.007, brass, n)
-		_curtain(0.72, 1.28, Vector3(s * 0.362, 1.46, 0.07), 7.0, _st._grained(Color("6d4038"), "speck", 4.0), n)
+		_curtain(0.74, 1.28, Vector3(s * 0.352, 1.46, 0.07), 7.0, _st._grained(Color("6d4038"), "speck", 4.0), n)
 	_st._mesh(Shapes.moulding(PackedVector2Array([Vector2(0, -0.03), Vector2(0.06, -0.03), Vector2(0.066, -0.015), Vector2(0.06, 0.0), Vector2(0, 0.0)]), 1.46), _trim, Vector3(0, 0.80, 0), n)
 
 
