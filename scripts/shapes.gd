@@ -220,8 +220,9 @@ static func crumple(r: float, paper: Color, dice: int) -> Array:
 
 
 ## A surface through a grid of points, facing up, for shapes that are easiest to give
-## as cross-sections. Gentle bends are shaded smoothly and sharp ones stay crisp.
-static func grid(rows: Array[PackedVector3Array]) -> Array:
+## as cross-sections. Gentle bends are shaded smoothly and sharp ones stay crisp;
+## a lower `crisp_at` smooths sharper ones too, as for cloth.
+static func grid(rows: Array[PackedVector3Array], crisp_at := 0.85) -> Array:
 	var h := rows.size() - 1
 	var w := rows[0].size() - 1
 	var faces := PackedVector3Array()
@@ -244,7 +245,7 @@ static func grid(rows: Array[PackedVector3Array]) -> Array:
 				var sum := Vector3.ZERO
 				for y in range(maxi(j + c.y - 1, 0), mini(j + c.y, h - 1) + 1):
 					for x in range(maxi(i + c.x - 1, 0), mini(i + c.x, w - 1) + 1):
-						if faces[y * w + x].dot(n) > 0.85:
+						if faces[y * w + x].dot(n) > crisp_at:
 							sum += faces[y * w + x]
 				normals.append(sum.normalized() * flip)
 			_quad(st, rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i],

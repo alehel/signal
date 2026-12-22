@@ -28,7 +28,7 @@ const USABLE := {
 ## Where the bed stands on the floor: x and z.
 const BED := Rect2(-2.58, 2.64, 0.92, 1.98)
 const NIGHT_STAND := Rect2(-1.61, 4.28, 0.42, 0.34)
-const QUILT := Vector2(-0.915, 0.36)  ## Where the quilt starts and ends along the bed.
+const QUILT_FOOT := -0.915  ## Where the quilt starts, from the middle of the bed.
 
 const OUTSIDE := 2  ## Render layer of the world beyond the window.
 const TOP := 0.74   ## Height of the desk.
@@ -229,6 +229,7 @@ var _plain := {}  ## The materials in _mats, to look them up by.
 var _grains := {}
 var _papers: Array[Dictionary] = []
 var _blob: StandardMaterial3D
+var _crease_noise := FastNoiseLite.new()  ## For rumpled cloth.
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -3615,10 +3616,14 @@ func _build_walls() -> void:
 
 
 ## For the long nights: a steel bed in the corner by the door, its head to the wall.
+## Somebody got up in a hurry: the phone rang.
 func _build_bed() -> void:
 	var bed := Node3D.new()
 	add_child(bed)
 	bed.position = Vector3(BED.get_center().x, 0, BED.get_center().y)
+	_crease_noise.seed = 7
+	_crease_noise.frequency = 1.0
+	_crease_noise.fractal_type = FastNoiseLite.FRACTAL_NONE
 	var w := BED.size.x * 0.5
 	var l := BED.size.y * 0.5
 	var enamel := _mat(Color("8d9288"), 0.4)
@@ -3639,33 +3644,40 @@ func _build_bed() -> void:
 			_cylinder(0.021, 0.035, Vector3(side * x, 0.0175, z), _mat(BLACK), bed, -1.0, 12)
 	for side in [-1.0, 1.0]:
 		_box(Vector3(0.022, 0.045, l * 2.0 - 0.05), Vector3(side * (w - 0.022), 0.285, 0), enamel, bed, 0.004)
-	# The mattress, in its sheet, and pillows against the head of the bed.
+	# The mattress, in its sheet, and the pillows as they were left.
 	var level := func(v: Vector3) -> Vector3: return v
 	_mesh(Shapes.cushion(Vector2(w * 2.0 - 0.06, l * 2.0 - 0.08), 0.06, [[0.05, 0.16], [0.02, 0.153], [0.005, 0.135], [0.0, 0.11], [0.0, 0.05], [0.005, 0.02], [0.03, 0.0]], level),
 		sheet, Vector3(0, 0.30, 0), bed).rotation = flat
-	_pillow(Vector2(0.66, 0.42), 1.0, Vector3(-0.02, 0.625, l - 0.075), Vector3(-2.62, 0.0, 0.03), _mat(Color("a8604a")), bed)
-	_pillow(Vector2(0.62, 0.40), 1.0, Vector3(0.03, 0.585, l - 0.205), Vector3(-2.36, 0.05, -0.04), _mat(Color("e2dac6")), bed)
-	_pillow(Vector2(0.33, 0.33), 0.85, Vector3(-0.09, 0.575, l - 0.345), Vector3(-2.25, -0.12, 0.10), _grained(Color("c08a35"), "speck", 5.0), bed)
-	# A plump tartan quilt, the sheet folded back over it, and a knitted throw across the foot.
+	_pillow(Vector2(0.66, 0.42), 0.22, Vector3(-0.07, 0.605, l - 0.085), Vector3(-2.50, 0.0, 0.10), _mat(Color("a8604a")), bed)
+	_pillow(Vector2(0.62, 0.40), 0.62, Vector3(0.05, 0.480, l - 0.315), Vector3(-1.72, 0.0, -0.20), _mat(Color("e2dac6")), bed)
+	# The cushion has ended up on the floor.
+	_pillow(Vector2(0.33, 0.33), 0.22, Vector3(w + 0.17, 0.012, 0.42), Vector3(-1.50, 0.05, 0.5), _grained(Color("c08a35"), "speck", 5.0), bed)
+	# The creased sheet; a plump tartan quilt thrown back from it, showing its lining;
+	# and a knitted throw across the foot, half pulled off.
+	_mesh(_drape(w, func(_u): return -0.45, func(_u): return l - 0.10, "sheet"), sheet, Vector3.ZERO, bed)
 	var tartan := _grained(Color.WHITE, "speck", 1.0 / 0.24)
 	tartan.albedo_texture = _tartan()
-	_mesh(_drape(w, QUILT.x, QUILT.y, 0.0), tartan, Vector3.ZERO, bed)
-	_mesh(_drape(w, QUILT.y - 0.10, QUILT.y + 0.06, 0.006), sheet, Vector3.ZERO, bed)
+	_mesh(_drape(w, func(_u): return QUILT_FOOT, _quilt_edge, "quilt"), tartan, Vector3.ZERO, bed)
+	_mesh(_turned_back(w), _mat(Color("c9a77c")), Vector3.ZERO, bed)
 	var wool := _mat(Color("d8c9a4"))
-	_mesh(_drape(w, -0.74, -0.36, 0.010, 0.006), wool, Vector3.ZERO, bed)
-	for i in 19:
+	_mesh(_drape(w, func(u): return -0.70 - 0.16 * u * u, func(u): return -0.40 - 0.10 * u + 0.03 * sin(u * 9.0), "throw"), wool, Vector3.ZERO, bed)
+	for i in 18:
 		# Its fringe.
-		var z := -0.735 + i * 0.0205
+		var z := -0.853 + i * 0.0205
 		_rod(Vector3(w + 0.022, 0.262, z), Vector3(w + 0.020 + 0.004 * sin(i * 2.3), 0.205, z + 0.004 * sin(i * 1.7)), 0.0028, wool, bed)
 	_shadow(Vector2(w * 2.0 + 0.30, l * 2.0 + 0.30), Vector3(bed.position.x, 0.0024 - TOP, bed.position.z))
 
 
-## A pillow leaning on what is behind it, a little lumpy, with a dent in the middle.
-func _pillow(dims: Vector2, plump: float, at: Vector3, turn: Vector3, m: Material, bed: Node3D) -> void:
+## A pillow, a little lumpy, with a dent in the middle where a head has been.
+func _pillow(dims: Vector2, dent: float, at: Vector3, turn: Vector3, m: Material, bed: Node3D) -> void:
 	var bend := func(v: Vector3) -> Vector3:
-		return Vector3(v.x, v.y, v.z * plump * (1.0 - 0.22 * exp(-v.length_squared() / 0.012)) + 0.006 * sin(v.x * 21.0 + v.y * 9.0))
-	_mesh(Shapes.cushion(dims, 0.07, [[0.15, 0.112], [0.11, 0.108], [0.06, 0.092], [0.025, 0.070], [0.006, 0.046], [0.0, 0.032], [0.012, 0.014], [0.06, 0.0]], bend),
-		m, at, bed).rotation = turn
+		var in_dent := exp(-pow(v.x / 0.13, 2.0) - pow(v.y / 0.10, 2.0))
+		return Vector3(v.x, v.y, v.z * (1.0 - dent * in_dent) + 0.006 * sin(v.x * 21.0 + v.y * 9.0) + 0.004 * sin(v.x * 47.0 - v.y * 30.0) * smoothstep(0.03, 0.08, v.z))
+	var half := minf(dims.x, dims.y) * 0.5
+	var profile := []
+	for q in [[0.92, 0.114], [0.78, 0.113], [0.64, 0.111], [0.50, 0.107], [0.36, 0.098], [0.24, 0.084], [0.13, 0.066], [0.04, 0.046], [0.0, 0.032], [0.06, 0.014], [0.3, 0.0]]:
+		profile.append([q[0] * half, q[1]])
+	_mesh(Shapes.cushion(dims, 0.07, profile, bend), m, at, bed).rotation = turn
 
 
 ## One repeat of a red tartan: broad bands both ways, and thin lines over them.
@@ -3684,31 +3696,87 @@ static func _tartan() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## Cloth lying over the bed from z0 to z1 and hanging down its open side, `lift` above
-## what is under it, and knitted if it has a `rib`. What it lies on includes the quilt,
-## which is stitched into channels.
-func _drape(w: float, z0: float, z1: float, lift: float, rib := 0.0) -> Array:
-	# Across the bed: from the wall, over the mattress, and down.
-	var across: Array[Vector2] = [Vector2(-w + 0.022, 0.38), Vector2(-w + 0.026, 0.44), Vector2(-w + 0.055, 0.466)]
-	for i in 9:
-		across.append(Vector2(lerpf(-w + 0.12, w - 0.10, i / 8.0), 0.468))
-	across.append_array([Vector2(w - 0.055, 0.466), Vector2(w - 0.028, 0.452), Vector2(w - 0.016, 0.425), Vector2(w - 0.008, 0.37), Vector2(w - 0.002, 0.31), Vector2(w + 0.004, 0.25)])
+## Where the quilt ends, along the bed: it is pulled down on the side you get out.
+## `u` goes from 0 at the wall to 1 at the hem on the open side, here and below.
+static func _quilt_edge(u: float) -> float:
+	return 0.40 - 0.52 * smoothstep(0.1, 0.8, u) + 0.025 * sin(u * 11.0)
+
+
+## Creases, from 0 to 1: rounded ridges with soft hollows between them.
+func _creases(at: Vector2, size: float) -> float:
+	var n := _crease_noise.get_noise_2dv(at / size)
+	return exp(-n * n * 14.0)
+
+
+## How far the top of the quilt is above the sheet. It is stitched into channels.
+func _quilt_height(u: float, z: float) -> float:
+	var channels := 0.62 + 0.38 * sqrt(absf(sin((z - QUILT_FOOT) * PI / 0.2)))
+	# It is bunched up near where it was thrown back.
+	var bunched := smoothstep(0.45, 0.0, _quilt_edge(u) - z)
+	return smoothstep(QUILT_FOOT, QUILT_FOOT + 0.10, z) * (0.034 * channels + (0.012 + 0.030 * bunched) * _creases(Vector2(u * 0.9 + z * 0.5, z * 0.8 - u * 0.2), 0.42))
+
+
+## The line cloth follows across the bed: from the wall, over the mattress, and down.
+func _across(w: float) -> Array[Vector2]:
+	var line: Array[Vector2] = [Vector2(-w + 0.022, 0.38), Vector2(-w + 0.026, 0.44), Vector2(-w + 0.055, 0.466)]
+	for i in 33:
+		line.append(Vector2(lerpf(-w + 0.08, w - 0.075, i / 32.0), 0.468))
+	line.append_array([Vector2(w - 0.055, 0.466), Vector2(w - 0.028, 0.452), Vector2(w - 0.016, 0.425), Vector2(w - 0.010, 0.395),
+		Vector2(w - 0.006, 0.36), Vector2(w - 0.002, 0.32), Vector2(w + 0.002, 0.285), Vector2(w + 0.004, 0.25)])
+	return line
+
+
+## A point of cloth that is `up` above the line at `q`, or outside it where it hangs.
+func _lie(q: Vector2, z: float, up: float) -> Vector3:
+	var side := clampf((0.47 - q.y) / 0.05, 0.0, 1.0)
+	var hang := clampf((0.45 - q.y) / 0.2, 0.0, 1.0) if q.x > 0.0 else 0.0
+	var fold := sin(z * 19.0) + 0.6 * sin(z * 31.0 + 1.3)
+	return Vector3(q.x + (up * 0.7 * side if q.x > 0.0 else 0.0) + fold * 0.007 * hang, q.y + up * (1.0 - side) + 0.012 * hang * sin(z * 4.0), z)
+
+
+## Cloth lying over the bed and hanging down its open side. `from` and `to` give where it
+## starts and ends along the bed for each `u`. `kind` is "sheet", "quilt" or "throw".
+func _drape(w: float, from: Callable, to: Callable, kind: String) -> Array:
+	var line := _across(w)
 	var rows: Array[PackedVector3Array] = []
-	var count := maxi(2, ceili((z1 - z0) / (0.006 if rib else 0.02)))
+	var count := 56 if kind == "throw" else 64
 	for j in count + 1:
-		var z := lerpf(z0, z1, float(j) / count)
-		var puff := 0.034 * smoothstep(QUILT.x, QUILT.x + 0.10, z) * (1.0 - smoothstep(QUILT.y, QUILT.y + 0.05, z))
-		puff *= 0.62 + 0.38 * sqrt(absf(sin((z - QUILT.x) * PI / 0.2)))
-		var up := puff + lift + (rib if j % 4 < 2 else 0.0)
 		var row := PackedVector3Array()
-		for q in across:
-			var side := clampf((0.47 - q.y) / 0.05, 0.0, 1.0)
-			var hang := clampf((0.45 - q.y) / 0.2, 0.0, 1.0) if q.x > 0.0 else 0.0
-			var fold := sin(z * 19.0) + 0.6 * sin(z * 31.0 + 1.3)
-			var crease := 0.0035 * (sin(z * 13.0 + q.x * 9.0) + sin(z * 7.0 - q.x * 17.0)) if absf(q.x) < w - 0.05 else 0.0
-			row.append(Vector3(q.x + (up * 0.7 * side if q.x > 0.0 else 0.0) + fold * 0.006 * hang, q.y + up * (1.0 - side) + crease + 0.010 * hang * sin(z * 4.0), z))
+		for i in line.size():
+			var u := i / (line.size() - 1.0)
+			var z: float = lerpf(from.call(u), to.call(u), float(j) / count)
+			var up := 0.0
+			match kind:
+				"sheet": up = 0.013 * _creases(Vector2(line[i].x * 0.5 + z * 0.8, z * 0.25 - line[i].x * 0.9), 0.26)
+				"quilt": up = _quilt_height(u, z)
+				"throw": up = _quilt_height(u, z) + 0.010 + (0.006 if j % 4 < 2 else 0.0)
+			row.append(_lie(line[i], z, up))
 		rows.append(row)
-	return Shapes.grid(rows)
+	return Shapes.grid(rows, 0.85 if kind == "throw" else 0.1)
+
+
+## The end of the quilt, rolled over at its edge and lying back on top of itself.
+func _turned_back(w: float) -> Array:
+	var line := _across(w)
+	var rows: Array[PackedVector3Array] = []
+	for j in 31:
+		var row := PackedVector3Array()
+		for i in line.size():
+			var u := i / (line.size() - 1.0)
+			var edge := _quilt_edge(u)
+			var high := _quilt_height(u, edge) + 0.034
+			if j <= 10:
+				# Round the edge, from the sheet up to the top.
+				var a := j / 10.0 * PI
+				row.append(_lie(line[i], edge + sin(a) * 0.032, high * 0.5 * (1.0 - cos(a))))
+			else:
+				var k := (j - 10) / 20.0
+				var z := edge - k * (0.13 + 0.17 * smoothstep(0.1, 0.8, u) + 0.02 * sin(u * 17.0))
+				var above := lerpf(0.034, 0.024, k) + 0.016 * _creases(Vector2(u * 0.9, z * 0.7 + u * 0.7), 0.30) * sin(k * PI)
+				# The last bit bends down to the quilt.
+				row.append(_lie(line[i], z, _quilt_height(u, z) + above * sqrt(maxf(0.0, 1.0 - pow(k, 8.0)))))
+		rows.append(row)
+	return Shapes.grid(rows, 0.1)
 
 
 ## Beside the bed: a night stand with a lamp that is on, a clock, a book and a mug, and
