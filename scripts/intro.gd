@@ -25,10 +25,11 @@ const EYES := 1.64             ## Height of your eyes when standing.
 const DOOR := Vector2(-0.35, 3.6)  ## Where you start. On the floor: x and z.
 const AT_PHONE := Vector2(-0.66, 0.82)
 const ASIDE := Vector2(0.62, 1.35)  ## Beside the chair, where you sit down from.
-const FLOOR := Rect2(-2.3, 0.7, 4.6, 3.6)  ## Where you can walk: clear of the walls and all but the chair and the bed.
+const FLOOR := Rect2(-2.3, 0.7, 4.6, 3.6)  ## Where you can walk: clear of the walls and all but the chair, the bed and the night stand.
 const CHAIR := Vector2(0.0, 0.98)
 const CHAIR_ROOM := 0.56       ## How close to the middle of the chair you can get.
 const BED_CORNER := Vector2(-1.4, 2.38)  ## You can't be both left of this and behind it.
+const STAND_CORNER := Vector2(-0.98, 4.04)  ## The same for the night stand.
 const SPEED := 1.5             ## Metres per second.
 const TURN_SPEED := 1.7        ## Radians per second, with the arrow keys.
 const STEP := 0.72             ## Metres between footsteps.
@@ -491,11 +492,13 @@ func _steer(delta: float) -> Vector2:
 ## The nearest place to `p` where there is room to stand.
 func _clear(p: Vector2) -> Vector2:
 	p = p.clamp(FLOOR.position, FLOOR.end)
-	if p.x < BED_CORNER.x and p.y > BED_CORNER.y:
-		if BED_CORNER.x - p.x < p.y - BED_CORNER.y:
-			p.x = BED_CORNER.x
-		else:
-			p.y = BED_CORNER.y
+	# The bed first: stepping out from it can lead to the night stand, but not back.
+	for corner: Vector2 in [BED_CORNER, STAND_CORNER]:
+		if p.x < corner.x and p.y > corner.y:
+			if corner.x - p.x < p.y - corner.y:
+				p.x = corner.x
+			else:
+				p.y = corner.y
 	var out := p - CHAIR
 	if out.length() >= CHAIR_ROOM:
 		return p
