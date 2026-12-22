@@ -5,7 +5,10 @@ extends Control
 ## up. Use the computer, and you sit down and lean into its screen, the title
 ## comes up, and then the game begins on that screen.
 ##
-## Phases: "roam" (you walk around), "talk" (the call; it's on speaker, so you can
+## You can also make the bed, in two goes.
+##
+## Phases: "roam" (you walk around), "tidy" (the view goes dark for a moment while
+## something on the bed is put in place), "talk" (the call; it's on speaker, so you can
 ## still walk), "roam" again, and then "sit", "zoom", "title", "reveal". The computer
 ## can be used without answering the phone. skip() jumps to the title.
 
@@ -24,6 +27,7 @@ const GAME_BG := Color(0.0196, 0.051, 0.047)
 const EYES := 1.64             ## Height of your eyes when standing.
 const DOOR := Vector2(-0.35, 3.6)  ## Where you start. On the floor: x and z.
 const AT_PHONE := Vector2(-0.66, 0.82)
+const AT_BED := Vector2(-1.0, 2.75)
 const ASIDE := Vector2(0.62, 1.35)  ## Beside the chair, where you sit down from.
 const FLOOR := Rect2(-2.3, 0.7, 4.6, 3.6)  ## Where you can walk: clear of the walls and all but the chair, the bed and the night stand.
 const CHAIR := Vector2(0.0, 0.98)
@@ -35,7 +39,8 @@ const TURN_SPEED := 1.7        ## Radians per second, with the arrow keys.
 const STEP := 0.72             ## Metres between footsteps.
 const DRAG := 8.0              ## A press that moves further than this looks around instead of clicking.
 const RING_EVERY := 4.0
-const USES := {"phone": "Answer the phone", "computer": "Sit down at the computer"}
+const TIDY_SEC := 1.3
+const TIDY_AT := 0.5           ## When things have moved: halfway through the dark.
 
 const SEAT := Vector3(0.0, 1.3, 0.83)
 const GLANCE := Vector3(0.0, -0.125, 0.0)  ## From the glass to where you look once seated, so the desk is in view.
@@ -68,6 +73,7 @@ var _walked := 0.0         ## Metres, for the footsteps.
 var _from := Vector3.ZERO  ## Where your eyes were when you began to sit down.
 var _answered := false
 var _next_ring := 1.2
+var _tidied := false       ## Whether this go at the bed has been done.
 var _pressed := false
 var _dragged := 0.0
 var _by_keys := false      ## Whether the keyboard was used last, and not the mouse.
@@ -306,7 +312,7 @@ func tap() -> void:
 
 
 func skip() -> void:
-	if _phase in ["roam", "talk", "sit", "zoom"]:
+	if _phase in ["roam", "tidy", "talk", "sit", "zoom"]:
 		_enter("title")
 
 
@@ -330,6 +336,8 @@ func _enter(phase: String) -> void:
 			_station.phone = "idle"
 			synth.tone(880.0, 0.06, "tri", 0.05)
 			_hint.text = "%s the computer to sit down." % ("Tap" if _is_touch() else "Click")
+		"tidy":
+			_tidied = false
 		"sit":
 			_from = Vector3(_at.x, EYES, _at.y)
 			synth.tone(82.4, 0.2, "tri", 0.1, 1.3)  # the chair takes your weight
@@ -367,6 +375,8 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if _station:
 		_shade.color.a = 1.0 - smoothstep(0.3, 2.0, _clock)
+		if _phase == "tidy":
+			_shade.color.a = maxf(_shade.color.a, smoothstep(0.0, 0.42, _t) * (1.0 - smoothstep(0.62, TIDY_SEC, _t)))
 		if _phase != "talk":
 			_box.modulate.a = move_toward(_box.modulate.a, 0.0, delta * 4.0)
 		_ring()
@@ -377,7 +387,12 @@ func _process(delta: float) -> void:
 			if not _answered:
 				_shot_at(2.6, "00a-intro-room")
 			if autoplay and _clock > 3.0 and not _errand:
-				_use("computer" if _answered else "phone")
+				if _answered:
+					_use("bed" if _station.bed_made < 2 else "computer")
+				else:
+					_use("phone")
+		"tidy":
+			_tidy()
 		"talk":
 			_talk(delta)
 		"sit":
@@ -434,6 +449,21 @@ func _talk(delta: float) -> void:
 			tap()
 
 
+## One go at the bed. What moves does so while the view is dark.
+func _tidy() -> void:
+	if not _tidied and _t >= TIDY_AT:
+		_tidied = true
+		_station.make_bed()
+		# Two soft pats.
+		synth.tone(73.4, 0.12, "tri", 0.12)
+		synth.tone(65.4, 0.14, "tri", 0.10, 0.17)
+	if _t >= TIDY_SEC:
+		_shot_at(0.0, "00b-intro-bed%d" % _station.bed_made)
+		# Not _enter(), which is for the end of the call.
+		_phase = "roam"
+		_t = 0.0
+
+
 ## The phone rings until you answer it, louder the closer you are.
 func _ring() -> void:
 	if _answered or _clock < _next_ring:
@@ -467,7 +497,7 @@ func _walk(delta: float) -> void:
 		if _errand and not _goal.is_finite() and not _gaze.is_finite():
 			var thing := _errand
 			_errand = ""
-			_enter("talk" if thing == "phone" else "sit")
+			_enter({"phone": "talk", "bed": "tidy", "computer": "sit"}[thing])
 	var moved := _at.distance_to(before)
 	_pace = move_toward(_pace, minf(1.0, moved / maxf(delta * SPEED, 0.0001)), delta * 5.0)
 	if floorf((_walked + moved) / STEP) > floorf(_walked / STEP):
@@ -555,19 +585,30 @@ static func _direction(yaw: float, pitch: float) -> Vector3:
 	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 
 
-# --- the phone and the computer ---
+# --- the phone, the computer and the bed ---
 
 ## What can be used now.
 func _things() -> Array:
 	if _phase != "roam":
 		return []
-	return ["computer"] if _answered else ["phone", "computer"]
+	var things := ["computer"] if _answered else ["phone", "computer"]
+	if _station.bed_made < 2:
+		things.append("bed")
+	return things
 
 
-## Walk up to something, and then answer it or sit down at it.
+## What using it does, in words.
+func _label(thing: String) -> String:
+	match thing:
+		"phone": return "Answer the phone"
+		"computer": return "Sit down at the computer"
+	return "Straighten the pillows" if _station.bed_made == 0 else "Straighten the duvet"
+
+
+## Walk up to something, and then use it.
 func _use(thing: String) -> void:
 	_errand = thing
-	_goal = AT_PHONE if thing == "phone" else ASIDE
+	_goal = {"phone": AT_PHONE, "bed": AT_BED, "computer": ASIDE}[thing]
 	_gaze = _middle(thing)
 
 
@@ -580,7 +621,10 @@ func _thing_at(pos: Vector2) -> String:
 	var from := _camera.project_ray_origin(pos)
 	var ray := _camera.project_ray_normal(pos)
 	for thing in _things():
-		for box: AABB in Station.USABLE[thing]:
+		var boxes: Array = Station.USABLE[thing]
+		if thing == "bed" and _station.bed_made == 0:
+			boxes = boxes + [Station.CUSHION]
+		for box: AABB in boxes:
 			# Easier to hit from across the room.
 			if box.grow(0.012 * from.distance_to(box.get_center())).intersects_ray(from, ray) != null:
 				return thing
@@ -616,9 +660,11 @@ func _show_hints(delta: float) -> void:
 		var next := "computer" if _answered else "phone"
 		if _camera.is_position_in_frustum(_middle(next)):
 			thing = next
+		else:
+			thing = _thing_ahead()
 	_tag.modulate.a = move_toward(_tag.modulate.a, 1.0 if thing else 0.0, delta * 6.0)
 	if thing:
-		_tag.text = USES[thing]
+		_tag.text = _label(thing)
 		_tag.reset_size()
 		var box: AABB = Station.USABLE[thing][0]
 		var top := _camera.unproject_position(box.get_center() + Vector3(0, box.size.y * 0.5 + 0.03, 0))
@@ -647,7 +693,7 @@ func _place_camera() -> void:
 	var sway := Vector3.ZERO
 	var calm := 1.0
 	match _phase:
-		"roam", "talk":
+		"roam", "tidy", "talk":
 			sway.y = sin(_walked / STEP * TAU) * 0.008 * _pace
 		"sit":
 			var down := smoothstep(0.1, 2.0, _t)

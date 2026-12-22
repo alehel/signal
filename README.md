@@ -74,11 +74,13 @@ The start-over button (top right, next to the sound button) wipes the save and b
 
 A new game opens in the station at night, seen through your own eyes. You can walk around, and the phone is ringing. Click it to walk over and answer; the call is on speaker, and a click goes on to the next line. Click the computer to sit down and lean into the monitor. "Signal" comes up on it, and the game begins on that screen. The computer works without answering the phone, too.
 
+You can also make the bed: the first click puts the pillows in place, the second the duvet. The view goes dark for a moment each time.
+
 | To | Mouse or finger | Keyboard |
 | --- | --- | --- |
 | Walk | Click the floor | W A S D, or the up and down arrows |
 | Look around | Drag | Left and right arrows |
-| Use the phone or computer | Click it | Face it and press Space, Enter or E |
+| Use the phone, computer or bed | Click it | Face it and press Space, Enter or E |
 
 The skip button (top left) or Esc jumps to the title. It plays for new players and after starting over, not when you come back to a save.
 
