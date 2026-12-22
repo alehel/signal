@@ -3,7 +3,8 @@ extends Node3D
 ## The control room of a radio observatory at night, some time in the 1990s:
 ## beige plastic, wood laminate, a corkboard, one working fluorescent tube, and
 ## green fields and mountains outside the window. Built in code, like everything else;
-## the mesh recipes are in shapes.gd.
+## the mesh recipes are in shapes.gd. The rooms behind it are in quarters.gd, and
+## floor_plan.gd says where the rooms and the doors are. The stairs and the roof are in rooftop.gd.
 ##
 ## Used only by the intro. Units are metres; the desk faces +Z, towards you.
 ## Everything that doesn't move is merged by material at the end of _ready(),
@@ -22,50 +23,37 @@ const SCREEN_SIZE := Vector2(0.44, 0.33)
 ## What the player can use, as boxes to click on. The first is the thing itself.
 const USABLE := {
 	"phone": [AABB(Vector3(-0.66, 0.74, -0.15), Vector3(0.28, 0.11, 0.28))],
-	"bed": [AABB(Vector3(-2.58, 0.25, 2.64), Vector3(0.92, 0.50, 1.98))],
+	"bed": [AABB(Vector3(-3.58, 0.25, 7.34), Vector3(0.92, 0.50, 1.98))],
 	"computer": [AABB(Vector3(-0.29, 0.74, -0.65), Vector3(0.58, 0.69, 0.52)), AABB(Vector3(-0.24, 0.74, -0.13), Vector3(0.48, 0.05, 0.32))],
-	"ceiling light": [AABB(SWITCH_AT - Vector3(0.04, 0.06, 0.02), Vector3(0.08, 0.12, 0.02))],
 	"desk lamp": [AABB(Vector3(-0.86, 1.15, -0.30), Vector3(0.22, 0.18, 0.23)), AABB(Vector3(-1.06, 0.74, -0.44), Vector3(0.20, 0.38, 0.18))],
-	"bed lamp": [AABB(Vector3(-1.59, 0.56, 4.37), Vector3(0.23, 0.33, 0.23))],
-	"door": [AABB(Vector3(DOOR_X - DOOR.x * 0.5, 0.0, 4.63), Vector3(DOOR.x, DOOR.y, 0.10))],
+	"bed lamp": [AABB(Vector3(-2.59, 0.56, 9.07), Vector3(0.23, 0.33, 0.23))],
 	"printer": [AABB(Vector3(-2.12, 1.12, -0.56), Vector3(0.58, 0.40, 0.46))],
 }
-## Those of them that turn a light on and off. The ceiling light has a switch by the door.
-const LIGHTS := ["ceiling light", "desk lamp", "bed lamp"]
-const DOOR_X := 0.7        ## The middle of the door in the wall behind you.
-const DOOR := Vector2(0.90, 2.05)
-const DOORWAY := 4.7       ## The middle of the wall that the door is in: z.
-const SWITCH_AT := Vector3(DOOR_X + 0.71, 1.2, 4.65)
-const DOOR_SEC := 0.8      ## For the door to swing open. It takes twice as long to close.
-
-## The stairs behind the door go straight on and up, into a small stairhouse on the roof.
-const ROOF := 3.24         ## Height of the roof you walk on: eighteen steps up.
-const STEPS := 18
-const TREAD := 0.26
-const FIRST_STEP := 5.85   ## Where the first step rises: z.
-const EXIT := 11.2         ## The way out onto the roof: the outside of the stairhouse, as z.
-const EXIT_HIGH := 2.0
-const WELL := Vector2(0.15, 1.25)      ## The walls of the stairs: x.
-const STAIRHOUSE := Rect2(0.03, 6.995, 1.34, 4.205)  ## What stands on the roof over them: x and z.
-const ROOF_EDGE := Rect2(-3.0, -0.85, 6.0, 15.35)    ## The outside of the parapet.
-const PARAPET := Vector2(0.2, 0.95)    ## How thick and high it is.
-
+## The lights. The first one of each room is on the ceiling and has a switch by the door.
+const ROOM_LIGHTS := {
+	"control": ["ceiling light", "desk lamp"], "hall": ["hall light"], "bedroom": ["bedroom light", "bed lamp"],
+	"bathroom": ["bathroom light"], "archive": ["archive light"]}
+const LIGHTS := ["ceiling light", "desk lamp", "hall light", "bedroom light", "bed lamp", "bathroom light", "archive light"]
+const LEFT_OFF := ["bathroom light", "archive light"]  ## Those that nobody left on.
+## Where the switches are, on the wall, and whether they face the window (or away from it).
+const SWITCHES := {
+	"ceiling light": [Vector3(-0.64, 1.2, 4.65), true], "hall light": [Vector3(-2.06, 1.2, 6.05), true],
+	"bedroom light": [Vector3(-2.06, 1.2, 6.15), false], "bathroom light": [Vector3(0.56, 1.2, 6.15), false],
+	"archive light": [Vector3(2.46, 1.2, 6.15), false]}
 const STRIKE_SEC := 1.2    ## From the click of the switch to a steady ceiling light.
 const NIGHT_AMBIENT := 0.07  ## What is left of the light from everywhere when all of them are off.
 
 ## Where the bed stands on the floor: x and z.
-const BED := Rect2(-2.58, 2.64, 0.92, 1.98)
-const NIGHT_STAND := Rect2(-1.61, 4.28, 0.42, 0.34)
+const BED := Rect2(-3.58, 7.34, 0.92, 1.98)
+const NIGHT_STAND := Rect2(-2.61, 8.98, 0.42, 0.34)
 ## The cushion on the floor: part of the bed until it is picked up.
-const CUSHION := AABB(Vector3(-1.70, 0.0, 3.84), Vector3(0.42, 0.12, 0.42))
+const CUSHION := AABB(Vector3(-2.70, 0.0, 8.54), Vector3(0.42, 0.12, 0.42))
 const PILLOW_LANDS := [0.6, 0.8, 1.0]  ## When each pillow is in its place, as parts of the time it takes to do them all.
 const PILLOW_TAKES := 0.6
 const QUILT_FOOT := -0.915  ## Where the quilt starts, from the middle of the bed.
 const QUILT_HEAD := 0.36   ## And where it ends when the bed is made.
 
 const OUTSIDE := 2  ## Render layer of the world beyond the window.
-const STAIRS := 8  ## Render layer of the stairs, which only their own lamps light.
-const ONTOP := 16  ## Render layer of the roof, which the moon lights.
 const OVERHEAD := 4  ## Render layer of the ceiling, which the tube doesn't light directly.
 const TOP := 0.74   ## Height of the desk.
 const CASE_TOP := TOP + 0.124  ## Top of the computer, which the monitor stands on.
@@ -386,14 +374,6 @@ var beat := 0.0
 
 var _dish: Node3D       ## The tower of the big dish, which turns, and
 var _dish_head: Node3D  ## the part that tips.
-var _beyond: Node3D     ## The stairs, the roof, and the land that only shows from there. Hidden while the door is shut.
-var _door: Node3D
-var _door_part := 0.0   ## 0 shut, 1 open.
-var _door_goal := 0.0
-## How much your eyes are used to the dark outside, 0 to 1, whatever is lit in the room.
-var outdoors := 0.0
-var _seen_outdoors := 0.0
-var _birch: StandardMaterial3D
 var _printout: Node3D   ## The page that comes out of the printer.
 var _phone_mat: StandardMaterial3D
 var _handset: Node3D
@@ -406,8 +386,24 @@ var _leds: Array[Dictionary] = []
 ## Each of LIGHTS: whether it is `on`, how bright it is now (`level`), when it was last
 ## `flipped`, its `lights` with their full energy, and the things that glow (see _shine()).
 var _lights := {}
-var _rocker: Node3D
+var _lit := 1.0  ## How bright the light from everywhere is.
+var _rockers := {}  ## Of the switches.
 var _env: Environment
+var plan := FloorPlan.new()  ## Where the rooms are, and which doors are open.
+## The room you are in. Only what can be in view from there is drawn.
+var room := "control"
+var charts := Charts.new(self)
+var _quarters: Quarters
+## How much your eyes are used to the dark outside, 0 to 1.
+var outdoors := 0.0
+var _seen_outdoors := 0.0
+var _birch: StandardMaterial3D
+var _land: Array[Node3D] = []  ## What is outside: seen from the window and from the roof.
+var _rooms := {}           ## The rooms behind the control room, as nodes to show and hide.
+var _control: Array[Node3D] = []  ## Everything in the control room, for the same.
+var _leaves := {}          ## The doors.
+var _here: Node3D = self   ## The room that is being built,
+var _layer := 1            ## and its render layer.
 var _heights := Marshalls.base64_to_raw(Valley.GROUND)
 var _woods := Marshalls.base64_to_raw(Valley.WOODS)
 var sky := NightSky.new()  ## What is up there, and where.
@@ -420,6 +416,7 @@ var _mats := {}
 var _plain := {}  ## The materials in _mats, to look them up by.
 var _grains := {}
 var _papers: Array[Dictionary] = []
+var _exit: StandardMaterial3D  ## The face of the fire exit signs.
 var _blob: StandardMaterial3D
 var _crease_noise := FastNoiseLite.new()  ## For rumpled cloth.
 var _t := 0.0
@@ -433,17 +430,19 @@ func _ready() -> void:
 		"speck": Shapes.grain(0.2, 0.35, 2),
 		"carpet": Shapes.grain(0.3, 0.5, 2),
 		"wood": Shapes.grain(0.02, 0.3),
+		"tiles": Shapes.tiles(8),
 	}
-	for light in LIGHTS:
-		_lights[light] = {"on": true, "level": 1.0, "flipped": -10.0, "lights": [], "glows": []}
+	_quarters = Quarters.new(self)
+	for light: String in LIGHTS:
+		var on := not light in LEFT_OFF
+		# All of them start bright, and _dim() turns down those that are off.
+		_lights[light] = {"on": on, "level": 1.0, "flipped": -10.0, "lights": [], "glows": []}
 	_blob = _flat(Color.WHITE)
 	_blob.albedo_texture = Shapes.radial(Color(0, 0, 0, 0.62), Color(0, 0, 0, 0))
 	_blob.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_beyond = Node3D.new()
-	add_child(_beyond)
-	_beyond.visible = false
-	_moving.append(_beyond)
 	_build_room()
+	enter_room("roof", Quarters.ROOF)  # the land behind the station goes with it
+	enter_room("", 1)
 	_build_outside()
 	_build_desk()
 	_build_monitor()
@@ -454,14 +453,17 @@ func _ready() -> void:
 	_build_chair()
 	_build_rack()
 	_build_cabinet()
-	_build_bed()
-	_build_night_stand()
 	_build_walls()
-	_build_stairs()
-	_build_roof()
+	_quarters.build()
+	charts.build()
+	Rooftop.new(self).build()
 	_build_lights()
-	_build_stair_lights()
 	_merge()
+	for part in get_children():
+		if part is Node3D and not part is Part and not part is Light3D and part != _cord and not part in charts.nodes() and not part in _rooms.values():
+			var is_land: bool = part == sky or part is Skyline or part == _dish or part is GeometryInstance3D and part.layers == OUTSIDE
+			(_land if is_land else _control).append(part)
+	charts.settle()
 	_settle_papers()
 	_warm_up()
 
@@ -470,6 +472,9 @@ func _ready() -> void:
 func lighten() -> void:
 	for l: Light3D in find_children("*", "Light3D", true, false):
 		l.shadow_enabled = false
+	# Without shadows, the walls don't stop light from falling into the next room.
+	for light: String in ["ceiling light", "hall light"]:
+		_lights[light].lights[0][0].light_cull_mask = 1 if light == "ceiling light" else Quarters.HALL
 
 
 ## Turns one of LIGHTS on or off. Returns whether it is on now.
@@ -477,9 +482,52 @@ func flip(light: String) -> bool:
 	var l: Dictionary = _lights[light]
 	l.on = not l.on
 	l.flipped = _t
-	if light == "ceiling light":
-		_rocker.rotation.x = 0.09 if l.on else -0.09
+	if _rockers.has(light):
+		_rockers[light].rotation.x = 0.09 if l.on else -0.09
 	return l.on
+
+
+## Opens or closes a door. Returns whether it is to be open now.
+func use_door(door: String) -> bool:
+	plan.doors[door].open = not plan.doors[door].open
+	return plan.doors[door].open
+
+
+## Moves the doors that are on their way, past you at `you`. Returns those that just closed.
+func swing_doors(delta: float, you: Vector2) -> Array[String]:
+	var shut := plan.swing(delta, you if not plan.is_up else Vector2.INF)
+	for door: String in _leaves:
+		var d: Dictionary = FloorPlan.DOORS[door]
+		var turn: float = FloorPlan.facing(door) + d.hinge * d.way * plan.angle(door)
+		if _leaves[door].rotation.y != turn:  # or its lamps would draw their shadows again
+			_leaves[door].rotation.y = turn
+	return shut
+
+
+## Where a door is now, as a box to click on.
+func door_box(door: String) -> AABB:
+	var a := FloorPlan.hinge_at(door)
+	var b := FloorPlan.edge_at(door, plan.angle(door))
+	return AABB(Vector3(a.x, 0.0, a.y), Vector3.ZERO).expand(Vector3(b.x, FloorPlan.DOORWAY.y, b.y)).grow(0.03)
+
+
+## The box to click on for the switch of a ceiling light.
+static func switch_box(light: String) -> AABB:
+	var at: Vector3 = SWITCHES[light][0]
+	return AABB(at - Vector3(0.04, 0.06, 0.02 if SWITCHES[light][1] else 0.0), Vector3(0.08, 0.12, 0.02))
+
+
+## Hides the rooms that can't be in view.
+func _show_rooms() -> void:
+	var seen := plan.in_view(room)
+	for r: String in FloorPlan.ROOMS:
+		if r != "control":
+			_rooms[r].visible = r in seen
+	_rooms.roof.visible = "roof" in seen
+	for part in _land:
+		part.visible = "control" in seen or "roof" in seen
+	for part in _control:
+		part.visible = "control" in seen
 
 
 ## How bright the ceiling light is, `t` seconds after it is switched on. The tube tries once
@@ -499,7 +547,7 @@ func _dim(delta: float) -> void:
 	for light in LIGHTS:
 		var l: Dictionary = _lights[light]
 		var level: float = move_toward(l.level, float(l.on), delta * 12.0)
-		if light == "ceiling light" and l.on:
+		if _rockers.has(light) and l.on:
 			level = strike(_t - l.flipped)
 		if level == l.level:
 			continue
@@ -510,21 +558,27 @@ func _dim(delta: float) -> void:
 		for g: Dictionary in l.glows:
 			g.mat.emission_energy_multiplier = g.energy * level
 			g.mat.albedo_color = (g.off as Color).lerp(g.on, level)
-	if not changed and outdoors == _seen_outdoors:
+	# The light from everywhere is that of the room you are in.
+	var own: Array = ROOM_LIGHTS.get(room, [])
+	var lit: float = _lights[own[0]].level if own else 1.0 - outdoors  # the lamps on the stairs are always on
+	if own.size() > 1:
+		lit = lit * 0.75 + _lights[own[1]].level * 0.25
+	if outdoors != _seen_outdoors:
+		_seen_outdoors = outdoors
+		sky.adapt(outdoors)
+	if lit != _lit:
+		_lit = move_toward(_lit, lit, delta * 4.0) if warm else lit
+		_env.ambient_light_energy = lerpf(NIGHT_AMBIENT, 0.2, _lit)
+		# The landscape gets that light too. More moon makes up for it, as if your eyes adapt.
+		_moon.light_energy = lerpf(1.2, 0.95, _lit)
+	if not changed:
 		return
-	_seen_outdoors = outdoors
-	sky.adapt(outdoors)
 	var tube: float = _lights["ceiling light"].level
 	var lamp: float = _lights["desk lamp"].level
 	_glass.set_shader_parameter("tube", tube)
 	for m in _fitting_mats:
 		m.set_shader_parameter("level", tube)
 	_glass.set_shader_parameter("lamp", lamp)
-	var lit: float = tube * 0.7 + lamp * 0.15 + _lights["bed lamp"].level * 0.15
-	lit *= 1.0 - outdoors
-	_env.ambient_light_energy = lerpf(NIGHT_AMBIENT, 0.2, lit)
-	# The landscape gets that light too. More moon makes up for it, as if your eyes adapt.
-	_moon.light_energy = lerpf(1.2, 0.95, lit)
 
 
 ## Makes a glowing material go on and off with one of LIGHTS. `off` is its colour then.
@@ -625,42 +679,14 @@ func feed(part: float) -> void:
 	_printout.position.y = lerpf(PAGE_EDGE - PAGE_OUT, 0.0, minf(part, 1.0))
 
 
-## Opens the door to the stairs, or lets it fall shut.
-func open_door(open: bool) -> void:
-	_door_goal = float(open)
-	if open:
-		_beyond.visible = true
-
-
-## Whether it is open, or on its way there.
-func is_door_open() -> bool:
-	return _door_goal > 0.0
-
-
-## Whether it is open far enough to walk through.
-func is_passable() -> bool:
-	return is_door_open() and _door_part > 0.7
-
-
-## Moves the door. `away` is whether you are on the other side of it. Returns true once, when
-## it falls shut.
-func tend_door(delta: float, away: bool) -> bool:
-	var before := _door_part
-	_door_part = move_toward(_door_part, _door_goal, delta / (DOOR_SEC if _door_goal else DOOR_SEC * 2.0))
-	if _door_part != before:
-		_door.rotation.y = -1.6 * smoothstep(0.0, 1.0, _door_part)
-	_beyond.visible = away or _door_part > 0.0
-	return _door_part == 0.0 and before > 0.0
-
-
 ## You have sat down for good: the phone is quiet and on its hook, and the monitor
 ## no longer shows anything by itself.
 func leave_be() -> void:
 	phone = "idle"
+	room = "control"
 	outdoors = 0.0
-	open_door(false)
-	tend_door(INF, false)
 	hold_handset(Transform3D.IDENTITY, 0.0)
+	charts.carry(Transform3D.IDENTITY, false)
 	show_on_screen(null)
 
 
@@ -671,6 +697,8 @@ func set_glass_fade(v: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_dim(delta)
+	if warm:
+		_show_rooms()
 	# Its lamps flicker with each ring, and blink slowly during a call.
 	var lit := fmod(_t, 0.9) < 0.45 if phone == "call" else phone == "ringing" and _t - _rang < 1.1 and fmod(_t - _rang, 0.18) < 0.11
 	_phone_mat.emission_energy_multiplier = 1.4 if lit else 0.1
@@ -695,13 +723,7 @@ func _build_room() -> void:
 	_box(Vector3(1.8, 0.94, 0.1), Vector3(2.1, 1.83, -0.8), wall, null, 0.0)
 	_box(Vector3(0.1, 2.7, 6.0), Vector3(-2.65, 1.35, 2.0), wall, null, 0.0)
 	_box(Vector3(0.1, 2.7, 6.0), Vector3(2.65, 1.35, 2.0), wall, null, 0.0)
-	# The wall behind you, around the door. Its frame is 2 cm thick.
-	var hole := DOOR + Vector2(0.04, 0.02)
-	var side := DOOR_X - hole.x * 0.5 + 3.0
-	_box(Vector3(side, 2.7, 0.1), Vector3(-3.0 + side * 0.5, 1.35, DOORWAY), wall, null, 0.0)
-	side = 3.0 - DOOR_X - hole.x * 0.5
-	_box(Vector3(side, 2.7, 0.1), Vector3(3.0 - side * 0.5, 1.35, DOORWAY), wall, null, 0.0)
-	_box(Vector3(hole.x, 2.7 - hole.y, 0.1), Vector3(DOOR_X, (2.7 + hole.y) * 0.5, DOORWAY), wall, null, 0.0)
+	_quarters.build_wall("control", 2, 2.7, wall)
 
 	_along_walls(_skirting(), 0.0, _mat(Color("6b6250"), 0.6))
 
@@ -1242,7 +1264,7 @@ func _build_outside() -> void:
 	_moon = moon
 	moon.light_color = Color("b4cdea")
 	moon.light_energy = 0.95
-	moon.light_cull_mask = OUTSIDE | ONTOP
+	moon.light_cull_mask = OUTSIDE | Quarters.ROOF
 	moon.basis = Basis.looking_at(-sky.moon)
 	add_child(moon)
 	# The moon is on the far side of everything you see, so what faces you gets its light from the
@@ -1250,7 +1272,7 @@ func _build_outside() -> void:
 	var rest := DirectionalLight3D.new()
 	rest.light_color = Color("8fb0d8")
 	rest.light_energy = 0.42
-	rest.light_cull_mask = OUTSIDE | ONTOP
+	rest.light_cull_mask = OUTSIDE | Quarters.ROOF
 	rest.basis = Basis.looking_at(Vector3(0.45, -0.75, -0.6))
 	add_child(rest)
 
@@ -1393,7 +1415,7 @@ func _plant_behind() -> void:
 			_plant(spruce, foot, tall * 1.1, rng)
 		else:
 			birch.append(Vector4(foot.x, foot.y, foot.z, tall))
-	_grow(spruce, birch, rng, _beyond)
+	_grow(spruce, birch, rng, _rooms.roof)
 
 
 func _grow(spruce: Array[Transform3D], birch: Array[Vector4], rng: RandomNumberGenerator, parent: Node3D) -> void:
@@ -1526,8 +1548,8 @@ func _build_ground() -> void:
 	var right := FLAT.y + SIDE + BEHIND.y
 	for part in [[FIELD_LINES, 80, FIELD_SHEET, _draw_clearing], [Vector2(FLAT.x - SIDE, SIDE), 36, FIELD_SHEET / Vector2i(2, 1), _draw_heath.bind(33)],
 			[Vector2(FLAT.y, SIDE), 36, FIELD_SHEET / Vector2i(2, 1), _draw_heath.bind(34)],
-			[Vector2(left, BEHIND.x), 80, FIELD_SHEET, _draw_heath.bind(35), _beyond], [Vector2(FLAT.y + SIDE, BEHIND.y), 80, FIELD_SHEET, _draw_heath.bind(36), _beyond],
-			[Vector2(left, right - left), 160, FIELD_SHEET, _draw_heath.bind(37), _beyond, close]]:
+			[Vector2(left, BEHIND.x), 80, FIELD_SHEET, _draw_heath.bind(35), _rooms.roof], [Vector2(FLAT.y + SIDE, BEHIND.y), 80, FIELD_SHEET, _draw_heath.bind(36), _rooms.roof],
+			[Vector2(left, right - left), 160, FIELD_SHEET, _draw_heath.bind(37), _rooms.roof, close]]:
 		var lines: Vector2 = part[0]
 		var sheet := _drawn(part[2], part[3])
 		sheet.metallic_specular = 0.0
@@ -2059,7 +2081,7 @@ func _draw_drawer_sheet(c: Control) -> void:
 	var ink := Color("27345a")
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), PAPER)
 	for i in 3:
-		c.draw_string(font, Vector2(0, 56 + i * 80), ["FORMS", "TAPE LOGS", "SKY CHARTS"][i], HORIZONTAL_ALIGNMENT_CENTER, 272, 42, ink)
+		c.draw_string(font, Vector2(0, 56 + i * 80), ["FORMS", "TAPE LOGS", "MANUALS"][i], HORIZONTAL_ALIGNMENT_CENTER, 272, 42, ink)
 	c.draw_rect(Rect2(0, 240, 272, 136), Color("a9aba6"))
 	c.draw_rect(Rect2(8, 248, 256, 120), Color("4b4f50"), false, 3.0)
 	c.draw_string(font, Vector2(0, 288), "R.R.O. PROPERTY", HORIZONTAL_ALIGNMENT_CENTER, 272, 23, Color("33373a"))
@@ -4017,7 +4039,7 @@ func _build_walls() -> void:
 	# Each group is built facing +Z with the wall at z = 0, and then turned.
 	_build_corkboard(_on_wall(Vector3(-2.6, 1.6, 1.0), PI * 0.5))
 	var prints := _drawn(RIGHT_SHEET, _draw_right_sheet, true, 2)  # sharp enough to read the chart
-	_build_star_chart(_on_wall(Vector3(2.6, 1.6, 0.75), -PI * 0.5), prints)
+	_build_chart_hook(_on_wall(Vector3(2.6, 1.6, 0.75), -PI * 0.5), prints)
 	_build_whiteboard(_on_wall(Vector3(2.6, 1.6, 2.0), -PI * 0.5), prints)
 	_build_extinguisher(_on_wall(Vector3(2.6, 1.08, -0.18), -PI * 0.5), prints)
 	var signs := _drawn(BACK_SHEET, _draw_back_sheet)
@@ -4033,18 +4055,22 @@ func _build_walls() -> void:
 		for y in [-0.076, 0.076]:
 			_screw(Vector3(x, y, 0.0055), 0.0034, notice)
 
-	_build_door(_on_wall(Vector3(DOOR_X, 0, 4.65), PI))
+	_exit_sign(_on_wall(Vector3(FloorPlan.DOORS["control door"].x, 0, 4.65), PI))
+	_build_switch("ceiling light")
 
-	# The switch for the ceiling light, by the handle of the door: a plate with a rocker in a recess.
-	var sw := _on_wall(SWITCH_AT, PI)
+
+## The switch for a ceiling light, by the handle of the door: a plate with a rocker in a recess.
+func _build_switch(light: String) -> void:
+	var sw := _on_wall(SWITCHES[light][0], PI if SWITCHES[light][1] else 0.0)
 	_mesh(Shapes.loft([[0.074, 0.114, 0.007, 0.009], [0.08, 0.12, 0.009, 0.006], [0.08, 0.12, 0.009, 0.0]], true, false), _mat(BEIGE, 0.5), Vector3.ZERO, sw)
 	_box(Vector3(0.034, 0.058, 0.002), Vector3(0, 0, 0.0088), _mat(Color("6d654f")), sw, 0.0)
-	_rocker = Node3D.new()
-	sw.add_child(_rocker)
-	_moving.append(_rocker)
-	_rocker.position.z = 0.0105
-	_rocker.rotation.x = 0.09
-	_box(Vector3(0.03, 0.054, 0.007), Vector3.ZERO, _mat(Color("e0d8c0"), 0.4), _rocker, 0.002)
+	var rocker := Node3D.new()
+	sw.add_child(rocker)
+	_moving.append(rocker)
+	_rockers[light] = rocker
+	rocker.position.z = 0.0105
+	rocker.rotation.x = 0.09 if _lights[light].on else -0.09
+	_box(Vector3(0.03, 0.054, 0.007), Vector3.ZERO, _mat(Color("e0d8c0"), 0.4), rocker, 0.002)
 	for y in [-0.045, 0.045]:
 		_screw(Vector3(0, y, 0.009), 0.0032, sw)
 
@@ -4055,7 +4081,7 @@ func _build_walls() -> void:
 func _build_bed() -> void:
 	var bed := Node3D.new()
 	_bed = bed
-	add_child(bed)
+	_here.add_child(bed)
 	bed.position = Vector3(BED.get_center().x, 0, BED.get_center().y)
 	_crease_noise.seed = 7
 	_crease_noise.frequency = 1.0
@@ -4148,6 +4174,7 @@ func _morph(from: Array, to: Array, m: Material) -> MeshInstance3D:
 	var shown := MeshInstance3D.new()
 	shown.mesh = mesh
 	shown.material_override = m
+	shown.layers = _layer
 	_bed.add_child(shown)
 	return shown
 
@@ -4323,8 +4350,8 @@ func _build_night_stand() -> void:
 
 	# The rug: woven in bands, with a fringe at both ends.
 	var rug := Node3D.new()
-	add_child(rug)
-	rug.position = Vector3(-1.22, 0, 3.30)
+	_here.add_child(rug)
+	rug.position = Vector3(-2.22, 0, 8.00)
 	rug.rotation.y = 0.05
 	var red := _grained(Color("8f4334"), "carpet", 3.4)
 	var cream := _grained(Color("cdb98c"), "carpet", 3.4)
@@ -4353,73 +4380,65 @@ func _book(c: Color, dims: Vector3, at: Vector3, turn: float, parent: Node3D) ->
 	return at.y + dims.y
 
 
-## The way in, behind you: a painted door in a wooden frame, with a sign over it,
-## and the skirting on either side.
-func _build_door(n: Node3D) -> void:
-	var trim := _mat(Color("6b6250"), 0.6)
+## What is on one side of a door, whose surface is at z = 0.014: two panels, a kick plate, and
+## the handle, on the right (1) or the left (-1).
+func _door_face(n: Node3D, side: float) -> void:
+	var paint := _mat(Color("59686b"), 0.5)
+	var groove := _mat(Color("3a4648"), 0.6)
 	var steel := _mat(Color("b4b8ba"), 0.25)
-	var d := DOOR
-	for x in [-1.0, 1.0]:
-		_box(Vector3(0.075, d.y + 0.075, 0.030), Vector3(x * (d.x + 0.075) * 0.5, (d.y + 0.075) * 0.5, 0.015), trim, n, 0.006)
-	_box(Vector3(d.x, 0.075, 0.030), Vector3(0, d.y + 0.0375, 0.015), trim, n, 0.006)
-	# The frame goes through the wall, with a stop that the door closes against, and a threshold.
-	var first := _parts.size()
-	for x in [-1.0, 1.0]:
-		_box(Vector3(0.02, d.y + 0.02, 0.116), Vector3(x * (d.x + 0.02) * 0.5, (d.y + 0.02) * 0.5, -0.056), trim, n, 0.0)
-		_box(Vector3(0.016, d.y, 0.014), Vector3(x * (d.x - 0.016) * 0.5, d.y * 0.5, -0.002), trim, n, 0.002)
-	_box(Vector3(d.x, 0.02, 0.116), Vector3(0, d.y + 0.01, -0.056), trim, n, 0.0)
-	_box(Vector3(d.x, 0.016, 0.014), Vector3(0, d.y - 0.008, -0.002), trim, n, 0.002)
-	_box(Vector3(d.x, 0.012, 0.112), Vector3(0, 0.004, -0.054), steel, n, 0.003)
-	# The door hangs from its hinges on the far side, and opens away from you.
-	_door = Node3D.new()
-	n.add_child(_door)
-	_moving.append(_door)
-	_door.position = Vector3(d.x * 0.5 - 0.003, 0, -0.052)
-	_build_leaf(_door)
-	for i in range(first, _parts.size()):
-		_parts[i].layers = 1 | STAIRS
-	# The fire exit sign, always lit from inside, and what it casts on the wall and the floor.
-	var sign_at := Vector3(0, d.y + 0.205, 0.0)
+	for y in [0.62, 1.50]:
+		var h := 0.72 if y < 1.0 else 0.80
+		_box(Vector3(0.64, h, 0.002), Vector3(0, y, 0.0142), groove, n, 0.0)
+		_box(Vector3(0.625, h - 0.015, 0.004), Vector3(0, y, 0.0145), paint, n, 0.0015)
+	_box(Vector3(0.80, 0.17, 0.002), Vector3(0, 0.105, 0.0150), steel, n, 0.0008)
+	# The handle: a plate with a lever and a keyhole.
+	var hand := Vector3(side * 0.395, 1.03, 0.014)
+	_box(Vector3(0.042, 0.20, 0.006), hand + Vector3(0, -0.02, 0.003), steel, n, 0.002)
+	_rod(hand + Vector3(0, 0.02, 0.0), hand + Vector3(0, 0.02, 0.050), 0.009, steel, n)
+	_rod(hand + Vector3(side * 0.006, 0.02, 0.046), hand + Vector3(-side * 0.115, 0.02, 0.046), 0.0085, steel, n)
+	_box(Vector3(0.006, 0.016, 0.001), hand + Vector3(0, -0.07, 0.0064), _mat(BLACK), n, 0.0)
+
+
+## The fire exit sign over a door, always lit from inside, and what it casts on the wall and the floor.
+func _exit_sign(n: Node3D) -> void:
+	if not _exit:
+		_exit = _drawn(EXIT_SHEET, _draw_exit_sign, false)
+	var sign_at := Vector3(0, FloorPlan.DOORWAY.y + 0.205, 0.0)
 	_box(Vector3(0.40, 0.17, 0.040), sign_at + Vector3(0, 0, 0.020), _mat(Color("d5d3c6"), 0.5), n, 0.005)
-	_mesh(Shapes.sheet(Vector2(0.38, 0.15), Rect2(0, 0, 1, 1), _level, 1), _drawn(EXIT_SHEET, _draw_exit_sign, false), sign_at + Vector3(0, 0, 0.0405), n)
+	_mesh(Shapes.sheet(Vector2(0.38, 0.15), Rect2(0, 0, 1, 1), _level, 1), _exit, sign_at + Vector3(0, 0, 0.0405), n)
 	_omni(n.transform * (sign_at + Vector3(0, -0.10, 0.30)), Color("5fe0a0"), 0.08, 2.2)
-	# Skirting from the frame to each corner of the room, which is 5.2 m wide.
-	var edge := d.x * 0.5 + 0.075
-	for x: Vector2 in [Vector2(n.position.x - 2.6, -edge), Vector2(edge, n.position.x + 2.6)]:
-		_mesh(Shapes.moulding(_skirting(), x.y - x.x), trim, Vector3((x.x + x.y) * 0.5, 0, 0), n)
 
 
-## The door itself. It reaches to the left from its hinges at x = 0, and is 4 cm thick.
-func _build_leaf(n: Node3D, color := Color("59686b")) -> void:
-	var paint := _mat(color, 0.5)
-	var groove := _mat(color.darkened(0.33), 0.6)
-	var steel := _mat(Color("b4b8ba"), 0.25)
-	var mid := -DOOR.x * 0.5 + 0.003
-	_box(Vector3(DOOR.x - 0.010, DOOR.y - 0.018, 0.04), Vector3(mid, DOOR.y * 0.5 + 0.004, 0.022), paint, n, 0.002)
-	for side in [-1.0, 1.0]:
-		var face := Node3D.new()
-		n.add_child(face)
-		face.position = Vector3(mid, 0, 0.022 + side * 0.02)
-		face.rotation.y = 0.0 if side > 0.0 else PI
-		for y in [0.62, 1.50]:
-			var h := 0.72 if y < 1.0 else 0.80
-			_box(Vector3(0.64, h, 0.002), Vector3(0, y, 0.0002), groove, face, 0.0)
-			_box(Vector3(0.625, h - 0.015, 0.004), Vector3(0, y, 0.0005), paint, face, 0.0015)
-		_box(Vector3(0.80, 0.17, 0.002), Vector3(0, 0.105, 0.0010), steel, face, 0.0008)
-		# The handle: a plate with a lever and a keyhole.
-		var hand := Vector3(-0.395 * side, 1.03, 0.0)
-		_box(Vector3(0.042, 0.20, 0.006), hand + Vector3(0, -0.02, 0.003), steel, face, 0.002)
-		_rod(hand + Vector3(0, 0.02, 0.0), hand + Vector3(0, 0.02, 0.050), 0.009, steel, face)
-		_rod(hand + Vector3(-0.006 * side, 0.02, 0.046), hand + Vector3(0.115 * side, 0.02, 0.046), 0.0085, steel, face)
-		_box(Vector3(0.006, 0.016, 0.001), hand + Vector3(0, -0.07, 0.0064), _mat(BLACK), face, 0.0)
-	for y in [0.25, 1.02, 1.80]:
-		_cylinder(0.008, 0.09, Vector3(0.0, y, -0.004), steel, n, -1.0, 10)
+## A door that opens: its node turns around the hinges. What is built with it moves with it.
+func add_door(door: String) -> Node3D:
+	var leaf := Node3D.new()
+	_here.add_child(leaf)
+	var at := FloorPlan.hinge_at(door)
+	leaf.position = Vector3(at.x, 0, at.y)
+	leaf.rotation.y = FloorPlan.facing(door)
+	_leaves[door] = leaf
+	_moving.append(leaf)
+	return leaf
+
+
+## Whatever is built from now on belongs to this room, or to this door, and gets its light from
+## the lamps on `layer`. An empty name means the control room.
+func enter_room(which: String, layer: int) -> void:
+	_layer = layer
+	_here = self
+	if _rooms.has(which):
+		_here = _rooms[which]
+	elif which:
+		_here = Node3D.new()
+		add_child(_here)
+		_moving.append(_here)
+		_rooms[which] = _here
 
 
 ## Something flat against a wall: +Z leads away from the wall, and y is up.
 func _on_wall(at: Vector3, turn: float) -> Node3D:
 	var n := Node3D.new()
-	add_child(n)
+	_here.add_child(n)
 	n.position = at
 	n.rotation.y = turn
 	return n
@@ -4511,18 +4530,15 @@ func _push_pin(at: Vector3, c: Color, parent: Node3D, rng: RandomNumberGenerator
 	pin.rotation = Vector3(PI * 0.5 + rng.randf_range(-0.12, 0.2), 0, rng.randf_range(-0.15, 0.15))
 
 
-func _build_star_chart(n: Node3D, prints: Material) -> void:
-	# A poster between two wooden rails, on a string.
-	var wood := _mat(Color("6b4a2e"), 0.5)
-	_mesh(Shapes.halo(Vector2(0.89, 0.99), 0.03, 0.8), _blob, Vector3(0, -0.012, 0.0012), n)
-	var hang := func(x: float, y: float) -> float:
-		return 0.006 * (1.0 - y * y) + 0.002 * x * x
-	_mesh(Shapes.sheet(Vector2(0.9, 1.0), _portion(CHART, RIGHT_SHEET), hang), prints, Vector3(0, 0, 0.006), n)
-	for y in [-0.5, 0.5]:
-		_mesh(Shapes.loft([[0.93, 0.022, 0.004, 0.017], [0.936, 0.028, 0.006, 0.013], [0.936, 0.028, 0.006, 0.001]], true, false), wood, Vector3(0, y, 0), n)
-	for x in [-1.0, 1.0]:
-		_rod(Vector3(x * 0.3, 0.513, 0.008), Vector3(0, 0.6, 0.008), 0.0012, _mat(PAPER), n)
-	_screw(Vector3(0, 0.6, 0.008), 0.005, n)
+## Where the star chart belongs. It is empty: the wall has kept its colour behind it, and
+## there is a note.
+func _build_chart_hook(n: Node3D, prints: Material) -> void:
+	_quad(Vector2(0.9, 1.0), Vector3(0, 0, 0.0008), _mat(Color("c4c1a6")), n)
+	var curl := func(_x: float, y: float) -> float:
+		return 0.0015 + 0.006 * pow(0.5 - y * 0.5, 2.0)
+	var note := _mesh(Shapes.sheet(Vector2(0.21, 0.16), _portion(CHART_NOTE, RIGHT_SHEET), curl), prints, Vector3(0.02, 0.10, 0), n)
+	note.rotation.z = 0.05
+	charts.add_hook(Charts.HOOK, n, 1)
 
 
 func _build_whiteboard(n: Node3D, prints: Material) -> void:
@@ -4654,7 +4670,7 @@ func _build_lights() -> void:
 	we.environment = env
 	add_child(we)
 
-	# Only one light casts shadows: a second one makes the renderer draw most of
+	# Only one light in each room casts shadows: a second one makes the renderer draw most of
 	# the room again. The tube's shape the whole room.
 	var tube := _omni(Vector3(1.2, 2.5, 1.5), Color("d6e6d2"), 0.8, 6.0)
 	tube.shadow_enabled = true
@@ -4668,6 +4684,8 @@ func _build_lights() -> void:
 	view.positional_shadow_atlas_size = 4096
 	view.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
 	view.set_positional_shadow_atlas_quadrant_subdiv(1, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+	view.set_positional_shadow_atlas_quadrant_subdiv(2, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+	view.set_positional_shadow_atlas_quadrant_subdiv(3, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4)
 	tube.shadow_blur = 2.0
 	tube.shadow_opacity = 0.65
 	_omni(SCREEN_AT + Vector3(0, 0.0, 0.35), Color("c4ded2"), 0.22, 1.5)
@@ -4682,248 +4700,14 @@ func _build_lights() -> void:
 	lamp.look_at(Vector3(-0.6, TOP, 0.0))
 	_switched("desk lamp", lamp)
 	_switched("desk lamp", _omni(Vector3(-0.7, 1.05, 0.0), Color("ffc27a"), 0.32, 1.6))
-	# What the lamp by the bed throws back off the walls. Without it, the pillows lose
-	# their colour as they are turned away from the lamp.
-	var bounce := _omni(Vector3(-1.4, 1.3, 2.4), Color("ffbe80"), 0.36, 2.8)
-	bounce.omni_attenuation = 0.5
-	bounce.light_specular = 0.0
-	_switched("bed lamp", bounce)
-	for n in find_children("*", "Light3D", true, false):
-		if not n is DirectionalLight3D:
-			n.light_cull_mask = 1 | OVERHEAD
-	tube.light_cull_mask = 1
+	lamp.light_cull_mask = 1 | OVERHEAD
+	tube.light_cull_mask = 1 | Quarters.HALL  # it falls out through the door
 	upward.light_cull_mask = OVERHEAD
 
 
 ## Makes a light go on and off with one of LIGHTS.
 func _switched(light: String, source: Light3D) -> void:
 	_lights[light].lights.append([source, source.light_energy])
-
-
-# --- the stairs and the roof ---
-
-## Height of the stairs at `z`, as a slope: what you walk on.
-static func climb(z: float) -> float:
-	return clampf((z - FIRST_STEP) / TREAD + 0.5, 0.0, STEPS) * ROOF / STEPS
-
-
-## Height of the ceiling over them. It rises along with the steps.
-static func _stair_ceiling(z: float) -> float:
-	return minf(2.55 + maxf(0.0, z - 6.2) * ROOF / STEPS / TREAD, ROOF + 2.26)
-
-
-## A flat piece with these four corners, in order, seen from the side that `out` points to.
-func _facet(a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3, m: Material) -> void:
-	var normal := (c - a).cross(b - a).normalized()
-	var verts := PackedVector3Array([a, b, c, a, c, d])
-	if normal.dot(out) < 0.0:
-		normal = -normal
-		verts = PackedVector3Array([a, c, b, a, d, c])
-	var normals := PackedVector3Array()
-	normals.resize(6)
-	normals.fill(normal)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	_mesh(arrays, m, Vector3.ZERO, _beyond)
-
-
-## A concrete staircase between painted walls: dark up to the height of your chest, as in
-## any public building, and light above.
-func _build_stairs() -> void:
-	var first := _parts.size()
-	var n := _beyond
-	var concrete := _grained(Color("8b8c86"), "speck", 3.0)
-	var nose := _mat(Color("2c2e30"), 0.7)
-	var dado := _mat(Color("6c7f74"), 0.45)
-	var cream := _mat(Color("c4bfa6"), 0.8)
-	var line := _mat(Color("4c5c53"), 0.5)
-	var steel := _mat(Color("b4b8ba"), 0.3)
-	var wide := WELL.y - WELL.x
-	var mid := (WELL.x + WELL.y) * 0.5
-	_box(Vector3(wide, 0.1, FIRST_STEP + 0.05 - DOORWAY - 0.055), Vector3(mid, -0.05, (FIRST_STEP + 0.05 + DOORWAY + 0.055) * 0.5), concrete, n, 0.0)
-	var rise := ROOF / STEPS
-	for i in STEPS:
-		var z := FIRST_STEP + i * TREAD
-		var deep := TREAD + 0.03 if i < STEPS - 1 else EXIT - z
-		_box(Vector3(wide, rise, deep), Vector3(mid, (i + 0.5) * rise, z + deep * 0.5), concrete, n, 0.004)
-		_box(Vector3(wide, 0.032, 0.036), Vector3(mid, (i + 1) * rise - 0.0145, z + 0.0155), nose, n, 0.003)
-
-	# The side walls, in pieces between the places where the floor or the ceiling bends.
-	var bends := [DOORWAY + 0.05, FIRST_STEP - TREAD * 0.5, 6.2, FIRST_STEP + (STEPS - 0.5) * TREAD, 6.2 + (ROOF - 0.29) * TREAD / rise, EXIT - 0.1]
-	for x in [WELL.x, WELL.y]:
-		var out := Vector3(1.0 if x == WELL.x else -1.0, 0, 0)
-		for i in bends.size() - 1:
-			var a: float = bends[i]
-			var b: float = bends[i + 1]
-			var band := func(low: Callable, high: Callable, m: Material) -> void:
-				_facet(Vector3(x, low.call(a), a), Vector3(x, high.call(a), a), Vector3(x, high.call(b), b), Vector3(x, low.call(b), b), out, m)
-			band.call(func(z: float) -> float: return climb(z) - 0.3, func(z: float) -> float: return climb(z) + 1.16, dado)
-			band.call(func(z: float) -> float: return climb(z) + 1.16, func(z: float) -> float: return climb(z) + 1.185, line)
-			band.call(func(z: float) -> float: return climb(z) + 1.185, _stair_ceiling, cream)
-	for i in bends.size() - 1:
-		var a: float = bends[i]
-		var b: float = bends[i + 1]
-		_facet(Vector3(WELL.x, _stair_ceiling(a), a), Vector3(WELL.y, _stair_ceiling(a), a), Vector3(WELL.y, _stair_ceiling(b), b), Vector3(WELL.x, _stair_ceiling(b), b), Vector3.DOWN, cream)
-	# The back of the wall that the door is in.
-	var z := DOORWAY + 0.055
-	var from := DOOR_X - DOOR.x * 0.5
-	var to := DOOR_X + DOOR.x * 0.5
-	for r: Rect2 in [Rect2(WELL.x, 0, from - WELL.x, 2.55), Rect2(to, 0, WELL.y - to, 2.55), Rect2(from, DOOR.y, DOOR.x, 2.55 - DOOR.y)]:
-		_facet(Vector3(r.position.x, r.position.y, z), Vector3(r.end.x, r.position.y, z), Vector3(r.end.x, r.end.y, z), Vector3(r.position.x, r.end.y, z), Vector3.BACK, cream)
-
-	# And the inside of the one with the way out. The moon doesn't light this side.
-	z = EXIT - 0.102
-	for r: Rect2 in [Rect2(WELL.x, 0, from - WELL.x, 2.3), Rect2(to, 0, WELL.y - to, 2.3), Rect2(from, EXIT_HIGH, DOOR.x, 2.3 - EXIT_HIGH)]:
-		_facet(Vector3(r.position.x, ROOF + r.position.y, z), Vector3(r.end.x, ROOF + r.position.y, z), Vector3(r.end.x, ROOF + r.end.y, z), Vector3(r.position.x, ROOF + r.end.y, z), Vector3.FORWARD, cream)
-
-	# A handrail on your right as you go up. The door rests against the wall in front of it.
-	var rail := WELL.x + 0.075
-	var low := Vector3(rail, climb(FIRST_STEP) + 0.92, FIRST_STEP)
-	var top := FIRST_STEP + (STEPS - 0.5) * TREAD
-	var high := Vector3(rail, climb(top) + 0.92, top)
-	_mesh(Shapes.tube([low + Vector3(-0.07, 0, -0.03), low + Vector3(-0.01, 0, -0.03), low, high, high + Vector3(0, 0.0, 0.42), high + Vector3(-0.07, 0, 0.45)], 0.019, 3, 10), steel, Vector3.ZERO, n)
-	for i in 5:
-		var at := low.lerp(high, (i + 0.4) / 4.8)
-		_rod(at, at + Vector3(0, -0.06, 0), 0.007, steel, n)
-		_rod(at + Vector3(0, -0.06, 0), at + Vector3(-0.075, -0.06, 0), 0.007, steel, n)
-
-	# The door that leads down and out, on the landing. It is shut.
-	var down := Node3D.new()
-	n.add_child(down)
-	down.position = Vector3(WELL.y, 0, 5.31)
-	down.rotation.y = -PI * 0.5
-	var grey := _mat(Color("7a8386"), 0.5)
-	for side in [-1.0, 1.0]:
-		_box(Vector3(0.06, 2.06, 0.03), Vector3(side * 0.43, 1.03, 0.012), line, down, 0.004)
-	_box(Vector3(0.92, 0.06, 0.03), Vector3(0, 2.05, 0.012), line, down, 0.004)
-	_box(Vector3(0.79, 2.0, 0.02), Vector3(0, 1.01, 0.004), grey, down, 0.002)
-	for side in [-1.0, 1.0]:
-		_box(Vector3(0.03, 0.09, 0.05), Vector3(side * 0.31, 1.0, 0.035), steel, down, 0.004)
-	_rod(Vector3(-0.31, 1.0, 0.06), Vector3(0.31, 1.0, 0.06), 0.013, _mat(Color("a8322a"), 0.4), down)
-
-	# The lamps: a plain one below, and a red one above, so that you keep your night vision.
-	for lamp in [[Vector3(mid, 2.55, 5.3), Color("ffe2b0"), 1.3], [Vector3(mid, ROOF + 2.26, 10.75), RED, 0.8]]:
-		var at: Vector3 = lamp[0]
-		_cylinder(0.10, 0.03, at + Vector3(0, -0.015, 0), nose, n)
-		var glass := _glow(lamp[1])
-		glass.emission_energy_multiplier = lamp[2]
-		_ball(0.075, at + Vector3(0, -0.035, 0), glass, n).scale.y = 0.7
-	# The door to the roof stands open against the wall.
-	var leaf := Node3D.new()
-	n.add_child(leaf)
-	leaf.position = Vector3(WELL.y - 0.062, ROOF, EXIT - 0.12)
-	leaf.rotation.y = -PI * 0.5
-	leaf.scale = Vector3(1.0, 0.965, 1.0)
-	_build_leaf(leaf, Color("7a8386"))
-	for i in range(first, _parts.size()):
-		_parts[i].layers = STAIRS
-
-
-## The roof: felt, a parapet all round, and the stairhouse, with nothing between you and the sky.
-func _build_roof() -> void:
-	var first := _parts.size()
-	var n := _beyond
-	var render := _grained(Color("a3a496"), "plaster", 3.0)
-	var zinc := _mat(Color("8d979c"), 0.85)
-	var wood := _grained(Color("8a7d68"), "wood", 3.0)
-	var dark := _mat(Color("34383a"), 0.7)
-	var edge := ROOF_EDGE
-	var house := STAIRHOUSE
-
-	# Strips of felt, laid across, with a gap for the stairs.
-	var felts := [_grained(Color("5d6367"), "speck", 2.2), _grained(Color("555b5f"), "speck", 2.2)]
-	var z := edge.position.y
-	var strip := 0
-	while z < edge.end.y - 0.01:
-		var to := minf(z + 1.0, edge.end.y)
-		var runs := [[edge.position.x, edge.end.x, z, to]]
-		if to > house.position.y and z < house.end.y:
-			runs = [[edge.position.x, house.position.x, z, to], [house.end.x, edge.end.x, z, to],
-				[house.position.x, house.end.x, z, minf(to, house.position.y)], [house.position.x, house.end.x, maxf(z, house.end.y), to]]
-		for run in runs:
-			if run[3] - run[2] > 0.001:
-				_facet(Vector3(run[0], ROOF, run[2]), Vector3(run[1], ROOF, run[2]), Vector3(run[1], ROOF, run[3]), Vector3(run[0], ROOF, run[3]), Vector3.UP, felts[strip % 2])
-				if run[2] == z:
-					_box(Vector3(run[1] - run[0], 0.006, 0.05), Vector3((run[0] + run[1]) * 0.5, ROOF + 0.002, z), dark, n, 0.0)
-		z = to
-		strip += 1
-
-	# The parapet, under a metal cap.
-	var thick := PARAPET.x
-	var tall := PARAPET.y
-	var mid := edge.get_center()
-	for side in [-1.0, 1.0]:
-		var x: float = mid.x + side * (edge.size.x - thick) * 0.5
-		_box(Vector3(thick, tall + 0.4, edge.size.y), Vector3(x, ROOF + tall * 0.5 - 0.2, mid.y), render, n, 0.0)
-		_box(Vector3(thick + 0.08, 0.035, edge.size.y + 0.08), Vector3(x, ROOF + tall + 0.012, mid.y), zinc, n, 0.006)
-		var at: float = mid.y + side * (edge.size.y - thick) * 0.5
-		_box(Vector3(edge.size.x - thick * 2.0, tall + 0.4, thick), Vector3(mid.x, ROOF + tall * 0.5 - 0.2, at), render, n, 0.0)
-		_box(Vector3(edge.size.x - thick * 2.0 - 0.08, 0.035, thick + 0.08), Vector3(mid.x, ROOF + tall + 0.012, at), zinc, n, 0.006)
-
-	# The stairhouse: a wedge that rises with the stairs.
-	var flat := 6.2 + (ROOF - 0.29) * TREAD * STEPS / ROOF
-	var peak := ROOF + 2.4
-	var a := house.position
-	var b := house.end
-	for x in [a.x, b.x]:
-		var out := Vector3(-1.0 if x == a.x else 1.0, 0, 0)
-		_facet(Vector3(x, ROOF, a.y), Vector3(x, ROOF, flat), Vector3(x, peak, flat), Vector3(x, ROOF, a.y), out, render)
-		_facet(Vector3(x, ROOF, flat), Vector3(x, ROOF, b.y), Vector3(x, peak, b.y), Vector3(x, peak, flat), out, render)
-	for part in [[a.y - 0.05, ROOF - 0.01, flat, peak + 0.025], [flat, peak + 0.025, b.y + 0.12, peak + 0.025]]:
-		_facet(Vector3(a.x - 0.05, part[1], part[0]), Vector3(b.x + 0.05, part[1], part[0]), Vector3(b.x + 0.05, part[3], part[2]), Vector3(a.x - 0.05, part[3], part[2]), Vector3.UP, zinc)
-		for x in [a.x - 0.05, b.x + 0.05]:
-			var from := Vector3(x, part[1] - 0.02, part[0])
-			var to := Vector3(x, part[3] - 0.02, part[2])
-			var bar := _box(Vector3(0.03, 0.09, from.distance_to(to)), (from + to) * 0.5, zinc, n, 0.004)
-			bar.rotation.x = -atan2(to.y - from.y, to.z - from.z)
-	_box(Vector3(b.x - a.x + 0.13, 0.09, 0.03), Vector3((a.x + b.x) * 0.5, peak + 0.005, b.y + 0.12), zinc, n, 0.004)
-	_facet(Vector3(a.x - 0.05, peak - 0.03, b.y), Vector3(b.x + 0.05, peak - 0.03, b.y), Vector3(b.x + 0.05, peak - 0.03, b.y + 0.12), Vector3(a.x - 0.05, peak - 0.03, b.y + 0.12), Vector3.DOWN, zinc)
-	# Its front, around the way out. The frame shows from inside as well.
-	var left := DOOR_X - DOOR.x * 0.5
-	var right := DOOR_X + DOOR.x * 0.5
-	for r: Rect2 in [Rect2(a.x, 0, left - a.x, 2.4), Rect2(right, 0, b.x - right, 2.4), Rect2(left, EXIT_HIGH, DOOR.x, 2.4 - EXIT_HIGH)]:
-		_box(Vector3(r.size.x, r.size.y, 0.1), Vector3(r.get_center().x, ROOF + r.get_center().y, EXIT - 0.05), render, n, 0.0)
-	var front := _parts.size()
-	for x in [left + 0.02, right - 0.02]:
-		_box(Vector3(0.04, EXIT_HIGH, 0.13), Vector3(x, ROOF + EXIT_HIGH * 0.5, EXIT - 0.05), dark, n, 0.004)
-	_box(Vector3(DOOR.x, 0.04, 0.13), Vector3(DOOR_X, ROOF + EXIT_HIGH - 0.02, EXIT - 0.05), dark, n, 0.004)
-	_box(Vector3(DOOR.x, 0.03, 0.16), Vector3(DOOR_X, ROOF + 0.005, EXIT - 0.05), zinc, n, 0.004)
-	var after := _parts.size()
-
-	# Duckboards in front of it, to keep your feet dry.
-	for x in [0.25, 0.7, 1.15]:
-		_box(Vector3(0.05, 0.03, 2.2), Vector3(x, ROOF + 0.015, EXIT + 1.2), wood, n, 0.0)
-	for i in 20:
-		_box(Vector3(1.1, 0.02, 0.085), Vector3(0.7, ROOF + 0.04, EXIT + 0.15 + i * 0.111), wood, n, 0.003)
-	# Vents where the stairhouse begins, and a mast that measures the wind, in the corner.
-	for vent in [[0.35, 0.5, 0.07], [0.95, 0.72, 0.09]]:
-		var at := Vector3(vent[0], ROOF, 6.6)
-		_cylinder(vent[2] * 1.5, 0.04, at + Vector3(0, 0.02, 0), dark, n)
-		_cylinder(vent[2], vent[1], at + Vector3(0, vent[1] * 0.5, 0), zinc, n)
-		_mesh(Shapes.lathe([[vent[2] * 1.7, 0.0], [vent[2] * 1.7, 0.03], [0.0, 0.11]], 20), zinc, at + Vector3(0, vent[1] + 0.04, 0), n)
-		_cylinder(vent[2] * 0.6, 0.06, at + Vector3(0, vent[1] + 0.02, 0), dark, n)
-	var mast := Vector3(edge.position.x + 0.26, ROOF, edge.end.y - 0.26)
-	_rod(mast, mast + Vector3(0, 3.0, 0), 0.022, zinc, n, 0.014)
-	_rod(mast + Vector3(-0.3, 2.7, 0), mast + Vector3(0.3, 2.7, 0), 0.009, zinc, n)
-	_box(Vector3(0.18, 0.09, 0.006), mast + Vector3(0.36, 2.78, 0), dark, n, 0.0)
-	for i in 3:
-		var arm := Vector3(cos(i * TAU / 3.0), 0, sin(i * TAU / 3.0)) * 0.1
-		_rod(mast + Vector3(-0.3, 2.82, 0), mast + Vector3(-0.3, 2.82, 0) + arm, 0.004, zinc, n)
-		_ball(0.03, mast + Vector3(-0.3, 2.82, 0) + arm, dark, n, 10)
-	_rod(mast + Vector3(-0.3, 2.7, 0), mast + Vector3(-0.3, 2.83, 0), 0.006, zinc, n)
-	for i in range(first, _parts.size()):
-		_parts[i].layers = ONTOP | STAIRS if i >= front and i < after else ONTOP
-
-
-## Lamps that only light the stairs, and what the red one throws out onto the roof.
-func _build_stair_lights() -> void:
-	for lamp in [[Vector3(DOOR_X, 2.2, 5.35), Color("ffe2b0"), 0.75, 5.0, STAIRS], [Vector3(DOOR_X, ROOF + 1.9, 10.6), Color("ff6a4a"), 0.55, 4.0, STAIRS],
-			[Vector3(DOOR_X, ROOF + 1.5, EXIT + 0.35), Color("ff6a4a"), 0.22, 2.6, ONTOP]]:
-		var l := _omni(lamp[0], lamp[1], lamp[2], lamp[3])
-		l.light_cull_mask = lamp[4]
-		l.light_specular = 0.2
 
 
 # --- things drawn on paper, dials and the moon ---
@@ -5559,12 +5343,12 @@ static func scrawl(c: CanvasItem, s: String, at: Vector2, h: float, col: Color, 
 
 
 ## The prints on the right wall: the whiteboard, the star chart and the fire signs.
-const RIGHT_SHEET := Vector2i(768, 1180)
+const RIGHT_SHEET := Vector2i(768, 740)
 const BOARD := Rect2(0, 0, 768, 504)
-const CHART := Rect2(0, 508, 604, 671)
-const FIRE_SIGN := Rect2(608, 508, 156, 210)
-const FIRE_LABEL := Rect2(608, 722, 156, 229)
-## The figures that the star chart on the wall shows, as lines through stars: right ascension
+const CHART_NOTE := Rect2(332, 508, 300, 228)
+const FIRE_SIGN := Rect2(4, 508, 156, 210)
+const FIRE_LABEL := Rect2(168, 508, 156, 229)
+## The figures around the signal, on the star charts (see charts.gd) and the small map, as lines through stars: right ascension
 ## in hours, declination. The people on the bulletin board go by these; see Console.POSTS.
 const FIGURES := {
 	"THE SWAN": [[20.69, 45.3, 20.37, 40.3, 19.94, 35.1, 19.51, 28.0], [21.22, 30.2, 20.77, 34.0, 20.37, 40.3, 19.75, 45.1, 19.28, 53.4]],
@@ -5579,11 +5363,6 @@ const MORE_FIGURES := [
 	[16.71, 38.9, 16.69, 31.6, 17.00, 30.9, 17.25, 36.8, 16.71, 38.9],  # Hercules
 	[23.08, 15.2, 21.74, 9.9],  # Pegasus
 ]
-## What is written on the chart, and where the middle of it goes: right ascension and declination.
-const CHART_WORDS := {
-	"THE SWAN": [20.55, 52.0], "THE HARP": [18.0, 33.5], "THE ARROW": [20.68, 18.0], "THE EAGLE": [18.4, 2.0],
-	"beak": [19.88, 26.6], "SUMMER": [21.3, 25.0], "TRIANGLE": [21.3, 22.0],
-}
 ## The brightest: right ascension, declination, and where the name goes beside the star.
 const BRIGHT := {"Vega": [18.62, 38.8, -34, -7], "Deneb": [20.69, 45.3, -20, -9], "Altair": [19.85, 8.9, 9, 5]}
 
@@ -5591,11 +5370,18 @@ const BRIGHT := {"Vega": [18.62, 38.8, -34, -7], "Deneb": [20.69, 45.3, -20, -9]
 func _draw_right_sheet(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("16283f"))
 	c.draw_rect(BOARD.grow(3), Color("dfe3e0"))
-	c.draw_rect(Rect2(607, 506, 161, 446), SIGN_WHITE)
-	for part in [[BOARD, _draw_board], [CHART, _draw_chart], [FIRE_SIGN, _draw_fire_sign], [FIRE_LABEL, _draw_fire_label]]:
+	c.draw_rect(Rect2(0, 507, 326, 233), SIGN_WHITE)
+	for part in [[BOARD, _draw_board], [CHART_NOTE, _draw_chart_note], [FIRE_SIGN, _draw_fire_sign], [FIRE_LABEL, _draw_fire_label]]:
 		c.draw_set_transform(part[0].position)
 		part[1].call(c, part[0].size)
 	c.draw_set_transform(Vector2.ZERO)
+
+
+func _draw_chart_note(c: Control, d: Vector2) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, d), Color("e0cc5a"))
+	c.draw_rect(Rect2(0, 0, d.x, 26), Color(0, 0, 0, 0.05))
+	for i in 4:
+		scrawl(c, ["charts are in", "the archive", "catalogue has", "the numbers"][i], Vector2(24, 70 + i * 44), 24.0, PEN, 3.4)
 
 
 ## Where a star falls on a map with the pole at `pole`, east to the left as in the sky.
@@ -5629,54 +5415,6 @@ func _draw_stars(c: Control, frame: Rect2, pole: Vector2, per_degree: float, tur
 
 ## The part of the sky that the thread is about, on a plain grid. It has the same names at
 ## its edges as the receiver has for where the dish points, and nothing on it that you don't need.
-func _draw_chart(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Color("16283f"))
-	var ink := Color("9db8ca")
-	var star := Color("ece6cd")
-	var warm := Color("e0b878")
-	var box := Rect2(74, 26, 502, 502)
-	c.draw_rect(box, Color("1b3250"))
-	var at := func(ra: float, dec: float) -> Vector2:
-		return box.position + Vector2((22.0 - ra) / 5.0, (60.0 - dec) / 67.0) * box.size
-	for h in range(17, 23):
-		var x: float = at.call(h, 0.0).x
-		c.draw_line(Vector2(x, box.position.y), Vector2(x, box.end.y + 7), Color(ink, 0.4), 1.4, true)
-		_centred(c, "%dh" % h, box.end.y + 28, 60, 22, star, x - 30)
-	for dec in range(0, 61, 10):
-		var y: float = at.call(17.0, dec).y
-		c.draw_line(Vector2(box.position.x - 7, y), Vector2(box.end.x, y), Color(ink, 0.4), 1.4, true)
-		c.draw_string(c.get_theme_default_font(), Vector2(10, y + 8), "+%d" % dec if dec else "0", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, star)
-	c.draw_rect(box, ink, false, 2.0)
-	_centred(c, "RA", box.end.y + 52, box.size.x, 22, warm, box.position.x)
-	c.draw_string(c.get_theme_default_font(), Vector2(10, at.call(17.0, 35.0).y + 8), "DEC", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, warm)
-
-	var corners: Array[Vector2] = []
-	for star_name: String in ["Vega", "Deneb", "Altair"]:
-		corners.append(at.call(BRIGHT[star_name][0], BRIGHT[star_name][1]))
-	for i in 3:
-		c.draw_dashed_line(corners[i], corners[(i + 1) % 3], Color(warm, 0.75), 1.8, 8.0)
-	for figure_name: String in FIGURES:
-		for figure: Array in FIGURES[figure_name]:
-			var pts := PackedVector2Array()
-			for i in range(0, figure.size(), 2):
-				pts.append(at.call(figure[i], figure[i + 1]))
-			c.draw_polyline(pts, ink, 2.4, true)
-			for p in pts:
-				c.draw_circle(p, 3.6, star, true, -1.0, true)
-	for i in 3:
-		c.draw_circle(corners[i], 6.5, star, true, -1.0, true)
-	_write(c, "Vega", corners[0] + Vector2(11, -6), 19, star)
-	_write(c, "Deneb", corners[1] + Vector2(-66, -6), 19, star)
-	_write(c, "Altair", corners[2] + Vector2(-62, 10), 19, star)
-	for word: String in CHART_WORDS:
-		var p: Vector2 = at.call(CHART_WORDS[word][0], CHART_WORDS[word][1])
-		_centred(c, word, p.y + 7, 160, 19, warm if word in ["SUMMER", "TRIANGLE"] else ink, p.x - 80)
-
-	c.draw_line(Vector2(12, 594), Vector2(d.x - 12, 594), Color(ink, 0.7), 1.4)
-	_write(c, "THE SUMMER SKY", Vector2(28, 632), 30, star)
-	_write(c, "R.R.O.   Epoch 2000.0   East is to the left", Vector2(29, 653), 14, ink)
-
-
 func _draw_board(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), Color("dfe3e0"))
 	var blue := Color("2b4a9a")
@@ -6175,7 +5913,8 @@ func _omni(at: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
 	l.light_color = c
 	l.light_energy = energy
 	l.omni_range = reach
-	add_child(l)
+	l.light_cull_mask = (1 | OVERHEAD) if _layer == 1 else _layer
+	_here.add_child(l)
 	return l
 
 
@@ -6258,6 +5997,7 @@ func _text(s: String, at: Vector3, h: float, c: Color, parent: Node3D) -> Label3
 	l.double_sided = false
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	l.position = at
+	l.layers = _layer
 	parent.add_child(l)
 	return l
 
@@ -6267,7 +6007,8 @@ func _mesh(arrays: Array, m: Material, at := Vector3.ZERO, parent: Node3D = null
 	part.arrays = arrays
 	part.material = m
 	part.position = at
-	(parent if parent else self).add_child(part)
+	part.layers = _layer
+	(parent if parent else _here).add_child(part)
 	_parts.append(part)
 	return part
 
@@ -6313,6 +6054,7 @@ func _merge() -> void:
 	var groups := {}
 	for part in _parts:
 		var root: Node3D = self
+		# What moves inside a room comes after the room itself, and wins.
 		for m in _moving:
 			if m.is_ancestor_of(part):
 				root = m
@@ -6340,7 +6082,7 @@ func _merge() -> void:
 		# A lamp redraws all its shadows whenever something that casts one moves.
 		# The needles never stop, and their shadows are too small to see.
 		# The chair turns as you sit down, and its shadow is hardly in view.
-		if not key[0] in [self, _handset, _rest_cord, _dish, _dish_head]:
+		if not key[0] in [self, _handset, _rest_cord, _dish, _dish_head] + _rooms.values() + _leaves.values() + charts.drawers():
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		key[0].add_child(joined)
 	for part in _parts:
@@ -6356,6 +6098,7 @@ func _warm_up() -> void:
 	var all := find_children("*", "GeometryInstance3D", true, false)
 	for g: GeometryInstance3D in all:
 		g.visible = false
+		g.extra_cull_margin = 1000.0  # so that it is drawn even if the camera looks elsewhere
 		var m := g.material_override as StandardMaterial3D
 		var kind := g.get_class()
 		if m:
@@ -6374,6 +6117,9 @@ func _warm_up() -> void:
 			g.visible = true
 		await get_tree().process_frame
 	await get_tree().process_frame
+	for g: GeometryInstance3D in all:
+		g.extra_cull_margin = 0.0
+	swing_doors(0.0, Vector2.INF)
 	_show_handset()
 	warm = true
 

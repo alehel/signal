@@ -1,10 +1,11 @@
 class_name Console
 extends Control
 ## The station's computer, before the signal: it starts up, dials a bulletin board where
-## hobbyists talk about something they hear, and steers the dish and tunes the receiver.
+## hobbyists talk about something they hear, looks up stars, and steers the dish and tunes the
+## receiver.
 ##
-## Each of them only knows roughly where it is. The star chart on the wall turns that into
-## a bearing, and the setup that one of them posted turns the reading of his receiver into
+## Each of them only knows roughly where it is. A star chart turns that into a bearing
+## (the catalogue says which one has the stars they name, see charts.gd), and the setup that one of them posted turns the reading of his receiver into
 ## a frequency. With both about right, the signal can be heard, and steering finds the rest.
 ##
 ## Drawn on the monitor in the 3D room (see intro.gd), and laid out in SIZE.
@@ -22,11 +23,11 @@ const RANGE := [10000, 18000]          ## What the receiver can be tuned to.
 const TOPIC := "ANYONE ELSE HEARING THIS?"
 ## On this evening the place they mean is still well up. By three in the morning it has set.
 const POSTS := [
-	["Ray", "19:12", ["It's pulsing again! Somewhere in the", "Summer Triangle."]],
+	["Ray", "19:12", ["It's pulsing again! Somewhere between", "Vega, Deneb and Altair."]],
 	["Ingrid", "19:40", ["Me too! It's between the Harp and the Arrow."]],
 	["Tobias", "20:21", ["Right by the Swan's beak. Three beats,", "then a rest. I hear it at 70.0.", "My setup is attached. (Print to view)"]],
 	["Pete", "21:05", ["It's a satellite. Get a hobby."]],
-	["Ray", "21:48", ["It sets 4 minutes earlier every night,", "like the stars do! Who has a BIG dish?", "Read RA and DEC off a chart."]],
+	["Ray", "21:48", ["It sets 4 minutes earlier every night,", "like the stars do! Who has a BIG dish?", "Use a chart with all 3 stars for RA and DEC."]],
 ]
 ## What only shows on paper: Tobias can't tune high enough, so a converter brings it down.
 const SETUP := [
@@ -47,8 +48,10 @@ const LOCKED_SEC := 4.2          ## To hear it once you have it.
 
 const INK := Token.INK
 const DIM := Color("6f9a8f")
-const TABS := {"board": Rect2(24, 16, 120, 34), "receiver": Rect2(152, 16, 156, 34)}
+const TABS := {"board": Rect2(24, 16, 120, 34), "catalogue": Rect2(152, 16, 156, 34), "receiver": Rect2(316, 16, 156, 34)}
 const PRINT := Rect2(24, 428, 250, 36)
+const NAME := Rect2(24, 90, 197, 20)  ## The first name in the catalogue. They go down, in COLUMNS.
+const COLUMNS := 3
 const DIGIT := Rect2(34, 114, 44, 60)
 const GRAPH := Rect2(24, 262, 592, 150)
 const STEER := {"up": Rect2(500, 84, 48, 44), "down": Rect2(500, 188, 48, 44), "left": Rect2(442, 136, 48, 44), "right": Rect2(558, 136, 48, 44)}
@@ -69,6 +72,8 @@ var _t := 0.0
 var _clock := 0.0
 var _said := 0            ## Lines of the start-up shown so far.
 var _digit := 0           ## The next one to type.
+var _search := ""         ## What is typed in the catalogue,
+var _star := ""           ## and the star it shows.
 var _held := ""           ## The steering button that is held down.
 var _speed := 0.0
 var _lock := 0.0
@@ -149,6 +154,12 @@ func button_at(at: Vector2) -> String:
 			return t if t != tab else ""
 	if tab == "board":
 		return "print" if PRINT.has_point(at) and not printed else ""
+	if tab == "catalogue":
+		var found := _found()
+		for i in found.size():
+			if _name_at(i).has_point(at):
+				return found[i]
+		return ""
 	for way: String in STEER:
 		if STEER[way].has_point(at):
 			return way
@@ -157,6 +168,16 @@ func button_at(at: Vector2) -> String:
 			if _digit_button(i, up == 1).has_point(at):
 				return "digit%d%s" % [i, "+" if up else "-"]
 	return ""
+
+
+## The stars whose names start with what is typed.
+func _found() -> Array:
+	return Charts.STARS.keys().filter(func(star: String) -> bool: return star.to_upper().begins_with(_search))
+
+
+static func _name_at(i: int) -> Rect2:
+	var rows := ceili(float(Charts.STARS.size()) / COLUMNS)
+	return Rect2(NAME.position + Vector2(i / rows, i % rows) * NAME.size, NAME.size)
 
 
 static func _digit_at(i: int) -> Rect2:
@@ -179,6 +200,8 @@ func press(at: Vector2) -> void:
 	synth.tone(1318.5, 0.03, "tri", 0.05)
 	if b in TABS:
 		tab = b
+	elif b in Charts.STARS:
+		_star = b
 	elif b == "print":
 		_print()
 	else:
@@ -193,9 +216,13 @@ func release() -> void:
 
 
 ## A key of the keyboard. Returns whether it did something. The arrows only steer a little
-## here; `keys` goes on for as long as they are held down.
+## here; `keys` goes on for as long as they are held down. In the catalogue, every letter is typed.
 func type(key: InputEventKey) -> bool:
-	if state != "on" or not key.pressed or key.echo:
+	if state != "on" or not key.pressed:
+		return false
+	if tab == "catalogue" and _type_name(key):
+		return true
+	if key.echo:
 		return false
 	var c := key.keycode
 	if c >= KEY_KP_0 and c <= KEY_KP_9:
@@ -205,7 +232,7 @@ func type(key: InputEventKey) -> bool:
 		_nudge(WAYS[ways[c]])
 		return true
 	if c == KEY_TAB:
-		tab = "receiver" if tab == "board" else "board"
+		tab = TABS.keys()[(TABS.keys().find(tab) + 1) % TABS.size()]
 	elif c == KEY_P and tab == "board" and not printed:
 		_print()
 	elif tab == "receiver" and c >= KEY_0 and c <= KEY_9:
@@ -217,6 +244,25 @@ func type(key: InputEventKey) -> bool:
 		_digit = maxi(0, _digit - 1)
 	else:
 		return false
+	synth.tone(1318.5, 0.03, "tri", 0.05)
+	return true
+
+
+## Enter shows the first name, and so does typing until there is only one left.
+func _type_name(key: InputEventKey) -> bool:
+	var letter := char(key.unicode).to_upper() if key.unicode else ""
+	if key.keycode == KEY_BACKSPACE:
+		_search = _search.left(-1)
+	elif letter.length() == 1 and letter >= "A" and letter <= "Z":
+		if _search.length() < 14:
+			_search += letter
+	elif not key.is_action_pressed("ui_text_submit"):
+		return false
+	var found := _found()
+	if found and (found.size() == 1 or key.is_action_pressed("ui_text_submit")):
+		_star = found[0]
+	if key.is_action_pressed("ui_text_submit"):
+		_search = ""  # for the next one
 	synth.tone(1318.5, 0.03, "tri", 0.05)
 	return true
 
@@ -340,6 +386,8 @@ func _draw() -> void:
 		_write(t.to_upper(), TABS[t].position + Vector2((TABS[t].size.x - DotFont.width(t, 2.0) + 2) * 0.5, 10), 2.0, INK if t == tab else DIM)
 	if tab == "board":
 		_draw_board()
+	elif tab == "catalogue":
+		_draw_catalogue()
 	else:
 		_draw_receiver()
 
@@ -356,6 +404,26 @@ func _draw_board() -> void:
 		y += 9
 	_button(PRINT, "print")
 	_write("SENT TO PRINTER" if printed else "PRINT THREAD", PRINT.position + Vector2(16, 11), 2.0, DIM if printed else INK)
+
+
+func _draw_catalogue() -> void:
+	_write("STAR: " + _search, Vector2(24, 64))
+	if fmod(_clock, 0.8) < 0.45:
+		draw_rect(Rect2(26 + DotFont.width("STAR: " + _search, 2.0), 64, 10, 15), INK)
+	var found := _found()
+	if not found:
+		_write("NOT FOUND", NAME.position, 2.0, Token.THREAT)
+	for i in found.size():
+		var r := _name_at(i)
+		var over := hover.is_finite() and r.has_point(hover)
+		if over or found[i] == _star:
+			draw_rect(r, Color(INK, 0.22 if over else 0.12))
+		_write(found[i], r.position + Vector2(4, 3), 2.0, INK if over or found[i] == _star else DIM)
+	draw_line(Vector2(24, 382), Vector2(616, 382), Color(INK, 0.4), 1.5)
+	if _star:
+		_write(_star.to_upper(), Vector2(24, 394), 2.0, Token.WARM)
+		_write("IN " + Charts.STARS[_star][2], Vector2(24, 418), 2.0, DIM)
+		_write("ON CHART  " + "  ".join(Charts.with_star(_star)), Vector2(24, 442))
 
 
 func _draw_receiver() -> void:
