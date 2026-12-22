@@ -98,6 +98,7 @@ var _scan_view: SubViewport
 var _scan: Control
 var _shade: ColorRect
 var _dimming: Control      ## Darkens the room, but not the monitor, while you lean in.
+var _prepared := false     ## The still of the room is being drawn; see room.gd.
 var _dimmed := 0.0         ## How far that is, 0 to 1.
 var _title: Label
 var _box: PanelContainer
@@ -455,14 +456,17 @@ func _process(delta: float) -> void:
 			if _t >= SIT_SEC:
 				_enter("zoom")
 		"zoom":
-			var k := _t / ZOOM_SEC
+			var k := minf(1.0, _t / ZOOM_SEC)
 			_dimmed = smoothstep(0.0, 0.85, k)
 			_scan.modulate.a = 1.0 - smoothstep(0.6, 0.95, k)
 			_station.set_glass_fade(smoothstep(0.7, 1.0, k))
 			_shot_at(ZOOM_SEC * 0.5, "00d-intro-zoom")
 			_shot_at(ZOOM_SEC * 0.98, "00d-intro-close")
-			if k >= 1.0:
+			if _prepared:
 				_enter("title")
+			elif k >= 1.0:
+				_prepared = true
+				room.prepare()
 		"title":
 			_title.modulate.a = smoothstep(0.4, 1.2, _t) * (1.0 - smoothstep(TITLE_SEC - 0.8, TITLE_SEC, _t))
 			_shot_at(2.2, "00e-intro-title")

@@ -87,19 +87,25 @@ static func face_glass(camera: Camera3D, view: Vector2) -> void:
 	camera.look_at_from_position(Station.SCREEN_AT + Vector3(0, 0, distance(view)), Station.SCREEN_AT)
 
 
+## Starts drawing the still, which takes a frame. Done just before surround(), nothing
+## shows of the change.
+func prepare() -> void:
+	_live = INF
+	refresh()
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+
+
 ## Shows the still instead of the room itself. Comes up from black if the room is still
 ## being prepared, or if asked to.
 func surround(from_black := false) -> void:
 	station.leave_be()
-	_live = INF
-	refresh()
-	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	if station.warm:
-		await RenderingServer.frame_post_draw  # there is no picture before that
-	else:
-		from_black = true
 	visible = true
 	get_window().disable_3d = true
+	if not station.warm:
+		from_black = true
+	if _live == 0.0:
+		prepare()
+		await RenderingServer.frame_post_draw  # there is no picture before that
 	while not station.warm:
 		await get_tree().process_frame
 	_live = LIVE_SEC
