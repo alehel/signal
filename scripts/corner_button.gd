@@ -1,22 +1,19 @@
 class_name CornerButton
 extends Button
-## Small square button with a hand-drawn icon: "lexicon" or "again".
+## Small button with a hand-drawn icon, a circling arrow: "listen again".
 
-var kind := "lexicon"
-var badge: Label
 var _art: Control
 
 
-static func make(k: String, is_round := false) -> CornerButton:
+static func make() -> CornerButton:
 	var b := CornerButton.new()
-	b.kind = k
 	b.custom_minimum_size = Vector2(44, 44)
 	b.size = Vector2(44, 44)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	# Clicking must not leave the button focused, or Space and Enter (which tap)
 	# would press it again. Keyboard players have shortcuts instead.
 	b.focus_mode = Control.FOCUS_ACCESSIBILITY
-	var r := 22 if is_round else 14
+	var r := 22
 	for state in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.04, 0.1, 0.09, 0.75 if state == "normal" else 0.95)
@@ -40,41 +37,13 @@ func _ready() -> void:
 	add_child(_art)
 	_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_art.draw.connect(_draw_icon)
-	if kind == "lexicon":
-		badge = Label.new()
-		badge.add_theme_font_size_override("font_size", 12)
-		badge.add_theme_color_override("font_color", Color("2a1408"))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Token.WARM
-		sb.set_corner_radius_all(10)
-		sb.content_margin_left = 6
-		sb.content_margin_right = 6
-		badge.add_theme_stylebox_override("normal", sb)
-		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		badge.position = Vector2(30, -8)
-		badge.custom_minimum_size = Vector2(20, 20)
-		add_child(badge)
-
-
-func pop() -> void:
-	pivot_offset = size * 0.5
-	var t := create_tween()
-	t.tween_property(self, "scale", Vector2(1.18, 1.18), 0.18)
-	t.tween_property(self, "scale", Vector2.ONE, 0.3)
 
 
 func _draw_icon() -> void:
-	var c := Token.DIM if kind == "again" else Token.INK
+	var c := Token.DIM
 	var o := (_art.size - Vector2(24, 24)) * 0.5
 	var w := 1.8
-	match kind:
-		"lexicon":
-			_art.draw_line(o + Vector2(6, 4), o + Vector2(6, 20), c, w, true)
-			_art.draw_circle(o + Vector2(6, 4), 1.6, c, true, -1.0, true)
-			for y in [7.0, 12.0, 17.0]:
-				_art.draw_line(o + Vector2(10, y), o + Vector2(19 if y < 17.0 else 15, y), c, w, true)
-		"again":
-			_art.draw_arc(o + Vector2(12, 12), 7.0, -PI * 0.25, PI * 1.6, 32, c, w, true)
-			var tip := o + Vector2(12, 12) + Vector2(cos(-PI * 0.25), sin(-PI * 0.25)) * 7.0
-			_art.draw_line(tip, tip + Vector2(0, -4.5), c, w, true)
-			_art.draw_line(tip, tip + Vector2(-4.5, 0), c, w, true)
+	_art.draw_arc(o + Vector2(12, 12), 7.0, -PI * 0.25, PI * 1.6, 32, c, w, true)
+	var tip := o + Vector2(12, 12) + Vector2(cos(-PI * 0.25), sin(-PI * 0.25)) * 7.0
+	_art.draw_line(tip, tip + Vector2(0, -4.5), c, w, true)
+	_art.draw_line(tip, tip + Vector2(-4.5, 0), c, w, true)

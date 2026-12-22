@@ -83,7 +83,7 @@ static func distance(view: Vector2) -> float:
 static func face_glass(camera: Camera3D, view: Vector2) -> void:
 	camera.fov = LENS
 	camera.near = 0.02
-	camera.far = 400.0
+	camera.far = 500.0
 	camera.look_at_from_position(Station.SCREEN_AT + Vector3(0, 0, distance(view)), Station.SCREEN_AT)
 
 
@@ -105,7 +105,8 @@ func surround(from_black := false) -> void:
 		from_black = true
 	if _live == 0.0:
 		prepare()
-		await RenderingServer.frame_post_draw  # there is no picture before that
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw  # there is no picture before that
 	while not station.warm:
 		await get_tree().process_frame
 	_live = LIVE_SEC

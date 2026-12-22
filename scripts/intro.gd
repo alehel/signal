@@ -2,26 +2,29 @@ class_name Intro
 extends Control
 ## The opening. It is dark, and a phone starts to ring. The light comes on, and you
 ## are standing in the station at night, free to walk around. Answer the phone, and
-## someone says a signal has been picked up. Use the computer, and you sit down and
-## lean into its screen, and the game begins on it.
+## someone tells you what hobbyists are talking about. Use the computer, and you sit down
+## at it, and look for the signal (see console.gd). You can get up again at any time: to
+## fetch what the printer has printed, and to read the star chart. Once you have the
+## signal, you lean into the screen, and the game begins on it.
 ##
 ## You can also make the bed, in two goes, and turn the lamps and the ceiling light on and off.
 ##
 ## Phases: "dark" (the phone rings), "light" (the light comes on), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
-## as far as the cord lets you), "hang up" (you put the handset down), "roam" again, and then "sit", "zoom", "reveal". In "tidy", the
+## as far as the cord lets you), "hang up" (you put the handset down), "roam" again, "sit", "console" (you are at the
+## computer), "stand" (you get up), and at last "zoom" and "reveal". In "tidy", the
 ## pillows or the quilt move to their place. The computer can be used without answering
 ## the phone. Everything is used from where you stand, as long as it is within reach.
 ## skip() jumps to the reveal, where the game comes up on the monitor.
 
 signal finished
 
-const SPEAKER := "CONTROL ROOM"
+const SPEAKER := "DR. MOE"
 const LINES := [
-	"You still up? Good.",
-	"The dish has picked up a signal. It's not one of ours.",
-	"It keeps repeating. Like somebody's waiting for an answer.",
-	"I've put it through to your terminal. Sit down and take a look.",
+	"Are you up? Have you seen the board tonight?",
+	"Amateurs. A handful of them, and they all hear the same thing.",
+	"It's probably nothing. But you're the one with the big dish.",
+	"Take a look, would you?",
 ]
 const LETTERS_PER_SEC := 38.0
 const GAME_BG := Color(0.0196, 0.051, 0.047)
@@ -31,7 +34,7 @@ const START := Vector2(-0.35, 3.6)  ## Where you start: just out of bed, with a 
 const REACH := 1.25            ## How close, along the floor, something must be for you to use it.
 const STOPS := {               ## Where --autoplay stands to use things.
 	"phone": Vector2(-0.66, 0.82), "bed": Vector2(-1.0, 2.75), "computer": Vector2(0.62, 1.35),
-	"ceiling light": Vector2(Station.SWITCH_AT.x - 0.06, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-0.97, 3.95)}
+	"ceiling light": Vector2(Station.SWITCH_AT.x - 0.06, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-0.97, 3.95), "printer": Vector2(-1.7, 0.75)}
 const FLOOR := Rect2(-2.3, 0.7, 4.6, 3.6)  ## Where you can walk: clear of the walls and all but the chair, the bed and the night stand.
 const CHAIR := Vector2(0.0, 0.98)
 const CHAIR_ROOM := 0.56       ## How close to the middle of the chair you can get.
@@ -49,9 +52,12 @@ const TIDY_SEC := [1.3, 0.9]   ## For the pillows to get to their place, and the
 const PHONE := Vector2(Station.CORD_JACK.x, Station.CORD_JACK.z)
 const CORD_REACH := 1.2        ## How far from the phone you can go with the handset, along the floor, and pick it up from.
 
-const SEAT := Vector3(0.0, 1.3, 0.83)
+const SEAT := Vector3(0.0, 1.40, 0.72)  ## High enough to see the dish over the monitor.
 const GLANCE := Vector3(0.0, -0.125, 0.0)  ## From the glass to where you look once seated, so the desk is in view.
-const SIT_SEC := 2.6
+const SIT_SEC := 2.2
+const STAND_SEC := 1.0
+const PRINT_SEC := 4.4
+const AWAY := 0.75             ## How far you must look away from the monitor for a click to mean you get up, in radians.
 const ZOOM_SEC := 3.2
 const REVEAL_SEC := 1.6
 
@@ -90,7 +96,8 @@ var _coarser := 1.0        ## Less than 1 on a computer that can't keep up.
 var _station: Station
 var _camera: Camera3D
 var _scan_view: SubViewport
-var _scan: Control
+var _console: Console
+var _printing := -1.0      ## Seconds since the printer started, or -1. INF once you have the page.
 var _shade: ColorRect
 var _dimming: Control      ## Darkens the room, but not the monitor, while you lean in.
 var _prepared := false     ## The still of the room is being drawn; see room.gd.
@@ -110,7 +117,7 @@ func _ready() -> void:
 	crt.visible = false
 
 	_scan_view = SubViewport.new()
-	_scan_view.size = Vector2i(640, 480)
+	_scan_view.size = Vector2i(Console.SIZE) * 2
 	_scan_view.disable_3d = true
 	_scan_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_scan_view)
@@ -118,17 +125,20 @@ func _ready() -> void:
 	bg.color = GAME_BG
 	bg.size = _scan_view.size
 	_scan_view.add_child(bg)
-	_scan = Control.new()
-	_scan.size = _scan_view.size
-	_scan.draw.connect(_draw_scan)
-	_scan_view.add_child(_scan)
+	_console = Console.new()
+	_console.synth = synth
+	_console.scale = Vector2(2, 2)
+	_console.dialled.connect(_on_dialled)
+	_console.print_asked.connect(_print)
+	_console.locked.connect(_enter.bind("zoom"))
+	_scan_view.add_child(_console)
 
 	_station = room.station
 	_station.show_on_screen(_scan_view.get_texture())
 	_station.chair.rotation.y = deg_to_rad(-65)
 	_camera = Camera3D.new()
 	_camera.near = 0.02
-	_camera.far = 400.0
+	_camera.far = 500.0
 	add_child(_camera)
 	_camera.make_current()
 
@@ -242,23 +252,27 @@ func handle(event: InputEvent) -> bool:
 				_click()
 			else:
 				hold_mouse()
+		else:
+			_console.release()
 		return true
 	var motion := event as InputEventMouseMotion
 	if motion:
 		# On the way to use something, your head turns towards it by itself.
-		if _has_mouse() and _can_walk() and not _errand:
+		if _has_mouse() and (_can_walk() or _phase == "console") and not _errand:
 			_by_keys = false
 			_turn(-motion.screen_relative.x * LOOK_SPEED, -motion.screen_relative.y * LOOK_SPEED)
 		return true
 	var key := event as InputEventKey
-	if key and key.pressed and not key.echo and key.physical_keycode == KEY_E and _can_walk():
+	if key and _phase == "console" and _console.type(key):
+		return true
+	if key and key.pressed and not key.echo and key.physical_keycode == KEY_E and (_can_walk() or _phase == "console"):
 		tap()
 		return true
 	return false
 
 
 func _click() -> void:
-	if _phase == "talk":
+	if _phase in ["talk", "console"]:
 		tap()
 	elif _phase == "roam":
 		var thing := _target()
@@ -278,6 +292,15 @@ func tap() -> void:
 		var thing := _target()
 		if thing:
 			_use(thing)
+		return
+	if _phase == "console":
+		var at := _on_glass()
+		if OS.is_stdout_verbose():
+			print("click at the computer: %s on '%s', %s, %s" % [at, _console.button_at(at), _console.state, _console.tab])
+		if at.is_finite():
+			_console.press(at)
+		elif absf(angle_difference(_yaw, 0.0)) > AWAY:
+			_enter("stand")
 		return
 	if _phase != "talk" or _line < 0:
 		return
@@ -324,14 +347,31 @@ func _enter(phase: String) -> void:
 				synth.tone(65.4, 0.14, "tri", 0.10, TIDY_SEC[1] - 0.03)
 		"sit":
 			_from = Vector3(_at.x, EYES, _at.y)
-			synth.tone(82.4, 0.2, "tri", 0.1, 1.3)  # the chair takes your weight
+			synth.tone(82.4, 0.2, "tri", 0.1, 1.1)  # the chair takes your weight
+		"console":
+			var to := _angles(SEAT, Station.SCREEN_AT + GLANCE)
+			_yaw = to.x
+			_pitch = to.y
+			_console.wake()
+		"stand":
+			_console.release()
+			_console.keys = Vector2.ZERO
+			_from = Vector3(_at.x, EYES, _at.y)
+			synth.tone(98.0, 0.12, "tri", 0.08)
 		"reveal":
 			_pointer.visible = false
 			# The monitor is now nearly as high as the window. The room around it becomes a
 			# still, and the game's own monitor effect takes over.
 			_box.visible = false
+			_console.set_process(false)  # or it would hiss once more
+			synth.hiss(0.0)
+			main.sheet.give_thread()  # you may have come here without it
+			main.sheet.close_sheet()
+			main.receiver.status = "locked"
 			Room.face_glass(_camera, get_viewport_rect().size)
 			room.surround()
+			_station.aim_dish(Console.TARGET)
+			_station.feed(0.0)
 			_station = null
 			main.glass.whole = false
 			_scan_view.queue_free()
@@ -365,6 +405,10 @@ func _process(delta: float) -> void:
 		if _phase != "talk":
 			_box.modulate.a = move_toward(_box.modulate.a, 0.0, delta * 4.0)
 		_ring()
+		_feed(delta)
+		_console.seated = _phase == "console"
+		_station.beat = _console.beat() * _console.strength() if _console.is_on() else 0.0
+		_station.aim_dish(_console.aim)
 		_walk(delta)
 		_show_pointer(delta)
 	match _phase:
@@ -400,13 +444,24 @@ func _process(delta: float) -> void:
 		"talk":
 			_talk(delta)
 		"sit":
-			_shot_at(2.5, "00c-intro-seated")
 			if _t >= SIT_SEC:
-				_enter("zoom")
+				_enter("console")
+		"console":
+			var way := Input.get_vector("ui_left", "ui_right", "ui_down", "ui_up")
+			_console.keys = way
+			if not autoplay:
+				_console.hover = _on_glass()
+			for k in [KEY_W, KEY_A, KEY_S, KEY_D]:
+				if Input.is_physical_key_pressed(k):
+					_enter("stand")
+					break
+		"stand":
+			if _t >= STAND_SEC:
+				_enter("roam")
 		"zoom":
 			var k := minf(1.0, _t / ZOOM_SEC)
 			_dimmed = smoothstep(0.0, 0.85, k)
-			_scan.modulate.a = 1.0 - smoothstep(0.6, 0.95, k)
+			_console.modulate.a = 1.0 - smoothstep(0.6, 0.95, k)
 			_station.set_glass_fade(smoothstep(0.7, 1.0, k))
 			_shot_at(ZOOM_SEC * 0.5, "00d-intro-zoom")
 			_shot_at(ZOOM_SEC * 0.98, "00d-intro-close")
@@ -426,7 +481,6 @@ func _process(delta: float) -> void:
 		_place_camera()
 		if _dimmed > 0.0:
 			_dimming.queue_redraw()
-		_scan.queue_redraw()
 	_layout()
 
 
@@ -483,11 +537,60 @@ func _play_on() -> void:
 	if _station.bed_made < 2:
 		_visit("bed")
 	elif _chores.is_empty():
-		_visit("computer")
+		if _printing < 0.0:
+			_visit("computer")
+			_work()
+		elif is_finite(_printing):
+			_visit("printer")
+		elif _t > 2.0:
+			_visit("computer")
 	elif _t > 1.5:
 		_shot_at(0.0, "00b-intro-lights%d" % _chores.size())
 		_t = 0.0
 		_visit(_chores.pop_front())
+
+
+## What --autoplay does at the computer: prints the thread and gets up for it, and then
+## finds the signal.
+func _work() -> void:
+	while not _console.is_on():
+		await _pause(0.2)
+		if _console.state == "boot":
+			_shot_once("00c-computer-boot")
+	await _pause(1.0)
+	_shot_once("00c-computer-board")
+	_console.press(Console.PRINT.get_center())
+	await _pause(PRINT_SEC + 0.5)
+	_enter("stand")
+	while is_finite(_printing) or _phase != "console":
+		await _pause(0.2)
+	main.sheet.close_sheet()
+	_console.press(Console.TABS.receiver.get_center())
+	for d in str(Console.FREQ):
+		var key := InputEventKey.new()
+		key.keycode = (KEY_0 + int(d)) as Key
+		key.pressed = true
+		_console.type(key)
+		await _pause(0.2)
+	_shot_once("00c-computer-tuned")
+	for way: String in ["right", "up"]:
+		_console.press(Console.STEER[way].get_center())
+		while _console.aim.x > Console.TARGET.x + 0.2 if way == "right" else _console.aim.y < Console.TARGET.y - 2.0:
+			await _pause(0.02)
+		_console.release()
+		await _pause(0.6)
+	_shot_once("00c-computer-near")
+	_console.aim = Console.TARGET + Vector2(0.02, 0.2)
+	await _console.locked
+	_shot_once("00c-computer-locked")
+
+
+func _pause(sec: float) -> void:
+	await get_tree().create_timer(sec, false).timeout
+
+
+func _shot_once(shot_name: String) -> void:
+	_shot_at(-1.0, shot_name)
 
 
 ## Walks up to something, and then uses it.
@@ -515,6 +618,36 @@ func _ring() -> void:
 	_next_ring = _clock + RING_EVERY
 	_station.ring()
 	synth.ring(0.12 / maxf(1.0, _at.distance_to(PHONE) * 0.6))
+
+
+## The modem needs the line, so a phone that you didn't answer goes quiet.
+func _on_dialled() -> void:
+	_answered = true
+	_station.phone = "idle"
+
+
+func _print() -> void:
+	_printing = 0.0
+	synth.printer(PRINT_SEC)
+
+
+## The page rises out of the printer, a line at a time, until you tear it off.
+func _feed(delta: float) -> void:
+	if _printing < 0.0 or not is_finite(_printing):
+		return
+	_printing += delta
+	_station.feed(snappedf(minf(1.0, _printing / PRINT_SEC), 1.0 / 36.0))
+
+
+## Where you point on the monitor's glass, in the console's own measure, or INF.
+func _on_glass() -> Vector2:
+	var from := _camera.position
+	var ray := _direction(_yaw, _pitch)
+	if ray.z > -0.01:
+		return Vector2.INF
+	var p := from + ray * ((Station.SCREEN_AT.z - from.z) / ray.z) - Station.SCREEN_AT
+	var at := Vector2(p.x / Station.SCREEN_SIZE.x + 0.5, 0.5 - p.y / Station.SCREEN_SIZE.y)
+	return at * Console.SIZE if Rect2(0, 0, 1, 1).has_point(at) else Vector2.INF
 
 
 # --- walking ---
@@ -648,6 +781,8 @@ func _things() -> Array:
 	var things := ["computer"] if _answered else ["phone", "computer"]
 	if _station.bed_made < 2:
 		things.append("bed")
+	if _printing > PRINT_SEC and is_finite(_printing):
+		things.append("printer")
 	return (things + Station.LIGHTS).filter(_in_reach)
 
 
@@ -671,6 +806,13 @@ func _in_reach(thing: String) -> bool:
 func _use(thing: String) -> void:
 	if thing in Station.LIGHTS:
 		_flip(thing)
+		return
+	if thing == "printer":
+		_printing = INF
+		_station.feed(0.0)
+		synth.tone(1480.0, 0.03, "tri", 0.10)  # along the perforation
+		synth.tone(1174.7, 0.05, "tri", 0.10, 0.05)
+		main.sheet.give_thread(true)
 		return
 	_goal = Vector2.INF
 	_enter({"phone": "pick up", "bed": "tidy", "computer": "sit"}[thing])
@@ -727,9 +869,9 @@ func _thing_ahead() -> String:
 
 ## The pointer lights up on what you can use. Nothing else tells you what to do.
 func _show_pointer(delta: float) -> void:
-	var shown := _can_walk() and not _errand and (_has_mouse() or _by_keys)
+	var shown := (_can_walk() or _phase == "console") and not _errand and (_has_mouse() or _by_keys)
 	_pointer.modulate.a = move_toward(_pointer.modulate.a, 1.0 if shown else 0.0, delta * 6.0)
-	_over = move_toward(_over, 1.0 if shown and _target() else 0.0, delta * 10.0)
+	_over = move_toward(_over, 1.0 if shown and (_target() or _console.button_at(_console.hover) and _phase == "console") else 0.0, delta * 10.0)
 	_pointer.position = get_viewport_rect().size * 0.5
 	_pointer.queue_redraw()
 
@@ -762,18 +904,28 @@ func _place_camera() -> void:
 		"roam", "talk", "tidy", "pick up", "hang up":
 			sway.y = sin(_walked / STEP * TAU) * 0.008 * _pace
 		"sit":
-			var down := smoothstep(0.1, 2.0, _t)
-			var turned := smoothstep(0.0, 1.8, _t)
+			var down := smoothstep(0.1, 1.9, _t)
+			var turned := smoothstep(0.0, 1.7, _t)
 			var to := _angles(SEAT, screen + GLANCE)
 			eye = _from.lerp(SEAT, down)
 			look = eye + _direction(lerp_angle(_yaw, to.x, turned), lerpf(_pitch, to.y, turned))
-			_station.chair.rotation.y = deg_to_rad(-65) * (1.0 - smoothstep(0.3, 2.0, _t))
+			_station.chair.rotation.y = deg_to_rad(-65) * (1.0 - smoothstep(0.3, 1.9, _t))
+		"console":
+			eye = SEAT
+			look = eye + _direction(_yaw, _pitch)
+		"stand":
+			eye = SEAT.lerp(_from, smoothstep(0.0, STAND_SEC, _t))
+			look = eye + _direction(_yaw, _pitch)
+			_station.chair.rotation.y = deg_to_rad(-65) * smoothstep(0.0, STAND_SEC, _t)
 		"zoom":
 			# Stop where the glass is nearly as high as the window; see room.gd.
 			var k := smoothstep(0.0, 1.0, _t / ZOOM_SEC)
 			eye = SEAT.lerp(screen + Vector3(0, 0, Room.distance(view)), k)
 			_camera.fov = lerpf(50.0, Room.LENS, k)
-			look = screen + GLANCE * (1.0 - k)
+			# You may be looking at something else when it begins.
+			var to := _angles(eye, screen + GLANCE * (1.0 - k))
+			var turned := smoothstep(0.0, 0.35, _t / ZOOM_SEC)
+			look = eye + _direction(lerp_angle(_yaw, to.x, turned), lerpf(_pitch, to.y, turned))
 			calm = 1.0 - k
 	# Steps and breathing move your head but don't turn it. Aiming from the swayed
 	# position would tilt the view, and swing everything far outside the window.
@@ -818,30 +970,3 @@ func _layout() -> void:
 	size = view
 	_box.size = Vector2(760.0, 138.0)
 	_box.position = Vector2((view.x - _box.size.x) * 0.5, view.y - _box.size.y - 36.0)
-
-
-# --- what the monitor shows ---
-
-func _draw_scan() -> void:
-	var font := get_theme_default_font()
-	var s := _scan.size
-	var ink := Token.INK
-	for i in range(1, 8):
-		_scan.draw_line(Vector2(s.x * i / 8.0, 70), Vector2(s.x * i / 8.0, 400), Color(ink, 0.1), 1.0)
-	for i in 6:
-		_scan.draw_line(Vector2(30, 70 + i * 66), Vector2(s.x - 30, 70 + i * 66), Color(ink, 0.1), 1.0)
-	# Noise floor, with one spike that comes and goes: three beats, then a rest.
-	var beat := fmod(_clock, 3.2)
-	var on := 0.12
-	for i in 3:
-		on = maxf(on, 1.0 - absf(beat - 0.4 - i * 0.55) / 0.22)
-	var pts := PackedVector2Array()
-	for i in 145:
-		var x := 30.0 + i * (s.x - 60.0) / 144.0
-		var y := 360.0 - randf() * 16.0 - sin(i * 0.31 + _clock) * 4.0
-		y -= 250.0 * on * exp(-pow((x - s.x * 0.5) / 9.0, 2.0))
-		pts.append(Vector2(x, y))
-	_scan.draw_polyline(pts, ink, 2.5, true)
-	_scan.draw_string(font, Vector2(30, 48), Receiver.FREQ, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, ink)
-	if fmod(_clock, 1.0) < 0.6:
-		_scan.draw_string(font, Vector2(30, 446), "SOURCE UNKNOWN", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Token.WARM)

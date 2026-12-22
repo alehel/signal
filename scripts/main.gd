@@ -7,6 +7,7 @@ extends Node
 ##   --fast            run at 4× speed
 ##   --returning       start as a returning visitor
 ##   --chapter=N       start at chapter N, as if resuming a save (see Transmission.CHAPTERS)
+##   --until=N         stop after chapter N
 ##   --shots=DIR       save screenshots of key moments to DIR (needs a real renderer)
 ##   --crt-overlay     use the cheap version of the CRT effect (see crt.gd)
 ##
@@ -34,8 +35,7 @@ var receiver: Receiver
 var crt: Crt
 var synth: Synth
 var kb: GlyphKeyboard
-var lexicon: Lexicon
-var lex_button: CornerButton
+var sheet: Sheet  ## The printouts and your notes on them.
 var again_button: CornerButton
 var transmission: Transmission
 var room: Room    ## The station, around the monitor. Not there in the menu.
@@ -53,6 +53,7 @@ var _started := false
 var _autoplay := false
 var _force_returning := false
 var _force_chapter := -1
+var until := -1  ## The last chapter to play, or -1 for all.
 var _shots_dir := ""
 
 
@@ -68,6 +69,8 @@ func _ready() -> void:
 			DirAccess.make_dir_recursive_absolute(_shots_dir)
 		elif a.begins_with("--chapter="):
 			_force_chapter = int(a.trim_prefix("--chapter="))
+		elif a.begins_with("--until="):
+			until = int(a.trim_prefix("--until="))
 
 	settings = Settings.new()
 	settings.keep = not _autoplay
@@ -105,14 +108,7 @@ func _ready() -> void:
 	glass.add_child(kb)
 	receiver.keys = kb
 
-	lex_button = CornerButton.make("lexicon")
-	glass.add_child(lex_button)
-	lex_button.position = Vector2(14, 16)
-	lex_button.visible = false
-	lex_button.tooltip_text = "Decoded glyphs (L)"
-	lex_button.pressed.connect(func(): lexicon.open_sheet())
-
-	again_button = CornerButton.make("again", true)
+	again_button = CornerButton.make()
 	glass.add_child(again_button)
 	again_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	again_button.offset_left = -24
@@ -124,8 +120,8 @@ func _ready() -> void:
 	again_button.visible = false
 	again_button.pressed.connect(_again)
 
-	lexicon = Lexicon.new()
-	glass.add_child(lexicon)
+	sheet = Sheet.new()
+	add_child(sheet)
 	add_child(settings)
 	settings.changed.connect(_apply_setting)
 	settings.closed.connect(_on_settings_closed)
@@ -179,7 +175,7 @@ func _show_menu() -> String:
 	menu.has_save = has_progress()
 	menu.settings_asked.connect(_open_settings)
 	glass.add_child(menu)
-	glass.move_child(menu, lex_button.get_index())
+	glass.move_child(menu, again_button.get_index())
 	if _autoplay:
 		_autoplay_menu()
 	var what: String = await menu.chosen
@@ -245,6 +241,8 @@ func _play_intro() -> void:
 		menu = null
 	await intro.finished
 	intro = null
+	sheet.clickable = true
+	_save("tuned", true)
 
 
 ## Godot has already switched to or from fullscreen when this runs (see
@@ -264,7 +262,7 @@ func _input(event: InputEvent) -> void:
 ## A click or tap anywhere the buttons don't catch, plus the keyboard:
 ##   Space/Enter     tap (or pick the focused glyph key)
 ##   arrows, Tab     move between the glyph keys
-##   L               open or close "Decoded so far"
+##   Shift           hold up the papers, as the right mouse button does (see sheet.gd)
 ##   Esc             close the sheet, or pause and open the menu; again to go back
 ## In the intro's room, the mouse looks around, W A S D or the arrows walk and turn, and E
 ## does the same as Space (see intro.gd).
@@ -289,22 +287,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var handled := true
 	if event.is_action_pressed("ui_cancel"):
-		if lexicon.is_open:
-			lexicon.close_sheet()
+		if sheet.pinned:
+			sheet.close_sheet()
 		elif not menu:
 			_pause()
 	elif _is_navigation(event):
-		handled = not lexicon.is_open and kb.focus_first()
+		if sheet.is_open and not intro:
+			sheet.flip()
+		else:
+			handled = kb.focus_first()
 	elif event.is_action_pressed("ui_accept") and not menu:
 		# During a question, Enter first moves onto the keys; otherwise it taps
 		# just below the line.
-		if lexicon.is_open or not kb.focus_first():
+		if sheet.pinned or not kb.focus_first():
 			_tap(glass.size * Vector2(0.5, 0.8))
-	elif _is_plain_key(event, KEY_L) and lex_button.visible:
-		if lexicon.is_open:
-			lexicon.close_sheet()
-		else:
-			lexicon.open_sheet()
 	else:
 		handled = false
 	if handled:
@@ -319,8 +315,8 @@ func _tap(pos: Vector2) -> void:
 		return
 	if room and not room.is_ready():
 		return
-	if lexicon.is_open:
-		lexicon.close_sheet()
+	if sheet.pinned:
+		sheet.close_sheet()
 		return
 	if not _started:
 		_start()
@@ -334,12 +330,6 @@ static func _is_navigation(event: InputEvent) -> bool:
 		if event.is_action_pressed(action):
 			return true
 	return false
-
-
-static func _is_plain_key(event: InputEvent, key: Key) -> bool:
-	var k := event as InputEventKey
-	return k != null and k.pressed and not k.echo and k.keycode == key \
-		and not (k.ctrl_pressed or k.meta_pressed or k.alt_pressed)
 
 
 ## The project starts in fullscreen, or as the settings were left (see Settings.save()).
@@ -484,17 +474,18 @@ func _start() -> void:
 	sky.pulse = 1.0
 	sky.tg = 0.9
 	receiver.status = "locked"
+	sheet.clickable = true
+	sheet.give_thread()
 	transmission.run(saved_chapter(), is_done())
 
 
-func learn(keys: Array) -> void:
+## The printer adds glyphs to your notes. `known` ones are from before a game was resumed.
+func learn(keys: Array, known := false) -> void:
 	for k in keys:
 		learned[k] = true
-	lex_button.visible = true
-	lex_button.badge.text = str(learned.size())
-	lex_button.pop()
-	synth.bell(1318.5, 0.04, 0.2)
-	lexicon.refresh(learned)
+	sheet.add_glyphs(keys, known)
+	if not known:
+		synth.printer(1.2 + keys.size() * 0.4, 0.05)
 
 
 func show_again() -> void:
@@ -524,7 +515,7 @@ func saved_chapter() -> int:
 
 
 func has_progress() -> bool:
-	return is_done() or saved_chapter() > 0
+	return is_done() or saved_chapter() > 0 or (not _autoplay and _load().get_value("progress", "tuned", false))
 
 
 func save_chapter(i: int) -> void:

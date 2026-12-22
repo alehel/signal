@@ -27,6 +27,7 @@ const USABLE := {
 	"ceiling light": [AABB(SWITCH_AT - Vector3(0.04, 0.06, 0.02), Vector3(0.08, 0.12, 0.02))],
 	"desk lamp": [AABB(Vector3(-0.86, 1.15, -0.30), Vector3(0.22, 0.18, 0.23)), AABB(Vector3(-1.06, 0.74, -0.44), Vector3(0.20, 0.38, 0.18))],
 	"bed lamp": [AABB(Vector3(-1.59, 0.56, 4.37), Vector3(0.23, 0.33, 0.23))],
+	"printer": [AABB(Vector3(-2.12, 1.12, -0.56), Vector3(0.58, 0.40, 0.46))],
 }
 ## Those of them that turn a light on and off. The ceiling light has a switch by the door.
 const LIGHTS := ["ceiling light", "desk lamp", "bed lamp"]
@@ -122,6 +123,8 @@ const GREEN := Color("5cff7a")
 const AMBER := Color("ffa63d")
 const RED := Color("ff5a3c")
 
+const PAGE_OUT := 0.37    ## How far the printed page comes out of the printer.
+const PAGE_EDGE := 0.014  ## And how far the paper sticks out when there is nothing on it.
 const CORNER_SHEET := Vector2i(1024, 720)  ## Pixels in the sheet for the cabinet, printer and shelf.
 ## Rough coastlines for the globe, as longitudes and latitudes in turn: North and South
 ## America, Africa, Eurasia, Australia, Antarctica, Greenland, then islands.
@@ -149,20 +152,25 @@ const COASTS := [
 	[120, 18, 122, 17, 126, 7, 122, 11], [173, -35, 178, -38, 175, -41, 167, -46, 171, -42, 174, -39],
 ]
 
-const SKY := 280.0  ## How far away the sky is.
+const SKY := 280.0  ## How far away the clouds are. The stars are further out; see night_sky.gd.
 const DISH_AT := Vector2(-29.5, -76.0)  ## The big radio telescope, seen from above: x and z.
+const DISHES: Array[Vector2] = [Vector2(-11.5, -99), Vector2(-66, -108)]  ## The two small ones.
 const HUT_AT := Vector2(-24.0, -69.0)
 const HUT_TURN := -0.1
 const HUT_SHEET := Vector2i(256, 256)
-const POND := Vector2(5.5, -84.0)
-const TREES: Array[Vector2] = [Vector2(-15, -70), Vector2(-39, -64), Vector2(9.5, -72), Vector2(-55, -78), Vector2(24, -76),
-	Vector2(-4.5, -80), Vector2(-17, -86), Vector2(-20, -92), Vector2(-46, -92), Vector2(15, -62)]
-const FIELD_ROWS: Array[float] = [24.0, 35.0, 46.0, 59.0, 74.0, 91.0, 116.0]  ## Distances of the edges between fields.
+const EYES := 1.64  ## As in intro.gd: from this height the outside is drawn as it really looks.
+const SCALE := 0.4  ## Outside, a real metre is this long, so that a dish as big as a house fits in the window.
+const TREES: Array[Vector2] = [Vector2(-15, -70), Vector2(-39, -64), Vector2(-6, -62), Vector2(-55, -78), Vector2(2, -48),
+	Vector2(-7.5, -80), Vector2(-17, -86), Vector2(-20, -92), Vector2(-46, -92), Vector2(13, -47)]  ## Birches that were left standing in the clearing.
 const FIELD_NEAR := 12.0
-const FIELD_FAR := 118.0
-const FIELD_LINES := Vector2(-0.92, 1.7)  ## The sheet of fields starts at this x per metre of distance, and is this wide.
+const FIELD_FAR := 118.0  ## Beyond this there is only the picture in skyline.gd.
+const FIELD_LINES := Vector2(-0.92, 1.7)  ## The sheet for the ground starts at this x per metre of distance, and is this wide.
 const FIELD_SHEET := Vector2i(2048, 512)
-const SLOPE_SHEET := Vector2i(2048, 256)
+const FLAT := Vector2(-0.92, 0.78)  ## Between these x per metre of distance the ground lies straight ahead. Beyond them it curves around you; see _bend().
+const SIDE := 1.0                   ## How much further it goes on, to either side: enough for the view from the far corners of the room.
+const BIRCHES := 6  ## How many different ones are drawn.
+const BIRCH_SHEET := Vector2i(1536, 256)
+
 
 const GLASS := """
 shader_type spatial;
@@ -353,6 +361,12 @@ var phone := "ringing":
 	set(v):
 		phone = v
 
+## How strongly the signal beats right now, 0 to 1. The meters on the rack follow it.
+var beat := 0.0
+
+var _dish: Node3D       ## The tower of the big dish, which turns, and
+var _dish_head: Node3D  ## the part that tips.
+var _printout: Node3D   ## The page that comes out of the printer.
 var _phone_mat: StandardMaterial3D
 var _handset: Node3D
 var _lift := 0.0           ## 0 with the handset on the phone, 1 with it at your ear.
@@ -366,6 +380,9 @@ var _leds: Array[Dictionary] = []
 var _lights := {}
 var _rocker: Node3D
 var _env: Environment
+var _heights := Marshalls.base64_to_raw(Valley.GROUND)
+var _woods := Marshalls.base64_to_raw(Valley.WOODS)
+var sky := NightSky.new()  ## What is up there, and where.
 var _moon: DirectionalLight3D
 var _needles: Array[Node3D] = []
 var _second_hand: Node3D
@@ -552,6 +569,24 @@ func show_on_screen(picture: Texture2D) -> void:
 	_glass.set_shader_parameter("tex", picture)
 
 
+## Turns the big dish to a place in the sky: right ascension in hours, declination in degrees.
+func aim_dish(at: Vector2) -> void:
+	_aim(_dish, _dish_head, at)
+
+
+## Turns a telescope to a place in the sky: right ascension in hours and declination.
+func _aim(tower: Node3D, head: Node3D, at: Vector2) -> void:
+	var way := sky.place(at.x, at.y)
+	tower.rotation.y = atan2(way.x, way.z)
+	head.rotation.x = minf(acos(way.y), deg_to_rad(86.0))  # it can't look into the ground
+
+
+## The page with the thread, `part` of the way out of the printer. At 0 only the blank edge
+## of the paper shows, ready for what comes next.
+func feed(part: float) -> void:
+	_printout.position.y = lerpf(PAGE_EDGE - PAGE_OUT, 0.0, minf(part, 1.0))
+
+
 ## You have sat down for good: the phone is quiet and on its hook, and the monitor
 ## no longer shows anything by itself.
 func leave_be() -> void:
@@ -572,11 +607,8 @@ func _process(delta: float) -> void:
 	_phone_mat.emission_energy_multiplier = 1.4 if lit else 0.1
 	for led in _leds:
 		led.mat.emission_energy_multiplier = 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
-	# The meters jump with the signal on the monitor: three beats, then a rest.
-	var beat := fmod(_t, 3.2)
-	var level := 0.15
-	for i in 3:
-		level = maxf(level, 1.0 - absf(beat - 0.4 - i * 0.55) / 0.3)
+	# The meters jump with the signal.
+	var level := maxf(0.15, beat)
 	for i in _needles.size():
 		var aim := lerpf(0.8, -0.6, level * (1.0 - i * 0.25)) + sin(_t * (5.0 + i)) * 0.03
 		_needles[i].rotation.z = lerpf(_needles[i].rotation.z, aim, minf(1.0, delta * 9.0))
@@ -698,7 +730,7 @@ func _build_window(film: Material) -> void:
 		_mesh(Shapes.loft([[0.0085, 0.074, 0.0035, 0.027, -0.034], [0.0115, 0.077, 0.005, 0.025, -0.034], [0.0115, 0.077, 0.005, 0.019, -0.034], [0.009, 0.0745, 0.0038, 0.017, -0.034]]), steel, handle)
 
 
-## A Venetian blind, pulled most of the way up: the lowest slats lie stacked on the bottom rail.
+## A Venetian blind, pulled all the way up, so that you can see the sky: the slats lie stacked on the bottom rail.
 func _build_blinds() -> void:
 	var cream := _mat(BEIGE, 0.5)
 	var shade := _mat(BEIGE_DARK, 0.5)
@@ -721,12 +753,9 @@ func _build_blinds() -> void:
 	slat.append(slat[0])
 	var arrays := Shapes.moulding(slat, 2.34)
 	var y := 2.246
-	for i in 6:
-		_mesh(arrays, cream, Vector3(0, y, Z)).rotation.x = 0.3
-		y -= 0.0135
-	for i in 12:
+	for i in 18:
 		_mesh(arrays, shade if i % 2 else cream, Vector3((i * 7 % 5 - 2) * 0.0008, y, Z)).rotation.x = 0.04
-		y -= 0.0034
+		y -= 0.0018
 	_mesh(Shapes.loft([[0.05, 0.012, 0.005, -1.17], [0.05, 0.012, 0.005, 1.17]]), cream, Vector3(0, y - 0.005, Z)).rotation.y = PI * 0.5
 
 	# Ladder cords hold the slats.
@@ -1075,24 +1104,59 @@ func _ribbed(at: Vector3, profile: Array, ribs: int, detail: int, dice: RandomNu
 
 
 # --- beyond the window ---
-# A valley at roughly 2 : 5, so that a big dish fits in the window at a short distance. From
-# where you walk you can't see the ground closer than some 33 m: the sill is in the way.
+# Ravnmoen, a plain above a fjord, on a scale of 2 : 5. The place is invented: tools/make_valley.py
+# shapes it, and the view beyond it.
 
-## Height of the fields: gentle swells that rise towards the hills.
+## Height of the ground.
 func _field(x: float, z: float) -> float:
-	var far := smoothstep(28.0, 112.0, -z)
-	return -2.9 + far * 3.6 + sin(x * 0.09 + z * 0.06) * 0.42 * (0.5 + far * 0.6) \
-		+ sin(x * 0.17 - z * 0.13 + 2.0) * 0.2 + sin(x * 0.045 + 1.3) * 0.5 * far
+	var at := _bend(Vector3(x, 0, z))
+	return EYES - Valley.EYES * SCALE + _ground_at(Skyline.on_map(at.x, at.z)) * SCALE \
+		+ sin(x * 0.17 - z * 0.13 + 2.0) * 0.10 + sin(x * 0.31 + z * 0.23) * 0.06
+
+
+## The height of a place at full size, in metres above the ground at the station. Smooth between the points.
+func _ground_at(at: Vector2) -> float:
+	var x := clampf(at.x / Valley.SPACE + Valley.GRID, 1.0, Valley.GRID * 2 - 1.0)
+	var y := clampf(-at.y / Valley.SPACE + Valley.GRID, 1.0, Valley.GRID * 2 - 1.0)
+	var i := roundi(x)
+	var j := roundi(y)
+	var u := x - i
+	var v := y - j
+	var across := [0.5 * (0.5 - u) * (0.5 - u), 0.75 - u * u, 0.5 * (0.5 + u) * (0.5 + u)]
+	var down := [0.5 * (0.5 - v) * (0.5 - v), 0.75 - v * v, 0.5 * (0.5 + v) * (0.5 + v)]
+	var sum := 0.0
+	for k in 3:
+		var row := (clampi(j + k - 1, 0, Valley.GRID * 2) * (Valley.GRID * 2 + 1) + i - 1) * 2
+		sum += down[k] * (across[0] * _heights.decode_s16(row) + across[1] * _heights.decode_s16(row + 2) + across[2] * _heights.decode_s16(row + 4))
+	return sum * 0.01
+
+
+## Whether woods grow in a place.
+func _is_wood(x: float, z: float) -> bool:
+	var at := Skyline.on_map(x, z) / Valley.SPACE
+	var i := clampi(roundi(at.x) + Valley.GRID, 0, Valley.GRID * 2)
+	var j := clampi(roundi(-at.y) + Valley.GRID, 0, Valley.GRID * 2)
+	return _woods[j * (Valley.GRID * 2 + 1) + i] > 0
+
+
+## How far a place is outside the clearing, or less than 0 for inside it.
+func _from_clearing(at: Vector2) -> float:
+	var gap := INF
+	# [from, to, how far it reaches to either side]
+	for part in [[Vector2(2, -18), Vector2(-12, -52), 19.0], [Vector2(-12, -52), DISH_AT, 14.0], [DISH_AT, DISHES[0], 8.0], [DISH_AT, DISHES[1], 8.0], [DISHES[0], DISHES[0], 11.0], [DISHES[1], DISHES[1], 10.0]]:
+		gap = minf(gap, at.distance_to(Geometry2D.get_closest_point_to_segment(at, part[0], part[1])) - part[2])
+	return gap + 2.2 * sin(at.x * 0.23 + 1.0) + 1.8 * sin(at.y * 0.31 + at.x * 0.1)
 
 
 func _build_outside() -> void:
 	_build_sky()
-	_build_mountains()
-	_build_fields()
+	add_child(Skyline.new(sky))
+	_build_ground()
+	_plant_woods()
 	var first := _parts.size()
 	_build_dish(DISH_AT, 4.6, true)
-	_build_dish(Vector2(-11.5, -99), 3.0, false)
-	_build_dish(Vector2(-66, -108), 2.6, false)
+	_build_dish(DISHES[0], 3.0, false)
+	_build_dish(DISHES[1], 2.6, false)
 	_build_yard()
 	for i in range(first, _parts.size()):
 		_parts[i].layers = OUTSIDE
@@ -1103,94 +1167,53 @@ func _build_outside() -> void:
 	moon.light_color = Color("b4cdea")
 	moon.light_energy = 0.95
 	moon.light_cull_mask = OUTSIDE
-	moon.rotation = Vector3(deg_to_rad(-28), deg_to_rad(68), 0)
+	moon.basis = Basis.looking_at(-sky.moon)
 	add_child(moon)
+	# The moon is on the far side of everything you see, so what faces you gets its light from the
+	# rest of the sky.
+	var rest := DirectionalLight3D.new()
+	rest.light_color = Color("8fb0d8")
+	rest.light_energy = 0.42
+	rest.light_cull_mask = OUTSIDE
+	rest.basis = Basis.looking_at(Vector3(0.45, -0.75, -0.6))
+	add_child(rest)
 
 
 func _build_sky() -> void:
-	# Night sky: a little glow over the horizon, dark above.
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.5, 0.72, 0.86, 1.0])
-	g.colors = PackedColorArray([Color("040914"), Color("071326"), Color("0f2740"), Color("23465a"), Color("2d5563")])
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill_to = Vector2(0, 1)
-	gt.width = 8
-	gt.height = 256
-	var sky := _flat(Color.WHITE)
-	sky.albedo_texture = gt
-	_quad(Vector2(1160, 160), Vector3(0, 70, -SKY), sky)
-
-	var moon_at := Vector3(10.6, 27.3, 8 - SKY)
-
-	# Stars, thicker along the Milky Way. Most are faint, and a few stand out.
-	var star := QuadMesh.new()
-	star.size = Vector2(0.9, 0.9)
-	var star_mat := _flat(Color.WHITE)
-	star_mat.albedo_texture = Shapes.radial(Color.WHITE, Color(1, 1, 1, 0), 0.3)
-	star_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	star.material = star_mat
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = star
-	mm.instance_count = 2100
-	var dust := RandomNumberGenerator.new()
-	dust.seed = 8
-	for i in mm.instance_count:
-		# The first 1500 use the room's own random numbers, which the rest of the room follows on from.
-		var rng := _rng if i < 1500 else dust
-		var at := Vector3(rng.randf_range(-210, 210), rng.randf_range(7, 140), 5 - SKY)
-		var bright := pow(rng.randf(), 4.0)
-		if i % 2 or i >= 1500:
-			var along := rng.randf_range(-160, 160)
-			at = _milky_way(along, rng.randfn(0.0, 9.0 if i < 1500 else 5.0))
-			bright *= 0.4 if i < 1500 else 0.15
-		var c := Color("a4c6ff").lerp(Color("ffe0ba"), rng.randf()) * (0.34 + bright)
-		c.a = smoothstep(6.0, 34.0, at.y) * smoothstep(6.0, 16.0, Vector2(at.x - moon_at.x, at.y - moon_at.y).length())
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (0.62 + bright * 1.5)), at))
-		mm.set_instance_color(i, c)
-	var stars := MultiMeshInstance3D.new()
-	stars.multimesh = mm
-	add_child(stars)
-
-	# The moon, low over the mountains on the right.
-	var face := _drawn(Vector2i(256, 256), _draw_moon, false)
+	# The stars, the planets, the moon and the Milky Way.
+	add_child(sky)
+	var face := _drawn(Vector2i(96, 96), sky.draw_moon, false)
 	face.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	face.render_priority = 1
-	_quad(Vector2(10, 10), moon_at, face)
+	sky.hang_moon(face)
+	_rng.state = 648950743191014450  # the rest of the room follows on from here
 
-	# Everything soft in the sky is made of the same blurred spot: the Milky Way, the
-	# moon's halo, thin clouds, and the haze between the hills and the mountains.
+	# Thin clouds, made of blurred spots.
 	var soft := _flat(Color.WHITE)
 	soft.albedo_texture = Shapes.radial(Color.WHITE, Color(1, 1, 1, 0), 0.4)
 	soft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for i in 46:
-		var size := dust.randf_range(14, 34)
-		_soft(soft, Vector2(size * 1.7, size), _milky_way(-150 + i * 6.6, dust.randfn(0.0, 3.5)),
-			Color(0.42, 0.52, 0.72, dust.randf_range(0.03, 0.085)), 0.5)
-	for h in [[150, 0.1], [62, 0.13], [27, 0.2]]:
-		_soft(soft, Vector2(h[0], h[0]), moon_at - Vector3(0, 0, 1), Color(0.55, 0.74, 0.9, h[1]))
+	var dust := RandomNumberGenerator.new()
+	dust.state = -7679215858106198982
+	var moon_x := sky.moon.x / -sky.moon.z * SKY
 	# [x, y, length, how many wisps]
 	for bank in [[34, 23.5, 50, 9], [-14, 31.5, 36, 6], [-120, 30, 70, 11], [-196, 23, 60, 8], [96, 33, 70, 9], [-60, 20.5, 40, 6]]:
 		for i in int(bank[3]):
 			var k := dust.randf_range(-0.5, 0.5)
-			var at := Vector3(bank[0] + k * bank[2], bank[1] + k * 1.5 + dust.randfn(0.0, 0.7), 11 - SKY + i * 0.02)
-			var lit := exp(-absf(at.x - moon_at.x) / 38.0)
+			var at := Vector3(bank[0] + k * bank[2], bank[1] + 11.0 + k * 1.5 + dust.randfn(0.0, 0.7), 11 - SKY + i * 0.02)
+			var lit := exp(-absf(at.x - moon_x) / 38.0)
 			_soft(soft, Vector2(bank[2] * dust.randf_range(0.3, 0.75), dust.randf_range(0.9, 2.4)), at,
 				Color(0.3, 0.42, 0.52, 0.16).lerp(Color(0.72, 0.82, 0.88, 0.26), lit))
-	for i in 12:
-		_soft(soft, Vector2(120, 13), Vector3(-190 + i * 34, 3.5 + sin(i * 2.1), -165), Color(0.24, 0.42, 0.5, 0.2))
-
-
-## A place in the sky along the Milky Way, `off` to the side of its middle.
-func _milky_way(along: float, off: float) -> Vector3:
-	return Vector3(along - off * 0.5, 56.0 + along * 0.55 + off, 4 - SKY)
+	var more := RandomNumberGenerator.new()
+	more.seed = 14
+	for bank in [[-330, 27, 70, 9], [-430, 21, 60, 8], [-500, 33, 60, 7], [270, 24, 60, 8], [370, 31, 70, 9], [460, 22, 50, 6]]:
+		for i in int(bank[3]):
+			var at := Vector3(bank[0] + more.randf_range(-0.5, 0.5) * bank[2], bank[1] + 11.0 + more.randfn(0.0, 0.8), 11 - SKY + i * 0.02)
+			_soft(soft, Vector2(bank[2] * more.randf_range(0.3, 0.75), more.randf_range(0.9, 2.4)), at, Color(0.3, 0.42, 0.52, 0.16))
 
 
 func _soft(m: Material, dims: Vector2, at: Vector3, c: Color, turn := 0.0) -> void:
-	var spot := _quad(dims, at, m)
-	spot.rotation.z = turn
+	var spot := _quad(dims, _bend(at), m)
+	spot.rotation = Vector3(0, -_bend_turn(at), turn)
 	_paint(spot, c)
 
 
@@ -1201,95 +1224,153 @@ func _paint(part: Part, c: Color) -> void:
 	part.arrays[Mesh.ARRAY_COLOR] = colors
 
 
-## Columns for Shapes.terrain: close together where the window shows them, then a few wide ones.
-func _fan(count: int, left := -0.92, right := 0.78) -> PackedFloat32Array:
-	var lines := PackedFloat32Array([-2.4, -1.5, -1.1])
+## Everything outside is laid out as if the valley went straight on to both sides. Walking to
+## the side of the room shows you a lot of that, at a steep angle. So beyond FLAT it is bent
+## around the room, and what is there stays as far away as it is ahead.
+static func _bend(at: Vector3) -> Vector3:
+	var turn := _bend_turn(at)
+	if turn == 0.0:
+		return at
+	var edge := FLAT.x if turn < 0.0 else FLAT.y
+	var way := atan(edge) + turn
+	var far := -at.z * sqrt(1.0 + edge * edge)
+	return Vector3(sin(way) * far, at.y, -cos(way) * far)
+
+
+## How far around that turns something, in radians: 0 for what is ahead.
+static func _bend_turn(at: Vector3) -> float:
+	if at.z > -1.0:
+		return 0.0
+	var line := at.x / -at.z
+	var edge := clampf(line, FLAT.x, FLAT.y)
+	return (line - edge) / (1.0 + edge * edge)
+
+
+## Bends a mesh made by Shapes.terrain.
+func _bent(arrays: Array) -> Array:
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in verts.size():
+		normals[i] = normals[i].rotated(Vector3.UP, -_bend_turn(verts[i]))
+		verts[i] = _bend(verts[i])
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	return arrays
+
+
+func _columns(from: float, to: float, count: int) -> PackedFloat32Array:
+	var lines := PackedFloat32Array()
 	for i in count + 1:
-		lines.append(lerpf(left, right, float(i) / count))
-	lines.append_array(PackedFloat32Array([1.0, 1.4, 2.4]))
+		lines.append(lerpf(from, to, float(i) / count))
 	return lines
 
 
-func _build_mountains() -> void:
-	# What the slopes look like is drawn on a sheet. Across, it follows the line of sight; from
-	# bottom to top it goes from woods to rock to snow, and each corner of the mesh says how far
-	# up that scale it is (in the alpha of its colour). So the edges of the snow and the gullies
-	# in the rock are as fine as the sheet, not as coarse as the mesh.
-	var land := _drawn(SLOPE_SHEET, _draw_slopes)
-	land.metallic_specular = 0.0
-	land.uv1_scale = Vector3(1.2, 1, 1)
-	var rough := FastNoiseLite.new()
-	rough.seed = 3
-	rough.frequency = 0.09
-	# Sharp ridges out of folded noise: woods at the foot, then rock, then snow where it can lie.
-	var n := FastNoiseLite.new()
-	n.seed = 21
-	n.frequency = 0.0115
-	n.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	n.fractal_octaves = 5
-	n.fractal_gain = 0.58
-	n.domain_warp_enabled = true
-	n.domain_warp_amplitude = 14.0
-	n.domain_warp_frequency = 0.02
-	var peaks := func(x: float, z: float) -> float:
-		var rise := smoothstep(168.0, 226.0, -z)
-		return -1.0 + rise * (13.5 + n.get_noise_2d(x, z) * 11.0 + sin(x * 0.03 + 0.7) * 2.6)
-	var depths := PackedFloat32Array()
-	for i in 40:
-		depths.append(lerpf(250.0, 174.0, i / 39.0))
-	_slopes(Shapes.terrain(_fan(300), depths, peaks, func(at: Vector3, up: Vector3) -> Color:
-		var k := rough.get_noise_3dv(at)
-		var snow := (at.y - 17.0) * 0.1 + (up.y - 0.66) * 1.2 + k * 0.6
-		var scale := lerpf(0.1, clampf(0.6 + snow * 0.35, 0.24, 0.96), smoothstep(4.0, 8.0, at.y + k * 6.0))
-		# Darker still on the side away from the moon, so that every ridge shows through the haze.
-		return Color(Color.WHITE.darkened(0.28 * (1.0 - smoothstep(0.2, 0.65, up.dot(Vector3(0.88, 0.3, 0.36))))), scale)),
-		land)
-
-	# Wooded hills in front of them.
-	var hills := func(x: float, z: float) -> float:
-		var d := -z
-		return -1.5 + smoothstep(98.0, 136.0, d) * (5.2 + rough.get_noise_1d(x * 0.32) * 4.2 + rough.get_noise_1d(x * 0.9 + 50.0) * 1.2) \
-			- smoothstep(138.0, 150.0, d) * 3.0
-	depths.clear()
-	for i in 12:
-		depths.append(lerpf(150.0, 98.0, i / 11.0))
-	_slopes(Shapes.terrain(_fan(110), depths, hills, func(at: Vector3, _up: Vector3) -> Color:
-		return Color(Color("a8b8a8").lerp(Color.WHITE, smoothstep(-0.1, 0.2, rough.get_noise_2d(at.x * 0.5, at.z * 0.5))), 0.01 + (150.0 + at.z) * 0.0034)),
-		land)
-	_plant_pines(hills)
-
-
-## Adds a slope whose colours hold in their alpha where on the sheet of slopes they are.
-func _slopes(arrays: Array, m: Material) -> void:
-	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	for i in uvs.size():
-		uvs[i].y = 1.0 - colors[i].a
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	_mesh(arrays, m).layers = OUTSIDE
-
-
-func _plant_pines(hills: Callable) -> void:
+## Trees where woods grow, apart from the clearing: birch, which has dropped its leaves by now,
+## with some planted spruce.
+func _plant_woods() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	var spots: Array[Transform3D] = []
-	# Woods on the hills, thickest along the top, where they stand out against the haze.
-	for i in 380:
-		var d := rng.randf_range(126, 139) if i % 5 < 3 else rng.randf_range(104, 128)
-		var x := d * (rng.randf_range(-0.9, 0.62))
-		if sin(x * 0.11) + sin(x * 0.043 + 1.0) < -0.5:
+	rng.seed = 8
+	var spruce: Array[Transform3D] = []
+	var birch: Array[Vector4] = []
+	for i in 5200:
+		var d := sqrt(rng.randf_range(30.0 * 30.0, FIELD_FAR * FIELD_FAR))
+		var spot := Vector2(d * rng.randf_range(FLAT.x - SIDE, FLAT.y + SIDE), -d)
+		var tall := rng.randf_range(1.7, 3.2)
+		var planted := sin(spot.x * 0.06 + 2.0) + sin(spot.y * 0.1 + spot.x * 0.03) > 1.55
+		var edge := _from_clearing(spot)
+		if edge < 0.0:
 			continue
-		_plant(spots, Vector3(x, hills.call(x, -d) - 0.1, -d), rng.randf_range(1.7, 3.3), rng)
-	# Small clumps down in the valley: [x, z, how many, how far apart]
-	for clump in [[-44, -86, 13, 3.6], [-47, -66, 5, 1.8], [17, -92, 11, 3.4], [-4, -108, 14, 5.0], [-74, -92, 12, 4.0], [34, -84, 9, 3.0], [-24, -106, 12, 5.0]]:
-		for i in int(clump[2]):
-			var x: float = clump[0] + rng.randfn(0.0, clump[3])
-			var z: float = clump[1] + rng.randfn(0.0, clump[3] * 0.4)
-			_plant(spots, Vector3(x, _field(x, z) - 0.1, z), rng.randf_range(1.8, 3.4), rng)
+		if edge < 5.0:
+			tall *= 0.65  # young ones along the edge
+		var foot := _bend(_on_ground(spot, -0.1))
+		if not _is_wood(foot.x, foot.z):
+			continue
+		# Those in front of the fjord have been cut, for the view.
+		var line := spot.x / d
+		if line > -0.34 and line < 0.55 and (foot.y + tall - EYES) / Vector2(foot.x, foot.z).length() > -0.062:
+			continue
+		if planted:
+			_plant(spruce, foot, tall * 1.1, rng)
+		else:
+			birch.append(Vector4(foot.x, foot.y, foot.z, tall))
+	for tree in TREES:
+		var at := _on_ground(tree, -0.1)
+		birch.append(Vector4(at.x, at.y, at.z, rng.randf_range(2.3, 3.2)))
 	var tiers := []
 	for t in [[0.27, 0.06, 0.52, Color(0.6, 0.6, 0.6)], [0.21, 0.32, 0.76, Color(0.8, 0.8, 0.8)], [0.14, 0.58, 1.0, Color.WHITE]]:
 		tiers.append([Shapes.crisp(Shapes.lathe([[t[0], t[1]], [0.0, t[2]]], 6)), Transform3D.IDENTITY, t[3]])
-	_scatter(Shapes.join(tiers), spots, Color("2f5a3a"), Color("4a7446"), rng)
+	_scatter(Shapes.join(tiers), spruce, Color("2c4f3a"), Color("41664a"), rng)
+	_plant_birches(birch, rng)
+
+
+## Birches, each given as its place and height. From here they are flat pictures that face the
+## room, as their twigs are far thinner than a pixel.
+func _plant_birches(trees: Array[Vector4], rng: RandomNumberGenerator) -> void:
+	var m := _drawn(BIRCH_SHEET, _draw_birches, false)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.disable_fog = false
+	# They are see-through, so those behind have to be drawn first.
+	trees.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.x * a.x + a.z * a.z > b.x * b.x + b.z * b.z)
+	var all := []
+	for tree in trees:
+		var at := Vector3(tree.x, tree.y, tree.z)
+		var face := Basis(Vector3.UP, atan2(-at.x, -at.z))
+		var quad := QuadMesh.new()
+		quad.size = Vector2(tree.w * 0.9, tree.w)
+		var arrays := quad.get_mesh_arrays()
+		var kind := rng.randi() % BIRCHES
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var flip := rng.randf() < 0.5
+		for i in uvs.size():
+			uvs[i].x = (kind + (1.0 - uvs[i].x if flip else uvs[i].x)) / BIRCHES
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		all.append([arrays, Transform3D(face, at + Vector3(0, tree.w * 0.5, 0)), Color.WHITE.darkened(rng.randf_range(0.0, 0.35))])
+	var woods := MeshInstance3D.new()
+	woods.mesh = Shapes.join(all)
+	woods.material_override = m
+	woods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	woods.layers = OUTSIDE
+	add_child(woods)
+
+
+## A row of bare birches in moonlight: pale stems, a haze of twigs, and the last yellow leaves.
+func _draw_birches(c: Control) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var w := c.size.x / BIRCHES
+	for i in BIRCHES:
+		var stems := 1 + i % 3
+		for k in stems:
+			var out := (k - (stems - 1) * 0.5) * 0.13 + rng.randf_range(-0.04, 0.04)
+			_draw_birch(c, Vector2((i + 0.5) * w + out * 40.0, c.size.y), out, c.size.y * rng.randf_range(0.80, 0.97) * (1.0 - absf(out)), rng, i % 2 == 0)
+
+
+## One stem that leans `out`, with branches that reach up and out from low on it to the top.
+func _draw_birch(c: Control, foot: Vector2, out: float, tall: float, rng: RandomNumberGenerator, leaves: bool) -> void:
+	var stem := func(k: float) -> Vector2: return foot + Vector2(out * k + sin(k * 5.0 + out * 40.0) * 0.012, -k) * tall
+	for i in 26:
+		var k := lerpf(0.2, 0.97, i / 25.0)
+		var side := 1.0 if i % 2 else -1.0
+		var from: Vector2 = stem.call(k)
+		var reach := tall * (0.27 * sin(PI * pow(k, 0.8)) + 0.04) * rng.randf_range(0.7, 1.15)
+		var way := Vector2(side * rng.randf_range(0.5, 0.8), -1.0).normalized()
+		var tip := from + way * reach
+		c.draw_line(from, tip, Color(0.33, 0.34, 0.37, 0.95), 2.0, true)
+		for n in 7:
+			var at := from.lerp(tip, 0.25 + n * 0.12)
+			var end := at + way.rotated(rng.randf_range(-0.9, 0.9)) * reach * rng.randf_range(0.22, 0.42)
+			c.draw_line(at, end, Color(0.30, 0.29, 0.32, 0.75), 1.3, true)
+			# The finest twigs hang.
+			c.draw_line(end, end + Vector2(rng.randf_range(-3, 3), rng.randf_range(4, 12)), Color(0.30, 0.28, 0.31, 0.5), 1.1, true)
+			if leaves and rng.randf() < 0.16:
+				c.draw_circle(end, rng.randf_range(1.2, 2.4), Color("8f8248"), true, -1.0, true)
+	for i in 20:
+		var k := i / 20.0
+		c.draw_line(stem.call(k), stem.call(k + 0.05), Color("8796a0").lerp(Color("50535b"), k * k), lerpf(6.0, 1.2, k), true)
+		if i % 3 == 1:
+			c.draw_line(stem.call(k), stem.call(k) + Vector2(3, 0), Color("2f3238"), 1.6)
 
 
 func _plant(spots: Array[Transform3D], at: Vector3, h: float, rng: RandomNumberGenerator) -> void:
@@ -1321,134 +1402,32 @@ func _painted() -> StandardMaterial3D:
 	return m
 
 
-## Where the edge between two rows of fields runs: its distance at `x`.
-func _field_edge(row: int, x: float) -> float:
-	return FIELD_ROWS[row] + 2.4 * sin(x * 0.06 + row * 2.0) + x * 0.05
-
-
-## A point in the patchwork: `i` counts fields across and `t` goes from the near to the far edge.
-func _in_field(row: int, i: float, t: float) -> Vector2:
-	var x := -8.0 + (i - 4.0) * 21.0 + row * 9.0 + t * 7.0 + 3.0 * sin(floorf(i) * 4.0 + row)
-	return Vector2(x, -lerpf(_field_edge(row, x), _field_edge(row + 1, x), t))
-
-
 func _on_ground(at: Vector2, up := 0.0) -> Vector3:
 	return Vector3(at.x, _field(at.x, at.y) + up, at.y)
 
 
-func _build_fields() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 12
-	# Every field has a hedge, a dry-stone wall or nothing on its near and left sides.
-	var bushes: Array[Transform3D] = []
-	var stone := _mat(Color.WHITE)
-	var walls_from := _parts.size()
-	for row in FIELD_ROWS.size() - 1:
-		for i in 8:
-			for side in 2:
-				var kind := rng.randf()
-				var line := PackedVector2Array()
-				for k in 13:
-					line.append(_in_field(row, i + k / 12.0 * 0.999, 0.0) if side else _in_field(row, i, k / 12.0))
-				if row == 0 or kind > 0.68:
-					continue
-				if kind > 0.45:
-					if Array(line).all(_is_free):
-						_wall(line, stone, rng)
-					continue
-				for k in 12:
-					var way := line[k + 1] - line[k]
-					var steps := ceili(way.length() / 1.25)
-					for s in steps:
-						var at := line[k] + way * (s + rng.randf() * 0.5) / steps
-						var tall := rng.randf_range(0.36, 0.52) * (1.5 if rng.randf() < 0.08 else 1.0)
-						if absf(at.x / at.y - 0.15) < 0.68 and _is_free(at):
-							var turn := -way.angle() + PI * (rng.randi() % 2) + rng.randf_range(-0.2, 0.2)
-							bushes.append(Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(rng.randf_range(0.85, 1.15), tall, 0.42)), _on_ground(at, tall * 0.6)))
-	for i in range(walls_from, _parts.size()):
-		_parts[i].layers = OUTSIDE
-	# Broad trees: a few round crowns on a trunk.
-	var trunk := _mat(Color("4a4238"))
-	for tree in TREES:
-		var foot := _on_ground(tree)
-		var h := rng.randf_range(2.2, 3.1)
-		_rod(foot, foot + Vector3(0, h * 0.6, 0), 0.12, trunk, null, 0.07).layers = OUTSIDE
-		for k in 5:
-			var a := k * TAU / 4.0 + rng.randf()
-			var out := 0.0 if k == 4 else 0.27 * h
-			var r := h * rng.randf_range(0.24, 0.31)
-			bushes.append(Transform3D(Basis(Vector3.UP, a * 3.0) * Basis.from_scale(Vector3(r, r * 0.85, r)), foot + Vector3(cos(a) * out, h * (0.8 if k == 4 else rng.randf_range(0.52, 0.66)), sin(a) * out)))
-	_scatter(_leaves(), bushes, Color("3c6a3c"), Color("5f8a48"), rng)
-
-	# The ground. What grows there is drawn on a sheet that is laid out like the grid,
-	# so the drawing is as sharp far away as it is nearby.
-	var sheet := _drawn(FIELD_SHEET, _draw_fields)
-	sheet.metallic_specular = 0.0
-	sheet.uv1_scale = Vector3(1.0 / FIELD_LINES.y, 1, 1)
-	sheet.uv1_offset = Vector3(-FIELD_LINES.x / FIELD_LINES.y, 0, 0)
+## The ground nearby. What grows there is drawn on a sheet that follows the lines of sight, so the
+## drawing is as sharp far away as it is nearby. There is one for what lies ahead, and one for
+## each side.
+func _build_ground() -> void:
 	var depths := PackedFloat32Array()
-	for j in 31:
-		depths.append(1.0 / lerpf(1.0 / FIELD_FAR, 1.0 / FIELD_NEAR, pow(j / 30.0, 1.0 / 0.6)))
+	for j in 45:
+		depths.append(1.0 / lerpf(1.0 / FIELD_FAR, 1.0 / FIELD_NEAR, pow(j / 44.0, 1.0 / 0.6)))
 	var tint := FastNoiseLite.new()
 	tint.seed = 3
 	tint.frequency = 0.05
-	_mesh(Shapes.terrain(_fan(90), depths, _field, func(at: Vector3, _up: Vector3) -> Color:
-		return Color.WHITE.darkened(clampf(0.12 - tint.get_noise_2d(at.x, at.z * 1.6) * 0.45, 0.0, 0.4))), sheet).layers = OUTSIDE
-
-
-## Whether nothing stands in the way of a hedge or wall here: the road, the pond or a telescope.
-func _is_free(at: Vector2) -> bool:
-	if ((at - POND - Vector2(0, 2)) / Vector2(11, 8)).length() < 1.0 or at.distance_to(DISH_AT) < 11.5:
-		return false
-	for i in 25:
-		if at.distance_to(_road(i / 24.0)) < 1.7:
-			return false
-	return true
-
-
-## A lump of leaves about 2 across: a ball with bumps, darker underneath.
-func _leaves() -> ArrayMesh:
-	var ball := SphereMesh.new()
-	ball.radius = 1.0
-	ball.height = 2.0
-	ball.radial_segments = 8
-	ball.rings = 3
-	var arrays := ball.get_mesh_arrays()
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var shades := PackedColorArray()
-	for i in verts.size():
-		var v := verts[i]
-		var bump := sin(v.x * 5.0 + v.y * 3.0) * sin(v.z * 6.0 + 1.0) + 0.6 * sin(v.y * 7.0 + v.x * 4.0 + v.z * 3.0)
-		verts[i] = v * (1.0 + 0.13 * bump)
-		normals[i] = (v + Vector3(sin(v.y * 9.0 + v.z * 5.0), 0.0, cos(v.x * 8.0)) * 0.3).normalized()
-		shades.append(Color.WHITE.darkened(clampf(0.28 - v.y * 0.35 - bump * 0.14, 0.0, 0.7)))
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = shades
-	return Shapes.join([[Shapes.crisp(arrays), Transform3D.IDENTITY, Color.WHITE]])
-
-
-## A dry-stone wall: uneven, and patched together from stones of different greys.
-func _wall(line: PackedVector2Array, m: Material, rng: RandomNumberGenerator) -> void:
-	var rows: Array[PackedVector3Array] = []
-	for k in line.size() * 3 - 2:
-		var a := line[k / 3]
-		var b := line[mini(k / 3 + 1, line.size() - 1)]
-		var along := (line[-1] - line[0]).normalized()
-		var side := Vector3(-along.y, 0, along.x)
-		var spot := a.lerp(b, k % 3 / 3.0)
-		var at := _on_ground(spot, -0.05)
-		var top := at + Vector3(0, rng.randf_range(0.3, 0.42) if _is_free(spot) else -0.3, 0)
-		rows.append(PackedVector3Array([at - side * 0.17, at.lerp(top, 0.55) - side * 0.14, top - side * 0.1,
-			top + side * 0.1, at.lerp(top, 0.55) + side * 0.14, at + side * 0.17]))
-	var arrays := Shapes.grid(rows)
-	var tones := PackedColorArray()
-	for i in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 6:
-		var c := Color("858a80").darkened(rng.randf_range(0.0, 0.4))
-		tones.append_array(PackedColorArray([c, c, c, c, c, c]))
-	arrays[Mesh.ARRAY_COLOR] = tones
-	_mesh(arrays, m)
+	var paint := func(at: Vector3, _up: Vector3) -> Color:
+		var c := Color.WHITE.darkened(clampf(0.12 - tint.get_noise_2d(at.x, at.z * 1.6) * 0.45, 0.0, 0.4))
+		return c.lerp(Color(0.40, 0.40, 0.44), 0.8 * smoothstep(-2.0, 4.0, _from_clearing(Vector2(at.x, at.z))))  # dead leaves under the trees
+	for part in [[FIELD_LINES, 80, FIELD_SHEET, _draw_clearing], [Vector2(FLAT.x - SIDE, SIDE), 36, FIELD_SHEET / Vector2i(2, 1), _draw_heath.bind(33)],
+			[Vector2(FLAT.y, SIDE), 36, FIELD_SHEET / Vector2i(2, 1), _draw_heath.bind(34)]]:
+		var lines: Vector2 = part[0]
+		var sheet := _drawn(part[2], part[3])
+		sheet.metallic_specular = 0.0
+		sheet.texture_repeat = false
+		sheet.uv1_scale = Vector3(1.0 / lines.y, 1, 1)
+		sheet.uv1_offset = Vector3(-lines.x / lines.y, 0, 0)
+		_mesh(_bent(Shapes.terrain(_columns(lines.x, lines.x + lines.y, part[1]), depths, _field, paint)), sheet).layers = OUTSIDE
 
 
 ## A radio telescope with a dish of radius `r`. They all aim at the same spot in the sky.
@@ -1462,7 +1441,6 @@ func _build_dish(at: Vector2, r: float, fine: bool) -> void:
 	var tower := Node3D.new()
 	add_child(tower)
 	tower.position = _on_ground(at, -0.05)
-	tower.rotation.y = 0.95
 	tower.scale = Vector3.ONE * r
 	_mesh(Shapes.lathe([[0.46, -0.1], [0.46, 0.05], [0.43, 0.07], [0.0, 0.07]], segs), dark, Vector3.ZERO, tower)
 	_mesh(Shapes.lathe([[0.3, 0.07], [0.3, 0.1], [0.21, 0.22], [0.18, 0.58], [0.25, 0.62], [0.25, 0.67], [0.0, 0.67]], segs), white, Vector3.ZERO, tower)
@@ -1476,7 +1454,7 @@ func _build_dish(at: Vector2, r: float, fine: bool) -> void:
 	var head := Node3D.new()
 	tower.add_child(head)
 	head.position = Vector3(0, 1.1, 0)
-	head.rotation.x = deg_to_rad(50)
+	_aim(tower, head, Console.TARGET)
 	var axle := _cylinder(0.04, 0.44, Vector3.ZERO, dark, head, -1.0, 10)
 	axle.rotation.z = PI * 0.5
 	_mesh(Shapes.lathe([[0.0, -0.06], [0.15, -0.06], [0.24, 0.1], [0.24, 0.16]], 20), grey, Vector3.ZERO, head)
@@ -1519,6 +1497,9 @@ func _build_dish(at: Vector2, r: float, fine: bool) -> void:
 	_mesh(Shapes.lathe([[0.0, 0.86], [0.05, 0.86], [0.1, 0.92]], 14), grey, Vector3.ZERO, head)
 	_mesh(Shapes.lathe([[0.05, 0.16], [0.09, 0.2], [0.06, 0.36], [0.0, 0.36]], 14), grey, Vector3.ZERO, head)
 	if fine:
+		_dish = tower
+		_dish_head = head
+		_moving.append_array([tower, head])
 		# The red lamp that warns aircraft, on top of the receiver. It blinks slowly.
 		var red := _glow(RED)
 		_ball(0.028, Vector3(0, 1.07, 0), red, head, 10)
@@ -1761,10 +1742,10 @@ func _road(k: float) -> Vector2:
 	return Vector2(6, -24).bezier_interpolate(Vector2(2, -44), Vector2(-34, -44), DISH_AT + Vector2(2, 5), k)
 
 
-## Where a place on the ground is on the sheet of fields, in pixels.
-func _on_sheet(at: Vector2) -> Vector2:
+## Where a place on the ground is on the sheet for the ground, in pixels.
+func _on_sheet(at: Vector2, lines := FIELD_LINES, size := FIELD_SHEET) -> Vector2:
 	var k := (1.0 / maxf(-at.y, 1.0) - 1.0 / FIELD_FAR) / (1.0 / FIELD_NEAR - 1.0 / FIELD_FAR)
-	return Vector2((at.x / -at.y - FIELD_LINES.x) / FIELD_LINES.y, pow(clampf(k, 0.0, 1.0), 0.6)) * Vector2(FIELD_SHEET)
+	return Vector2((at.x / -at.y - lines.x) / lines.y, pow(clampf(k, 0.0, 1.0), 0.6)) * Vector2(size)
 
 
 ## An outline on the ground, given as [right, towards you] from the middle of the hut.
@@ -1775,10 +1756,12 @@ func _by_hut(corners: Array) -> PackedVector2Array:
 	return pts
 
 
-func _patch(c: Control, outline: PackedVector2Array, color: Color) -> void:
+func _patch(c: Control, outline: PackedVector2Array, color: Color, lines := FIELD_LINES) -> void:
 	var pts := PackedVector2Array()
 	for p in outline:
-		pts.append(_on_sheet(p))
+		pts.append(_on_sheet(p, lines, Vector2i(c.size)))
+	if pts.is_empty() or Array(pts).all(func(p: Vector2) -> bool: return p.x < 0.0) or Array(pts).all(func(p: Vector2) -> bool: return p.x > c.size.x):
+		return
 	if not Geometry2D.triangulate_polygon(pts).is_empty():
 		c.draw_colored_polygon(pts, color)
 
@@ -1790,29 +1773,27 @@ func _oval(at: Vector2, size: Vector2, turn := 0.0) -> PackedVector2Array:
 	return pts
 
 
-## Meadows, crops, mown strips, the road, a pond, and the shadows of what stands there.
-func _draw_fields(c: Control) -> void:
+## Heath in October: faded grass, brown heather, and wetter spots where it is rust red or pale.
+func _draw_heath(c: Control, which: int) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 31
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("4f8540"))
-	var tones := [Color("4c8a3c"), Color("639447"), Color("3d7539"), Color("83a24c"), Color("55883f"), Color("9aa25a"), Color("457f41")]
-	for row in FIELD_ROWS.size() - 1:
-		for i in 8:
-			var tone: Color = tones[(i * 3 + row * 5) % tones.size()]
-			var lanes := 18
-			var mown := rng.randf() < 0.6
-			for lane in lanes:
-				var strip := PackedVector2Array()
-				for k in 7:
-					strip.append(_in_field(row, i + lane / float(lanes) * 0.999, k / 6.0))
-				for k in 7:
-					strip.append(_in_field(row, i + (lane + 1) / float(lanes) * 0.999, 1.0 - k / 6.0))
-				_patch(c, strip, tone.darkened(0.13 if mown and lane % 2 else rng.randf() * 0.03))
-	# Tufts and bare patches.
-	for i in 1600:
+	rng.seed = which
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("77744c"))
+	var tones := [Color("8f8656"), Color("6a6546"), Color("a39662"), Color("7a5f45"), Color("5f6245"), Color("8a6f4a")]
+	for i in 420:
+		var at := Vector2(rng.randf(), pow(rng.randf(), 1.2)) * c.size
+		var size := Vector2(rng.randf_range(30, 150), rng.randf_range(4, 13)) * (0.35 + 1.2 * at.y / c.size.y)
+		var tone: Color = tones[rng.randi() % tones.size()]
+		for k in 3:
+			c.draw_colored_polygon(_oval(at, size * (1.0 - k * 0.22)), Color(tone, 0.13))
+	for i in 1800:
 		var at := Vector2(rng.randf(), pow(rng.randf(), 1.3)) * c.size
 		var w := rng.randf_range(3, 16) * (0.4 + at.y / c.size.y)
-		c.draw_line(at, at + Vector2(w, 0), Color(0.12, 0.25, 0.1, 0.16) if i % 3 else Color(0.8, 0.85, 0.5, 0.13), rng.randf_range(1, 2.5))
+		c.draw_line(at, at + Vector2(w, 0), Color(0.20, 0.18, 0.12, 0.20) if i % 3 else Color(0.90, 0.84, 0.62, 0.16), rng.randf_range(1, 2.5))
+
+
+## The clearing: heath, the road, and the shadows of what stands there.
+func _draw_clearing(c: Control) -> void:
+	_draw_heath(c, 31)
 	# The road, with grass between the wheel tracks.
 	for lane in [[1.5, Color("6f8250")], [1.15, Color("a8a48e")], [0.3, Color("7f8a62")]]:
 		var left := PackedVector2Array()
@@ -1825,63 +1806,22 @@ func _draw_fields(c: Control) -> void:
 		right.reverse()
 		_patch(c, left + right, lane[1])
 	_patch(c, _oval(DISH_AT + Vector2(2.5, 0.8), Vector2(6.5, 4.0)), Color("a19e88"))
-	# The pond, catching the moon.
-	_patch(c, _oval(POND, Vector2(9.5, 4.6), 0.1), Color("5f7a4a"))
-	_patch(c, _oval(POND, Vector2(9, 4.2), 0.1), Color("41647c"))
-	_patch(c, _oval(POND + Vector2(-0.5, -0.8), Vector2(7, 2.6), 0.1), Color("6f9ab0"))
-	for i in 9:
-		_patch(c, _oval(POND + Vector2(-0.8 + rng.randfn(0.0, 0.35), -3.2 + i * 0.75), Vector2(1.5 - absf(i - 4) * 0.2, 0.16)), Color("ffffff"))
-	# Shadows fall to the left, away from the moon.
+	# Shadows fall away from the moon, and are long while it is low.
+	var away := -Vector2(sky.moon.x, sky.moon.z).normalized()
+	var stretch := 1.0 / tan(asin(sky.moon.y))
 	for tree in TREES:
-		_patch(c, _oval(tree + Vector2(-1.9, -0.7), Vector2(2.8, 0.9), 0.38), Color(0.05, 0.14, 0.1, 0.5))
-	_patch(c, _oval(DISH_AT + Vector2(-7, -2.6), Vector2(7.5, 2.8), 0.38), Color(0.05, 0.14, 0.1, 0.45))
+		_patch(c, _oval(tree + away * 1.4 * stretch, Vector2(1.4 * stretch, 0.35), away.angle()), Color(0.10, 0.11, 0.12, 0.18))
+	_patch(c, _oval(DISH_AT + away * 3.0 * stretch, Vector2(3.0 * stretch, 3.2), away.angle()), Color(0.07, 0.10, 0.11, 0.3))
 	# The building: gravel in front, its shadow, and warm light from the window.
 	_patch(c, _oval(HUT_AT + Vector2(-0.8, 1.6), Vector2(4.6, 2.5)), Color("9a9782"))
 	_patch(c, _oval(Vector2(-27.4, -68.2), Vector2(2.2, 2.0)), Color("9a9782"))
-	_patch(c, _oval(HUT_AT + Vector2(-2.0, -1.0), Vector2(3.4, 1.4), 0.38), Color(0.05, 0.14, 0.1, 0.5))
+	_patch(c, _oval(HUT_AT + away * 0.9 * stretch, Vector2(1.0 * stretch, 2.2), away.angle()), Color(0.05, 0.14, 0.1, 0.5))
 	for i in 3:
 		_patch(c, _by_hut([[-1.8 - i * 0.08, -1.3], [1.8 + i * 0.35, -1.3], [1.8 + i * 0.35, 1.25 + i * 0.12], [-1.8 - i * 0.08, 1.25 + i * 0.12]]), Color(0.05, 0.1, 0.1, 0.28))
 	for i in 5:
 		var k := i / 4.0
 		_patch(c, _by_hut([[-1.35, 1.1], [-0.1, 1.1], [0.35 - k * 0.4, 3.9 - k * 1.5], [-1.8 + k * 0.4, 3.9 - k * 1.5]]), Color(1.0, 0.66, 0.3, 0.2))
 	_patch(c, _oval(Vector2(-27.45, -68.3), Vector2(1.15, 0.85), 0.5), Color(0.04, 0.08, 0.08, 0.55))
-
-
-## Woods at the bottom, then rock with gullies and ledges, then snow that reaches down between
-## ribs of bare rock. It repeats from side to side.
-func _draw_slopes(c: Control) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 17
-	var size := c.size
-	c.draw_rect(Rect2(Vector2.ZERO, size), Color("51606a"))
-	c.draw_rect(Rect2(0, size.y * 0.8, size.x, size.y * 0.2), Color("2b4e35"))
-	# Marks across the slope: [how many, highest and lowest start, longest, widest, colour]
-	for mark in [[700, 0.36, 0.8, 0.09, 16, Color(0.16, 0.21, 0.26, 0.3)], [700, 0.3, 0.76, 0.07, 13, Color(0.62, 0.69, 0.73, 0.28)],
-			[420, 0.72, 0.8, -0.06, 14, Color("2b4e35")], [260, 0.85, 1.0, -0.05, 10, Color("345a3b")], [260, 0.85, 1.0, -0.05, 9, Color("234430")]]:
-		for i in int(mark[0]):
-			_streak(c, Vector2(rng.randf(), rng.randf_range(mark[1], mark[2])) * size, mark[3] * size.y * rng.randf_range(0.3, 1.0),
-				mark[4] * rng.randf_range(0.3, 1.0), rng.randf_range(-26, 26), mark[5])
-	# The snow thins out downwards: patches of old snow first, then the whole cover.
-	var snow := Color("eef4f8")
-	c.draw_rect(Rect2(0, 0, size.x, size.y * 0.36), snow)
-	for i in 900:
-		var down := pow(rng.randf(), 2.0)
-		_streak(c, Vector2(rng.randf() * size.x, size.y * (0.355 + down * 0.16)), size.y * rng.randf_range(0.02, 0.07), rng.randf_range(4, 22) * (1.0 - down * 0.6),
-			rng.randf_range(-24, 24), Color(snow, 1.0 - down * 0.45))
-	# Bare rock and blue hollows in it, fewer towards the top.
-	for i in 620:
-		var top := 0.4 - 0.34 * pow(rng.randf(), 1.7)
-		var rock := Color("7c8b95").lerp(Color("b4c2cd"), rng.randf() * 0.6 + (0.4 - top))
-		_streak(c, Vector2(rng.randf() * size.x, size.y * top), size.y * rng.randf_range(-0.07, 0.05), rng.randf_range(3, 16), rng.randf_range(-26, 26), rock)
-
-
-## A long thin wedge from `at`, `length` pixels down (or up, if negative) to a point.
-func _streak(c: Control, at: Vector2, length: float, width: float, lean: float, color: Color) -> void:
-	for x in [at.x, at.x - c.size.x]:
-		if x > -50.0:
-			var from := Vector2(x, at.y)
-			c.draw_primitive(PackedVector2Array([from - Vector2(width * 0.5, 0), from + Vector2(width * 0.5, 0), from + Vector2(lean, length)]),
-				PackedColorArray([color, color, color]), PackedVector2Array())
 
 
 # --- the desk and what is on it ---
@@ -2012,7 +1952,7 @@ func _draw_drawer_sheet(c: Control) -> void:
 		c.draw_string(font, Vector2(0, 56 + i * 80), ["FORMS", "TAPE LOGS", "SKY CHARTS"][i], HORIZONTAL_ALIGNMENT_CENTER, 272, 42, ink)
 	c.draw_rect(Rect2(0, 240, 272, 136), Color("a9aba6"))
 	c.draw_rect(Rect2(8, 248, 256, 120), Color("4b4f50"), false, 3.0)
-	c.draw_string(font, Vector2(0, 288), "H.R.O. PROPERTY", HORIZONTAL_ALIGNMENT_CENTER, 272, 23, Color("33373a"))
+	c.draw_string(font, Vector2(0, 288), "R.R.O. PROPERTY", HORIZONTAL_ALIGNMENT_CENTER, 272, 23, Color("33373a"))
 	c.draw_string(font, Vector2(0, 340), "No. 0417", HORIZONTAL_ALIGNMENT_CENTER, 272, 42, Color("33373a"))
 
 
@@ -3737,15 +3677,26 @@ func _build_printer(cab: Node3D, sheet: StandardMaterial3D) -> void:
 	_mesh(Shapes.tube([Vector3(0.150, 0.032, -0.190), Vector3(0.170, 0.020, -0.225), Vector3(0.225, 0.006, -0.262), Vector3(0.265, 0.004, -0.300),
 		Vector3(0.270, -0.030, -0.349), Vector3(0.262, -0.20, -0.350)], 0.0042), _mat(Color("8f8a79"), 0.55), Vector3.ZERO, pr)
 	_build_fanfold(pr, sheet)
+	# The end of that paper, with the thread on it. It rises out of the slot; see feed().
+	_printout = Node3D.new()
+	pr.add_child(_printout)
+	_moving.append(_printout)
+	var page := _drawn(Vector2i(Sheet.PAGE), func(c: Control) -> void:
+		Sheet.draw_paper(c)
+		Sheet.draw_thread(c))
+	# The last of it, which is blank, stays inside: there is a shelf above.
+	var dims := Vector2(0.36, 0.36 * Sheet.PAGE.y / Sheet.PAGE.x)
+	_mesh(Shapes.sheet(dims, Rect2(0, 0, 1, 1), func(_x: float, y: float) -> float: return -0.025 * maxf(y, 0.0) * y), page,
+		Vector3(0, 0.110 + PAGE_OUT - dims.y * 0.5, -0.0567), _printout)
+	feed(0.0)
 
 
-## The paper: up from the platen, over, and down onto the pile behind. It bends
-## stiffly at each fold, where the perforations are.
+## The blank paper: up from the pile behind, over the tractors and down to the platen. What
+## has been printed comes out in front of that; see _printout.
 func _build_fanfold(pr: Node3D, sheet: StandardMaterial3D) -> void:
 	var sheets := [
-		[Vector2(-0.0567, 0.110), Vector2(-0.0560, 0.180), Vector2(-0.0640, 0.225), Vector2(-0.0950, 0.262)],
-		[Vector2(-0.0950, 0.262), Vector2(-0.1450, 0.262), Vector2(-0.2050, 0.215), Vector2(-0.2300, 0.105)],
-		[Vector2(-0.2300, 0.105), Vector2(-0.2280, 0.070), Vector2(-0.2300, 0.035), Vector2(-0.1950, 0.016)]]
+		[Vector2(-0.0850, 0.1310), Vector2(-0.1300, 0.1330), Vector2(-0.1950, 0.1550), Vector2(-0.2300, 0.1050)],
+		[Vector2(-0.2300, 0.1050), Vector2(-0.2280, 0.070), Vector2(-0.2300, 0.035), Vector2(-0.1950, 0.016)]]
 	var from := Rect2(656, 0, 360, 528)
 	var v := 0.0
 	for s in sheets:
@@ -3757,7 +3708,6 @@ func _build_fanfold(pr: Node3D, sheet: StandardMaterial3D) -> void:
 			if i:
 				length += path[i].distance_to(path[i - 1])
 		var pixels := minf(length / 0.36 * from.size.x, from.size.y - v)
-		# Read upwards on the first sheet, so the print is the right way up from the front.
 		var cut := Rect2(from.position.x, from.end.y - v - pixels, from.size.x, pixels)
 		_mesh(Shapes.ribbon(path, 0.36, Rect2(cut.position / Vector2(CORNER_SHEET), cut.size / Vector2(CORNER_SHEET))), sheet, Vector3.ZERO, pr)
 		v += pixels
@@ -3876,7 +3826,7 @@ func _draw_corner_sheet(c: Control) -> void:
 	for i in 8:
 		var at := Vector2(i * 80, 328)
 		c.draw_rect(Rect2(at + Vector2(6, 8), Vector2(68, 34)), [Color("8c2f2a"), Color("2c4a66"), Color("6d6552")][[0, 1, 2, 2, 1, 2, 0, 2][i]])
-		c.draw_string(font, at + Vector2(0, 32), "H.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 80, 18, PAPER)
+		c.draw_string(font, at + Vector2(0, 32), "R.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 80, 18, PAPER)
 		c.draw_string(font, at + Vector2(0, 88), ["SKY", "CAL", "RFI", "LOG", "HI", "OPS", "SKY", "MISC"][i], HORIZONTAL_ALIGNMENT_CENTER, 80, 32, ink)
 		for k in 3:
 			c.draw_line(at + Vector2(10, 122 + k * 26), at + Vector2(70, 122 + k * 26), Color("a5a28f"), 1.5)
@@ -3893,7 +3843,7 @@ func _draw_corner_sheet(c: Control) -> void:
 	_write(c, "Tracer 24", Vector2(142, 618), 21, Color("b8c4a8"))
 	c.draw_rect(Rect2(460, 592, 120, 44), Color("b9bab2"))
 	c.draw_rect(Rect2(463, 595, 114, 38), ink, false, 1.5)
-	c.draw_string(font, Vector2(460, 610), "PROPERTY H.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 120, 12, ink)
+	c.draw_string(font, Vector2(460, 610), "PROPERTY R.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 120, 12, ink)
 	c.draw_string(font, Vector2(460, 630), "00417", HORIZONTAL_ALIGNMENT_CENTER, 120, 18, ink)
 
 	# The printer's control panel.
@@ -3915,21 +3865,14 @@ func _draw_corner_sheet(c: Control) -> void:
 	c.draw_line(Vector2(0, -8), Vector2(0, -26), PAPER, 2.0)
 	c.draw_set_transform(Vector2.ZERO)
 
-	# Listing paper, as on the desk: green bars, sprocket holes, and a fold.
+	# Listing paper with nothing on it yet: green bars and sprocket holes.
 	c.draw_rect(Rect2(652, 0, 372, 532), PAPER)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
 	for i in 22:
 		var y := i * 24.0
 		c.draw_rect(Rect2(676, y, 320, 12), Color("c3d6bd"))
 		for x in [666.0, 1006.0]:
 			for k in 2:
 				c.draw_circle(Vector2(x, y + 6 + k * 12), 3.2, Color("77735f"), true, -1.0, true)
-		for k in 2:
-			var s := ""
-			for n in 26:
-				s += " 1 2  1 3 1"[rng.randi() % 11] + "  "
-			_write(c, s, Vector2(684, y + 10 + k * 12), 10, Color("4a4f52"))
 	for x in [676.0, 996.0]:
 		c.draw_line(Vector2(x, 0), Vector2(x, 528), Color("b3af9b"), 1.0)
 
@@ -3963,7 +3906,7 @@ func _draw_map(c: Control, r: Rect2) -> void:
 func _build_walls() -> void:
 	# Each group is built facing +Z with the wall at z = 0, and then turned.
 	_build_corkboard(_on_wall(Vector3(-2.6, 1.6, 1.0), PI * 0.5))
-	var prints := _drawn(RIGHT_SHEET, _draw_right_sheet)
+	var prints := _drawn(RIGHT_SHEET, _draw_right_sheet, true, 2)  # sharp enough to read the chart
 	_build_star_chart(_on_wall(Vector3(2.6, 1.6, 0.75), -PI * 0.5), prints)
 	_build_whiteboard(_on_wall(Vector3(2.6, 1.6, 2.0), -PI * 0.5), prints)
 	_build_extinguisher(_on_wall(Vector3(2.6, 1.08, -0.18), -PI * 0.5), prints)
@@ -4486,9 +4429,9 @@ func _build_clock(clock: Node3D, signs: Material) -> void:
 		[0.1365, 0.0365], [0.1335, 0.0345], [0.1322, 0.0300], [0.1320, 0.0150]], 56), rim, Vector3.ZERO, clock).rotation.x = PI * 0.5
 	_mesh(Shapes.lathe([[0.1320, 0.0180], [0.1308, 0.0192], [0.1290, 0.0170]], 56), _mat(Color("8f938c"), 0.3), Vector3.ZERO, clock).rotation.x = PI * 0.5
 	_mesh(Shapes.disc(0.1315, _portion(CLOCK_FACE, BACK_SHEET), 56), signs, Vector3(0, 0, 0.0165), clock)
-	# Seven minutes past three in the morning.
+	# Seven minutes past ten in the evening. The signal is up at that hour in October; see Console.POSTS.
 	var ink := _mat(Color("202224"), 0.4)
-	_clock_hand([[0.0052, 0.072], [0.0100, 0.062], [0.0088, 0.0], [0.0100, -0.022]], 7.0 / 60.0 + 3.0, 12.0, 0.0205, ink, clock)
+	_clock_hand([[0.0052, 0.072], [0.0100, 0.062], [0.0088, 0.0], [0.0100, -0.022]], 7.0 / 60.0 + 10.0, 12.0, 0.0205, ink, clock)
 	_clock_hand([[0.0030, 0.108], [0.0066, 0.098], [0.0060, 0.0], [0.0076, -0.026]], 7.0, 60.0, 0.0235, ink, clock)
 	_mesh(Shapes.lathe([[0.0085, 0.0165], [0.0085, 0.0250], [0.0, 0.0250]], 20), ink, Vector3.ZERO, clock).rotation.x = PI * 0.5
 	_second_hand = Node3D.new()
@@ -4625,15 +4568,17 @@ func _switched(light: String, source: Light3D) -> void:
 # --- things drawn on paper, dials and the moon ---
 
 ## A material showing what `draw` paints, rendered once. `draw` gets the canvas.
-func _drawn(px: Vector2i, draw: Callable, opaque := true) -> StandardMaterial3D:
+## `density` is how many pixels there are to each of those that `draw` counts in.
+func _drawn(px: Vector2i, draw: Callable, opaque := true, density := 1) -> StandardMaterial3D:
 	var view := SubViewport.new()
-	view.size = px
+	view.size = px * density
 	view.disable_3d = true
 	view.transparent_bg = true
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(view)
 	var c := Control.new()
 	c.size = px
+	c.scale = Vector2.ONE * density
 	c.draw.connect(draw.bind(c))
 	view.add_child(c)
 	var m := _mat(Color.WHITE).duplicate() as StandardMaterial3D
@@ -4651,7 +4596,7 @@ func _write(c: Control, s: String, at: Vector2, fs: int, col: Color) -> void:
 func _draw_note(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("e8d45c"))
 	for i in 3:
-		_write(c, ["RA 19 22", "+27 03", "again ??"][i], Vector2(12, 40 + i * 34), 24, Color("27345a"))
+		_write(c, ["horn B", "fixed!", "(again)"][i], Vector2(12, 40 + i * 34), 24, Color("27345a"))
 
 
 ## The lettering for the phone: digits, a card of names, and the function keys.
@@ -4750,7 +4695,7 @@ func _draw_lcd(c: Control) -> void:
 	var ink := Color("1d271a")
 	_write(c, "CONTROL ROOM", Vector2(12, 34), 27, ink)
 	_write(c, "LINE 1", Vector2(12, 68), 24, ink)
-	c.draw_string(c.get_theme_default_font(), Vector2(0, 68), "03:07", HORIZONTAL_ALIGNMENT_RIGHT, c.size.x - 12, 24, ink)
+	c.draw_string(c.get_theme_default_font(), Vector2(0, 68), "22:07", HORIZONTAL_ALIGNMENT_RIGHT, c.size.x - 12, 24, ink)
 
 
 ## One tile of a speaker grille: staggered holes punched in painted metal.
@@ -4807,7 +4752,7 @@ func _draw_desk_sheet(c: Control) -> void:
 	c.draw_circle(Vector2(0, -35), 5, pen, true, -1.0, true)
 	c.draw_set_transform(Vector2.ZERO)
 	c.draw_colored_polygon(PackedVector2Array([o + Vector2(12, 10), o + Vector2(32, 44), o + Vector2(-8, 44)]), pen)
-	c.draw_string(font, Vector2(590, 733), "H.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 170, 22, pen)
+	c.draw_string(font, Vector2(590, 733), "R.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 170, 22, pen)
 	for p in [[-46, -24, 4], [-30, -48, 3], [44, 4, 3.5]]:
 		c.draw_circle(o + Vector2(p[0], p[1]), p[2], Color("a8452f"), true, -1.0, true)
 
@@ -4820,7 +4765,7 @@ func _draw_desk_sheet(c: Control) -> void:
 	c.draw_string(font, Vector2(390, 790), "II", HORIZONTAL_ALIGNMENT_RIGHT, 388, 24, gold)
 	c.draw_rect(Rect2(346, 814, 476, 42), BOOK_CREAM)
 	c.draw_rect(Rect2(348, 814, 54, 42), Color("4c6b58"))
-	c.draw_string(font, Vector2(348, 842), "H.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 54, 17, BOOK_CREAM)
+	c.draw_string(font, Vector2(348, 842), "R.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 54, 17, BOOK_CREAM)
 	_write(c, "RECEIVER HANDBOOK", Vector2(420, 845), 26, Color("3a4a40"))
 	c.draw_string(font, Vector2(420, 844), "1991", HORIZONTAL_ALIGNMENT_RIGHT, 385, 21, Color("3a4a40"))
 
@@ -4883,7 +4828,7 @@ func _draw_guide(c: Control, o: Vector2) -> void:
 	_write(c, "Release 3", o + Vector2(31, 434), 22, Color("9fb2bd"))
 	# The observatory's own sticker.
 	c.draw_rect(Rect2(o + Vector2(28, 322), Vector2(116, 52)), Color("c4c0ae"))
-	c.draw_string(font, o + Vector2(28, 348), "H.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 116, 25, Color("2a2c30"))
+	c.draw_string(font, o + Vector2(28, 348), "R.R.O.", HORIZONTAL_ALIGNMENT_CENTER, 116, 25, Color("2a2c30"))
 	c.draw_string(font, o + Vector2(28, 367), "CONTROL ROOM", HORIZONTAL_ALIGNMENT_CENTER, 116, 13, Color("2a2c30"))
 	var worn := Color(0.62, 0.66, 0.66, 0.55)
 	c.draw_line(o + Vector2(358, 0), o + Vector2(358, 464), worn, 2.0)
@@ -4901,14 +4846,13 @@ func _draw_notes(c: Control, o: Vector2) -> void:
 	c.draw_line(o + Vector2(52, 24), o + Vector2(52, 474), Color("b0847a"), 1.5)
 	for i in 17:
 		c.draw_circle(o + Vector2(20 + i * 18.76, 12), 4.5, Color("4b463b"), true, -1.0, true)
-	var lines := ["Fri 14 Oct", "02:10  dish 2 on", "RA 19 22", "+27 03", "02:31  again!", "3 beats, rest", "3 beats, rest", "", "", "NOT from here", "ask Dr. Moe"]
+	var lines := ["Fri 14 Oct", "19:30  survey", "field 7 ok", "20:30  M 31", "dish 2 slow", "in the cold", "", "", "", "new gears ??", "ask Dr. Moe"]
 	for i in lines.size():
 		_jot(c, lines[i], o + Vector2(60 + (i * 7) % 5, 68 + i * 34), 29, pen, -0.02 + 0.006 * (i % 3))
-	c.draw_line(o + Vector2(58, 213), o + Vector2(236, 210), pen, 2.5, true)
-	c.draw_string(c.get_theme_default_font(), o + Vector2(0, 48), "H.R.O.", HORIZONTAL_ALIGNMENT_RIGHT, 324, 24, Color("55666e"))
-	# A sketch of the signal.
+	c.draw_string(c.get_theme_default_font(), o + Vector2(0, 48), "R.R.O.", HORIZONTAL_ALIGNMENT_RIGHT, 324, 24, Color("55666e"))
+	# A sketch of the line of hydrogen.
 	var trace := PackedVector2Array([o + Vector2(62, 330)])
-	for x in [92, 116, 140, 226, 250, 274]:
+	for x in [168]:
 		trace.append_array([o + Vector2(x - 5, 330), o + Vector2(x, 282), o + Vector2(x + 5, 330)])
 	trace.append(o + Vector2(318, 329))
 	c.draw_polyline(trace, Color("9c3027"), 3.0, true)
@@ -4931,25 +4875,16 @@ func _draw_printout(c: Control) -> void:
 		c.draw_dashed_line(Vector2(x, 0), Vector2(x, page.y), Color("55513f"), 1.5, 5.0)
 	for y in [1.0, page.y - 1.0]:
 		c.draw_dashed_line(Vector2(0, y), Vector2(page.x, y), Color("55513f"), 2.0, 5.0)
-	_write(c, "H.R.O.  DISH 2    1420.405 MHz    14 OCT 94    PAGE 7", Vector2(52, 19), 18, ink)
+	_write(c, "R.R.O.  DISH 2    1420.405 MHz    14 OCT 94    PAGE 7", Vector2(52, 19), 18, ink)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	for row in 22:
 		var y := 43 + row * 24
-		c.draw_string(font, Vector2(46, y), "%02d:%02d" % [2, 20 + row], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("3a3e3c"))
+		c.draw_string(font, Vector2(46, y), "%02d:%02d" % [21, 20 + row], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("3a3e3c"))
 		for i in 24:
 			var s := " 1 2  1 3 1  "[rng.randi() % 13]
-			if row == 11:
-				s = " 1  2   37MRM73    1  2  "[i]
-			elif absi(row - 11) < 3 and i > 15:
-				s = " "
 			if s != " ":
 				c.draw_string(font, Vector2(104 + i * 24, y), s, HORIZONTAL_ALIGNMENT_CENTER, 24, 21, ink)
-	var red := Color("951c14")
-	c.draw_set_transform(Vector2(392, 300), 0.03, Vector2(1.0, 0.2))
-	c.draw_arc(Vector2.ZERO, 112, 0.2, TAU + 0.5, 60, red, 9.0, true)
-	c.draw_set_transform(Vector2.ZERO)
-	_jot(c, "3 beats!", Vector2(520, 292), 42, red, -0.08)
 
 
 ## Everything pinned to the corkboard is on one sheet, in pixels.
@@ -4984,13 +4919,13 @@ func _draw_paper_sheet(c: Control) -> void:
 		c.draw_set_transform(r.position)
 		drawers[kind].call(c, r.size)
 	c.draw_set_transform(Vector2.ZERO)
-	for note in [["again", Color("e0cc5a"), ["19 22", "+27 03", "again ??"], 13.0], ["horn", Color("e2a9a0"), ["horn B", "loose!", "tell Moe"], 13.0],
+	for note in [["again", Color("e0cc5a"), ["dish 2", "slow in", "the cold"], 13.0], ["horn", Color("e2a9a0"), ["horn B", "loose!", "tell Moe"], 13.0],
 		["coffee", Color("a9cbb0"), ["buy", "coffee", "(real)"], 13.0]]:
 		var r: Rect2 = PAPERS[note[0]]
 		c.draw_rect(r, note[1])
 		c.draw_rect(Rect2(r.position, Vector2(r.size.x, 14)), Color(0, 0, 0, 0.05))  # the glued strip lies flat
 		for i in 3:
-			_scrawl(c, note[2][i], r.position + Vector2(8, 32 + i * 22), note[3], PEN, 2.0)
+			scrawl(c, note[2][i], r.position + Vector2(8, 32 + i * 22), note[3], PEN, 2.0)
 
 
 func _centred(c: Control, s: String, y: float, w: float, fs: int, col: Color, x := 0.0) -> void:
@@ -5000,7 +4935,7 @@ func _centred(c: Control, s: String, y: float, w: float, fs: int, col: Color, x 
 func _draw_rota(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), PAPER)
 	_centred(c, "NIGHT SHIFT", 36, d.x, 27, PRINT)
-	_centred(c, "H.R.O.  10 - 16 October", 58, d.x, 15, PRINT)
+	_centred(c, "R.R.O.  10 - 16 October", 58, d.x, 15, PRINT)
 	var line := Color(PRINT, 0.75)
 	var rows := ["Mon", "Moe", "Tue", "Lind", "Wed", "Okoro", "Thu", "Vance", "Fri", "Lind", "Sat", "Moe", "Sun", "Okoro"]
 	c.draw_rect(Rect2(18, 70, 60, 224), Color("c5cdc6"))
@@ -5010,12 +4945,12 @@ func _draw_rota(c: Control, d: Vector2) -> void:
 		c.draw_line(Vector2(x, 70), Vector2(x, 294), line, 1.6)
 	for i in 7:
 		_write(c, rows[i * 2], Vector2(26, 93 + i * 32), 19, PRINT)
-		_scrawl(c, rows[i * 2 + 1], Vector2(92, 94 + i * 32), 16.0, PEN, 2.2)
+		scrawl(c, rows[i * 2 + 1], Vector2(92, 94 + i * 32), 16.0, PEN, 2.2)
 	# Tonight.
 	var ring := PackedVector2Array()
 	for i in 34:
 		var a := 0.4 + i * TAU / 30.0
-		ring.append(Vector2(122 + cos(a) * (52 + i * 0.12), 182 + sin(a) * (17 + i * 0.05)))
+		ring.append(Vector2(122 + cos(a) * (52 + i * 0.12), 214 + sin(a) * (17 + i * 0.05)))
 	c.draw_polyline(ring, RED_PEN, 2.4, true)
 
 
@@ -5023,8 +4958,8 @@ func _draw_schedule(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), Color("d5d6ca"))
 	c.draw_rect(Rect2(0, 0, d.x, 40), Color("41586b"))
 	_write(c, "OBSERVING", Vector2(12, 28), 22, Color("dfe3dc"))
-	_write(c, "13/14", Vector2(180, 28), 18, Color("dfe3dc"))
-	var plan := ["20:00", "Cas A", "21:15", "W51", "22:30", "HI survey 7", "00:30", "M31 map", "02:00", "SKY 07", "04:00", "3C 48", "05:30", "Stow dish"]
+	_write(c, "14/15", Vector2(180, 28), 18, Color("dfe3dc"))
+	var plan := ["18:00", "Cas A", "18:45", "W51", "19:30", "HI survey 7", "20:30", "M31 map", "22:15", "SKY 07", "01:00", "3C 48", "05:30", "Stow dish"]
 	for i in 7:
 		var y := 66 + i * 28
 		if i % 2 == 0:
@@ -5032,7 +4967,7 @@ func _draw_schedule(c: Control, d: Vector2) -> void:
 		_write(c, plan[i * 2], Vector2(16, y), 17, PRINT)
 		_write(c, plan[i * 2 + 1], Vector2(82, y), 17, PRINT)
 	c.draw_line(Vector2(79, 230), Vector2(160, 226), RED_PEN, 2.4, true)
-	_scrawl(c, "stay on it!", Vector2(100, 282), 17.0, RED_PEN, 2.4)
+	scrawl(c, "stay on it!", Vector2(100, 282), 17.0, RED_PEN, 2.4)
 	c.draw_polyline(PackedVector2Array([Vector2(90, 280), Vector2(70, 268), Vector2(66, 246)]), RED_PEN, 2.2, true)
 	_write(c, "Wind limit 45 km/h", Vector2(16, 308), 13, Color(PRINT, 0.8))
 
@@ -5093,10 +5028,7 @@ func _draw_sky_map(c: Control, d: Vector2) -> void:
 			c.draw_polyline(piece, Color("8fa6ab"), 1.2, true)
 	_draw_stars(c, frame.grow(-4), pole, 4.6, turn, Color("55708a"), Color("23262b"), 14)
 	c.draw_rect(frame, PRINT, false, 1.6)
-	_write(c, "CYGNUS - LYRA", Vector2(14, d.y - 10), 15, PRINT)
-	var target := _sky_at(19.37, 27.05, pole, 4.6, turn)
-	c.draw_arc(target, 13, 0.3, TAU + 0.6, 24, RED_PEN, 2.6, true)
-	_scrawl(c, "here", target + Vector2(20, 14), 15.0, RED_PEN, 2.2)
+	_write(c, "SURVEY FIELD 7", Vector2(14, d.y - 10), 15, PRINT)
 
 
 ## A photo of the dish on a summer day.
@@ -5149,7 +5081,7 @@ func _draw_postcard(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(130, 16, 12, 7), Color("a8463a"))
 	for i in 4:
 		c.draw_line(Vector2(18 + i * 26, 78 + (i % 2) * 7), Vector2(34 + i * 26, 78 + (i % 2) * 7), Color("8fb0b3"), 1.6)
-	_scrawl(c, "wish you were here", Vector2(14, 106), 12.0, Color("e8e4d2"), 1.8)
+	scrawl(c, "wish you were here", Vector2(14, 106), 12.0, Color("e8e4d2"), 1.8)
 
 
 func _draw_spectrum(c: Control, d: Vector2) -> void:
@@ -5176,11 +5108,11 @@ func _draw_spectrum(c: Control, d: Vector2) -> void:
 	for i in 3:
 		_centred(c, ["1420.0", "1420.4", "1420.8"][i], box.end.y + 20, 60, 13, PRINT, box.position.x - 30 + i * box.size.x * 0.5)
 	_centred(c, "MHz", d.y - 8, d.x + 26, 14, PRINT)
-	_scrawl(c, "14 dB!", Vector2(208, 66), 17.0, RED_PEN, 2.4)
+	scrawl(c, "14 dB!", Vector2(208, 66), 17.0, RED_PEN, 2.4)
 	c.draw_line(Vector2(204, 62), Vector2(191, 64), RED_PEN, 2.2, true)
 
 
-## A length of chart recorder paper: one pulse, one pulse, two pulses, three.
+## A length of chart recorder paper, with a star passing through the beam.
 func _draw_strip(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), Color("dad5c0"))
 	for i in 27:
@@ -5193,11 +5125,11 @@ func _draw_strip(c: Control, d: Vector2) -> void:
 	for i in 199:
 		var x := i * d.x / 198.0
 		var up := 0.0
-		for at in [52, 120, 188, 204, 272, 288, 304]:
-			up = maxf(up, exp(-pow((x - at) / 3.4, 2)))
+		for at in [188]:
+			up = maxf(up, exp(-pow((x - at) / 26.0, 2)))
 		pts.append(Vector2(x, 60 + sin(i * 2.3) * 1.6 + sin(i * 0.9) - up * 42))
 	c.draw_polyline(pts, Color("2a4f8f"), 2.0, true)
-	_scrawl(c, "?", Vector2(350, 48), 26.0, RED_PEN, 2.8)
+	scrawl(c, "?", Vector2(350, 48), 26.0, RED_PEN, 2.8)
 
 
 func _draw_people(c: Control, d: Vector2) -> void:
@@ -5229,12 +5161,15 @@ const STROKES := {
 
 
 ## Writes `s` by hand from `at` on the baseline; `h` is the height of a capital.
-func _scrawl(c: Control, s: String, at: Vector2, h: float, col: Color, w: float) -> void:
+## Only the first `count` letters, if that is given. Returns how wide it all is.
+static func scrawl(c: CanvasItem, s: String, at: Vector2, h: float, col: Color, w: float, count := 999) -> float:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = s.hash()
 	var k := h / 7.0
 	var x := at.x
+	var n := 0
 	for ch in s:
+		n += 1
 		if not STROKES.has(ch):
 			x += k * 3.2
 			continue
@@ -5252,11 +5187,14 @@ func _scrawl(c: Control, s: String, at: Vector2, h: float, col: Color, w: float)
 				for t in 5:
 					line.append(pts[i].cubic_interpolate(pts[i + 1], pts[maxi(i - 1, 0)], pts[mini(i + 2, pts.size() - 1)], t / 5.0))
 			line.append(pts[-1])
+			if n > count:
+				continue
 			if pts[0] != pts[-1] or pts.size() > 2:
 				c.draw_polyline(line, col, w, true)
 			for end in [line[0], line[-1]]:
 				c.draw_circle(end, w * 0.5, col, true, -1.0, true)
 		x += (widest * 0.86 + 1.7) * k
+	return x - at.x - 1.7 * k
 
 
 ## The prints on the right wall: the whiteboard, the star chart and the fire signs.
@@ -5265,33 +5203,28 @@ const BOARD := Rect2(0, 0, 768, 504)
 const CHART := Rect2(0, 508, 604, 671)
 const FIRE_SIGN := Rect2(608, 508, 156, 210)
 const FIRE_LABEL := Rect2(608, 722, 156, 229)
-## Figures in the northern sky, as lines through stars: right ascension in hours, declination.
-const FIGURES := [
-	[11.06, 61.8, 11.03, 56.4, 11.90, 53.7, 12.26, 57.0, 11.06, 61.8], [12.26, 57.0, 12.90, 56.0, 13.40, 54.9, 13.79, 49.3],  # Ursa Major
-	[2.53, 89.3, 17.54, 86.6, 16.77, 82.0, 15.73, 77.8, 14.85, 74.2, 15.35, 71.8, 16.29, 75.8, 15.73, 77.8],  # Ursa Minor
-	[0.15, 59.1, 0.68, 56.5, 0.95, 60.7, 1.43, 60.2, 1.91, 63.7],  # Cassiopeia
-	[21.31, 62.6, 21.48, 70.6, 23.66, 77.6, 22.83, 66.2, 22.18, 58.2, 21.31, 62.6],  # Cepheus
-	[20.69, 45.3, 20.37, 40.3, 19.94, 35.1, 19.51, 28.0], [21.22, 30.2, 20.77, 34.0, 20.37, 40.3, 19.75, 45.1, 19.28, 53.4],  # Cygnus
-	[18.62, 38.8, 18.75, 37.6, 18.83, 33.4, 18.98, 32.7, 18.90, 36.9, 18.75, 37.6],  # Lyra
-	[19.77, 10.6, 19.85, 8.9, 19.92, 6.4], [19.09, 13.9, 19.85, 8.9, 19.42, 3.1, 19.10, -4.9], [19.42, 3.1, 20.19, -0.8],  # Aquila
-	[17.94, 51.5, 17.51, 52.3, 17.54, 55.2, 17.89, 56.9, 17.94, 51.5], [17.89, 56.9, 19.21, 67.7, 17.15, 65.7, 16.40, 61.5, 15.42, 59.0, 14.07, 64.4, 12.56, 69.8, 11.52, 69.3],  # Draco
-	[16.71, 38.9, 16.69, 31.6, 17.00, 30.9, 17.25, 36.8, 16.71, 38.9],  # Hercules
-	[13.91, 18.4, 14.26, 19.2, 14.75, 27.1, 15.26, 33.3, 15.03, 40.4, 14.53, 38.3, 14.53, 30.4, 14.26, 19.2],  # Bootes
-	[9.76, 23.8, 9.88, 26.0, 10.28, 23.4, 10.33, 19.8, 10.12, 16.8, 10.14, 12.0, 11.24, 15.4, 11.82, 14.6, 11.24, 20.5, 10.33, 19.8], [11.24, 20.5, 11.24, 15.4],  # Leo
-	[6.38, 22.5, 6.73, 25.1, 7.58, 31.9, 7.76, 28.0, 7.34, 22.0, 7.07, 20.6, 6.63, 16.4],  # Gemini
-	[5.28, 46.0, 5.99, 44.9, 5.99, 37.2, 5.44, 28.6, 4.95, 33.2, 5.28, 46.0],  # Auriga
-	[5.44, 28.6, 4.48, 19.2, 4.33, 15.6, 4.60, 16.5, 5.63, 21.1], [4.33, 15.6, 4.01, 12.5],  # Taurus
-	[5.92, 7.4, 5.42, 6.3, 5.53, -0.3, 5.24, -8.2, 5.80, -9.7, 5.68, -1.9, 5.92, 7.4], [5.53, -0.3, 5.60, -1.2, 5.68, -1.9],  # Orion
-	[3.08, 53.5, 3.41, 49.9, 3.72, 47.8, 3.96, 40.0, 3.90, 31.9], [3.41, 49.9, 3.14, 41.0],  # Perseus
-	[2.07, 42.3, 1.16, 35.6, 0.66, 30.9, 0.14, 29.1, 23.06, 28.1, 23.08, 15.2, 0.22, 15.2, 0.14, 29.1], [23.08, 15.2, 21.74, 9.9],  # Andromeda, Pegasus
-	[7.65, 5.2, 7.45, 8.3],  # Canis Minor
-]
-## The brightest: right ascension, declination, and where the name goes beside the star.
-const BRIGHT := {
-	"Vega": [18.62, 38.8, -34, -7], "Deneb": [20.69, 45.3, -20, -9], "Altair": [19.85, 8.9, 9, 5], "Arcturus": [14.26, 19.2, 10, 8],
-	"Capella": [5.28, 46.0, 8, -6], "Polaris": [2.53, 89.3, 9, 2], "Regulus": [10.14, 12.0, -50, 14], "Pollux": [7.76, 28.0, 8, 8],
-	"Aldebaran": [4.60, 16.5, 8, 14], "Betelgeuse": [5.92, 7.4, -20, 20], "Rigel": [5.24, -8.2, -10, -9], "Procyon": [7.65, 5.2, 8, 8],
+## The figures that the star chart on the wall shows, as lines through stars: right ascension
+## in hours, declination. The people on the bulletin board go by these; see Console.POSTS.
+const FIGURES := {
+	"THE SWAN": [[20.69, 45.3, 20.37, 40.3, 19.94, 35.1, 19.51, 28.0], [21.22, 30.2, 20.77, 34.0, 20.37, 40.3, 19.75, 45.1, 19.28, 53.4]],
+	"THE HARP": [[18.62, 38.8, 18.75, 37.6, 18.83, 33.4, 18.98, 32.7, 18.90, 36.9, 18.75, 37.6]],
+	"THE EAGLE": [[19.77, 10.6, 19.85, 8.9, 19.92, 6.4], [19.09, 13.9, 19.85, 8.9, 19.42, 3.1, 19.10, -4.9], [19.42, 3.1, 20.19, -0.8]],
+	"THE ARROW": [[19.67, 18.0, 19.79, 18.5, 19.98, 19.5], [19.68, 17.5, 19.79, 18.5]],
 }
+## Others nearby, which are only on the small map on the corkboard.
+const MORE_FIGURES := [
+	[21.31, 62.6, 21.48, 70.6, 23.66, 77.6, 22.83, 66.2, 22.18, 58.2, 21.31, 62.6],  # Cepheus
+	[17.94, 51.5, 17.51, 52.3, 17.54, 55.2, 17.89, 56.9, 17.94, 51.5], [17.89, 56.9, 19.21, 67.7, 17.15, 65.7, 16.40, 61.5],  # Draco
+	[16.71, 38.9, 16.69, 31.6, 17.00, 30.9, 17.25, 36.8, 16.71, 38.9],  # Hercules
+	[23.08, 15.2, 21.74, 9.9],  # Pegasus
+]
+## What is written on the chart, and where the middle of it goes: right ascension and declination.
+const CHART_WORDS := {
+	"THE SWAN": [20.55, 52.0], "THE HARP": [18.0, 33.5], "THE ARROW": [20.68, 18.0], "THE EAGLE": [18.4, 2.0],
+	"beak": [19.88, 26.6], "SUMMER": [21.3, 25.0], "TRIANGLE": [21.3, 22.0],
+}
+## The brightest: right ascension, declination, and where the name goes beside the star.
+const BRIGHT := {"Vega": [18.62, 38.8, -34, -7], "Deneb": [20.69, 45.3, -20, -9], "Altair": [19.85, 8.9, 9, 5]}
 
 
 func _draw_right_sheet(c: Control) -> void:
@@ -5311,7 +5244,10 @@ func _sky_at(ra: float, dec: float, pole: Vector2, per_degree: float, turn: floa
 
 ## The figures and bright stars that fall inside `frame`.
 func _draw_stars(c: Control, frame: Rect2, pole: Vector2, per_degree: float, turn: float, line: Color, star: Color, fs: int) -> void:
-	for figure: Array in FIGURES:
+	var figures := MORE_FIGURES.duplicate()
+	for figure_name: String in FIGURES:
+		figures.append_array(FIGURES[figure_name])
+	for figure: Array in figures:
 		var last := Vector2.INF
 		for i in range(0, figure.size(), 2):
 			var at := _sky_at(figure[i], figure[i + 1], pole, per_degree, turn)
@@ -5330,42 +5266,54 @@ func _draw_stars(c: Control, frame: Rect2, pole: Vector2, per_degree: float, tur
 			_write(c, star_name, at + Vector2(b[2], b[3]), fs, line.lerp(star, 0.4))
 
 
+## The part of the sky that the thread is about, on a plain grid. It has the same names at
+## its edges as the receiver has for where the dish points, and nothing on it that you don't need.
 func _draw_chart(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), Color("16283f"))
 	var ink := Color("9db8ca")
 	var star := Color("ece6cd")
-	c.draw_rect(Rect2(12, 12, d.x - 24, d.y - 24), Color(ink, 0.7), false, 1.6)
-	var mid := Vector2(d.x * 0.5, 300)
-	var per_degree := 2.42  # down to 15 degrees south at the rim
-	var rim := 105 * per_degree
-	c.draw_circle(mid, rim, Color("1b3250"), true, -1.0, true)
-	for dec in [60, 30, 0]:
-		c.draw_arc(mid, (90 - dec) * per_degree, 0, TAU, 90, Color(ink, 0.55 if dec == 0 else 0.35), 1.4, true)
-	for h in 24:
-		var dir := Vector2.from_angle(-PI * 0.5 - h * TAU / 24.0)
-		c.draw_line(mid + dir * (rim if h % 2 else 30 * per_degree), mid + dir * (rim + 5), Color(ink, 0.35), 1.2, true)
-		if h % 2 == 0:
-			_centred(c, "%dh" % h, mid.y + dir.y * (rim + 17) + 5, 40, 14, ink, mid.x + dir.x * (rim + 17) - 20)
-	for r in [rim, rim + 5]:
-		c.draw_arc(mid, r, 0, TAU, 120, ink, 1.8, true)
-	# The Milky Way, as a faint band.
-	var band := PackedVector2Array()
-	for p in [[6.0, 0.0], [5.8, 28.0], [4.2, 48.0], [2.4, 60.0], [0.3, 62.0], [22.0, 56.0], [20.6, 41.0], [19.5, 22.0], [18.9, 0.0], [18.6, -12.0]]:
-		band.append(_sky_at(p[0], p[1], mid, per_degree, -PI * 0.5))
-	for w in [34.0, 20.0]:
-		c.draw_polyline(band, Color(ink, 0.07), w, true)
-	_draw_stars(c, Rect2(Vector2.ZERO, d), mid, per_degree, -PI * 0.5, Color(ink, 0.8), star, 12)
-	for dec in [60, 30, 0]:
-		_write(c, "+%d" % dec if dec else "0", mid + Vector2(3, -(90 - dec) * per_degree - 3), 11, ink)
-	c.draw_arc(_sky_at(19.37, 27.05, mid, per_degree, -PI * 0.5), 9, 0.4, TAU + 0.8, 20, Color("cf5244"), 2.2, true)
-	# Title and the scale of magnitudes.
+	var warm := Color("e0b878")
+	var box := Rect2(74, 26, 502, 502)
+	c.draw_rect(box, Color("1b3250"))
+	var at := func(ra: float, dec: float) -> Vector2:
+		return box.position + Vector2((22.0 - ra) / 5.0, (60.0 - dec) / 67.0) * box.size
+	for h in range(17, 23):
+		var x: float = at.call(h, 0.0).x
+		c.draw_line(Vector2(x, box.position.y), Vector2(x, box.end.y + 7), Color(ink, 0.4), 1.4, true)
+		_centred(c, "%dh" % h, box.end.y + 28, 60, 22, star, x - 30)
+	for dec in range(0, 61, 10):
+		var y: float = at.call(17.0, dec).y
+		c.draw_line(Vector2(box.position.x - 7, y), Vector2(box.end.x, y), Color(ink, 0.4), 1.4, true)
+		c.draw_string(c.get_theme_default_font(), Vector2(10, y + 8), "+%d" % dec if dec else "0", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, star)
+	c.draw_rect(box, ink, false, 2.0)
+	_centred(c, "RA", box.end.y + 52, box.size.x, 22, warm, box.position.x)
+	c.draw_string(c.get_theme_default_font(), Vector2(10, at.call(17.0, 35.0).y + 8), "DEC", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, warm)
+
+	var corners: Array[Vector2] = []
+	for star_name: String in ["Vega", "Deneb", "Altair"]:
+		corners.append(at.call(BRIGHT[star_name][0], BRIGHT[star_name][1]))
+	for i in 3:
+		c.draw_dashed_line(corners[i], corners[(i + 1) % 3], Color(warm, 0.75), 1.8, 8.0)
+	for figure_name: String in FIGURES:
+		for figure: Array in FIGURES[figure_name]:
+			var pts := PackedVector2Array()
+			for i in range(0, figure.size(), 2):
+				pts.append(at.call(figure[i], figure[i + 1]))
+			c.draw_polyline(pts, ink, 2.4, true)
+			for p in pts:
+				c.draw_circle(p, 3.6, star, true, -1.0, true)
+	for i in 3:
+		c.draw_circle(corners[i], 6.5, star, true, -1.0, true)
+	_write(c, "Vega", corners[0] + Vector2(11, -6), 19, star)
+	_write(c, "Deneb", corners[1] + Vector2(-66, -6), 19, star)
+	_write(c, "Altair", corners[2] + Vector2(-62, 10), 19, star)
+	for word: String in CHART_WORDS:
+		var p: Vector2 = at.call(CHART_WORDS[word][0], CHART_WORDS[word][1])
+		_centred(c, word, p.y + 7, 160, 19, warm if word in ["SUMMER", "TRIANGLE"] else ink, p.x - 80)
+
 	c.draw_line(Vector2(12, 594), Vector2(d.x - 12, 594), Color(ink, 0.7), 1.4)
-	_write(c, "THE NORTHERN SKY", Vector2(28, 628), 28, star)
-	_write(c, "H.R.O.   Epoch 1950.0   Polar projection", Vector2(29, 648), 13, ink)
-	_write(c, "Magnitude", Vector2(400, 616), 13, ink)
-	for i in 5:
-		c.draw_circle(Vector2(410 + i * 40, 630), 5.4 - i * 0.95, star, true, -1.0, true)
-		_centred(c, str(i), 650, 20, 13, ink, 400 + i * 40)
+	_write(c, "THE SUMMER SKY", Vector2(28, 632), 30, star)
+	_write(c, "R.R.O.   Epoch 2000.0   East is to the left", Vector2(29, 653), 14, ink)
 
 
 func _draw_board(c: Control, d: Vector2) -> void:
@@ -5377,30 +5325,23 @@ func _draw_board(c: Control, d: Vector2) -> void:
 	for i in 7:
 		var y := 330.0 + i * 21
 		c.draw_polyline(PackedVector2Array([Vector2(480 + i * 23 % 37, y), Vector2(570, y - 9), Vector2(650, y - 3), Vector2(735 - i * 31 % 43, y - 13)]), Color(0.25, 0.32, 0.45, 0.03), 30.0, true)
-	_scrawl(c, "feed B 21.4", Vector2(500, 372), 28.0, Color(blue, 0.07), 4.0)
-	_scrawl(c, "ask site 2", Vector2(530, 430), 28.0, Color(black, 0.06), 4.0)
-	_scrawl(c, "S/N = 14 dB ??", Vector2(42, 84), 44.0, blue, 5.0)
+	scrawl(c, "feed B 21.4", Vector2(500, 372), 28.0, Color(blue, 0.07), 4.0)
+	scrawl(c, "ask site 2", Vector2(530, 430), 28.0, Color(black, 0.06), 4.0)
+	scrawl(c, "S/N = 14 dB ??", Vector2(42, 84), 44.0, blue, 5.0)
 	c.draw_polyline(PackedVector2Array([Vector2(44, 103), Vector2(180, 99), Vector2(352, 101)]), blue, 4.0, true)
-	_scrawl(c, "not satellite - checked", Vector2(42, 150), 28.0, black, 3.6)
+	scrawl(c, "dish 2 slow - oil it", Vector2(42, 150), 28.0, black, 3.6)
 	c.draw_polyline(PackedVector2Array([Vector2(462, 138), Vector2(472, 150), Vector2(494, 118)]), Color("2f6b45"), 4.5, true)
-	_scrawl(c, "drift = 0", Vector2(42, 210), 34.0, red, 4.4)
-	_scrawl(c, "1, 1, 2, ...", Vector2(484, 262), 50.0, blue, 5.6)
-	# The pulses against time.
+	scrawl(c, "drift = 0", Vector2(42, 210), 34.0, red, 4.4)
+	scrawl(c, "10 min late", Vector2(470, 262), 32.0, blue, 4.6)
+	# How far the dish lags behind, against time.
 	c.draw_polyline(PackedVector2Array([Vector2(66, 262), Vector2(63, 350), Vector2(65, 446), Vector2(240, 443), Vector2(450, 447)]), blue, 4.0, true)
 	c.draw_polyline(PackedVector2Array([Vector2(438, 436), Vector2(452, 447), Vector2(437, 457)]), blue, 4.0, true)
 	c.draw_polyline(PackedVector2Array([Vector2(56, 276), Vector2(66, 260), Vector2(77, 275)]), blue, 4.0, true)
-	_scrawl(c, "t", Vector2(462, 458), 26.0, blue, 3.6)
+	scrawl(c, "t", Vector2(462, 458), 26.0, blue, 3.6)
 	var trace := PackedVector2Array([Vector2(70, 436)])
-	for i in 3:
-		var x := 142.0 + i * 98
-		for p in [[-26, 434], [-14, 428], [-5, 318 + i * 7], [1, 308 - i * 5], [7, 322], [17, 430], [30, 436]]:
-			trace.append(Vector2(x + p[0], p[1]))
-	trace.append(Vector2(424, 434))
+	for i in 12:
+		trace.append(Vector2(96 + i * 28, 430 - pow(i / 11.0, 2.0) * 120 - (i * 5 % 3) * 3))
 	c.draw_polyline(trace, red, 4.4, true)
-	c.draw_polyline(PackedVector2Array([Vector2(146, 286), Vector2(192, 281), Vector2(238, 286)]), black, 3.0, true)
-	c.draw_line(Vector2(146, 278), Vector2(146, 295), black, 3.0, true)
-	c.draw_line(Vector2(238, 278), Vector2(238, 295), black, 3.0, true)
-	_scrawl(c, "0.7 s", Vector2(162, 270), 22.0, black, 3.0)
 	# The dish, and the waves arriving.
 	var bowl := PackedVector2Array()
 	for i in 13:
@@ -5439,7 +5380,7 @@ func _draw_fire_label(c: Control, d: Vector2) -> void:
 		_write(c, ["Pull pin", "Aim low", "Squeeze"][i], Vector2(52, 86 + i * 36), 21, PRINT)
 	c.draw_rect(Rect2(0, 176, d.x, 53), Color("c5c0ae"))
 	_centred(c, "A  B  C", 200, d.x, 22, PRINT)
-	_centred(c, "H.R.O.  06/94", 220, d.x, 14, PRINT)
+	_centred(c, "R.R.O.  06/94", 220, d.x, 14, PRINT)
 
 
 const EXIT_SHEET := Vector2i(760, 300)
@@ -5505,7 +5446,7 @@ func _draw_sign(c: Control, d: Vector2) -> void:
 	c.draw_arc(at, 38, 0, TAU, 48, red, 8.0, true)
 	c.draw_line(at + Vector2(-27, -27), at + Vector2(27, 27), red, 7.0, true)
 	c.draw_line(Vector2(28, 266), Vector2(d.x - 28, 266), Color(PRINT, 0.5), 2.0)
-	_centred(c, "H.R.O.  RECEIVERS IN USE", 300, d.x, 20, PRINT)
+	_centred(c, "R.R.O.  RECEIVERS IN USE", 300, d.x, 20, PRINT)
 
 
 ## Everything printed on the rack. Each unit has a band across the sheet, where
@@ -5548,12 +5489,12 @@ func _draw_rack_sheet(c: Control) -> void:
 	_print(c, o, "21 cm LINE RECEIVER", Vector2(0, 0), 0.0125, Color("d8dad4"))
 	o = Vector2((0.32 + 0.0225) * RACK_PX, y + 0.011 * RACK_PX)
 	c.draw_rect(_area(o, Vector2.ZERO, Vector2(0.045, 0.022)), Color("dcdac8"))
-	_print(c, o, "H.R.O.", Vector2(0, 0.004), 0.0095, Color("35322a"))
+	_print(c, o, "R.R.O.", Vector2(0, 0.004), 0.0095, Color("35322a"))
 	_print(c, o, "No. 0231", Vector2(0, -0.0055), 0.0068, Color("35322a"))
 	for i in 2:
 		o = Vector2((0.13 + 0.065) * RACK_PX, y + (0.026 + 0.012 + i * 0.028) * RACK_PX)
 		c.draw_rect(_area(o, Vector2.ZERO, Vector2(0.134, 0.026)), PAPER)
-		_print(c, o, ["H.R.O.  SKY LOG  1994", "H.R.O.  RECEIVER"][i], Vector2.ZERO, 0.012, Color("35322a"))
+		_print(c, o, ["R.R.O.  SKY LOG  1994", "R.R.O.  RECEIVER"][i], Vector2.ZERO, 0.012, Color("35322a"))
 
 
 ## The lettering on the data acquisition unit, its cards, and the tape drives.
@@ -5699,15 +5640,15 @@ func _draw_rack_lit(c: Control) -> void:
 		_write(c, ["WR 3.1 GB", "EJECTED"][i], Vector2(408 + i * 116, 325), 19, Color("6fe0a0"))
 	for i in LAMPS.size():
 		c.draw_rect(Rect2(480 + i * 30, 410, 20, 20), Color(LAMPS.values()[i]))
-	# The local oscillator: 70 MHz below the hydrogen line, in seven-segment digits.
+	# The local oscillator: 70 MHz below where the receiver was tuned last, in seven-segment digits.
 	c.draw_rect(Rect2(0, 400, 458, 120), Color("170808"))
 	var x := 24.0
 	for i in 9:
-		if "1350.4058"[i] == ".":
+		if "1230.0000"[i] == ".":
 			c.draw_circle(Vector2(x - 6, 488), 4.5, Color("ff4a34"))
 			x += 8.0
 			continue
-		_draw_digit(c, Vector2(x, 430), int("1350.4058"[i]))
+		_draw_digit(c, Vector2(x, 430), int("1230.0000"[i]))
 		x += 44.0
 	_write(c, "MHz", Vector2(396, 490), 24, Color("c04030"))
 	# Twelve lamps for each channel of the amplifier; the last one lit is a real lamp.
@@ -5827,35 +5768,6 @@ func _draw_stickers(c: Control) -> void:
 	for i in 5:
 		c.draw_rect(Rect2(170 + i * 20, 76 - i * 9, 15, 14 + i * 9), [Color("c23b2e"), Color("d9a62c"), Color("3f8f4f"), Color("2f5d8a"), Color("6a4a8a")][i])
 	c.draw_string(font, Vector2(151, 116), "MULTIMEDIA", HORIZONTAL_ALIGNMENT_CENTER, 134, 18, BLACK)
-
-
-func _draw_moon(c: Control) -> void:
-	var o := c.size * 0.5
-	var r := o.x * 0.94
-	c.draw_circle(o, r, Color("f3f1e2"), true, -1.0, true)
-	# The seas, where they really are: x and y from the middle, and size, in radii.
-	# Rings of thin paint give them soft edges.
-	for m in [[-0.3, -0.45, 0.31], [0.2, -0.38, 0.2], [0.38, -0.1, 0.23], [0.72, -0.27, 0.11], [0.62, 0.14, 0.15],
-			[0.42, 0.27, 0.1], [-0.62, -0.18, 0.25], [-0.56, 0.12, 0.22], [-0.2, 0.32, 0.2], [-0.52, 0.42, 0.11],
-			[-0.12, -0.05, 0.13], [-0.35, 0.1, 0.17], [0.0, -0.75, 0.09], [-0.25, -0.74, 0.08]]:
-		for i in 9:
-			c.draw_circle(o + Vector2(m[0], m[1]) * r, m[2] * r * (1.25 - i * 0.09), Color(0.42, 0.48, 0.53, 0.07), true, -1.0, true)
-	# Bright young craters, one with rays.
-	var tycho := o + Vector2(-0.12, 0.68) * r
-	for i in 11:
-		var a := i * TAU / 11.0 + sin(i * 5.0) * 0.2
-		c.draw_line(tycho, tycho + Vector2.from_angle(a) * r * (0.24 + 0.1 * sin(i * 3.0)), Color(1, 1, 0.96, 0.22), r * 0.03, true)
-	for m in [[-0.12, 0.68, 0.055], [-0.33, -0.14, 0.05], [-0.62, -0.38, 0.035]]:
-		c.draw_circle(o + Vector2(m[0], m[1]) * r, m[2] * r, Color(1, 1, 0.97, 0.75), true, -1.0, true)
-	# The edge turns away from you, most of all on the lower left.
-	for i in 14:
-		var ring := PackedVector2Array()
-		var shade := PackedColorArray()
-		for k in 65:
-			var a := k * TAU / 64.0
-			ring.append(o + Vector2.from_angle(a) * r * (0.995 - i * 0.021))
-			shade.append(Color(0.2, 0.28, 0.4, (0.13 + 0.17 * maxf(0.0, cos(a - 2.5))) * (1.0 - i / 14.0)))
-		c.draw_polyline_colors(ring, shade, r * 0.024, true)
 
 
 # --- pieces ---
@@ -6067,7 +5979,7 @@ func _merge() -> void:
 		# A lamp redraws all its shadows whenever something that casts one moves.
 		# The needles never stop, and their shadows are too small to see.
 		# The chair turns as you sit down, and its shadow is hardly in view.
-		if key[0] != self and key[0] != _handset and key[0] != _rest_cord:
+		if not key[0] in [self, _handset, _rest_cord, _dish, _dish_head]:
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		key[0].add_child(joined)
 	for part in _parts:

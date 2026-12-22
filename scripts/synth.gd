@@ -26,6 +26,8 @@ var _d_target := 0.0
 var _w_lin := 0.0
 var _w_target := 0.0
 var _started := false
+var _hiss: AudioStreamPlayer  ## The receiver, when there is nothing to hear.
+var _hiss_lin := 0.0
 var _thread: Thread
 var _lock := Mutex.new()    ## Guards _jobs, _streams and _rendering.
 var _rendering := ""        ## The key the thread is working on.
@@ -48,6 +50,12 @@ func _ready() -> void:
 	_drone_warm.bus = "Music"
 	add_child(_drone)
 	add_child(_drone_warm)
+	_hiss = AudioStreamPlayer.new()
+	_hiss.bus = "Effects"
+	add_child(_hiss)
+	_queue("hiss", _spec_hiss())
+	_queue("print", _spec_print())
+	_queue("carrier", _spec_carrier())
 	_queue("drone", _spec_drone())
 	_queue("warm", _spec_warm())
 	for k in Glyphs.PITCH:
@@ -102,6 +110,7 @@ func set_volume(bus: String, v: float) -> void:
 
 ## Holds the effects that are sounding, and lets them go on from there.
 func hold_effects(on: bool) -> void:
+	_hiss.stream_paused = on
 	for p in _players:
 		if on and p.playing and p.bus == "Effects":
 			p.stream_paused = true
@@ -172,6 +181,31 @@ func switch_off() -> void:
 	drone_level(0.0)
 
 
+## The noise of the receiver, at volume `v`. Goes on until it is set to 0.
+func hiss(v: float) -> void:
+	_hiss_lin = v
+	if v > 0.0 and not _hiss.playing:
+		_hiss.stream = _stream_for("hiss", _spec_hiss()).s
+		_hiss.volume_db = -80.0
+		_hiss.play()
+
+
+## A matrix printer at work: line after line, for `sec` seconds.
+func printer(sec: float, v := 0.09) -> void:
+	for i in int(sec / 0.4):
+		_play("print", _spec_print(), v, i * 0.4)
+
+
+## A modem calling: the number, the answer, and then the two of them agreeing.
+func modem() -> void:
+	for i in 7:
+		var n: int = [5, 5, 5, 0, 1, 4, 2][i]
+		tone([941.0, 697.0, 697.0, 697.0, 770.0, 770.0][n], 0.09, "sin", 0.04, 0.3 + i * 0.13)
+		tone([1336.0, 1209.0, 1336.0, 1477.0, 1209.0, 1336.0][n], 0.09, "sin", 0.04, 0.3 + i * 0.13)
+	tone(2100.0, 0.8, "sin", 0.04, 1.8)
+	_play("carrier", _spec_carrier(), 0.05, 2.7)
+
+
 ## A desk phone from the 1990s: one warbling ring.
 func ring(v := 0.12) -> void:
 	_play("ring", _spec_ring(), v, 0.0)
@@ -181,7 +215,7 @@ func swell() -> void:
 	_play("swell", _spec_swell(), 1.0, 0.0)
 
 
-# --- sound recipes: partials are [freq, "sin"|"tri", amp, attack, length (0 = held), start (0 if left out)] ---
+# --- sound recipes: partials are [freq, "sin"|"tri"|"noise", amp, attack, length (0 = held), start (0 if left out)] ---
 
 func _spec_bell(f: float) -> Dictionary:
 	return {"length": 1.65, "scale": 0.7, "parts": [
@@ -206,6 +240,24 @@ func _spec_ring() -> Dictionary:
 	for i in 16:
 		parts.append([[1046.5, 1318.5][i % 2], "tri", 1.0, 0.004, 0.13, i * 0.065])
 	return {"length": 1.15, "scale": 0.6, "parts": parts}
+
+
+func _spec_hiss() -> Dictionary:
+	return {"length": 3.0, "loop": true, "scale": 0.8, "parts": [[0.0, "noise", 0.6, 0.0, 0.0]]}
+
+
+## One line of the printer: the pins, and the head running back.
+func _spec_print() -> Dictionary:
+	var parts := [[196.0, "tri", 0.3, 0.01, 0.10, 0.27]]
+	for i in 9:
+		parts.append([1174.0 + (i * 5 % 4) * 90.0, "tri", 0.6, 0.002, 0.04, i * 0.028])
+		parts.append([0.0, "noise", 0.5, 0.002, 0.03, i * 0.028])
+	return {"length": 0.38, "scale": 0.7, "parts": parts}
+
+
+func _spec_carrier() -> Dictionary:
+	return {"length": 1.7, "scale": 0.7, "parts": [[1200.0, "sin", 0.5, 0.02, 1.0], [2400.0, "sin", 0.4, 0.02, 1.2, 0.3],
+		[1800.0, "tri", 0.3, 0.02, 1.1, 0.5], [0.0, "noise", 0.6, 0.05, 1.2, 0.5]]}
 
 
 ## Loops are 4 s long and every partial fits a whole number of cycles in them,
@@ -268,6 +320,9 @@ func _render_some(job: Dictionary, count: int) -> bool:
 	for p: Array in spec.parts:
 		var f: float = p[0]
 		var is_sin: bool = p[1] == "sin"
+		var noise: RandomNumberGenerator = RandomNumberGenerator.new() if p[1] == "noise" else null
+		if noise:
+			noise.seed = start + 1
 		var amp: float = p[2]
 		var att: float = p[3]
 		var dur: float = p[4]
@@ -280,6 +335,9 @@ func _render_some(job: Dictionary, count: int) -> bool:
 				e *= t / att
 			elif dur > 0.0:
 				e *= exp(LN_FLOOR * (t - att) / (dur - att))
+			if noise:
+				mix[i - start] += e * noise.randf_range(-1.0, 1.0)
+				continue
 			var ph := fposmod(t * f, 1.0)
 			mix[i - start] += e * (sin(ph * TAU) if is_sin else 4.0 * absf(ph - floorf(ph + 0.5)) - 1.0)
 	var chunk := PackedByteArray()
@@ -352,6 +410,11 @@ func _process(delta: float) -> void:
 	while not _thread and not _jobs.is_empty() and Time.get_ticks_usec() - t0 < 3000:
 		if _render_some(_jobs[0], 1024):
 			_jobs.pop_front()
+	if _hiss.playing:
+		var now := lerpf(db_to_linear(_hiss.volume_db), _hiss_lin * BOOST, minf(1.0, delta * 5.0))
+		_hiss.volume_db = linear_to_db(maxf(now, 0.00001))
+		if _hiss_lin == 0.0 and now < 0.0005:
+			_hiss.stop()
 	if _started:
 		var k := minf(1.0, delta / 0.9)
 		_d_lin += (_d_target - _d_lin) * k

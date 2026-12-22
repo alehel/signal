@@ -1,6 +1,6 @@
 # Signal
 
-You are a radio astronomer on the night shift, some time in the 1990s. The phone rings in the dark. You turn on the light, and answer: the dish has picked up a signal. You sit down at the computer, and something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
+You are a radio astronomer on the night shift, some time in the 1990s. The phone rings in the dark. You turn on the light, and answer: hobbyists on a bulletin board all hear the same thing, and you are the one with the big dish. You read what they know, work out where to look, and steer the dish until you have it. Something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
 
@@ -22,13 +22,14 @@ Debug flags go after `--`:
 | `--fast` | Runs at 4× speed. |
 | `--returning` | Starts as a returning visitor. (Otherwise the real save in `user://signal.cfg` decides this.) |
 | `--chapter=N` | Starts at chapter N (0 to 8), as if resuming a save. Handy for testing a later chapter. Any chapter, including 0, skips the menu and the intro. |
+| `--until=N` | Stops after chapter N. With `--chapter`, this plays just a part of the story. |
 | `--shots=DIR` | Saves screenshots of key moments to `DIR`. Needs a real renderer, so it doesn't work with `--headless`. |
 | `--crt-overlay` | Uses the cheap version of the CRT effect, drawn over the picture instead of reading the screen back. |
 
-A full smoke test takes about a minute and a half:
+A full smoke test takes a few seconds, as `--fixed-fps` doesn't wait for real time:
 
 ```sh
-godot --headless --path . -- --autoplay --fast
+godot --headless --fixed-fps 30 --path . -- --autoplay
 ```
 
 ## Window and controls
@@ -41,8 +42,8 @@ Everything can be played with a mouse. On a keyboard:
 | --- | --- |
 | Space or Enter | Tap, the same as clicking the background. While a question is waiting, the first press moves onto the glyph keys. |
 | Arrow keys or Tab | Move between the glyph keys. |
-| L | Open or close "Decoded so far". |
-| Esc | Pause and open the menu, or go back to the game. Closes "Decoded so far" first, if it is open. |
+| Shift (hold) | Hold up your papers. Holding the right mouse button does the same. During the story, the arrow keys then turn to the other page, and you can also click the corner of the paper to raise and lower it. |
+| Esc | Pause and open the menu, or go back to the game. During the story, it lowers the paper first. |
 | F11 or Alt+Enter | Toggle fullscreen. On a Mac, Alt+Enter or Ctrl+Cmd+F. This is Godot's own shortcut: change its keys under `ui_toggle_fullscreen` in the Input Map. |
 
 ## Slow computers
@@ -79,9 +80,9 @@ Progress is saved at the start of each chapter. If you leave partway through, yo
 
 ## The intro
 
-A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down and lean into the monitor, while the room around it dims. The game begins on that screen. The computer works without answering the phone, too. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
+A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
-There are no instructions on screen: players are expected to know how to move around in a game. The only help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer, the bed or a light.
+There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed or a light.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
@@ -93,7 +94,7 @@ The lights go on and off. Click the lamp on the desk or the one by the bed, or t
 | --- | --- | --- |
 | Walk | Point at the floor and click | W A S D, or the up and down arrows |
 | Look around | Move it | Left and right arrows |
-| Use the phone, computer, bed or lights | Point at it and click | Face it and press Space, Enter or E |
+| Use the phone, computer, printer, bed or lights | Point at it and click | Face it and press Space, Enter or E |
 
 The game holds the mouse while you are in the room. Esc frees it for the menu. In a browser, you may need to click the room before you can look around, at first and after the menu.
 
@@ -102,6 +103,27 @@ The game holds the mouse while you are in the room. Esc frees it for the menu. I
 The room is 3D, and its shaders compile while it is dark, which takes a second or two the first time. The light waits for that.
 
 The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BED_CORNER` and `STAND_CORNER` there say where you can walk, `REACH` how close you must be to use something, and `USABLE` in `scripts/station.gd` says where the things you can use are. `LIGHTS` there lists the lights; `_switched()` and `_shine()` tie a light source or a glowing material to one of them.
+
+## Finding the signal
+
+At the computer you still look around with the mouse, and click what the dot points at. Look to the side and click, or press W, A, S or D, to get up again.
+
+1. The computer starts up and dials a bulletin board. Three people each say where in the sky they hear something, from a wide area to one spot, and one of them what his receiver reads.
+2. **Print** sends the thread to the printer on the filing cabinet. Get up and tear it off. Only the paper shows how that receiver is set up: a converter takes 1350.4 MHz off, and it reads 70.0, so the signal is at 1420.4.
+3. The star chart is on the right wall. Hold the paper next to it: inside the Summer Triangle, between the Harp and the Arrow, right by the Swan's beak. Read RA off the bottom edge and DEC off the side: about 19h 20m, +27. The dish starts out pointing at another place on the same chart, and the buttons steer it the way you would move on the chart, so left makes RA higher.
+4. Under **Receiver**, set the frequency (click the arrows, or type the digits) and steer the dish (hold the buttons, or the arrow keys). A click moves it half a degree; held, it goes slowly at first and then faster. You see it turn outside the window, towards the place in the real sky that it is pointed at. Within about ten degrees there is something faint; within half a degree, the receiver locks on.
+
+| To change | Look in `scripts/console.gd` |
+| --- | --- |
+| What people write, and the setup that is printed | `POSTS`, `SETUP` |
+| Where the signal is, and its frequency | `TARGET`, `FREQ` (the readout during the game is in `receiver.gd`). The chart is `_draw_chart()` in `scripts/station.gd` |
+| How far off you can still hear it | `strength()` |
+
+Having found the signal is saved, so you don't have to do it again.
+
+## The paper
+
+What the printer has printed stays with you, with a corner of it always in view. A page you just tore off is held up for a moment; after that, hold Shift. Behind the thread there is a second page, which gets the glyphs of each chapter once you have learned them: the glyph, an example the signal sent, and your own note in pencil. You write a new note the first time you look at it. "home" and "them" start as guesses, and are crossed out when you know better. `EXAMPLES` and `NOTES` in `scripts/sheet.gd` have them; `main.sheet.revise("them")` in a chapter crosses out the guess.
 
 ## The chapters
 
@@ -134,20 +156,56 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BE
 | `scripts/glass.gd` | The part of the window that is the monitor's screen. The game is laid out inside it. |
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
+| `scripts/night_sky.gd` | The sky outside: the stars, the planets, the moon and the Milky Way, and where they are. |
+| `scripts/skyline.gd` | The fjord, the mountains and the lights beyond the plain. |
+| `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |
+| `scripts/stars.gd` | The stars, from Wikidata. Made by `tools/make_stars.py`; don't edit it by hand. |
 | `scripts/shapes.gd` | Mesh and texture recipes for that room. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
 | `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |
 | `scripts/receiver.gd` | The telescope readout along the bottom edge. |
 | `scripts/synth.gd` | Bells, blips, the drone, the swell, the swarm's rumble and the picture chirps, rendered to small WAVs on a thread at startup. |
 | `scripts/keyboard.gd` | The row of glyph keys you answer with. |
-| `scripts/lexicon.gd` | The "Decoded so far" sheet. |
+| `scripts/console.gd` | The station's computer before the signal: the bulletin board, the receiver and the steering of the dish. |
+| `scripts/sheet.gd` | The paper you carry: the printed thread, and the glyphs with your notes. |
+| `scripts/dot_font.gd` | The letters of the computer and the printer, made of dots. |
 | `scripts/main.gd` | Builds the screen, handles taps and keys, saves progress, shows the menu, starts the transmission. |
 | `reference/signal.html` | The original browser prototype. |
 
+## The valley and the night sky
+
+The station is the Ravnmoen Radio Observatory (R.R.O.), on a plain above a fjord in the far north of Norway. The place is invented. `tools/make_valley.py` shapes it from a few lists: where the valleys and the fjord run, which peaks stand out, and where people live. No map data went into it. The tool then looks in every direction from the station and notes what is in sight, and `scripts/skyline.gd` lights that. To change the valley, change the lists and make it again. It takes under a minute, and draws a map too if you give it a name for one:
+
+```sh
+python3 tools/make_valley.py map.png
+```
+
+The sky is the real one for that far north and east, on 14 October 1994 at 22:07, the time on the clock. The sky and the far landscape go all the way round, though the window only shows a piece of them. The ground nearby only covers what you can see from inside; there is none behind the station yet.
+
+| To change | Look in `scripts/night_sky.gd` |
+| --- | --- |
+| How far north and east the station is, and which way the window faces | `LATITUDE`, `LONGITUDE`, `FACING` |
+| When it is. The clock and the calendar in the room are drawn separately, in `scripts/station.gd` | `WHEN` |
+| How many stars you see, and how clear the Milky Way is | `FAINTEST`, `EXTINCTION`, `MILKY_WAY` |
+
+The stars, the moon, the moonlight on the land and the dishes all follow from those. The terrace and the fjord are laid out for the way the window faces, so change `AHEAD` in `tools/make_valley.py` too if you change `FACING`.
+
+- **Stars**: 9843 of them, from [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing), with their real place, brightness and colour. The moonlight and the thick air near the horizon hide the faint ones.
+- **Moon and planets**: worked out from their orbits. For this evening the moon is within a hundredth of a degree of NASA's Horizons, and the planets within a tenth. The moon has its real size, phase, tilt and wobble.
+- **Not measured**: the Milky Way is in its real place, but its clouds are modelled, not taken from a photo. The thin clouds near the horizon are made up.
+
+To make `scripts/stars.gd` again, which needs `curl` and a connection:
+
+```sh
+python3 tools/make_stars.py
+```
+
+Wikidata's data is in the public domain (CC0), so nothing here has to be credited.
+
 ## Growing the language
 
-1. **Add a glyph** in `glyphs.gd`: give it strokes in `strokes_for()`, then add it to `ORDER`, `MEANING` and `PITCH`.
-2. **Teach it** in a new chapter in `transmission.gd`. Most chapters follow the same pattern. First, demonstrate a few times with `show_line()`; for example, `_sum(2, 2, 5)` followed by `append({"g": "no", "gap": true})` shows a false sum. Then check understanding with `ask(line, options, answer)`, which doesn't move on until the player gets it right. Finally, call `main.learn([...])` to add the new glyphs to the lexicon.
+1. **Add a glyph** in `glyphs.gd`: give it strokes in `strokes_for()`, then add it to `ORDER`, `MEANING` and `PITCH`, and to `EXAMPLES` and `NOTES` in `sheet.gd`.
+2. **Teach it** in a new chapter in `transmission.gd`. Most chapters follow the same pattern. First, demonstrate a few times with `show_line()`; for example, `_sum(2, 2, 5)` followed by `append({"g": "no", "gap": true})` shows a false sum. Then check understanding with `ask(line, options, answer)`, which doesn't move on until the player gets it right. Finally, call `main.learn([...])` to print the new glyphs on the paper.
 3. **Add the chapter** to `CHAPTERS` in `transmission.gd` (and to `LEARNS`, if it teaches glyphs), so it gets a save point.
 
 A chapter can also show a picture: `await _receive("home")` paints one in, `picture.focus = "beacon"` keeps a place in it pulsing, and `picture.tween_param("front", 0.5, 3.0)` moves the swarm. Each scene in `picture.gd` lists the numbers it responds to.

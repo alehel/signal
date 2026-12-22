@@ -1,6 +1,6 @@
 class_name GlyphIcon
 extends Control
-## A fully written glyph that fits its rect. Used on keys and in the lexicon.
+## A fully written glyph that fits its rect. Used on the keys.
 
 var key := "":
 	set(v):

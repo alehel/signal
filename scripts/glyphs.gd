@@ -7,10 +7,11 @@ extends RefCounted
 ## To add a word to the language: add its strokes to strokes_for(), then give
 ## it a place in ORDER, a MEANING and a PITCH.
 
-## The order glyphs are listed in the lexicon.
+## Every glyph, in the order they are learned.
 const ORDER: Array[String] = ["n0", "n1", "n2", "n3", "n4", "n5", "plus", "eq", "yes", "no", "q", "me", "you", "home", "them"]
 
-## What the player has decoded once a glyph is learned (shown in the lexicon).
+## What a glyph means (the tooltip on its key, once it is learned). What is written on
+## the paper is in sheet.gd.
 const MEANING := {
 	"n0": "zero, nothing", "n1": "one", "n2": "two", "n3": "three", "n4": "four", "n5": "five",
 	"plus": "and, plus", "eq": "is, makes", "yes": "true, yes", "no": "false, no",

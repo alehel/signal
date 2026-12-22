@@ -55,10 +55,12 @@ func run(start: int, returning: bool) -> void:
 		for i in start:
 			known.append_array(LEARNS.get(CHAPTERS[i], []))
 		if not known.is_empty():
-			main.learn(known)
+			main.learn(known, true)
 		for i in range(start, CHAPTERS.size()):
 			main.save_chapter(i)
 			await Callable(self, "_" + CHAPTERS[i]).call()
+			if i == main.until:
+				break
 	finished.emit()
 
 
@@ -500,6 +502,7 @@ func _home() -> void:
 	# Check: what is that?
 	picture.focus = "world"
 	await ask([{"slot": true}], ["me", "you", "home"], "home")
+	main.sheet.revise("home")
 	picture.focus = "beacon"
 	await ask([{"slot": true}], ["me", "you", "home"], "me")
 	picture.focus = ""
@@ -563,6 +566,7 @@ func _them() -> void:
 	await sleep(2.4)
 	picture.focus = ""
 	await ask([{"g": "me"}, {"g": "plus"}, {"g": "home"}, {"g": "eq"}, {"slot": true}], N6, "n1", "grim")
+	main.sheet.revise("them")
 
 
 ## 10. The path: they go from star to star. Each world they reach goes dark.
@@ -676,9 +680,9 @@ func _final(returning := false) -> void:
 	main.shot("15-off")
 	if autoplay:
 		await sleep(2.5)
-		main.lexicon.open_sheet()
+		main.sheet.open_sheet()
 		await sleep(1.0)
-		main.shot("16-lexicon")
+		main.shot("16-notes")
 
 
 ## Someone who has been here before is recognised.
