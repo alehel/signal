@@ -33,7 +33,7 @@ godot --headless --path . -- --autoplay --fast
 
 ## Window and controls
 
-The layout has a 1280×720 design size and stretches to fill the window. The game itself is played on the monitor's 4:3 screen, which is nearly as high as the window, with a little of the bezel above and below (`FILL` in `scripts/glass.gd` says how much). On a wider window you see the monitor's bezel and speakers beside it, and on a very wide one the wall behind. On a window narrower than 4:3 the screen is nearly as wide as the window instead. On desktop the game starts in fullscreen, unless you turned that off in the settings; the window is then three quarters of the screen. There is a fullscreen button next to the sound button. In the browser it starts in the page, because browsers only allow fullscreen after a key press or a click.
+The layout has a 1280×720 design size and stretches to fill the window. The game itself is played on the monitor's 4:3 screen, which is nearly as high as the window, with a little of the bezel above and below (`FILL` in `scripts/glass.gd` says how much). On a wider window you see the monitor's bezel and speakers beside it, and on a very wide one the wall behind. On a window narrower than 4:3 the screen is nearly as wide as the window instead. On desktop the game starts in fullscreen, unless you turned that off in the settings; the window is then three quarters of the screen. In the browser it starts in the page, because browsers only allow fullscreen after a key press or a click.
 
 Everything can be played with a mouse. On a keyboard:
 
@@ -42,10 +42,7 @@ Everything can be played with a mouse. On a keyboard:
 | Space or Enter | Tap, the same as clicking the background. While a question is waiting, the first press moves onto the glyph keys. |
 | Arrow keys or Tab | Move between the glyph keys. |
 | L | Open or close "Decoded so far". |
-| M | Turn sound on or off. |
-| O | Open or close the settings. |
-| R | Start over. Press it twice; the first press asks. |
-| Esc | Close "Decoded so far", or leave fullscreen. In the intro, free the mouse, and then skip. |
+| Esc | Pause and open the menu, or go back to the game. Closes "Decoded so far" first, if it is open. |
 | F11 or Alt+Enter | Toggle fullscreen. On a Mac, Alt+Enter or Ctrl+Cmd+F. This is Godot's own shortcut: change its keys under `ui_toggle_fullscreen` in the Input Map. |
 
 ## Slow computers
@@ -58,9 +55,11 @@ To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or
 
 The game opens on a menu on a black screen, as if you were already standing in the dark station. Starting turns on the light. A new player sees **Start**. Someone with a save sees **Continue** and **New game**, which wipes the save, so it has to be pressed twice. **Settings** is there as well, and on a computer **Quit**. The arrow keys and Enter work too.
 
+During the game, Esc pauses it and brings the menu up on top, with **Continue**, **New game** (once there is something to wipe), **Settings** and **Quit**. In the intro it also has **Skip intro**. The game and its sound effects wait while it is open; the music goes on. There are no buttons for any of this on the monitor: what is on it belongs to the computer. In a browser, Esc first frees the mouse or leaves fullscreen, and a second press opens the menu.
+
 ## Settings
 
-Open them from the menu, with the gear button (top right) or with O. The arrow keys select and change; so do clicks and drags. The game and its sound effects are paused while they are open; the music goes on.
+Open them from the menu. The arrow keys select and change; so do clicks and drags.
 
 | Setting | What it does |
 | --- | --- |
@@ -76,11 +75,11 @@ They are kept in `user://settings.cfg`, apart from the save, so starting over do
 
 Progress is saved at the start of each chapter. If you leave partway through, you come back to the start of the chapter you were in. Someone who has finished gets a short "welcome back" instead of the whole story.
 
-The start-over button (top right, next to the sound button) wipes the save and begins again from the dark, without going back to the menu. It appears once there is something to wipe, and you have to press it twice so a stray tap can't undo your progress. At the very end, the "listen again" button does the same thing.
+**New game** in the menu wipes the save and begins again from the dark. You have to press it twice so a stray tap can't undo your progress. At the very end, the "listen again" button does the same thing.
 
 ## The intro
 
-A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Click it to walk over and answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down and lean into the monitor, while the room around it dims. "Signal" comes up on it, and the game begins on that screen. The computer works without answering the phone, too. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
+A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Click it to walk over and answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down and lean into the monitor, while the room around it dims. The game begins on that screen. The computer works without answering the phone, too. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
 There are no instructions on screen: players are expected to know how to move around in a game. The only help is a small dot in the middle of the view, which turns orange on something you can use: the phone, the computer, the bed or a light.
 
@@ -94,9 +93,9 @@ The lights go on and off. Click the lamp on the desk or the one by the bed, or t
 | Look around | Move it | Left and right arrows |
 | Use the phone, computer, bed or lights | Point at it and click | Face it and press Space, Enter or E |
 
-The game holds the mouse while you are in the room. Esc frees it, so you can reach the buttons in the corners; click the room to look around again. In a browser, the first look around may need a click, too.
+The game holds the mouse while you are in the room. Esc frees it for the menu. In a browser, you may need to click the room before you can look around, at first and after the menu.
 
-The skip button (top left), or Esc when the mouse is free, jumps to the title. It plays for new players and after starting over, not when you come back to a save.
+**Skip intro**, in the menu that Esc opens, jumps to the monitor, where the game begins. The intro plays for new players and after starting over, not when you come back to a save.
 
 The room is 3D, and its shaders compile while it is dark, which takes a second or two the first time. The light waits for that.
 
@@ -127,9 +126,9 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BE
 | `scripts/starfield.gd` | Stars, the glowing core, ripples and beams. |
 | `scripts/picture.gd` | The pictures the signal sends, drawn in code and received line by line like slow-scan radio. |
 | `scripts/crt.gd` | The monitor: scanlines, curved glass, static, and switching on and off. One shader over the screen, under the buttons. |
-| `scripts/menu.gd` | The first screen: start, continue, new game, quit. |
+| `scripts/menu.gd` | The first screen: start, continue, new game, quit. Also the pause menu that Esc opens. |
 | `scripts/settings.gd` | The settings screen, and the file they are kept in. |
-| `scripts/intro.gd` | The opening: the dark and the light, walking around, the phone call, the first-person camera, the title, and the handover to the game. |
+| `scripts/intro.gd` | The opening: the dark and the light, walking around, the phone call, the first-person camera, and the handover to the game. |
 | `scripts/glass.gd` | The part of the window that is the monitor's screen. The game is laid out inside it. |
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |

@@ -1,7 +1,7 @@
 class_name Settings
 extends Control
 ## The settings: how loud it all is, and the music and the effects within that, and on a computer the
-## resolution and fullscreen. Opened from the menu, or on top of the game.
+## resolution and fullscreen. Opened from the menu.
 ##
 ## Holds the values and keeps them in a file of their own, so that starting over
 ## doesn't wipe them. main.gd puts them into effect whenever `changed` is emitted.
@@ -125,6 +125,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_dark = ColorRect.new()
+	_dark.color = Color.BLACK
 	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dark)
 	_dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -177,12 +178,10 @@ func _add_level(label: String, what: String, part := "") -> void:
 	line.level = get(what)
 
 
-## Nothing underneath shows through when it is opened from the menu.
-func open(over_menu: bool) -> void:
+func open() -> void:
 	if visible:
 		return
 	_before = get_viewport().gui_get_focus_owner()
-	_dark.color = Color(0, 0, 0, 1.0 if over_menu else 0.9)
 	visible = true
 	_layout()
 	(_rows.get_child(0) as Control).grab_focus()

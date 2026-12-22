@@ -18,7 +18,8 @@ extends Node
 ## (intro.gd): the phone rings in the dark, the light comes on, and you are in the station.
 ## The player then sits at a radio telescope's monitor: an old CRT with the
 ## receiver's readout along the bottom. Progress is saved at the start of each
-## chapter, and "start over" (top right, or R) wipes it and goes back to the dark.
+## chapter. Esc pauses the game and brings the menu back, with the settings, and a new
+## game, which wipes the save and goes back to the dark.
 
 signal touched(pos: Vector2)
 
@@ -35,20 +36,15 @@ var synth: Synth
 var kb: GlyphKeyboard
 var lexicon: Lexicon
 var lex_button: CornerButton
-var sound_button: CornerButton
-var fullscreen_button: CornerButton  ## Only on desktop platforms.
-var settings_button: CornerButton
 var again_button: CornerButton
-var restart_button: CornerButton
-var _restart_label: Label
-var _restart_armed := 0.0  ## Seconds left to confirm "start over".
 var transmission: Transmission
 var room: Room    ## The station, around the monitor. Not there in the menu.
 var intro: Intro  ## Only while the opening plays.
 var settings: Settings
-var menu: Menu    ## Only while it is up, or giving way to the game.
+var menu: Menu    ## The opening menu. Only while it is up, or giving way to the game.
+var pause: Menu   ## The menu that Esc brings up during the game. Only while it is up.
 
-## Set by "start over", which goes past the menu when the scene loads again.
+## Set by restart(), which goes past the menu when the scene loads again.
 static var _past_menu := false
 static var _fitted := false  ## The window is only set up once, not when the scene loads again.
 
@@ -116,63 +112,6 @@ func _ready() -> void:
 	lex_button.tooltip_text = "Decoded glyphs (L)"
 	lex_button.pressed.connect(func(): lexicon.open_sheet())
 
-	sound_button = CornerButton.make("sound")
-	glass.add_child(sound_button)
-	sound_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	sound_button.offset_left = -58
-	sound_button.offset_right = -14
-	sound_button.offset_top = 16
-	sound_button.offset_bottom = 60
-	sound_button.tooltip_text = "Sound on or off (M)"
-	sound_button.pressed.connect(_toggle_sound)
-
-	if OS.has_feature("pc"):
-		fullscreen_button = CornerButton.make("fullscreen")
-		glass.add_child(fullscreen_button)
-		fullscreen_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		fullscreen_button.offset_left = -110
-		fullscreen_button.offset_right = -66
-		fullscreen_button.offset_top = 16
-		fullscreen_button.offset_bottom = 60
-		# F11 is taken by the system on a Mac.
-		fullscreen_button.tooltip_text = "Fullscreen (Ctrl+Cmd+F)" if OS.has_feature("macos") else "Fullscreen (F11)"
-		fullscreen_button.pressed.connect(_toggle_fullscreen)
-		fullscreen_button.inward = _is_fullscreen()
-
-	var rx := -162 if fullscreen_button else -110
-	settings_button = CornerButton.make("settings")
-	glass.add_child(settings_button)
-	settings_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	settings_button.offset_left = rx
-	settings_button.offset_right = rx + 44
-	settings_button.offset_top = 16
-	settings_button.offset_bottom = 60
-	settings_button.tooltip_text = "Settings (O)"
-	settings_button.pressed.connect(_open_settings)
-
-	restart_button = CornerButton.make("restart")
-	glass.add_child(restart_button)
-	restart_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	restart_button.offset_left = rx - 52
-	restart_button.offset_right = rx - 8
-	restart_button.offset_top = 16
-	restart_button.offset_bottom = 60
-	restart_button.tooltip_text = "Start over (R)"
-	restart_button.pressed.connect(_ask_restart)
-	restart_button.visible = has_progress()
-	_restart_label = Label.new()
-	_restart_label.text = "Start over? Press again"
-	_restart_label.add_theme_font_size_override("font_size", 13)
-	_restart_label.add_theme_color_override("font_color", Token.WARM)
-	_restart_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_restart_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_restart_label.offset_left = -360
-	_restart_label.offset_right = -14
-	_restart_label.offset_top = 66
-	_restart_label.offset_bottom = 86
-	_restart_label.modulate.a = 0.0
-	glass.add_child(_restart_label)
-
 	again_button = CornerButton.make("again", true)
 	glass.add_child(again_button)
 	again_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -235,12 +174,10 @@ func _ready() -> void:
 ## The menu, until something is chosen: "new" or "continue". For a new game its black
 ## stays up until the intro takes over.
 func _show_menu() -> String:
-	restart_button.visible = false
 	menu = Menu.new()
 	menu.process_mode = Node.PROCESS_MODE_PAUSABLE
 	menu.has_save = has_progress()
 	menu.settings_asked.connect(_open_settings)
-	settings_button.visible = false  # the menu has a line for it
 	glass.add_child(menu)
 	glass.move_child(menu, lex_button.get_index())
 	if _autoplay:
@@ -248,12 +185,10 @@ func _show_menu() -> String:
 	var what: String = await menu.chosen
 	if what == "new":
 		_forget()
-		show_corners(false)
 		await menu.hide_words(0.35)
 	else:
 		await menu.hide_words(0.35)
 		await _sit_down()
-		show_corners(true)
 	return what
 
 
@@ -288,21 +223,6 @@ func _autoplay_menu() -> void:
 	shot("00-menu")
 	await get_tree().create_timer(0.5).timeout
 	menu.press_first()
-
-
-## The buttons that are always there, which would spoil the dark.
-func show_corners(on: bool) -> void:
-	sound_button.visible = on
-	settings_button.visible = on
-	if fullscreen_button:
-		fullscreen_button.visible = on
-
-
-func fade_corners(to: float, sec: float) -> void:
-	var fade := create_tween().set_parallel()
-	for b: CornerButton in [sound_button, settings_button, fullscreen_button]:
-		if b:
-			fade.tween_property(b, "modulate:a", to, sec)
 
 
 ## The opening, on top of the game's screen but under its monitor effect.
@@ -345,18 +265,18 @@ func _input(event: InputEvent) -> void:
 ##   Space/Enter     tap (or pick the focused glyph key)
 ##   arrows, Tab     move between the glyph keys
 ##   L               open or close "Decoded so far"
-##   M               sound on or off
-##   O               open or close the settings
-##   R               start over (press twice)
-##   Esc             close the sheet, or leave fullscreen
+##   Esc             close the sheet, or pause and open the menu; again to go back
 ## In the intro's room, the mouse looks around, W A S D or the arrows walk and turn, and E
-## does the same as Space. Esc frees the mouse, and then skips the intro (see intro.gd).
+## does the same as Space (see intro.gd).
 func _unhandled_input(event: InputEvent) -> void:
 	if settings.visible:
-		if event.is_action_pressed("ui_cancel") or _is_plain_key(event, KEY_O):
+		if event.is_action_pressed("ui_cancel"):
 			settings.close()
-		elif _is_plain_key(event, KEY_M):
-			_toggle_sound()
+		get_viewport().set_input_as_handled()
+		return
+	if pause:
+		if event.is_action_pressed("ui_cancel"):
+			_resume()
 		get_viewport().set_input_as_handled()
 		return
 	if intro and intro.handle(event):
@@ -369,14 +289,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var handled := true
 	if event.is_action_pressed("ui_cancel"):
-		if intro:
-			intro.cancel()
-		elif lexicon.is_open:
+		if lexicon.is_open:
 			lexicon.close_sheet()
-		elif _is_fullscreen():
-			_toggle_fullscreen()
-		else:
-			handled = false
+		elif not menu:
+			_pause()
 	elif _is_navigation(event):
 		handled = not lexicon.is_open and kb.focus_first()
 	elif event.is_action_pressed("ui_accept") and not menu:
@@ -389,12 +305,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			lexicon.close_sheet()
 		else:
 			lexicon.open_sheet()
-	elif _is_plain_key(event, KEY_M):
-		_toggle_sound()
-	elif _is_plain_key(event, KEY_O) and (menu or settings_button.visible):
-		_open_settings()
-	elif _is_plain_key(event, KEY_R) and restart_button.visible:
-		_ask_restart()
 	else:
 		handled = false
 	if handled:
@@ -467,9 +377,7 @@ static func _has_window() -> bool:
 
 
 func _on_window_resized() -> void:
-	var full := _is_fullscreen()  # also tells Godot when the browser has left fullscreen
-	if fullscreen_button:
-		fullscreen_button.inward = full
+	_is_fullscreen()  # tells Godot when the browser has left fullscreen
 	if intro and intro.has_room():
 		intro.rescale()
 	if room:
@@ -478,11 +386,6 @@ func _on_window_resized() -> void:
 
 func _is_fullscreen() -> bool:
 	return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
-
-
-func _toggle_fullscreen() -> void:
-	_keep_fullscreen(not _is_fullscreen())
-	_apply_setting("fullscreen")
 
 
 func _keep_fullscreen(on: bool) -> void:
@@ -499,28 +402,58 @@ func _refit_window() -> void:
 		_fit_window.call_deferred()
 
 
-func _open_settings() -> void:
-	settings.fullscreen = _is_fullscreen()  # the system can change it, too
-	settings.open(menu != null)
+## Stops the game and brings up the menu over it.
+func _pause() -> void:
+	pause = Menu.new()
+	pause.paused = true
+	pause.can_skip = intro != null and intro.has_room()
+	pause.has_save = _started or has_progress()
+	pause.settings_asked.connect(_open_settings)
+	pause.chosen.connect(_on_pause_chosen)
+	add_child(pause)
+	move_child(pause, settings.get_index())  # the settings open on top of it
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE  # the intro may be holding it
 	get_tree().paused = true
 	synth.hold_effects(true)
 
 
-func _on_settings_closed() -> void:
-	synth.end_sample()
+func _resume() -> void:
+	pause.close()
+	pause = null
 	synth.hold_effects(false)
 	get_tree().paused = false
 	if intro:
 		intro.hold_mouse()
 
 
+func _on_pause_chosen(what: String) -> void:
+	if what == "skip":
+		intro.skip()
+	_resume()
+	if what == "new":
+		restart()
+
+
+func _open_settings() -> void:
+	settings.fullscreen = _is_fullscreen()  # the system can change it, too
+	settings.open()
+	get_tree().paused = true
+	synth.hold_effects(true)
+
+
+## Back in the menu it was opened from. If that is the pause menu, the game stays stopped.
+func _on_settings_closed() -> void:
+	synth.end_sample()
+	if pause:
+		return
+	synth.hold_effects(false)
+	get_tree().paused = false
+
+
 func _apply_setting(what: String) -> void:
 	var win := get_window()
 	match what:
 		"master", "music", "effects":
-			if sound_button.crossed:
-				_toggle_sound()  # you can't judge a volume you can't hear
 			synth.set_volume(what.capitalize(), settings.get(what))
 			if what != "effects":
 				synth.sample_music()
@@ -551,7 +484,6 @@ func _start() -> void:
 	sky.pulse = 1.0
 	sky.tg = 0.9
 	receiver.status = "locked"
-	restart_button.visible = true
 	transmission.run(saved_chapter(), is_done())
 
 
@@ -627,33 +559,11 @@ func _forget() -> void:
 		cfg.save(SAVE_PATH)
 
 
-## The first press asks; a second press within a few seconds starts over.
-func _ask_restart() -> void:
-	if _restart_armed > 0.0:
-		restart()
-		return
-	_restart_armed = 3.0
-	_restart_label.modulate.a = 1.0
-	restart_button.pop()
-
-
-func _process(delta: float) -> void:
-	if _restart_armed > 0.0:
-		_restart_armed -= delta
-		if _restart_armed <= 0.0:
-			create_tween().tween_property(_restart_label, "modulate:a", 0.0, 0.4)
-
-
 func shot(shot_name: String) -> void:
 	if _shots_dir == "" or DisplayServer.get_name() == "headless":
 		return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_shots_dir.path_join(shot_name + ".png"))
-
-
-func _toggle_sound() -> void:
-	sound_button.crossed = not sound_button.crossed
-	synth.set_muted(sound_button.crossed)
 
 
 func _again() -> void:

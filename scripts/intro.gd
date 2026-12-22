@@ -3,17 +3,17 @@ extends Control
 ## The opening. It is dark, and a phone starts to ring. The light comes on, and you
 ## are standing in the station at night, free to walk around. Answer the phone, and
 ## someone says a signal has been picked up. Use the computer, and you sit down and
-## lean into its screen, the title comes up, and then the game begins on that screen.
+## lean into its screen, and the game begins on it.
 ##
 ## You can also make the bed, in two goes, and turn the lamps and the ceiling light on and off.
 ##
 ## Phases: "dark" (the phone rings), "light" (the light comes on), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
 ## as far as the cord lets you), "go back" (to the phone), "hang up" (you put the handset
-## down), "roam" again, and then "sit", "zoom", "title", "reveal". In "tidy", the
+## down), "roam" again, and then "sit", "zoom", "reveal". In "tidy", the
 ## pillows or the quilt move to their place. The computer can be used without answering
 ## the phone.
-## skip() jumps to the title.
+## skip() jumps to the reveal, where the game comes up on the monitor.
 
 signal finished
 
@@ -57,7 +57,6 @@ const SEAT := Vector3(0.0, 1.3, 0.83)
 const GLANCE := Vector3(0.0, -0.125, 0.0)  ## From the glass to where you look once seated, so the desk is in view.
 const SIT_SEC := 2.6
 const ZOOM_SEC := 3.2
-const TITLE_SEC := 4.0
 const REVEAL_SEC := 1.6
 
 var main: Main
@@ -100,11 +99,9 @@ var _shade: ColorRect
 var _dimming: Control      ## Darkens the room, but not the monitor, while you lean in.
 var _prepared := false     ## The still of the room is being drawn; see room.gd.
 var _dimmed := 0.0         ## How far that is, 0 to 1.
-var _title: Label
 var _box: PanelContainer
 var _text: Label
 var _more: Label
-var _skip_button: CornerButton
 var _pointer: Control      ## The dot in the middle of the view.
 
 
@@ -149,27 +146,7 @@ func _ready() -> void:
 	add_child(_shade)
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	_title = Label.new()
-	_title.text = "Signal"
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var spaced := FontVariation.new()
-	spaced.base_font = get_theme_default_font()
-	spaced.spacing_glyph = 14
-	_title.add_theme_font_override("font", spaced)
-	_title.add_theme_font_size_override("font_size", 84)
-	_title.add_theme_color_override("font_color", Token.INK)
-	_title.modulate.a = 0.0
-	add_child(_title)
-	_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
 	_build_dialog()
-	_skip_button = CornerButton.make("skip")
-	_skip_button.tooltip_text = "Skip the intro (Esc)"
-	_skip_button.pressed.connect(skip)
-	add_child(_skip_button)
-	_skip_button.position = Vector2(14, 16)
-	_skip_button.visible = false
 	_pointer = Control.new()
 	_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pointer.modulate.a = 0.0
@@ -284,14 +261,6 @@ func handle(event: InputEvent) -> bool:
 	return false
 
 
-## Esc: lets go of the mouse, so it can reach the buttons. If it is free, skips.
-func cancel() -> void:
-	if _has_mouse():
-		_free_mouse()
-	else:
-		skip()
-
-
 func _click() -> void:
 	if _phase == "talk":
 		tap()
@@ -327,8 +296,8 @@ func tap() -> void:
 
 
 func skip() -> void:
-	if _phase not in ["title", "reveal"]:
-		_enter("title")
+	if _phase != "reveal":
+		_enter("reveal")
 
 
 func _say(i: int) -> void:
@@ -343,8 +312,6 @@ func _enter(phase: String) -> void:
 	_t = 0.0
 	match phase:
 		"light":
-			main.show_corners(true)
-			_skip_button.visible = true
 			_click_switch(true)
 		"pick up":
 			_answered = true  # no more ringing
@@ -368,16 +335,11 @@ func _enter(phase: String) -> void:
 		"sit":
 			_from = Vector3(_at.x, EYES, _at.y)
 			synth.tone(82.4, 0.2, "tri", 0.1, 1.3)  # the chair takes your weight
-		"zoom":
-			main.fade_corners(0.0, 0.5)  # they move onto the monitor
-		"title":
-			main.show_corners(true)  # in case the light never came on
-			main.fade_corners(1.0, 0.8)
+		"reveal":
 			_pointer.visible = false
 			# The monitor is now nearly as high as the window. The room around it becomes a
 			# still, and the game's own monitor effect takes over.
 			_box.visible = false
-			_skip_button.visible = false
 			Room.face_glass(_camera, get_viewport_rect().size)
 			room.surround()
 			_station = null
@@ -388,10 +350,6 @@ func _enter(phase: String) -> void:
 			crt.visible = true
 			crt.power = 1.0
 			crt.glitch(0.8)
-			synth.bell(261.6, 0.1, 0.5)
-			synth.bell(392.0, 0.08, 0.7)
-			synth.bell(523.3, 0.06, 0.9)
-		"reveal":
 			_free_mouse()
 			sky.visible = true
 			main.receiver.visible = true
@@ -463,15 +421,10 @@ func _process(delta: float) -> void:
 			_shot_at(ZOOM_SEC * 0.5, "00d-intro-zoom")
 			_shot_at(ZOOM_SEC * 0.98, "00d-intro-close")
 			if _prepared:
-				_enter("title")
+				_enter("reveal")
 			elif k >= 1.0:
 				_prepared = true
 				room.prepare()
-		"title":
-			_title.modulate.a = smoothstep(0.4, 1.2, _t) * (1.0 - smoothstep(TITLE_SEC - 0.8, TITLE_SEC, _t))
-			_shot_at(2.2, "00e-intro-title")
-			if _t >= TITLE_SEC:
-				_enter("reveal")
 		"reveal":
 			_shade.color.a = 1.0 - smoothstep(0.0, REVEAL_SEC, _t)
 			if _t >= REVEAL_SEC:
