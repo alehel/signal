@@ -196,6 +196,7 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/quarters.gd` | The rooms behind the control room: the hall, the bedroom, the bathroom and the archive with its star charts. |
+| `scripts/coats.gd` | The coats on the rail in the hall. |
 | `scripts/lounge.gd` | The back of the control room: the sofa, the coffee, the books, and the prints on the walls. |
 | `scripts/rooftop.gd` | The stairs at the end of the hall, and the roof. |
 | `scripts/floor_plan.gd` | Where the rooms, doors and furniture are, where you can walk, and what a wall hides. |

@@ -203,13 +203,7 @@ func _build_hall() -> void:
 	for i in 5:
 		var x := (i - 2) * 0.21
 		_st._mesh(Shapes.tube([Vector3(x, 1.73, 0.015), Vector3(x, 1.725, 0.06), Vector3(x, 1.75, 0.085)], 0.006, 4, 7), _steel, Vector3.ZERO, rail)
-	for coat: Array in [[-0.42, Color("3d4a38"), 1.02], [-0.21, Color("8a3b2c"), 0.86], [0.21, Color("2c3a4c"), 0.94]]:
-		var long: float = coat[2]
-		var fold := func(v: Vector3) -> Vector3:
-			var down := 0.5 - v.y / long
-			return Vector3(v.x * lerpf(0.42, 1.0, smoothstep(0.0, 0.22, down)), v.y, v.z * lerpf(0.7, 1.0, down) + 0.010 * sin(v.x * 48.0 + down * 2.0) * down)
-		_st._mesh(Shapes.cushion(Vector2(0.36, long), 0.06, [[0.08, 0.115], [0.04, 0.110], [0.015, 0.09], [0.0, 0.06], [0.01, 0.03], [0.04, 0.02]], fold),
-			_st._mat(coat[1]), Vector3(coat[0], 1.74 - long * 0.5, 0.0), rail)
+	Coats.new(_st).build(rail, [-0.42, 0.0, 0.42])
 	_st._box(Vector3(0.95, 0.012, 0.32), Vector3(0, 0.006, 0.19), _st._mat(Color("2b2c2b")), rail, 0.004)
 	for pair: Array in [[-0.30, Color("38432f")], [0.18, Color("4a3524")]]:
 		for s in [-0.055, 0.055]:
