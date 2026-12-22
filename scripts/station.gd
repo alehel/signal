@@ -3833,7 +3833,8 @@ func _build_bed() -> void:
 	_pillow(Vector2(0.33, 0.33), mustard, [0.22, Vector3(w + 0.17, 0.012, 0.42), Vector3(-1.50, 0.05, 0.5)],
 		[0.12, Vector3(0.0, 0.590, l - 0.345), Vector3(-2.25, 0.0, 0.0)], Vector3(0.24, 0.62, -0.10))
 	# The creased sheet, and a plump tartan quilt thrown back from it, showing its lining.
-	# Then smoothed out, with the sheet folded down over its end.
+	# Then smoothed out, with its end folded down neatly. The lining stays in view all
+	# the way, so that nothing seems to change colour.
 	var tartan := _grained(Color.WHITE, "speck", 1.0 / 0.24)
 	tartan.albedo_texture = _tartan()
 	var foot := func(_u): return QUILT_FOOT
@@ -3842,8 +3843,6 @@ func _build_bed() -> void:
 	_cloth(_drape(w, low, high, "sheet"), _drape(w, low, high, "smooth sheet"), sheet)
 	_cloth(_drape(w, foot, _quilt_edge, "quilt"), _drape(w, foot, func(_u): return QUILT_HEAD, "smooth quilt"), tartan)
 	_cloth(_turned_back(w, false), _turned_back(w, true), _mat(Color("c9a77c")))
-	_cloth(_drape(w, func(u): return _quilt_edge(u) - 0.06, func(u): return _quilt_edge(u) + 0.01, "tucked fold"),
-		_drape(w, func(_u): return QUILT_HEAD - 0.11, func(_u): return QUILT_HEAD + 0.06, "fold"), sheet)
 	_move_bed()
 	_shadow(Vector2(w * 2.0 + 0.30, l * 2.0 + 0.30), Vector3(bed.position.x, 0.0024 - TOP, bed.position.z))
 
@@ -3950,8 +3949,7 @@ func _lie(q: Vector2, z: float, up: float) -> Vector3:
 
 ## Cloth lying over the bed and hanging down its open side. `from` and `to` give where it
 ## starts and ends along the bed for each `u`. `kind` is "sheet" or "quilt", either of them
-## "smooth", or "fold", the sheet folded over a smooth quilt. That comes out from inside
-## the turned back end of the quilt, where it is a "tucked fold". A quilt also hangs down over the foot of the mattress.
+## "smooth". A quilt also hangs down over the foot of the mattress.
 func _drape(w: float, from: Callable, to: Callable, kind: String) -> Array:
 	var line := _across(w)
 	var rows: Array[PackedVector3Array] = []
@@ -3973,38 +3971,35 @@ func _drape(w: float, from: Callable, to: Callable, kind: String) -> Array:
 				"sheet": up = 0.013 * _creases(Vector2(line[i].x * 0.5 + z * 0.8, z * 0.25 - line[i].x * 0.9), 0.26)
 				"smooth sheet": up = 0.001
 				"quilt": up = _quilt_height(u, z)
-				"tucked fold": up = _quilt_height(u, z) + 0.010
 				"smooth quilt": up = _smooth_height(z)
-				"fold": up = _smooth_height(minf(z, QUILT_HEAD)) * (1.0 - smoothstep(QUILT_HEAD, QUILT_HEAD + 0.05, z)) + 0.006
 			row.append(_lie(line[i], z, up))
 		rows.append(row)
 	return Shapes.grid(rows, 0.1)
 
 
 ## The end of the quilt, rolled over at its edge and lying back on top of itself.
-## When the quilt is `pulled_up`, nothing is left of that but a strip hidden under the sheet's fold.
-func _turned_back(w: float, pulled_up: bool) -> Array:
+## When that is `neat`, it is a straight band at the end of the smooth quilt.
+func _turned_back(w: float, neat: bool) -> Array:
 	var line := _across(w)
 	var rows: Array[PackedVector3Array] = []
 	for j in 31:
 		var row := PackedVector3Array()
 		for i in line.size():
 			var u := i / (line.size() - 1.0)
-			var edge := _quilt_edge(u)
-			var high := _quilt_height(u, edge) + 0.034
-			if pulled_up:
-				var under := QUILT_HEAD - 0.02 - 0.02 * j / 30.0
-				row.append(_lie(line[i], under, _smooth_height(under) + 0.002))
-			elif j <= 10:
+			var edge := QUILT_HEAD if neat else _quilt_edge(u)
+			var high := (_smooth_height(edge) if neat else _quilt_height(u, edge)) + 0.034
+			if j <= 10:
 				# Round the edge, from the sheet up to the top.
 				var a := j / 10.0 * PI
 				row.append(_lie(line[i], edge + sin(a) * 0.032, high * 0.5 * (1.0 - cos(a))))
 			else:
 				var k := (j - 10) / 20.0
-				var z := edge - k * (0.13 + 0.17 * smoothstep(0.1, 0.8, u) + 0.02 * sin(u * 17.0))
-				var above := lerpf(0.034, 0.024, k) + 0.016 * _creases(Vector2(u * 0.9, z * 0.7 + u * 0.7), 0.30) * sin(k * PI)
+				var z := edge - k * (0.15 if neat else 0.13 + 0.17 * smoothstep(0.1, 0.8, u) + 0.02 * sin(u * 17.0))
+				var above := lerpf(0.034, 0.024, k)
+				if not neat:
+					above += 0.016 * _creases(Vector2(u * 0.9, z * 0.7 + u * 0.7), 0.30) * sin(k * PI)
 				# The last bit bends down to the quilt.
-				row.append(_lie(line[i], z, _quilt_height(u, z) + above * sqrt(maxf(0.0, 1.0 - pow(k, 8.0)))))
+				row.append(_lie(line[i], z, (_smooth_height(z) if neat else _quilt_height(u, z)) + above * sqrt(maxf(0.0, 1.0 - pow(k, 8.0)))))
 		rows.append(row)
 	return Shapes.grid(rows, 0.1)
 
@@ -4391,6 +4386,11 @@ func _build_lights() -> void:
 	add_child(lamp)
 	lamp.look_at(Vector3(-0.6, TOP, 0.0))
 	_omni(Vector3(-0.7, 1.05, 0.0), Color("ffc27a"), 0.32, 1.6)
+	# What the lamp by the bed throws back off the walls. Without it, the pillows lose
+	# their colour as they are turned away from the lamp.
+	var bounce := _omni(Vector3(-1.4, 1.3, 2.4), Color("ffbe80"), 0.36, 2.8)
+	bounce.omni_attenuation = 0.5
+	bounce.light_specular = 0.0
 	for n in find_children("*", "Light3D", true, false):
 		if not n is DirectionalLight3D:
 			n.light_cull_mask = 1
