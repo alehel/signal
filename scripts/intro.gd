@@ -77,7 +77,7 @@ var _line := -1
 var _letters := 0.0
 var _shot_done := {}
 ## What is left for --autoplay to try.
-var _chores := ["bed lamp", "bedroom light", "bedroom light", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "drawer 4", "in drawer 4", Charts.HOOK, "drawer 3", "in drawer 3", Charts.HOOK, "hall light",
+var _chores := ["bed lamp", "bedroom light", "bedroom light", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "drawer 7", "in drawer 7", Charts.HOOK, "drawer 6", "in drawer 6", Charts.HOOK, "hall light",
 	"hall light", "ceiling light", "desk lamp", "ceiling light"]
 
 var _at := START
@@ -456,7 +456,7 @@ func _process(delta: float) -> void:
 			_console.keys = way
 			if not autoplay:
 				_console.hover = _on_glass()
-			for k in [KEY_W, KEY_A, KEY_S, KEY_D]:
+			for k in [KEY_W, KEY_A, KEY_S, KEY_D] if _console.tab != "catalogue" else []:  # you type there
 				if Input.is_physical_key_pressed(k):
 					_enter("stand")
 					break
@@ -571,13 +571,12 @@ func _work() -> void:
 	while is_finite(_printing) or _phase != "console":
 		await _pause(0.2)
 	main.sheet.close_sheet()
+	_console.press(Console.TABS.catalogue.get_center())
+	for star: String in Charts.TRIANGLE:
+		await _type(star + "\n")
+		_shot_once("00c-computer-" + star.to_lower())
 	_console.press(Console.TABS.receiver.get_center())
-	for d in str(Console.FREQ):
-		var key := InputEventKey.new()
-		key.keycode = (KEY_0 + int(d)) as Key
-		key.pressed = true
-		_console.type(key)
-		await _pause(0.2)
+	await _type(str(Console.FREQ))
 	_shot_once("00c-computer-tuned")
 	for way: String in ["right", "up"]:
 		_console.press(Console.STEER[way].get_center())
@@ -589,6 +588,16 @@ func _work() -> void:
 	_console.aim = Console.TARGET + Vector2(0.02, 0.2)
 	await _console.locked
 	_shot_once("00c-computer-locked")
+
+
+func _type(text: String) -> void:
+	for letter in text:
+		var key := InputEventKey.new()
+		key.keycode = KEY_ENTER if letter == "\n" else OS.find_keycode_from_string(letter.to_upper())
+		key.unicode = letter.unicode_at(0) if letter != "\n" else 0
+		key.pressed = true
+		_console.type(key)
+		await _pause(0.2)
 
 
 func _pause(sec: float) -> void:

@@ -2,21 +2,24 @@ class_name Charts
 extends RefCounted
 ## The star charts: where each of them is, and the one you carry.
 ##
-## The hook in the control room is empty at first. The chart that you need is in the archive, and
-## any of them can go on the hook: only by reading it do you find out whether it is the right one.
+## The hook in the control room is empty at first. The chart that you need is in the archive. The
+## people on the bulletin board name three stars, and the catalogue in the computer says which
+## charts each of them is on: only one chart has all three. Any chart can go on the hook, though.
+## Those with two of the three stars don't have all the figures that the people mention.
 ##
 ## A chart can be in any of the `spots`: on a hook, on top of the cabinet in the archive, or in one
 ## of its drawers. Using a spot takes the chart that is there, puts down the one you carry, or
 ## swaps the two. A drawer has to be opened first, by its front. Only one is open at a time, and it
 ## closes when you use its front again, open another, or walk away.
 
-## What is written on them, and the right ascension at the right edge. Each is five hours wide,
-## but for the one around the pole.
-const CHARTS := [["THE POLAR SKY", -1.0], ["THE SPRING SKY", 8.0], ["THE EARLY SUMMER SKY", 13.0], ["THE SUMMER SKY", 17.0],
-	["THE AUTUMN SKY", 22.0], ["THE WINTER SKY", 3.0]]
-const NEEDED := 3  ## The one with the signal on it.
-## Where they are at first. The numbers of the drawers are those of Quarters.DRAWERS.
-const START := ["in drawer 0", "left hook", "right hook", "in drawer 3", "in drawer 4", "cabinet"]
+## The part of the sky on each: right ascension at the right edge and how many hours it goes on
+## from there, then declination at the bottom and how many degrees up. The first goes around the
+## pole. Chart 1 is the first here.
+const CHARTS := [[0.0, 24.0, 60.0, 30.0], [21.5, 5.5, -7.0, 67.0], [2.5, 5.5, -7.0, 67.0], [7.5, 5.5, -7.0, 67.0], [12.5, 5.5, -7.0, 67.0],
+	[13.95, 6.0, -7.0, 67.0], [17.0, 5.0, -7.0, 67.0], [17.4, 4.5, 30.0, 42.0], [19.6, 5.0, -7.0, 67.0]]
+const NEEDED := 6  ## The one with the signal on it, which is chart 7.
+## Where they are at first. Each has its own drawer.
+const START := ["in drawer 0", "in drawer 1", "cabinet", "left hook", "right hook", "in drawer 5", "in drawer 6", "in drawer 7", "in drawer 8"]
 const HOOK := "hook"  ## The one in the control room.
 const NONE := -1
 
@@ -28,33 +31,49 @@ const DRAWER_SEC := 0.55
 const LEAVE := 1.7                  ## This far from the cabinet, it closes.
 const FAINTEST := 5.0               ## The faintest stars on them, in magnitudes.
 
-const FIGURES := [
-	[0.14, 29.1, 23.06, 28.1, 23.08, 15.2, 0.22, 15.2, 0.14, 29.1, 0.66, 30.9, 1.16, 35.6, 2.07, 42.3],  # Pegasus and Andromeda
-	[2.12, 23.5, 1.91, 20.8], [1.88, 29.6, 2.16, 35.0, 2.29, 33.8, 1.88, 29.6],  # Aries, Triangulum
-	[5.92, 7.4, 5.68, -1.9, 5.60, -1.2, 5.53, -0.3, 5.42, 6.35, 5.92, 7.4],  # Orion, as far as his belt
-	[5.63, 21.1, 4.60, 16.5, 4.33, 15.6, 4.48, 19.2, 5.44, 28.6],  # Taurus
-	[5.28, 46.0, 5.99, 44.9, 5.99, 37.2, 5.44, 28.6, 4.95, 33.2, 5.28, 46.0],  # Auriga
-	[7.58, 31.9, 6.73, 25.1, 6.38, 22.5], [6.63, 16.4, 7.34, 22.0, 7.76, 28.0, 7.58, 31.9],  # Gemini
-	[3.14, 41.0, 3.41, 49.9, 3.72, 47.8, 3.96, 40.0, 3.90, 31.9], [7.66, 5.2, 7.45, 8.3],  # Perseus, Canis Minor
-	[9.76, 23.8, 9.88, 26.0, 10.28, 23.4, 10.33, 19.8, 10.12, 16.8, 10.14, 12.0, 11.24, 15.4, 11.82, 14.6, 11.24, 20.5, 10.33, 19.8],  # Leo
-	[11.03, 56.4, 11.90, 53.7, 12.26, 57.0, 12.90, 56.0], [13.40, 54.9, 13.79, 49.3],  # the Plough
-	[14.26, 19.2, 14.75, 27.1, 15.26, 33.3, 15.03, 40.4, 14.53, 38.3, 14.53, 30.4, 14.26, 19.2],  # Bootes
-	[15.46, 29.1, 15.58, 26.7, 15.71, 26.3, 15.83, 26.1, 15.96, 26.9],  # Corona Borealis
-	[16.71, 38.9, 16.69, 31.6, 17.00, 30.9, 17.25, 36.8, 16.71, 38.9],  # Hercules
-]
-const POLAR_FIGURES := [
-	[2.53, 89.3, 17.54, 86.6, 16.77, 82.0, 15.73, 77.8, 14.85, 74.2, 15.35, 71.8, 16.29, 75.8, 15.73, 77.8],  # Ursa Minor
-	[21.31, 62.6, 21.48, 70.6, 23.66, 77.6, 22.83, 66.2, 21.31, 62.6],  # Cepheus
-	[11.50, 69.3, 12.56, 69.8, 14.07, 64.4], [16.40, 61.5, 17.15, 65.7, 19.21, 67.7],  # Draco
-	[0.95, 60.7, 1.91, 63.7],  # Cassiopeia
-]
-## Where names go: right ascension and declination.
-const WORDS := {
-	"PEGASUS": [23.6, 21.5], "ANDROMEDA": [1.5, 46.0], "THE RAM": [2.0, 17.0], "ORION": [5.1, 1.5], "THE BULL": [4.2, 23.0],
-	"THE CHARIOTEER": [5.6, 50.5], "THE TWINS": [6.9, 34.5], "PERSEUS": [3.65, 53.0], "Procyon": [7.3, 2.0], "THE LION": [10.9, 8.5],
-	"THE PLOUGH": [11.9, 49.0], "THE HERDSMAN": [14.6, 45.0], "Arcturus": [14.0, 15.5], "THE CROWN": [15.7, 21.5], "HERCULES": [16.9, 26.5],
+## The figures, besides Station.FIGURES: where the name goes, and then the lines through its stars.
+## A chart only shows a figure if all of it is on there.
+const FIGURES := {
+	"PEGASUS": [[23.6, 21.5], [0.14, 29.1, 23.06, 28.1, 23.08, 15.2, 0.22, 15.2, 0.14, 29.1], [23.08, 15.2, 22.69, 10.8, 22.17, 6.2, 21.74, 9.9]],
+	"ANDROMEDA": [[1.5, 46.0], [0.14, 29.1, 0.66, 30.9, 1.16, 35.6, 2.07, 42.3]],
+	"THE RAM": [[2.0, 17.0], [2.12, 23.5, 1.91, 20.8]],
+	"ORION": [[5.0, 1.5], [5.92, 7.4, 5.68, -1.9, 5.60, -1.2, 5.53, -0.3, 5.42, 6.35, 5.92, 7.4]],  # as far as his belt
+	"THE BULL": [[4.2, 23.0], [5.63, 21.1, 4.60, 16.5, 4.33, 15.6, 4.48, 19.2, 5.44, 28.6]],
+	"THE CHARIOTEER": [[5.6, 50.5], [5.28, 46.0, 5.99, 44.9, 5.99, 37.2, 5.44, 28.6, 4.95, 33.2, 5.28, 46.0]],
+	"THE TWINS": [[6.6, 36.5], [7.58, 31.9, 6.73, 25.1, 6.38, 22.5], [6.63, 16.4, 7.34, 22.0, 7.76, 28.0, 7.58, 31.9]],
+	"PERSEUS": [[3.8, 54.5], [3.14, 41.0, 3.41, 49.9, 3.72, 47.8, 3.96, 40.0, 3.90, 31.9]],
+	"THE LITTLE DOG": [[7.25, 11.5], [7.66, 5.2, 7.45, 8.3]],
+	"THE LION": [[10.9, 8.5], [9.76, 23.8, 9.88, 26.0, 10.28, 23.4, 10.33, 19.8, 10.12, 16.8, 10.14, 12.0, 11.24, 15.4, 11.82, 14.6, 11.24, 20.5, 10.33, 19.8]],
+	"THE HERDSMAN": [[14.6, 45.0], [14.26, 19.2, 14.75, 27.1, 15.26, 33.3, 15.03, 40.4, 14.53, 38.3, 14.53, 30.4, 14.26, 19.2]],
+	"THE CROWN": [[16.05, 21.5], [15.46, 29.1, 15.58, 26.7, 15.71, 26.3, 15.83, 26.1, 15.96, 26.9]],
+	"HERCULES": [[16.9, 26.5], [16.71, 38.9, 16.69, 31.6, 17.00, 30.9, 17.25, 36.8, 16.71, 38.9]],
+	"THE LITTLE BEAR": [[13.2, 78.5], [2.53, 89.3, 17.54, 86.6, 16.77, 82.0, 15.73, 77.8, 14.85, 74.2, 15.35, 71.8, 16.29, 75.8, 15.73, 77.8]],
+	"CEPHEUS": [[22.1, 74.0], [21.31, 62.6, 21.48, 70.6, 23.66, 77.6, 22.83, 66.2, 21.31, 62.6]],
+	"THE DRAGON": [[17.6, 71.5], [11.50, 69.3, 12.56, 69.8, 14.07, 64.4], [16.40, 61.5, 17.15, 65.7, 19.21, 67.7]],
 }
-const POLAR_WORDS := {"THE LITTLE BEAR": [13.2, 78.5], "CEPHEUS": [22.1, 74.0], "THE DRAGON": [17.6, 71.5], "Polaris": [6.0, 87.0]}
+## Where the names of Station.FIGURES go. The beak is where the signal is.
+const WORDS := {"THE SWAN": [20.55, 52.0], "THE HARP": [18.0, 33.5], "THE ARROW": [20.68, 18.0], "THE EAGLE": [18.4, 2.0]}
+const BEAK := [19.88, 26.6]
+const TRIANGLE := ["Vega", "Deneb", "Altair"]
+## The stars in the computer's catalogue, whose names are also on the charts: right ascension,
+## declination, and what they are part of.
+const STARS := {
+	"Aldebaran": [4.60, 16.5, "THE BULL (TAURUS)"], "Alderamin": [21.31, 62.6, "CEPHEUS"], "Algenib": [0.22, 15.2, "PEGASUS"],
+	"Algol": [3.14, 41.0, "PERSEUS"], "Alhena": [6.63, 16.4, "THE TWINS (GEMINI)"], "Alioth": [12.90, 56.0, "THE GREAT BEAR (URSA MAJOR)"],
+	"Alkaid": [13.79, 49.3, "THE GREAT BEAR (URSA MAJOR)"], "Almach": [2.07, 42.3, "ANDROMEDA"], "Alphecca": [15.58, 26.7, "THE CROWN (CORONA BOREALIS)"],
+	"Alpheratz": [0.14, 29.1, "ANDROMEDA"], "Altair": [19.85, 8.9, "THE EAGLE (AQUILA)"], "Arcturus": [14.26, 19.2, "THE HERDSMAN (BOOTES)"],
+	"Bellatrix": [5.42, 6.35, "ORION"], "Betelgeuse": [5.92, 7.4, "ORION"], "Capella": [5.28, 46.0, "THE CHARIOTEER (AURIGA)"],
+	"Castor": [7.58, 31.9, "THE TWINS (GEMINI)"], "Deneb": [20.69, 45.3, "THE SWAN (CYGNUS)"], "Denebola": [11.82, 14.6, "THE LION (LEO)"],
+	"Dubhe": [11.06, 61.75, "THE GREAT BEAR (URSA MAJOR)"], "Elnath": [5.44, 28.6, "THE BULL (TAURUS)"], "Eltanin": [17.94, 51.5, "THE DRAGON (DRACO)"],
+	"Enif": [21.74, 9.9, "PEGASUS"], "Hamal": [2.12, 23.5, "THE RAM (ARIES)"],
+	"Kochab": [14.85, 74.2, "THE LITTLE BEAR (URSA MINOR)"], "Markab": [23.08, 15.2, "PEGASUS"], "Menkar": [3.04, 4.1, "THE WHALE (CETUS)"],
+	"Merak": [11.03, 56.4, "THE GREAT BEAR (URSA MAJOR)"], "Mirach": [1.16, 35.6, "ANDROMEDA"], "Mirfak": [3.41, 49.9, "PERSEUS"],
+	"Mizar": [13.40, 54.9, "THE GREAT BEAR (URSA MAJOR)"], "Polaris": [2.53, 89.3, "THE LITTLE BEAR (URSA MINOR)"], "Pollux": [7.76, 28.0, "THE TWINS (GEMINI)"],
+	"Procyon": [7.66, 5.2, "THE LITTLE DOG (CANIS MINOR)"], "Rasalhague": [17.58, 12.6, "THE SNAKE HOLDER (OPHIUCHUS)"], "Regulus": [10.14, 12.0, "THE LION (LEO)"],
+	"Scheat": [23.06, 28.1, "PEGASUS"], "Thuban": [14.07, 64.4, "THE DRAGON (DRACO)"], "Vega": [18.62, 38.8, "THE HARP (LYRA)"],
+	"Vindemiatrix": [13.04, 10.96, "THE VIRGIN (VIRGO)"],
+}
+const NAMES_LEFT := ["Deneb", "Altair", "Aldebaran", "Betelgeuse", "Mizar", "Thuban", "Alderamin"]  ## The others go to the right of the star.
 
 ## The chart you carry, or NONE.
 var held := NONE
@@ -154,6 +173,21 @@ func _node(parent: Node3D) -> Node3D:
 	return n
 
 
+static func title(chart: int) -> String:
+	return "CHART %d" % (chart + 1)
+
+
+## The numbers of the charts that a star of the catalogue is on, as printed on them.
+static func with_star(star: String) -> Array:
+	return range(CHARTS.size()).filter(func(i: int) -> bool: return _shows(i, STARS[star][0], STARS[star][1])) \
+		.map(func(i: int) -> int: return i + 1)
+
+
+static func _shows(chart: int, ra: float, dec: float) -> bool:
+	var part: Array = CHARTS[chart]
+	return fposmod(ra - part[0], 24.0) <= part[1] and dec >= part[2] and dec <= part[2] + part[3]
+
+
 static func _place(chart: int) -> Rect2:
 	return Rect2(Vector2(chart % COLUMNS, chart / COLUMNS) * PIXELS, PIXELS)
 
@@ -217,7 +251,7 @@ func use(thing: String) -> void:
 		_put(held, thing)
 	held = there
 	if held != NONE:
-		_tag.text = CHARTS[held][0]
+		_tag.text = title(held)
 
 
 func _put(chart: int, spot: String) -> void:
@@ -267,12 +301,11 @@ func carry(eyes: Transform3D, shown: bool) -> void:
 func _draw(c: Control) -> void:
 	for i in CHARTS.size():
 		c.draw_set_transform(_place(i).position)
-		if i == NEEDED:
-			_st._draw_chart(c, PIXELS)
-		elif CHARTS[i][1] < 0.0:
-			_draw_polar(c, CHARTS[i][0])
+		_draw_blank(c, title(i))
+		if CHARTS[i][1] < 24.0:
+			_draw_hours(c, i)
 		else:
-			_draw_hours(c, CHARTS[i][0], CHARTS[i][1])
+			_draw_polar(c, i)
 	c.draw_set_transform(Vector2.ZERO)
 
 
@@ -283,72 +316,97 @@ const FRAME := Rect2(74, 26, 502, 502)
 
 
 ## The paper, the frame and the name at the bottom.
-func _draw_blank(c: Control, title: String) -> void:
+func _draw_blank(c: Control, name_: String) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, PIXELS), Color("16283f"))
 	c.draw_rect(FRAME, Color("1b3250"))
 	c.draw_line(Vector2(12, 594), Vector2(PIXELS.x - 12, 594), Color(INK, 0.7), 1.4)
-	_st._write(c, title, Vector2(28, 632), 30, STAR)
+	_st._write(c, name_, Vector2(28, 632), 30, STAR)
 	_st._write(c, "R.R.O.   Epoch 2000.0   East is to the left", Vector2(29, 653), 14, INK)
 
 
 ## The figures, the names, and every star down to FAINTEST. `at` gives the place for a right
-## ascension and declination, or INF if it isn't on the chart.
-func _draw_sky(c: Control, at: Callable, figures: Array, words: Dictionary) -> void:
-	for figure: Array in figures:
-		var last := Vector2.INF
-		for i in range(0, figure.size(), 2):
-			var p: Vector2 = at.call(figure[i], figure[i + 1])
-			if p.is_finite() and last.is_finite():
-				c.draw_line(last, p, INK, 2.0, true)
-			last = p
+## ascension and declination.
+func _draw_sky(c: Control, chart: int, at: Callable) -> void:
+	var figures := FIGURES.duplicate()
+	for figure: String in Station.FIGURES:
+		figures[figure] = [WORDS[figure]] + Station.FIGURES[figure]
+	var words := {}
+	for figure: String in figures:
+		var lines: Array[PackedVector2Array] = []
+		var whole := true
+		for line: Array in figures[figure].slice(1):
+			var pts := PackedVector2Array()
+			for i in range(0, line.size(), 2):
+				whole = whole and _shows(chart, line[i], line[i + 1])
+				pts.append(at.call(line[i], line[i + 1]))
+			lines.append(pts)
+		if whole:
+			words[figure] = figures[figure][0]
+			for pts in lines:
+				c.draw_polyline(pts, INK, 2.0, true)
+	if "THE SWAN" in words:
+		words["beak"] = BEAK
+	if TRIANGLE.all(func(n: String) -> bool: return _shows(chart, STARS[n][0], STARS[n][1])):
+		for i in 3:
+			var a: Array = STARS[TRIANGLE[i]]
+			var b: Array = STARS[TRIANGLE[(i + 1) % 3]]
+			c.draw_dashed_line(at.call(a[0], a[1]), at.call(b[0], b[1]), Color(WARM, 0.75), 1.8, 8.0)
 	var data := Marshalls.base64_to_raw(Stars.DATA)
 	for i in Stars.COUNT:
 		var k := i * 6
 		var bright := data[k + 4] / 25.0 - 2.0
 		if bright > FAINTEST:
 			break  # they are in order
-		var p: Vector2 = at.call(data.decode_u16(k) * 24.0 / 65536.0, data.decode_u16(k + 2) * 180.0 / 65535.0 - 90.0)
-		if FRAME.grow(-4.0).has_point(p):
-			c.draw_circle(p, clampf(5.2 - bright, 1.0, 6.5), STAR, true, -1.0, true)
+		var ra := data.decode_u16(k) * 24.0 / 65536.0
+		var dec := data.decode_u16(k + 2) * 180.0 / 65535.0 - 90.0
+		if _shows(chart, ra, dec):
+			c.draw_circle(at.call(ra, dec), clampf(5.2 - bright, 1.0, 6.5), STAR, true, -1.0, true)
 	c.draw_rect(FRAME, INK, false, 2.0)
 	for word: String in words:
 		var p: Vector2 = at.call(words[word][0], words[word][1])
-		if p.is_finite():
-			_st._centred(c, word, p.y + 7, 180, 19, INK, clampf(p.x - 90, FRAME.position.x + 2, FRAME.end.x - 182))
+		_st._centred(c, word, p.y + 7, 180, 19, INK, clampf(p.x - 90, FRAME.position.x + 2, FRAME.end.x - 182))
+	var font := c.get_theme_default_font()
+	for star: String in STARS:
+		if _shows(chart, STARS[star][0], STARS[star][1]):
+			var p: Vector2 = at.call(STARS[star][0], STARS[star][1])
+			var wide := font.get_string_size(star, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			var left := star in NAMES_LEFT and p.x - wide - 10 > FRAME.position.x or p.x + wide + 12 > FRAME.end.x
+			_st._write(c, star, p + Vector2(-wide - 9 if left else 9.0, -5), 17, STAR)
 
 
-## Five hours of the sky, to the same scale as the one that is needed (see Station._draw_chart()).
-func _draw_hours(c: Control, title: String, from: float) -> void:
-	_draw_blank(c, title)
+## Some hours of the sky.
+func _draw_hours(c: Control, chart: int) -> void:
+	var from: float = CHARTS[chart][0]
+	var hours: float = CHARTS[chart][1]
+	var top: float = CHARTS[chart][2] + CHARTS[chart][3]
 	# Hours count on past 24, from the right edge to the left.
 	var at := func(ra: float, dec: float) -> Vector2:
-		var p := FRAME.position + Vector2(1.0 - fposmod(ra - from, 24.0) / 5.0, (60.0 - dec) / 67.0) * FRAME.size
-		return p if FRAME.has_point(p) else Vector2.INF
-	for i in 6:
-		var x := FRAME.end.x - i * FRAME.size.x / 5.0
+		return FRAME.position + Vector2(1.0 - fposmod(ra - from, 24.0) / hours, (top - dec) / CHARTS[chart][3]) * FRAME.size
+	for h in range(ceili(from), floori(from + hours) + 1):
+		var x := FRAME.end.x - (h - from) * FRAME.size.x / hours
 		c.draw_line(Vector2(x, FRAME.position.y), Vector2(x, FRAME.end.y + 7), Color(INK, 0.4), 1.4, true)
-		_st._centred(c, "%dh" % (int(from + i) % 24), FRAME.end.y + 28, 60, 22, STAR, x - 30)
-	for dec in range(0, 61, 10):
-		var y := FRAME.position.y + (60.0 - dec) / 67.0 * FRAME.size.y
+		_st._centred(c, "%dh" % (h % 24), FRAME.end.y + 28, 60, 22, STAR, x - 30)
+	var font := c.get_theme_default_font()
+	for dec in range(ceili(CHARTS[chart][2] / 10.0) * 10, int(top) + 1, 10):
+		var y: float = at.call(from, dec).y
 		c.draw_line(Vector2(FRAME.position.x - 7, y), Vector2(FRAME.end.x, y), Color(INK, 0.4), 1.4, true)
-		c.draw_string(c.get_theme_default_font(), Vector2(10, y + 8), "+%d" % dec if dec else "0", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, STAR)
+		c.draw_string(font, Vector2(10, y + 8), "+%d" % dec if dec else "0", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, STAR)
 	_st._centred(c, "RA", FRAME.end.y + 52, FRAME.size.x, 22, WARM, FRAME.position.x)
-	c.draw_string(c.get_theme_default_font(), Vector2(10, FRAME.position.y + 25.0 / 67.0 * FRAME.size.y + 8), "DEC", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, WARM)
-	_draw_sky(c, at, FIGURES, WORDS)
+	c.draw_string(font, Vector2(10, at.call(from, floorf(top / 20.0) * 10.0 + 5.0).y + 8), "DEC", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, WARM)
+	_draw_sky(c, chart, at)
 
 
-## The sky around the pole, down to +60.
-func _draw_polar(c: Control, title: String) -> void:
-	_draw_blank(c, title)
+## The sky around the pole.
+func _draw_polar(c: Control, chart: int) -> void:
 	const PER_DEGREE := 7.2
 	var pole := FRAME.get_center()
 	var at := func(ra: float, dec: float) -> Vector2:
-		return _st._sky_at(ra, dec, pole, PER_DEGREE, 0.0) if dec >= 60.0 else Vector2.INF
+		return _st._sky_at(ra, dec, pole, PER_DEGREE, 0.0)
 	for h in range(0, 24, 2):
 		c.draw_line(at.call(h, 85.0), at.call(h, 60.0), Color(INK, 0.4), 1.4, true)
-		var p := _st._sky_at(h, 57.3, pole, PER_DEGREE, 0.0)
+		var p: Vector2 = at.call(h, 57.3)
 		_st._centred(c, "%dh" % h, p.y + 7, 60, 18, STAR, p.x - 30)
 	for dec in [60, 70, 80]:
 		c.draw_arc(pole, (90 - dec) * PER_DEGREE, 0, TAU, 90, Color(INK, 0.4), 1.4, true)
 		_st._write(c, "+%d" % dec, at.call(1.0, dec) + Vector2(3, -3), 16, WARM)
-	_draw_sky(c, at, POLAR_FIGURES, POLAR_WORDS)
+	_draw_sky(c, chart, at)

@@ -114,33 +114,35 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 | Hall | The doors to all the other rooms, and the way out. Coats and lockers. |
 | Bedroom | The bed, where the game begins. |
 | Bathroom | Toilet, basin and shower. |
-| Archive | Star charts: some on the walls, some rolled up in pigeonholes, and a cabinet with a drawer for each part of the sky. Boxes of papers. |
+| Archive | Star charts: some on the walls, some rolled up in pigeonholes, and a cabinet with a drawer for each chart. Boxes of papers. |
 
-The charts show the real stars from `scripts/stars.gd`, all but the one you need, which only has what the thread is about. Together they cover the whole way round the sky.
+The charts show the real stars from `scripts/stars.gd`. Together they cover the whole way round the sky, and they overlap.
 
 `scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The rooms themselves are built in `scripts/quarters.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
 
 ### The star charts
 
-The hook for the star chart in the control room is empty at first, with a note that says where the charts are. The one you need is in a drawer in the archive. There are six, and each can go on the hook: nothing tells you that you have the wrong one, except that the places on your paper aren't on it.
+The hook for the star chart in the control room is empty at first, with a note that says where the charts are. There are nine, which only have numbers. The people on the bulletin board name three stars, Vega, Deneb and Altair. **Catalogue** on the computer says which charts a star is on, and only chart 7 has all three. For any two of them there is also another chart, so you have to look up all three. The catalogue doesn't say where a star is, and it is left to you to compare the numbers.
+
+Any chart can go on the hook, and nothing tells you that you have the wrong one. But those with two of the stars don't show the Swan, and only one of the Harp and the Arrow, so the place that the people describe can't be found on them.
 
 Click the front of a drawer to open or close it, and click a chart to take it. You carry one at a time, rolled up, with its name on the outside. Click a hook, an open drawer or the top of the cabinet to put it there. If there is a chart already, the two change places. The signal can be found without a chart, by someone who knows where to point the dish.
 
-`scripts/charts.gd` has the charts (`CHARTS`), which one is needed (`NEEDED`), and where each is at first (`START`). The labels on the drawers are `DRAWERS` in `scripts/quarters.gd`.
+`scripts/charts.gd` has the part of the sky on each chart (`CHARTS`), which one is needed (`NEEDED`), where each is at first (`START`), and the stars in the catalogue (`STARS`). The catalogue works out the chart numbers from these, so they always match what is drawn.
 
 ## Finding the signal
 
-At the computer you still look around with the mouse, and click what the dot points at. Look to the side and click, or press W, A, S or D, to get up again.
+At the computer you still look around with the mouse, and click what the dot points at. Look to the side and click, or press W, A, S or D, to get up again. (Not the keys in the catalogue: there you type with them.)
 
-1. The computer starts up and dials a bulletin board. Three people each say where in the sky they hear something, from a wide area to one spot, and one of them what his receiver reads.
+1. The computer starts up and dials a bulletin board. Three people each say where in the sky they hear something, from the area between three stars to one spot, and one of them what his receiver reads.
 2. **Print** sends the thread to the printer on the filing cabinet. Get up and tear it off. Only the paper shows how that receiver is set up: a converter takes 1350.4 MHz off, and it reads 70.0, so the signal is at 1420.4.
-3. Fetch the summer sky from the archive, and hang it on the right wall. Hold the paper next to it: inside the Summer Triangle, between the Harp and the Arrow, right by the Swan's beak. Read RA off the bottom edge and DEC off the side: about 19h 20m, +27. The dish starts out pointing at another place on the same chart, and the buttons steer it the way you would move on the chart, so left makes RA higher.
+3. Look up the three stars under **Catalogue**: type a name, or click it in the list. Fetch the chart that has them all, chart 7, from the archive, and hang it on the right wall. Hold the paper next to it: inside the triangle of the three stars, between the Harp and the Arrow, right by the Swan's beak. Read RA off the bottom edge and DEC off the side: about 19h 20m, +27. The dish starts out pointing at another place on the same chart, and the buttons steer it the way you would move on the chart, so left makes RA higher.
 4. Under **Receiver**, set the frequency (click the arrows, or type the digits) and steer the dish (hold the buttons, or the arrow keys). A click moves it half a degree; held, it goes slowly at first and then faster. You see it turn outside the window, towards the place in the real sky that it is pointed at. Within about ten degrees there is something faint; within half a degree, the receiver locks on.
 
 | To change | Look in `scripts/console.gd` |
 | --- | --- |
 | What people write, and the setup that is printed | `POSTS`, `SETUP` |
-| Where the signal is, and its frequency | `TARGET`, `FREQ` (the readout during the game is in `receiver.gd`). The chart is `_draw_chart()` in `scripts/station.gd` |
+| Where the signal is, and its frequency | `TARGET`, `FREQ` (the readout during the game is in `receiver.gd`). The word at that place on the chart is `BEAK` in `scripts/charts.gd` |
 | How far off you can still hear it | `strength()` |
 
 Having found the signal is saved, so you don't have to do it again.

@@ -5311,7 +5311,7 @@ const BOARD := Rect2(0, 0, 768, 504)
 const CHART_NOTE := Rect2(332, 508, 300, 228)
 const FIRE_SIGN := Rect2(4, 508, 156, 210)
 const FIRE_LABEL := Rect2(168, 508, 156, 229)
-## The figures that the star chart on the wall shows, as lines through stars: right ascension
+## The figures around the signal, on the star charts (see charts.gd) and the small map, as lines through stars: right ascension
 ## in hours, declination. The people on the bulletin board go by these; see Console.POSTS.
 const FIGURES := {
 	"THE SWAN": [[20.69, 45.3, 20.37, 40.3, 19.94, 35.1, 19.51, 28.0], [21.22, 30.2, 20.77, 34.0, 20.37, 40.3, 19.75, 45.1, 19.28, 53.4]],
@@ -5326,11 +5326,6 @@ const MORE_FIGURES := [
 	[16.71, 38.9, 16.69, 31.6, 17.00, 30.9, 17.25, 36.8, 16.71, 38.9],  # Hercules
 	[23.08, 15.2, 21.74, 9.9],  # Pegasus
 ]
-## What is written on the chart, and where the middle of it goes: right ascension and declination.
-const CHART_WORDS := {
-	"THE SWAN": [20.55, 52.0], "THE HARP": [18.0, 33.5], "THE ARROW": [20.68, 18.0], "THE EAGLE": [18.4, 2.0],
-	"beak": [19.88, 26.6], "SUMMER": [21.3, 25.0], "TRIANGLE": [21.3, 22.0],
-}
 ## The brightest: right ascension, declination, and where the name goes beside the star.
 const BRIGHT := {"Vega": [18.62, 38.8, -34, -7], "Deneb": [20.69, 45.3, -20, -9], "Altair": [19.85, 8.9, 9, 5]}
 
@@ -5349,7 +5344,7 @@ func _draw_chart_note(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), Color("e0cc5a"))
 	c.draw_rect(Rect2(0, 0, d.x, 26), Color(0, 0, 0, 0.05))
 	for i in 4:
-		scrawl(c, ["charts are in", "the archive", "hang up the", "one you need"][i], Vector2(24, 70 + i * 44), 24.0, PEN, 3.4)
+		scrawl(c, ["charts are in", "the archive", "catalogue has", "the numbers"][i], Vector2(24, 70 + i * 44), 24.0, PEN, 3.4)
 
 
 ## Where a star falls on a map with the pole at `pole`, east to the left as in the sky.
@@ -5383,54 +5378,6 @@ func _draw_stars(c: Control, frame: Rect2, pole: Vector2, per_degree: float, tur
 
 ## The part of the sky that the thread is about, on a plain grid. It has the same names at
 ## its edges as the receiver has for where the dish points, and nothing on it that you don't need.
-func _draw_chart(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Color("16283f"))
-	var ink := Color("9db8ca")
-	var star := Color("ece6cd")
-	var warm := Color("e0b878")
-	var box := Rect2(74, 26, 502, 502)
-	c.draw_rect(box, Color("1b3250"))
-	var at := func(ra: float, dec: float) -> Vector2:
-		return box.position + Vector2((22.0 - ra) / 5.0, (60.0 - dec) / 67.0) * box.size
-	for h in range(17, 23):
-		var x: float = at.call(h, 0.0).x
-		c.draw_line(Vector2(x, box.position.y), Vector2(x, box.end.y + 7), Color(ink, 0.4), 1.4, true)
-		_centred(c, "%dh" % h, box.end.y + 28, 60, 22, star, x - 30)
-	for dec in range(0, 61, 10):
-		var y: float = at.call(17.0, dec).y
-		c.draw_line(Vector2(box.position.x - 7, y), Vector2(box.end.x, y), Color(ink, 0.4), 1.4, true)
-		c.draw_string(c.get_theme_default_font(), Vector2(10, y + 8), "+%d" % dec if dec else "0", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, star)
-	c.draw_rect(box, ink, false, 2.0)
-	_centred(c, "RA", box.end.y + 52, box.size.x, 22, warm, box.position.x)
-	c.draw_string(c.get_theme_default_font(), Vector2(10, at.call(17.0, 35.0).y + 8), "DEC", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, warm)
-
-	var corners: Array[Vector2] = []
-	for star_name: String in ["Vega", "Deneb", "Altair"]:
-		corners.append(at.call(BRIGHT[star_name][0], BRIGHT[star_name][1]))
-	for i in 3:
-		c.draw_dashed_line(corners[i], corners[(i + 1) % 3], Color(warm, 0.75), 1.8, 8.0)
-	for figure_name: String in FIGURES:
-		for figure: Array in FIGURES[figure_name]:
-			var pts := PackedVector2Array()
-			for i in range(0, figure.size(), 2):
-				pts.append(at.call(figure[i], figure[i + 1]))
-			c.draw_polyline(pts, ink, 2.4, true)
-			for p in pts:
-				c.draw_circle(p, 3.6, star, true, -1.0, true)
-	for i in 3:
-		c.draw_circle(corners[i], 6.5, star, true, -1.0, true)
-	_write(c, "Vega", corners[0] + Vector2(11, -6), 19, star)
-	_write(c, "Deneb", corners[1] + Vector2(-66, -6), 19, star)
-	_write(c, "Altair", corners[2] + Vector2(-62, 10), 19, star)
-	for word: String in CHART_WORDS:
-		var p: Vector2 = at.call(CHART_WORDS[word][0], CHART_WORDS[word][1])
-		_centred(c, word, p.y + 7, 160, 19, warm if word in ["SUMMER", "TRIANGLE"] else ink, p.x - 80)
-
-	c.draw_line(Vector2(12, 594), Vector2(d.x - 12, 594), Color(ink, 0.7), 1.4)
-	_write(c, "THE SUMMER SKY", Vector2(28, 632), 30, star)
-	_write(c, "R.R.O.   Epoch 2000.0   East is to the left", Vector2(29, 653), 14, ink)
-
-
 func _draw_board(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), Color("dfe3e0"))
 	var blue := Color("2b4a9a")

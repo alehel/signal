@@ -17,8 +17,6 @@ const TRIM := Color("6b6250")
 const PLATE := Vector2(0.88, 2.035)  ## A door, a little smaller than its doorway.
 const THICK := 0.04
 
-const DRAWERS := ["POLAR SKY   +60 to +90", "SPRING   8h - 13h", "EARLY SUMMER   13h - 18h", "SUMMER   17h - 22h", "AUTUMN   22h - 3h",
-	"WINTER   3h - 8h", "OLD CHARTS   1950.0", "SKETCHES", "BLANK CHARTS"]
 const SPINES := ["SCANS", "TAPE LOGS", "LETTERS", "REPORTS", "SKY SURVEY", "ACCOUNTS", "WEATHER", "REPAIRS"]
 const SHEET := Vector2i(1208, 360)    ## All the labels.
 const LABEL := Vector2(302, 60)       ## The label of a drawer.
@@ -494,7 +492,7 @@ func _roll(at: Vector3, r: float, long: float, parent: Node3D) -> void:
 	_st._mesh(Shapes.lathe([[r - 0.004, 0.0], [r - 0.006, -0.05], [0.0, -0.05]], 18), _st._mat(Color("22344c")), at, parent).rotation.x = PI * 0.5
 
 
-## The cabinet for charts that lie flat: wide, shallow drawers, sorted by the part of the sky.
+## The cabinet for charts that lie flat: wide, shallow drawers, one for each chart.
 ## They open; see charts.gd.
 func _build_cabinet(at: Vector3) -> void:
 	var n := _st._on_wall(at, PI)
@@ -504,7 +502,7 @@ func _build_cabinet(at: Vector3) -> void:
 	var paint := _st._mat(Color("7d8a80"), 0.5)
 	var front := _st._mat(Color("8d998d"), 0.5)
 	var dark := _st._mat(Color("26302c"))
-	var top := 0.12 + DRAWERS.size() * STEP
+	var top := 0.12 + Charts.CHARTS.size() * STEP
 	_st._box(Vector3(w - 0.06, 0.10, d - 0.08), Vector3(0, 0.05, d * 0.5 - 0.02), dark, n, 0.0)
 	# A steel case, dark inside.
 	for s in [-1.0, 1.0]:
@@ -513,7 +511,7 @@ func _build_cabinet(at: Vector3) -> void:
 	_st._box(Vector3(w - 0.03, 0.014, d - 0.022), Vector3(0, 0.107, d * 0.5 - 0.012), paint, n, 0.0)
 	_st._box(Vector3(w - 0.03, top - 0.10, 0.01), Vector3(0, (top + 0.10) * 0.5, 0.01), dark, n, 0.0)
 	_st._box(Vector3(w + 0.03, 0.028, d + 0.02), Vector3(0, top + 0.014, (d + 0.02) * 0.5), _wood[0], n, 0.006)
-	for i in DRAWERS.size():
+	for i in Charts.CHARTS.size():
 		var y := top - 0.004 - (i + 0.5) * STEP
 		var drawer := Node3D.new()
 		n.add_child(drawer)
@@ -571,9 +569,9 @@ func _build_table() -> void:
 func _draw_sheet(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("e0dcc8"))
 	var ink := Color("2a2f33")
-	for i in DRAWERS.size():
+	for i in Charts.CHARTS.size():
 		var at := Vector2(i % 4, i / 4) * LABEL
-		_st._centred(c, DRAWERS[i], at.y + 38, LABEL.x, 22, ink, at.x)
+		_st._centred(c, Charts.title(i), at.y + 41, LABEL.x, 32, ink, at.x)
 	for i in 24:
 		var at := Vector2(i % 12, i / 12) * SPINE + Vector2(0, SPINES_AT)
 		c.draw_rect(Rect2(at + Vector2(3, 3), SPINE - Vector2(6, 6)), Color("8c3a30"), false, 2.0)
