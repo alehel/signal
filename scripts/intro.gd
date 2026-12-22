@@ -40,7 +40,8 @@ const STAND_CORNER := Vector2(-0.98, 4.04)  ## The same for the night stand.
 const SPEED := 1.5             ## Metres per second.
 const TURN_SPEED := 1.7        ## Radians per second, with the arrow keys.
 const STEP := 0.72             ## Metres between footsteps.
-const DRAG := 8.0              ## A press that moves further than this looks around instead of clicking.
+const LOOK_SPEED := 0.0018     ## Radians per pixel that the mouse moves.
+const POINTER_LIT := Color("ff8126")  ## Stronger than Token.WARM, which is lost in the lamplight.
 const RING_EVERY := 4.0
 const DARK_SEC := 2.2          ## Until the light is switched on: long enough to hear one ring.
 const LIGHT_SEC := 1.2         ## From the click of the switch to a steady light.
@@ -80,10 +81,8 @@ var _walked := 0.0         ## Metres, for the footsteps.
 var _from := Vector3.ZERO  ## Where your eyes were when you began to sit down.
 var _answered := false
 var _next_ring := 0.5
-var _pressed := false
-var _dragged := 0.0
-var _by_keys := false      ## Whether the keyboard was used last, and not the mouse.
-var _pointing := false     ## Whether the mouse has moved since the keyboard was used.
+var _by_keys := false      ## Whether you look around with the arrow keys, and not the mouse.
+var _over := 0.0           ## How lit the pointer is: 1 on something you can use.
 
 var _old_msaa: Viewport.MSAA
 var _coarser := 1.0        ## Less than 1 on a computer that can't keep up.
@@ -98,7 +97,7 @@ var _box: PanelContainer
 var _text: Label
 var _more: Label
 var _skip_button: CornerButton
-var _tag: Label            ## Names the thing you are pointing at.
+var _pointer: Control      ## The dot in the middle of the view.
 
 
 func _ready() -> void:
@@ -160,13 +159,19 @@ func _ready() -> void:
 	add_child(_skip_button)
 	_skip_button.position = Vector2(14, 16)
 	_skip_button.visible = false
-	_build_tag()
+	_pointer = Control.new()
+	_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pointer.modulate.a = 0.0
+	_pointer.draw.connect(_draw_pointer)
+	add_child(_pointer)
 	_face(Vector3(-0.1, 1.35, -0.7), 1.0)
 	_place_camera()
+	# Right away, and not when the light comes on: a browser only allows it soon after a click.
+	hold_mouse()
 
 
 func _exit_tree() -> void:
-	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	_free_mouse()
 	get_viewport().msaa_3d = _old_msaa
 	get_viewport().scaling_3d_scale = 1.0
 
@@ -233,41 +238,38 @@ func _build_dialog() -> void:
 	_box.modulate.a = 0.0
 
 
-func _build_tag() -> void:
-	_tag = Label.new()
-	_tag.add_theme_font_size_override("font_size", 16)
-	_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tag.add_theme_color_override("font_color", Token.INK)
-	_tag.add_theme_color_override("font_outline_color", Color(0.01, 0.03, 0.03, 0.9))
-	_tag.add_theme_constant_override("outline_size", 8)
-	_tag.modulate.a = 0.0
-	add_child(_tag)
+## Takes the mouse for looking around, while there is a room to look at. In a browser
+## this can be refused; then the next click tries again.
+func hold_mouse() -> void:
+	if _station and not autoplay:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## The mouse: a drag looks around, a click uses or walks. Also E, which
-## uses what you face. Returns whether the event was for us.
+func _free_mouse() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+static func _has_mouse() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
+## The mouse: moving it looks around, a click uses or walks. If it is free, a click only
+## takes it back. Also E, which uses what you point at. Returns whether the event was for us.
 func handle(event: InputEvent) -> bool:
 	var button := event as InputEventMouseButton
 	if button and button.button_index == MOUSE_BUTTON_LEFT:
-		_by_keys = false
 		if button.pressed:
-			_pressed = true
-			_dragged = 0.0
-		elif _pressed:
-			_pressed = false
-			if _dragged < DRAG:
-				_click(button.position)
+			if _has_mouse():
+				_click()
+			else:
+				hold_mouse()
 		return true
 	var motion := event as InputEventMouseMotion
 	if motion:
-		_by_keys = false
-		_pointing = true
-		if _pressed and _can_walk():
-			_dragged += motion.relative.length()
-			if _dragged >= DRAG:
-				# The room follows the pointer, as if you had taken hold of it.
-				var per_px := deg_to_rad(_camera.fov) / get_viewport_rect().size.y * 1.3
-				_turn(motion.relative.x * per_px, motion.relative.y * per_px)
+		# On the way to use something, your head turns towards it by itself.
+		if _has_mouse() and _can_walk() and not _errand:
+			_by_keys = false
+			_turn(-motion.screen_relative.x * LOOK_SPEED, -motion.screen_relative.y * LOOK_SPEED)
 		return true
 	var key := event as InputEventKey
 	if key and key.pressed and not key.echo and key.physical_keycode == KEY_E and _can_walk():
@@ -276,15 +278,23 @@ func handle(event: InputEvent) -> bool:
 	return false
 
 
-func _click(pos: Vector2) -> void:
+## Esc: lets go of the mouse, so it can reach the buttons. If it is free, skips.
+func cancel() -> void:
+	if _has_mouse():
+		_free_mouse()
+	else:
+		skip()
+
+
+func _click() -> void:
 	if _phase == "talk":
 		tap()
 	elif _phase == "roam":
-		var thing := _thing_at(pos)
+		var thing := _target()
 		if thing:
 			_use(thing)
 			return
-		var ray := _camera.project_ray_normal(pos)
+		var ray := _direction(_yaw, _pitch)
 		if ray.y < -0.02:
 			var spot := _camera.position - ray * (_camera.position.y / ray.y)
 			_goal = _clear(Vector2(spot.x, spot.z))
@@ -292,11 +302,11 @@ func _click(pos: Vector2) -> void:
 			_gaze = Vector3.INF
 
 
-## Space, Enter or E: use what you are facing. During the call, or for a tap then:
+## Space, Enter or E: use what you point at. During the call, or for a tap then:
 ## finish the line being typed, or go on to the next.
 func tap() -> void:
 	if _phase == "roam":
-		var thing := _thing_ahead()
+		var thing := _target()
 		if thing:
 			_use(thing)
 		return
@@ -358,8 +368,7 @@ func _enter(phase: String) -> void:
 			synth.tone(82.4, 0.2, "tri", 0.1, 1.3)  # the chair takes your weight
 		"title":
 			main.show_corners(true)  # in case the light never came on
-			_tag.visible = false
-			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+			_pointer.visible = false
 			# The monitor now fills the view, so the room can go and the game's
 			# own monitor effect takes over.
 			_box.visible = false
@@ -375,6 +384,7 @@ func _enter(phase: String) -> void:
 			synth.bell(392.0, 0.08, 0.7)
 			synth.bell(523.3, 0.06, 0.9)
 		"reveal":
+			_free_mouse()
 			sky.visible = true
 			main.receiver.visible = true
 			sky.r = 0.0
@@ -391,7 +401,7 @@ func _process(delta: float) -> void:
 			_box.modulate.a = move_toward(_box.modulate.a, 0.0, delta * 4.0)
 		_ring()
 		_walk(delta)
-		_show_tag(delta)
+		_show_pointer(delta)
 	match _phase:
 		"dark":
 			_shot_at(1.0, "00a-intro-dark")
@@ -566,9 +576,9 @@ func _steer(delta: float) -> Vector2:
 	var ahead := float(Input.is_physical_key_pressed(KEY_W) or Input.is_action_pressed("ui_up")) \
 		- float(Input.is_physical_key_pressed(KEY_S) or Input.is_action_pressed("ui_down"))
 	var side := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
-	if turn or ahead or side:
+	# Not W A S D: those go with the mouse.
+	if turn or Input.is_action_pressed("ui_up") or Input.is_action_pressed("ui_down"):
 		_by_keys = true
-		_pointing = false
 	return Vector2(side, -ahead).normalized().rotated(-_yaw)
 
 
@@ -657,14 +667,6 @@ func _things() -> Array:
 	return things
 
 
-## What using it does, in words.
-func _label(thing: String) -> String:
-	match thing:
-		"phone": return "Answer the phone"
-		"computer": return "Sit down at the computer"
-	return "Straighten the pillows" if _station.bed_made == 0 else "Straighten the duvet"
-
-
 ## Walk up to something, and then use it.
 func _use(thing: String) -> void:
 	_errand = thing
@@ -676,10 +678,16 @@ static func _middle(thing: String) -> Vector3:
 	return (Station.USABLE[thing][0] as AABB).get_center()
 
 
-## The thing under a point on the screen, or "".
-func _thing_at(pos: Vector2) -> String:
-	var from := _camera.project_ray_origin(pos)
-	var ray := _camera.project_ray_normal(pos)
+## What a click or a key would use now, or "". The arrow keys can't look up or down, so
+## with those it is enough to face it.
+func _target() -> String:
+	return _thing_ahead() if _by_keys else _thing_pointed_at()
+
+
+## The thing in the very middle of your view, or "".
+func _thing_pointed_at() -> String:
+	var from := _camera.position
+	var ray := _direction(_yaw, _pitch)
 	for thing in _things():
 		var boxes: Array = Station.USABLE[thing]
 		if thing == "bed" and _station.bed_made == 0:
@@ -705,23 +713,20 @@ func _thing_ahead() -> String:
 	return best
 
 
-## Names what you point at or, on the keyboard, what you face. Nothing else tells you what to do.
-func _show_tag(delta: float) -> void:
-	var thing := ""
-	if _phase == "roam" and not _errand and not _pressed:
-		if _by_keys:
-			thing = _thing_ahead()
-		elif _pointing and not get_viewport().gui_get_hovered_control() is BaseButton:
-			thing = _thing_at(get_viewport().get_mouse_position())
-	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if thing and not _by_keys else Input.CURSOR_ARROW)
-	_tag.modulate.a = move_toward(_tag.modulate.a, 1.0 if thing else 0.0, delta * 6.0)
-	if thing:
-		_tag.text = _label(thing)
-		_tag.reset_size()
-		var box: AABB = Station.USABLE[thing][0]
-		var top := _camera.unproject_position(box.get_center() + Vector3(0, box.size.y * 0.5 + 0.03, 0))
-		var room := get_viewport_rect().size - _tag.size - Vector2(8, 8)
-		_tag.position = (top - Vector2(_tag.size.x * 0.5, _tag.size.y)).clamp(Vector2(8, 8), room)
+## The pointer lights up on what you can use. Nothing else tells you what to do.
+func _show_pointer(delta: float) -> void:
+	var shown := _can_walk() and not _errand and (_has_mouse() or _by_keys)
+	_pointer.modulate.a = move_toward(_pointer.modulate.a, 1.0 if shown else 0.0, delta * 6.0)
+	_over = move_toward(_over, 1.0 if shown and _target() else 0.0, delta * 10.0)
+	_pointer.position = get_viewport_rect().size * 0.5
+	_pointer.queue_redraw()
+
+
+func _draw_pointer() -> void:
+	var radius := lerpf(2.5, 5.0, _over)
+	# A dark rim, so it shows on the lit monitor as well.
+	_pointer.draw_circle(Vector2.ZERO, radius + 1.5, Color(0.01, 0.03, 0.03, 0.45), true, -1.0, true)
+	_pointer.draw_circle(Vector2.ZERO, radius, Color(Token.INK, 0.5).lerp(POINTER_LIT, _over), true, -1.0, true)
 
 
 func _shot_at(at: float, shot_name: String) -> void:

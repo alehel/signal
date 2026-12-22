@@ -306,9 +306,9 @@ func _input(event: InputEvent) -> void:
 ##   M               sound on or off
 ##   O               open or close the settings
 ##   R               start over (press twice)
-## In the intro's room, W A S D or the arrows walk and turn instead, a drag looks
-## around, and E does the same as Space (see intro.gd).
-##   Esc             skip the intro, close the sheet, or leave fullscreen
+##   Esc             close the sheet, or leave fullscreen
+## In the intro's room, the mouse looks around, W A S D or the arrows walk and turn, and E
+## does the same as Space. Esc frees the mouse, and then skips the intro (see intro.gd).
 func _unhandled_input(event: InputEvent) -> void:
 	if settings.visible:
 		if event.is_action_pressed("ui_cancel") or _is_plain_key(event, KEY_O):
@@ -328,7 +328,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var handled := true
 	if event.is_action_pressed("ui_cancel"):
 		if intro:
-			intro.skip()
+			intro.cancel()
 		elif lexicon.is_open:
 			lexicon.close_sheet()
 		elif _is_fullscreen():
@@ -433,6 +433,7 @@ func _toggle_fullscreen() -> void:
 func _open_settings() -> void:
 	settings.fullscreen = _is_fullscreen()  # the system can change it, too
 	settings.open(menu != null)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE  # the intro may be holding it
 	get_tree().paused = true
 	synth.hold_effects(true)
 
@@ -441,6 +442,8 @@ func _on_settings_closed() -> void:
 	synth.end_sample()
 	synth.hold_effects(false)
 	get_tree().paused = false
+	if intro:
+		intro.hold_mouse()
 
 
 func _apply_setting(what: String) -> void:
