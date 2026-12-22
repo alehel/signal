@@ -100,6 +100,7 @@ func _ready() -> void:
 	add_child(crt)
 	synth = Synth.new()
 	add_child(synth)
+	synth.set_volume("Master", settings.master)
 	synth.set_volume("Music", settings.music)
 	synth.set_volume("Effects", settings.effects)
 	kb = GlyphKeyboard.new()
@@ -439,14 +440,13 @@ func _open_settings() -> void:
 func _apply_setting(what: String) -> void:
 	var win := get_window()
 	match what:
-		"music", "effects":
+		"master", "music", "effects":
 			if sound_button.crossed:
 				_toggle_sound()  # you can't judge a volume you can't hear
-			if what == "music":
-				synth.set_volume("Music", settings.music)
+			synth.set_volume(what.capitalize(), settings.get(what))
+			if what != "effects":
 				synth.sample_music()
-			else:
-				synth.set_volume("Effects", settings.effects)
+			if what != "music":
 				synth.glyph("q")
 		"resolution":
 			Quality.room_lines = settings.resolution.y

@@ -1,20 +1,22 @@
 class_name Settings
 extends Control
-## The settings: how loud the music and the effects are, and on a computer the
+## The settings: how loud it all is, and the music and the effects within that, and on a computer the
 ## resolution and fullscreen. Opened from the menu, or on top of the game.
 ##
 ## Holds the values and keeps them in a file of their own, so that starting over
 ## doesn't wipe them. main.gd puts them into effect whenever `changed` is emitted.
 
-signal changed(what: String)  ## "music", "effects", "resolution" or "fullscreen".
+signal changed(what: String)  ## "master", "music", "effects", "resolution" or "fullscreen".
 signal closed
 
 const PATH := "user://settings.cfg"
 const STEP := 0.05
 const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080),
 	Vector2i(2560, 1440), Vector2i(3840, 2160)]
-const COLUMN := 170.0  ## From the names to the values.
+const COLUMN := 204.0  ## From the names to the values.
+const INDENT := 30.0   ## How far in a line is that belongs to the one above.
 
+var master := 1.0
 var music := 1.0
 var effects := 1.0
 ## Zero: chosen by the game, from the size of the screen.
@@ -34,6 +36,7 @@ var _before: Control  ## What had the focus when this was opened.
 class Line extends Control:
 	var label := ""
 	var is_level := false
+	var part := ""              ## Part of a line above: "middle", or "last" of its parts.
 	var level := 0.0            ## For a volume, 0 to 1.
 	var value: Callable         ## For the rest, returns the text to show.
 	var change: Callable        ## Called with the new level, or with -1 or 1.
@@ -44,11 +47,15 @@ class Line extends Control:
 		focus_mode = Control.FOCUS_ALL
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		modulate.a = Menu.UNPICKED
-		focus_entered.connect(func(): modulate.a = 1.0)
-		focus_exited.connect(func(): modulate.a = Menu.UNPICKED)
+		focus_entered.connect(_light.bind(1.0))
+		focus_exited.connect(_light.bind(Menu.UNPICKED))
+
+	func _light(a: float) -> void:
+		modulate.a = a
+		queue_redraw()
 
 	func _track() -> Vector2:  ## Where the slider starts and ends.
-		return Vector2(COLUMN + 6.0, size.x - 76.0)
+		return Vector2(COLUMN + 6.0 + (INDENT if part else 0.0), size.x - 76.0)
 
 	func _gui_input(event: InputEvent) -> void:
 		var button := event as InputEventMouseButton
@@ -92,15 +99,23 @@ class Line extends Control:
 	func _draw() -> void:
 		var font := get_theme_default_font()
 		var y := size.y * 0.5 + 9.0
-		draw_string(font, Vector2(0, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Token.INK)
+		if part:
+			# A branch from the line this belongs to, equally bright on every line.
+			var twig := Color(Token.INK, 0.3 / modulate.a)
+			var bend := size.y * 0.5
+			draw_line(Vector2(5, -8), Vector2(5, bend if part == "last" else size.y - 6.0), twig, 1.5)
+			draw_line(Vector2(5, bend), Vector2(INDENT - 8.0, bend), twig, 1.5)
+			draw_string(font, Vector2(INDENT, y - 2.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Token.INK)
+		else:
+			draw_string(font, Vector2(0, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Token.INK)
 		if is_level:
 			var track := _track()
 			var mid := size.y * 0.5
 			var x := lerpf(track.x, track.y, level)
 			draw_line(Vector2(track.x, mid), Vector2(track.y, mid), Color(Token.INK, 0.3), 2.0)
-			draw_line(Vector2(track.x, mid), Vector2(x, mid), Token.INK, 2.0)
-			draw_circle(Vector2(x, mid), 6.0, Token.INK, true, -1.0, true)
-			draw_string(font, Vector2(track.y + 20.0, y - 2.0), "%d%%" % roundi(level * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Token.INK)
+			draw_line(Vector2(track.x, mid), Vector2(x, mid), Token.INK, 2.0 if part else 3.0)
+			draw_circle(Vector2(x, mid), 4.5 if part else 7.0, Token.INK, true, -1.0, true)
+			draw_string(font, Vector2(track.y + 20.0, y - 2.0), "%d%%" % roundi(level * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 18 if part else 20, Token.INK)
 		elif value:
 			draw_string(font, Vector2(COLUMN, y - 2.0), "‹  %s  ›" % value.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Token.INK)
 
@@ -122,8 +137,9 @@ func _ready() -> void:
 	_rows.add_theme_constant_override("separation", 2)
 	add_child(_rows)
 
-	_add_level("Music", "music")
-	_add_level("Effects", "effects")
+	_add_level("Master volume", "master")
+	_add_level("Music", "music", "middle")
+	_add_level("Effects", "effects", "last")
 	if OS.has_feature("pc") and not Engine.is_embedded_in_editor():
 		_add("Resolution", _change_resolution, _resolution_text)
 		_add("Fullscreen", func(_way: int):
@@ -151,11 +167,12 @@ func _add(label: String, change: Callable, value := Callable()) -> Line:
 	return line
 
 
-func _add_level(label: String, what: String) -> void:
+func _add_level(label: String, what: String, part := "") -> void:
 	var line := _add(label, func(v: float):
 		set(what, v)
 		_changed(what))
 	line.is_level = true
+	line.part = part
 	line.level = get(what)
 
 
@@ -190,6 +207,7 @@ func refresh() -> void:
 func load_saved() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(PATH)
+	master = clampf(float(cfg.get_value("sound", "master", 1.0)), 0.0, 1.0)
 	music = clampf(float(cfg.get_value("sound", "music", 1.0)), 0.0, 1.0)
 	effects = clampf(float(cfg.get_value("sound", "effects", 1.0)), 0.0, 1.0)
 	var size_px := Vector2i(cfg.get_value("screen", "resolution", Vector2i.ZERO))
@@ -201,6 +219,7 @@ func save() -> void:
 	if not keep:
 		return
 	var cfg := ConfigFile.new()
+	cfg.set_value("sound", "master", master)
 	cfg.set_value("sound", "music", music)
 	cfg.set_value("sound", "effects", effects)
 	cfg.set_value("screen", "resolution", resolution)

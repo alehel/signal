@@ -96,12 +96,12 @@ func set_muted(m: bool) -> void:
 	AudioServer.set_bus_mute(0, m)
 
 
-## `bus` is "Music" or "Effects". Squared, because hearing isn't linear: half way
+## `bus` is "Music", "Effects", or "Master" for both together. Squared, because hearing isn't linear: half way
 ## along should sound about half as loud.
 func set_volume(bus: String, v: float) -> void:
 	var i := AudioServer.get_bus_index(bus)
-	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v * v, 0.00001)))
-	AudioServer.set_bus_mute(i, v <= 0.0)
+	# Muting is left to the sound button, which does it to the master.
+	AudioServer.set_bus_volume_db(i, linear_to_db(v * v) if v > 0.0 else -120.0)
 
 
 ## A bit of music to judge the volume by. The drone alone is too quiet for that, and

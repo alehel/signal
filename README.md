@@ -75,6 +75,7 @@ Open them from the menu, with the gear button (top right) or with O. The arrow k
 
 | Setting | What it does |
 | --- | --- |
+| Master volume | The volume of everything. The two below are parts of it. |
 | Music | The volume of the drone and the swelling chord. |
 | Effects | The volume of everything else: the phone, the bells, footsteps and so on. |
 | Resolution | The size of the window. In fullscreen, which always fills the screen, it is how finely the 3D room is drawn; text and glyphs stay sharp. Automatic picks a size that suits the screen. Only on a computer. |
