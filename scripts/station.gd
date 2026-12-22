@@ -3978,7 +3978,8 @@ func _drape(w: float, from: Callable, to: Callable, kind: String) -> Array:
 
 
 ## The end of the quilt, rolled over at its edge and lying back on top of itself.
-## When that is `neat`, it is a straight band at the end of the smooth quilt.
+## When that is `neat`, it is a straight band at the end of the smooth quilt, thick enough
+## that the stitching below doesn't show through.
 func _turned_back(w: float, neat: bool) -> Array:
 	var line := _across(w)
 	var rows: Array[PackedVector3Array] = []
@@ -3999,7 +4000,7 @@ func _turned_back(w: float, neat: bool) -> Array:
 				if not neat:
 					above += 0.016 * _creases(Vector2(u * 0.9, z * 0.7 + u * 0.7), 0.30) * sin(k * PI)
 				# The last bit bends down to the quilt.
-				row.append(_lie(line[i], z, (_smooth_height(z) if neat else _quilt_height(u, z)) + above * sqrt(maxf(0.0, 1.0 - pow(k, 8.0)))))
+				row.append(_lie(line[i], z, (_smooth_height(edge) if neat else _quilt_height(u, z)) + above * sqrt(maxf(0.0, 1.0 - pow(k, 8.0)))))
 		rows.append(row)
 	return Shapes.grid(rows, 0.1)
 
