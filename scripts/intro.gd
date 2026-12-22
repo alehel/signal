@@ -5,7 +5,7 @@ extends Control
 ## someone says a signal has been picked up. Use the computer, and you sit down and
 ## lean into its screen, the title comes up, and then the game begins on that screen.
 ##
-## You can also make the bed, in two goes.
+## You can also make the bed, in two goes, and turn the lamps and the ceiling light on and off.
 ##
 ## Phases: "dark" (the phone rings), "light" (the light comes on), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
@@ -31,6 +31,10 @@ const EYES := 1.64             ## Height of your eyes when standing.
 const DOOR := Vector2(-0.35, 3.6)  ## Where you start. On the floor: x and z.
 const AT_PHONE := Vector2(-0.66, 0.82)
 const AT_BED := Vector2(-1.0, 2.75)
+const AT_SWITCH := Vector2(0.3, 3.95)
+const AT_DESK_LAMP := Vector2(-0.85, 0.75)
+const AT_BED_LAMP := Vector2(-0.97, 3.95)
+const REACH := 1.25            ## How close, along the floor, a light must be to turn it on or off from where you are.
 const ASIDE := Vector2(0.62, 1.35)  ## Beside the chair, where you sit down from.
 const FLOOR := Rect2(-2.3, 0.7, 4.6, 3.6)  ## Where you can walk: clear of the walls and all but the chair, the bed and the night stand.
 const CHAIR := Vector2(0.0, 0.98)
@@ -44,7 +48,6 @@ const LOOK_SPEED := 0.0018     ## Radians per pixel that the mouse moves.
 const POINTER_LIT := Color("ff8126")  ## Stronger than Token.WARM, which is lost in the lamplight.
 const RING_EVERY := 4.0
 const DARK_SEC := 2.2          ## Until the light is switched on: long enough to hear one ring.
-const LIGHT_SEC := 1.2         ## From the click of the switch to a steady light.
 const LIFT_SEC := 0.65         ## For the handset to get from the phone to your ear, or back.
 const TIDY_SEC := [1.3, 0.9]   ## For the pillows to get to their place, and then the quilt.
 const CORD_REACH := 1.2        ## How far from the phone you can go with the handset, along the floor.
@@ -69,6 +72,7 @@ var _clock := 0.0
 var _line := -1
 var _letters := 0.0
 var _shot_done := {}
+var _chores := ["bed lamp", "ceiling light", "desk lamp", "ceiling light"]  ## Lights left for --autoplay.
 
 var _at := DOOR
 var _yaw := 0.0            ## 0 faces the desk; positive is to the left.
@@ -339,11 +343,7 @@ func _enter(phase: String) -> void:
 		"light":
 			main.show_corners(true)
 			_skip_button.visible = true
-			# The click of the switch. The tube tries once before it catches.
-			synth.tone(1568.0, 0.03, "tri", 0.12)
-			synth.tone(392.0, 0.04, "tri", 0.12, 0.02)
-			synth.tone(2637.0, 0.05, "sin", 0.03, 0.15)
-			synth.tone(2637.0, 0.05, "sin", 0.04, 0.6)
+			_click_switch(true)
 		"pick up":
 			_answered = true  # no more ringing
 			_station.phone = "call"
@@ -392,6 +392,15 @@ func _enter(phase: String) -> void:
 			sky.set_mode("hint", 1.5)
 
 
+## The click of the switch by the door, and the tube when it catches (see Station.strike()).
+func _click_switch(on: bool) -> void:
+	synth.tone(1568.0 if on else 1318.5, 0.03, "tri", 0.12)
+	synth.tone(392.0 if on else 329.6, 0.04, "tri", 0.12, 0.02)
+	if on:
+		synth.tone(2637.0, 0.05, "sin", 0.03, 0.15)
+		synth.tone(2637.0, 0.05, "sin", 0.04, 0.6)
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	_clock += delta
@@ -408,14 +417,14 @@ func _process(delta: float) -> void:
 			if _t >= DARK_SEC and _station.warm:
 				_enter("light")
 		"light":
-			if _t >= LIGHT_SEC:
+			if _t >= Station.STRIKE_SEC:
 				_enter("roam")
 		"roam":
 			if not _answered:
 				_shot_at(2.6, "00a-intro-room")
 			if autoplay and (_answered or _t > 3.0) and not _errand:
 				if _answered:
-					_use("bed" if _station.bed_made < 2 else "computer")
+					_play_on()
 				else:
 					_use("phone")
 		"tidy":
@@ -469,10 +478,7 @@ func _darkness() -> float:
 		"dark":
 			return 1.0
 		"light":
-			# One dim flash, dark again, and then on. No faster: flicker can trigger seizures.
-			if _t < 0.6:
-				return 0.55 if _t > 0.15 and _t < 0.24 else 1.0
-			return 0.35 * (1.0 - smoothstep(0.6, LIGHT_SEC, _t))
+			return 1.0 - Station.strike(_t)
 	return 0.0
 
 
@@ -511,6 +517,19 @@ func _talk(delta: float) -> void:
 		elif _t > 1.2:
 			_t = 0.0
 			tap()
+
+
+## What --autoplay does after the call: makes the bed, turns every light off, and the ceiling
+## light on again, and sits down.
+func _play_on() -> void:
+	if _station.bed_made < 2:
+		_use("bed")
+	elif _chores.is_empty():
+		_use("computer")
+	elif _t > 1.5:
+		_shot_at(0.0, "00b-intro-lights%d" % _chores.size())
+		_t = 0.0
+		_use(_chores.pop_front())
 
 
 ## Tidying the bed.
@@ -560,7 +579,10 @@ func _walk(delta: float) -> void:
 		if _errand and not _goal.is_finite() and not _gaze.is_finite():
 			var thing := _errand
 			_errand = ""
-			_enter({"phone": "pick up", "bed": "tidy", "computer": "sit", "hang up": "hang up"}[thing])
+			if thing in Station.LIGHTS:
+				_flip(thing)
+			else:
+				_enter({"phone": "pick up", "bed": "tidy", "computer": "sit", "hang up": "hang up"}[thing])
 	var moved := _at.distance_to(before)
 	_pace = move_toward(_pace, minf(1.0, moved / maxf(delta * SPEED, 0.0001)), delta * 5.0)
 	if floorf((_walked + moved) / STEP) > floorf(_walked / STEP):
@@ -655,7 +677,7 @@ static func _direction(yaw: float, pitch: float) -> Vector3:
 	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 
 
-# --- the phone, the computer and the bed ---
+# --- the phone, the computer, the bed and the lights ---
 
 ## What can be used now.
 func _things() -> Array:
@@ -664,14 +686,28 @@ func _things() -> Array:
 	var things := ["computer"] if _answered else ["phone", "computer"]
 	if _station.bed_made < 2:
 		things.append("bed")
-	return things
+	return things + Station.LIGHTS
 
 
-## Walk up to something, and then use it.
+## Walk up to something, and then use it. A light within reach goes on or off right away.
 func _use(thing: String) -> void:
+	var middle := _middle(thing)
+	if thing in Station.LIGHTS and _at.distance_to(Vector2(middle.x, middle.z)) < REACH:
+		_flip(thing)
+		return
 	_errand = thing
-	_goal = {"phone": AT_PHONE, "bed": AT_BED, "computer": ASIDE}[thing]
-	_gaze = _middle(thing)
+	_goal = {"phone": AT_PHONE, "bed": AT_BED, "computer": ASIDE,
+		"ceiling light": AT_SWITCH, "desk lamp": AT_DESK_LAMP, "bed lamp": AT_BED_LAMP}[thing]
+	_gaze = middle
+
+
+func _flip(light: String) -> void:
+	var on := _station.flip(light)
+	if light == "ceiling light":
+		_click_switch(on)
+	else:
+		# A smaller switch than the one on the wall.
+		synth.tone(1760.0 if on else 1480.0, 0.025, "tri", 0.07)
 
 
 static func _middle(thing: String) -> Vector3:
@@ -688,15 +724,19 @@ func _target() -> String:
 func _thing_pointed_at() -> String:
 	var from := _camera.position
 	var ray := _direction(_yaw, _pitch)
+	var best := ""
+	var least := INF
 	for thing in _things():
 		var boxes: Array = Station.USABLE[thing]
 		if thing == "bed" and _station.bed_made == 0:
 			boxes = boxes + [Station.CUSHION]
 		for box: AABB in boxes:
 			# Easier to hit from across the room.
-			if box.grow(0.012 * from.distance_to(box.get_center())).intersects_ray(from, ray) != null:
-				return thing
-	return ""
+			var hit: Variant = box.grow(0.012 * from.distance_to(box.get_center())).intersects_ray(from, ray)
+			if hit != null and from.distance_to(hit) < least:
+				least = from.distance_to(hit)
+				best = thing
+	return best
 
 
 ## The thing nearest the middle of your view, or "". A ringing phone counts as nearer.

@@ -24,7 +24,15 @@ const USABLE := {
 	"phone": [AABB(Vector3(-0.66, 0.74, -0.15), Vector3(0.28, 0.11, 0.28))],
 	"bed": [AABB(Vector3(-2.58, 0.25, 2.64), Vector3(0.92, 0.50, 1.98))],
 	"computer": [AABB(Vector3(-0.29, 0.74, -0.65), Vector3(0.58, 0.69, 0.52)), AABB(Vector3(-0.24, 0.74, -0.13), Vector3(0.48, 0.05, 0.32))],
+	"ceiling light": [AABB(SWITCH_AT - Vector3(0.04, 0.06, 0.02), Vector3(0.08, 0.12, 0.02))],
+	"desk lamp": [AABB(Vector3(-0.86, 1.15, -0.30), Vector3(0.22, 0.18, 0.23)), AABB(Vector3(-1.06, 0.74, -0.44), Vector3(0.20, 0.38, 0.18))],
+	"bed lamp": [AABB(Vector3(-1.59, 0.56, 4.37), Vector3(0.23, 0.33, 0.23))],
 }
+## Those of them that turn a light on and off. The ceiling light has a switch by the door.
+const LIGHTS := ["ceiling light", "desk lamp", "bed lamp"]
+const SWITCH_AT := Vector3(0.36, 1.2, 4.65)
+const STRIKE_SEC := 1.2    ## From the click of the switch to a steady ceiling light.
+const NIGHT_AMBIENT := 0.07  ## What is left of the light from everywhere when all of them are off.
 
 ## Where the bed stands on the floor: x and z.
 const BED := Rect2(-2.58, 2.64, 0.92, 1.98)
@@ -158,6 +166,8 @@ const GLASS := """
 shader_type spatial;
 render_mode unshaded;
 uniform sampler2D tex : source_color, filter_linear;
+uniform float tube = 1.0;  // how bright the ceiling light is
+uniform float lamp = 1.0;  // and the lamp on the desk
 uniform float fade = 0.0;  // 1: no scanlines, rim or reflections, ready to hand over to the game
 void vertex() {
 	vec2 c = UV * 2.0 - 1.0;
@@ -171,9 +181,9 @@ void fragment() {
 	// The lit phosphor, and the ceiling tube and the lamp mirrored in the curved glass.
 	vec3 glow = vec3(0.012, 0.03, 0.026) * rim;
 	vec2 t = (c - vec2(0.52, -0.62 + 0.10 * c.x)) / vec2(0.30, 0.045);
-	glow += vec3(0.10, 0.12, 0.11) * exp(-dot(t * t, t * t));
+	glow += tube * vec3(0.10, 0.12, 0.11) * exp(-dot(t * t, t * t));
 	vec2 l = (c - vec2(-0.80, -0.15)) / vec2(0.10, 0.22);
-	glow += vec3(0.16, 0.10, 0.045) * exp(-dot(l, l));
+	glow += lamp * vec3(0.16, 0.10, 0.045) * exp(-dot(l, l));
 	ALBEDO = col * mix(sl * rim, 1.0, fade) + glow * (1.0 - fade);
 }
 """
@@ -274,6 +284,12 @@ var _cord: MeshInstance3D  ## The cord while you hold the handset.
 var _cord_mat: ShaderMaterial
 var _rang := -10.0  ## When it last rang.
 var _leds: Array[Dictionary] = []
+## Each of LIGHTS: whether it is `on`, how bright it is now (`level`), when it was last
+## `flipped`, its `lights` with their full energy, and the things that glow (see _shine()).
+var _lights := {}
+var _rocker: Node3D
+var _env: Environment
+var _moon: DirectionalLight3D
 var _needles: Array[Node3D] = []
 var _second_hand: Node3D
 var _parts: Array[Part] = []
@@ -296,6 +312,8 @@ func _ready() -> void:
 		"carpet": Shapes.grain(0.3, 0.5, 2),
 		"wood": Shapes.grain(0.02, 0.3),
 	}
+	for light in LIGHTS:
+		_lights[light] = {"on": true, "level": 1.0, "flipped": -10.0, "lights": [], "glows": []}
 	_blob = _flat(Color.WHITE)
 	_blob.albedo_texture = Shapes.radial(Color(0, 0, 0, 0.62), Color(0, 0, 0, 0))
 	_blob.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -323,6 +341,62 @@ func _ready() -> void:
 func lighten() -> void:
 	for l: Light3D in find_children("*", "Light3D", true, false):
 		l.shadow_enabled = false
+
+
+## Turns one of LIGHTS on or off. Returns whether it is on now.
+func flip(light: String) -> bool:
+	var l: Dictionary = _lights[light]
+	l.on = not l.on
+	l.flipped = _t
+	if light == "ceiling light":
+		_rocker.rotation.x = 0.09 if l.on else -0.09
+	return l.on
+
+
+## How bright the ceiling light is, `t` seconds after it is switched on. The tube tries once
+## before it catches: one dim flash, dark again, and then on. No faster: flicker can
+## trigger seizures.
+static func strike(t: float) -> float:
+	if t < 0.6:
+		return 0.45 if t > 0.15 and t < 0.24 else 0.0
+	return lerpf(0.65, 1.0, smoothstep(0.6, STRIKE_SEC, t))
+
+
+## Brings the lights to where they were switched. They are dimmed to nothing and not
+## hidden, since other sets of lights need other shaders, and compiling those would freeze
+## the game for a moment.
+func _dim(delta: float) -> void:
+	var changed := false
+	for light in LIGHTS:
+		var l: Dictionary = _lights[light]
+		var level: float = move_toward(l.level, float(l.on), delta * 12.0)
+		if light == "ceiling light" and l.on:
+			level = strike(_t - l.flipped)
+		if level == l.level:
+			continue
+		l.level = level
+		changed = true
+		for source: Array in l.lights:
+			source[0].light_energy = source[1] * level
+		for g: Dictionary in l.glows:
+			g.mat.emission_energy_multiplier = g.energy * level
+			g.mat.albedo_color = (g.off as Color).lerp(g.on, level)
+	if not changed:
+		return
+	var tube: float = _lights["ceiling light"].level
+	var lamp: float = _lights["desk lamp"].level
+	_glass.set_shader_parameter("tube", tube)
+	_glass.set_shader_parameter("lamp", lamp)
+	var lit: float = tube * 0.7 + lamp * 0.15 + _lights["bed lamp"].level * 0.15
+	_env.ambient_light_energy = lerpf(NIGHT_AMBIENT, 0.2, lit)
+	# The landscape gets that light too. More moon makes up for it, as if your eyes adapt.
+	_moon.light_energy = lerpf(1.2, 0.95, lit)
+
+
+## Makes a glowing material go on and off with one of LIGHTS. `off` is its colour then.
+func _shine(light: String, m: StandardMaterial3D, off: Color) -> StandardMaterial3D:
+	_lights[light].glows.append({"mat": m, "energy": m.emission_energy_multiplier, "on": m.albedo_color, "off": off})
+	return m
 
 
 ## Moves the next things on the bed towards their place: first the pillows, then the
@@ -400,6 +474,7 @@ func set_glass_fade(v: float) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_dim(delta)
 	# Its lamps flicker with each ring, and blink slowly during a call.
 	var lit := fmod(_t, 0.9) < 0.45 if phone == "call" else phone == "ringing" and _t - _rang < 1.1 and fmod(_t - _rang, 0.18) < 0.11
 	_phone_mat.emission_energy_multiplier = 1.4 if lit else 0.1
@@ -723,6 +798,7 @@ func _light_fitting(at: Vector3, works: bool) -> void:
 	if works:
 		glow = _glow(Color("d8f0dc"))
 		glow.emission_energy_multiplier = 1.4
+		_shine("ceiling light", glow, Color("a3a79e"))
 	for side in [-1.0, 1.0]:
 		var x: float = side * 0.1325
 		var lit: bool = works and side < 0.0
@@ -895,6 +971,7 @@ func _build_outside() -> void:
 
 	# Moonlight, for the landscape only.
 	var moon := DirectionalLight3D.new()
+	_moon = moon
 	moon.light_color = Color("b4cdea")
 	moon.light_energy = 0.95
 	moon.light_cull_mask = OUTSIDE
@@ -2763,6 +2840,7 @@ func _build_lamp() -> void:
 
 	var liner := _glow(Color("ffcf90"))
 	liner.emission_energy_multiplier = 0.55
+	_shine("desk lamp", liner, Color("b8b4a6"))
 	_mesh(Shapes.turned([[0.0, 0.0900], [0.0300, 0.0900], [0.0372, 0.0845], [0.0468, 0.0738], [0.0590, 0.0600], [0.0702, 0.0440], [0.0780, 0.0274], [0.0828, 0.0114], [0.0852, 0.0002]], 36),
 		liner, Vector3.ZERO, shade)
 	# The bulb hangs from a brass cap in a black holder.
@@ -2771,7 +2849,7 @@ func _build_lamp() -> void:
 		var a := i * 0.253
 		glass.append([sin(a) * 0.0287, 0.0197 - cos(a) * 0.0287])
 	glass.append_array([[0.0180, 0.0480], [0.0150, 0.0540], [0.0132, 0.0600]])
-	_mesh(Shapes.turned(glass, 28), _glow(Color("fff0d0")), Vector3.ZERO, shade)
+	_mesh(Shapes.turned(glass, 28), _shine("desk lamp", _glow(Color("fff0d0")), Color("d6d3c8")), Vector3.ZERO, shade)
 	var thread := []
 	for i in 3:
 		thread.append_array([[0.0122, 0.0595 + i * 0.0040], [0.0134, 0.0610 + i * 0.0040], [0.0134, 0.0618 + i * 0.0040]])
@@ -3776,12 +3854,16 @@ func _build_walls() -> void:
 
 	_build_door(_on_wall(Vector3(-0.35, 0, 4.65), PI))
 
-	# Light switch: a plate with a rocker in a recess.
-	var sw := _on_wall(Vector3(2.6, 1.2, 2.9), -PI * 0.5)
+	# The switch for the ceiling light, by the handle of the door: a plate with a rocker in a recess.
+	var sw := _on_wall(SWITCH_AT, PI)
 	_mesh(Shapes.loft([[0.074, 0.114, 0.007, 0.009], [0.08, 0.12, 0.009, 0.006], [0.08, 0.12, 0.009, 0.0]], true, false), _mat(BEIGE, 0.5), Vector3.ZERO, sw)
 	_box(Vector3(0.034, 0.058, 0.002), Vector3(0, 0, 0.0088), _mat(Color("6d654f")), sw, 0.0)
-	var rocker := _box(Vector3(0.03, 0.054, 0.007), Vector3(0, 0, 0.0105), _mat(Color("e0d8c0"), 0.4), sw, 0.002)
-	rocker.rotation.x = 0.09
+	_rocker = Node3D.new()
+	sw.add_child(_rocker)
+	_moving.append(_rocker)
+	_rocker.position.z = 0.0105
+	_rocker.rotation.x = 0.09
+	_box(Vector3(0.03, 0.054, 0.007), Vector3.ZERO, _mat(Color("e0d8c0"), 0.4), _rocker, 0.002)
 	for y in [-0.045, 0.045]:
 		_screw(Vector3(0, y, 0.009), 0.0032, sw)
 
@@ -4037,12 +4119,13 @@ func _build_night_stand() -> void:
 	var shade := _glow(Color("ffb765"))
 	shade.albedo_color = Color("c99a62")
 	shade.emission_energy_multiplier = 0.72
+	_shine("bed lamp", shade, shade.albedo_color)
 	_mesh(Shapes.lathe([[0.112, 0.175], [0.074, 0.325], [0.071, 0.325], [0.109, 0.175], [0.112, 0.175]], 32), shade, lamp, n)
 	for ring in [[0.1125, 0.175], [0.0745, 0.323]]:
 		_mesh(Shapes.lathe([[ring[0] - 0.004, ring[1] - 0.002], [ring[0] + 0.001, ring[1] - 0.002], [ring[0] + 0.001, ring[1] + 0.005], [ring[0] - 0.004, ring[1] + 0.005]], 32), _mat(Color("8a5f38")), lamp, n)
-	var bulb := _glow(Color("ffe2b0"))
+	var bulb := _shine("bed lamp", _glow(Color("ffe2b0")), Color("d6d3c8"))
 	_ball(0.026, lamp + Vector3(0, 0.225, 0), bulb, n, 14)
-	_omni(n.transform * (lamp + Vector3(0.0, 0.30, 0.10)), Color("ffb468"), 0.75, 2.6)
+	_switched("bed lamp", _omni(n.transform * (lamp + Vector3(0.0, 0.30, 0.10)), Color("ffb468"), 0.75, 2.6))
 
 	# A clock radio that agrees with the clock on the wall, a book face down, and a mug.
 	var radio := Node3D.new()
@@ -4116,13 +4199,11 @@ func _build_door(n: Node3D) -> void:
 	_rod(hand + Vector3(0, 0.02, 0.0), hand + Vector3(0, 0.02, 0.050), 0.009, steel, n)
 	_rod(hand + Vector3(-0.006, 0.02, 0.046), hand + Vector3(0.115, 0.02, 0.046), 0.0085, steel, n)
 	_box(Vector3(0.006, 0.016, 0.001), hand + Vector3(0, -0.07, 0.0064), _mat(BLACK), n, 0.0)
-	# The sign, lit from inside.
-	var sign_at := Vector3(0, d.y + 0.20, 0.0)
-	_box(Vector3(0.34, 0.15, 0.040), sign_at + Vector3(0, 0, 0.020), _mat(BEIGE, 0.5), n, 0.005)
-	var lit := _glow(Color("2f9a5c"))
-	lit.emission_energy_multiplier = 0.7
-	_box(Vector3(0.315, 0.125, 0.003), sign_at + Vector3(0, 0, 0.0405), lit, n, 0.0)
-	_text("EXIT", sign_at + Vector3(0, 0, 0.0430), 0.07, Color("e9f5ea"), n)
+	# The fire exit sign, always lit from inside, and what it casts on the wall and the floor.
+	var sign_at := Vector3(0, d.y + 0.205, 0.0)
+	_box(Vector3(0.40, 0.17, 0.040), sign_at + Vector3(0, 0, 0.020), _mat(Color("d5d3c6"), 0.5), n, 0.005)
+	_mesh(Shapes.sheet(Vector2(0.38, 0.15), Rect2(0, 0, 1, 1), _level, 1), _drawn(EXIT_SHEET, _draw_exit_sign, false), sign_at + Vector3(0, 0, 0.0405), n)
+	_omni(n.transform * (sign_at + Vector3(0, -0.10, 0.30)), Color("5fe0a0"), 0.08, 2.2)
 	# Skirting from the frame to each corner of the room, which is 5.2 m wide.
 	var edge := d.x * 0.5 + 0.075
 	for x: Vector2 in [Vector2(n.position.x - 2.6, -edge), Vector2(edge, n.position.x + 2.6)]:
@@ -4352,6 +4433,7 @@ func _build_extinguisher(n: Node3D, prints: Material) -> void:
 
 func _build_lights() -> void:
 	var env := Environment.new()
+	_env = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("050b14")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -4371,6 +4453,7 @@ func _build_lights() -> void:
 	var tube := _omni(Vector3(1.2, 2.5, 1.5), Color("d6e6d2"), 0.8, 6.0)
 	tube.shadow_enabled = true
 	var view := get_viewport()
+	_switched("ceiling light", tube)
 	view.positional_shadow_atlas_size = 4096
 	view.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
 	view.set_positional_shadow_atlas_quadrant_subdiv(1, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
@@ -4386,15 +4469,22 @@ func _build_lights() -> void:
 	lamp.spot_angle_attenuation = 0.6
 	add_child(lamp)
 	lamp.look_at(Vector3(-0.6, TOP, 0.0))
-	_omni(Vector3(-0.7, 1.05, 0.0), Color("ffc27a"), 0.32, 1.6)
+	_switched("desk lamp", lamp)
+	_switched("desk lamp", _omni(Vector3(-0.7, 1.05, 0.0), Color("ffc27a"), 0.32, 1.6))
 	# What the lamp by the bed throws back off the walls. Without it, the pillows lose
 	# their colour as they are turned away from the lamp.
 	var bounce := _omni(Vector3(-1.4, 1.3, 2.4), Color("ffbe80"), 0.36, 2.8)
 	bounce.omni_attenuation = 0.5
 	bounce.light_specular = 0.0
+	_switched("bed lamp", bounce)
 	for n in find_children("*", "Light3D", true, false):
 		if not n is DirectionalLight3D:
 			n.light_cull_mask = 1
+
+
+## Makes a light go on and off with one of LIGHTS.
+func _switched(light: String, source: Light3D) -> void:
+	_lights[light].lights.append([source, source.light_energy])
 
 
 # --- things drawn on paper, dials and the moon ---
@@ -5215,6 +5305,37 @@ func _draw_fire_label(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(0, 176, d.x, 53), Color("c5c0ae"))
 	_centred(c, "A  B  C", 200, d.x, 22, PRINT)
 	_centred(c, "H.R.O.  06/94", 220, d.x, 14, PRINT)
+
+
+const EXIT_SHEET := Vector2i(760, 300)
+
+
+## A person running out through a doorway, and an arrow down at the door below. They are
+## white on green, and green where they are in the white doorway.
+func _draw_exit_sign(c: Control) -> void:
+	var green := Color("00864f")
+	var white := Color("f1f7ee")
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), green)
+	var doorway := Rect2(232, 32, 150, 236)
+	c.draw_rect(doorway, white)
+	var body: Array[PackedVector2Array] = [_oval(Vector2(281, 72), Vector2(21, 21))]
+	# The trunk, the arms and the legs: how thick they are, and their joints.
+	for limb: Array in [
+		[21.0, Vector2(259, 116), Vector2(232, 166)],
+		[9.5, Vector2(262, 108), Vector2(296, 142), Vector2(332, 124)],
+		[9.5, Vector2(254, 106), Vector2(204, 102), Vector2(180, 142)],
+		[13.0, Vector2(238, 172), Vector2(290, 194), Vector2(280, 254)],
+		[13.0, Vector2(228, 172), Vector2(202, 226), Vector2(136, 232)],
+	]:
+		body.append_array(Geometry2D.offset_polyline(PackedVector2Array(limb.slice(1)), limb[0], Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND))
+	var opening := PackedVector2Array([doorway.position, Vector2(doorway.end.x, doorway.position.y), doorway.end, Vector2(doorway.position.x, doorway.end.y)])
+	for part in body:
+		c.draw_colored_polygon(part, white)
+	for part in body:
+		for inside in Geometry2D.intersect_polygons(part, opening):
+			c.draw_colored_polygon(inside, green)
+	c.draw_rect(Rect2(545, 48, 50, 120), white)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(480, 146), Vector2(570, 252), Vector2(660, 146)]), white)
 
 
 ## The notice and the face of the clock share a sheet.
