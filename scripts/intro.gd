@@ -28,10 +28,10 @@ const LETTERS_PER_SEC := 38.0
 const GAME_BG := Color(0.0196, 0.051, 0.047)
 
 const EYES := 1.64             ## Height of your eyes when standing.
-const DOOR := Vector2(-0.35, 3.6)  ## Where you start. On the floor: x and z.
+const START := Vector2(-0.35, 3.6)  ## Where you start: just out of bed, with a clear view of the phone. On the floor: x and z.
 const AT_PHONE := Vector2(-0.66, 0.82)
 const AT_BED := Vector2(-1.0, 2.75)
-const AT_SWITCH := Vector2(0.3, 3.95)
+const AT_SWITCH := Vector2(Station.SWITCH_AT.x - 0.06, 3.95)
 const AT_DESK_LAMP := Vector2(-0.85, 0.75)
 const AT_BED_LAMP := Vector2(-0.97, 3.95)
 const REACH := 1.25            ## How close, along the floor, a light must be to turn it on or off from where you are.
@@ -74,7 +74,7 @@ var _letters := 0.0
 var _shot_done := {}
 var _chores := ["bed lamp", "ceiling light", "desk lamp", "ceiling light"]  ## Lights left for --autoplay.
 
-var _at := DOOR
+var _at := START
 var _yaw := 0.0            ## 0 faces the desk; positive is to the left.
 var _pitch := 0.0
 var _gaze := Vector3.INF   ## Something your head is turning towards, or INF.

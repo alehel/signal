@@ -30,7 +30,8 @@ const USABLE := {
 }
 ## Those of them that turn a light on and off. The ceiling light has a switch by the door.
 const LIGHTS := ["ceiling light", "desk lamp", "bed lamp"]
-const SWITCH_AT := Vector3(0.36, 1.2, 4.65)
+const DOOR_X := 0.7        ## The middle of the door in the wall behind you.
+const SWITCH_AT := Vector3(DOOR_X + 0.71, 1.2, 4.65)
 const STRIKE_SEC := 1.2    ## From the click of the switch to a steady ceiling light.
 const NIGHT_AMBIENT := 0.07  ## What is left of the light from everywhere when all of them are off.
 
@@ -3852,7 +3853,7 @@ func _build_walls() -> void:
 		for y in [-0.076, 0.076]:
 			_screw(Vector3(x, y, 0.0055), 0.0034, notice)
 
-	_build_door(_on_wall(Vector3(-0.35, 0, 4.65), PI))
+	_build_door(_on_wall(Vector3(DOOR_X, 0, 4.65), PI))
 
 	# The switch for the ceiling light, by the handle of the door: a plate with a rocker in a recess.
 	var sw := _on_wall(SWITCH_AT, PI)
@@ -3868,7 +3869,7 @@ func _build_walls() -> void:
 		_screw(Vector3(0, y, 0.009), 0.0032, sw)
 
 
-## For the long nights: a steel bed in the corner by the door, its head to the wall.
+## For the long nights: a steel bed in the corner, its head to the wall.
 ## Somebody got up in a hurry: the phone rang. The pillows and the quilt are built as
 ## they were left, and can move to their place; see make_bed().
 func _build_bed() -> void:
