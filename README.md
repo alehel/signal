@@ -71,7 +71,7 @@ The game opens on a menu on a black screen, as if you were already standing in t
 
 ## Settings
 
-Open them from the menu, with the gear button (top right) or with O. The arrow keys select and change; so do clicks and drags.
+Open them from the menu, with the gear button (top right) or with O. The arrow keys select and change; so do clicks and drags. The game and its sound effects are paused while they are open; the music goes on.
 
 | Setting | What it does |
 | --- | --- |

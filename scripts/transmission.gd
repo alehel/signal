@@ -38,7 +38,7 @@ var _wrong_once := false
 
 
 func sleep(sec: float) -> void:
-	await get_tree().create_timer(sec).timeout
+	await get_tree().create_timer(sec, false).timeout
 
 
 func run(start: int, returning: bool) -> void:
@@ -370,7 +370,7 @@ func _alone() -> void:
 		sky.tg = 0.7 - i * 0.17
 		synth.drone_level(0.85 - i * 0.25)
 		if i == 1:
-			get_tree().create_timer(1.2).timeout.connect(main.shot.bind("05-alone"))
+			get_tree().create_timer(1.2, false).timeout.connect(main.shot.bind("05-alone"))
 		await sleep(3.2)
 		sky.target_speed = 0.02
 		await sleep(0.9)
@@ -407,7 +407,7 @@ func _meet() -> void:
 	slot.tint(Token.WARM)
 	synth.glyph("you")
 	ghost.fade_out()
-	get_tree().create_timer(1.3).timeout.connect(ghost.queue_free)
+	get_tree().create_timer(1.3, false).timeout.connect(ghost.queue_free)
 	await sleep(2.6)
 	await ask([{"g": "you", "warm": true}, {"g": "eq"}, {"slot": true}], N6, "n1")
 	await ask([{"g": "me"}, {"g": "plus"}, {"g": "you", "warm": true}, {"g": "eq"}, {"slot": true}], N6, "n2")
@@ -424,10 +424,10 @@ func _meet() -> void:
 	synth.drone_level(1.3, 1.0)
 	var diag := sky.size.length()
 	for i in 7:
-		get_tree().create_timer(i * 0.26).timeout.connect(
+		get_tree().create_timer(i * 0.26, false).timeout.connect(
 			sky.ripple.bind(sky.center(), diag * (0.5 + i * 0.08), Starfield.WARM if i % 2 == 1 else Starfield.SEA, 0.6, 3.0 + i * 0.3, 1.5 + i * 0.3, sky.r))
 	main.learn(["q", "me", "you"])
-	get_tree().create_timer(1.0).timeout.connect(main.shot.bind("07-climax"))
+	get_tree().create_timer(1.0, false).timeout.connect(main.shot.bind("07-climax"))
 	await sleep(3.8)
 	sky.target_speed = 0.04
 	sky.tr = 0.08

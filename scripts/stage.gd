@@ -45,7 +45,7 @@ func drop_last() -> void:
 	var e: Token = tokens.pop_back()
 	e.fade_out()
 	_layout()
-	get_tree().create_timer(0.7).timeout.connect(e.queue_free)
+	get_tree().create_timer(0.7, false).timeout.connect(e.queue_free)
 
 
 func fade_out() -> void:

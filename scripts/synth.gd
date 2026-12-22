@@ -8,6 +8,7 @@ extends Node
 ## milliseconds per frame instead, while the opening screen waits for a tap.
 ##
 ## The drone and the swell are the music; the rest are effects. Each has a volume.
+## While the game is paused the music goes on and the effects wait.
 
 const RATE := 22050
 const BOOST := 1.6          ## overall loudness
@@ -102,6 +103,15 @@ func set_volume(bus: String, v: float) -> void:
 	var i := AudioServer.get_bus_index(bus)
 	# Muting is left to the sound button, which does it to the master.
 	AudioServer.set_bus_volume_db(i, linear_to_db(v * v) if v > 0.0 else -120.0)
+
+
+## Holds the effects that are sounding, and lets them go on from there.
+func hold_effects(on: bool) -> void:
+	for p in _players:
+		if on and p.playing and p.bus == "Effects":
+			p.stream_paused = true
+		elif not on:
+			p.stream_paused = false
 
 
 ## A bit of music to judge the volume by. The drone alone is too quiet for that, and
@@ -325,10 +335,15 @@ func _stream_for(key: String, spec: Dictionary) -> Dictionary:
 
 func _play(key: String, spec: Dictionary, gain: float, delay: float) -> AudioStreamPlayer:
 	if delay > 0.0:
-		get_tree().create_timer(delay).timeout.connect(_play.bind(key, spec, gain, 0.0))
+		get_tree().create_timer(delay, false).timeout.connect(_play.bind(key, spec, gain, 0.0))
 		return null
 	var st := _stream_for(key, spec)
+	for i in _players.size():
+		if not _players[_next].stream_paused:
+			break
+		_next = (_next + 1) % _players.size()  # that one has a sound to finish
 	var p := _players[_next]
+	p.stream_paused = false
 	_next = (_next + 1) % _players.size()
 	p.stream = st.s
 	p.bus = "Music" if key == "swell" else "Effects"

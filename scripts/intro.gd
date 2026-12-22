@@ -546,8 +546,6 @@ func _walk(delta: float) -> void:
 
 ## Which way the keys say to walk, on the floor. Left and right arrow turn you instead.
 func _steer(delta: float) -> Vector2:
-	if main.settings.visible:
-		return Vector2.ZERO  # the keys are for that
 	var turn := Input.get_axis("ui_right", "ui_left")
 	if turn:
 		_turn(turn * TURN_SPEED * delta, 0.0)

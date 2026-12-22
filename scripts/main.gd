@@ -187,7 +187,7 @@ func _ready() -> void:
 	add_child(lexicon)
 	add_child(settings)
 	settings.changed.connect(_apply_setting)
-	settings.closed.connect(synth.end_sample)
+	settings.closed.connect(_on_settings_closed)
 
 	transmission = Transmission.new()
 	transmission.main = self
@@ -204,6 +204,11 @@ func _ready() -> void:
 		var quality := Quality.new()
 		quality.main = self
 		add_child(quality)
+	# Everything stops while the settings are open, except them, this and the music.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for n in get_children():
+		if n != synth and n != settings:
+			n.process_mode = Node.PROCESS_MODE_PAUSABLE
 	sky.call_pulse.connect(func(): synth.glyph("q"))
 	if _autoplay:
 		transmission.finished.connect(_on_autoplay_done)
@@ -230,6 +235,7 @@ func _ready() -> void:
 func _show_menu() -> String:
 	restart_button.visible = false
 	menu = Menu.new()
+	menu.process_mode = Node.PROCESS_MODE_PAUSABLE
 	menu.has_save = has_progress()
 	menu.settings_asked.connect(_open_settings)
 	settings_button.visible = false  # the menu has a line for it
@@ -272,6 +278,7 @@ func _play_intro() -> void:
 	sky.visible = false
 	receiver.visible = false
 	intro = Intro.new()
+	intro.process_mode = Node.PROCESS_MODE_PAUSABLE
 	intro.main = self
 	intro.synth = synth
 	intro.crt = crt
@@ -435,6 +442,14 @@ func _toggle_fullscreen() -> void:
 func _open_settings() -> void:
 	settings.fullscreen = _is_fullscreen()  # the system can change it, too
 	settings.open(menu != null)
+	get_tree().paused = true
+	synth.hold_effects(true)
+
+
+func _on_settings_closed() -> void:
+	synth.end_sample()
+	synth.hold_effects(false)
+	get_tree().paused = false
 
 
 func _apply_setting(what: String) -> void:
