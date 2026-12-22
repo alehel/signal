@@ -95,7 +95,6 @@ var _box: PanelContainer
 var _text: Label
 var _more: Label
 var _skip_button: CornerButton
-var _hint: Label
 var _tag: Label            ## Names the thing you are pointing at.
 
 
@@ -159,7 +158,7 @@ func _ready() -> void:
 	add_child(_skip_button)
 	_skip_button.position = Vector2(14, 16)
 	_skip_button.visible = false
-	_build_hints()
+	_build_tag()
 	_face(Vector3(-0.1, 1.35, -0.7), 1.0)
 	_place_camera()
 
@@ -232,23 +231,15 @@ func _build_dialog() -> void:
 	_box.modulate.a = 0.0
 
 
-func _build_hints() -> void:
-	_hint = Label.new()
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.add_theme_font_size_override("font_size", 17)
-	_hint.text = "Tap the floor to walk. Drag to look around.\nThe phone is ringing: tap it to answer." if _is_touch() \
-		else "Walk with W A S D or the arrow keys, or click the floor. Drag to look around.\nThe phone is ringing: click it to answer."
+func _build_tag() -> void:
 	_tag = Label.new()
 	_tag.add_theme_font_size_override("font_size", 16)
-	for l: Label in [_hint, _tag]:
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.add_theme_color_override("font_color", Token.INK)
-		l.add_theme_color_override("font_outline_color", Color(0.01, 0.03, 0.03, 0.9))
-		l.add_theme_constant_override("outline_size", 8)
-		l.modulate.a = 0.0
-		add_child(l)
+	_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tag.add_theme_color_override("font_color", Token.INK)
+	_tag.add_theme_color_override("font_outline_color", Color(0.01, 0.03, 0.03, 0.9))
+	_tag.add_theme_constant_override("outline_size", 8)
+	_tag.modulate.a = 0.0
+	add_child(_tag)
 
 
 static func _is_touch() -> bool:
@@ -354,7 +345,6 @@ func _enter(phase: String) -> void:
 		"roam":
 			_station.phone = "idle"
 			synth.tone(880.0, 0.06, "tri", 0.05)
-			_hint.text = "%s the computer to sit down." % ("Tap" if _is_touch() else "Click")
 		"tidy":
 			_tidied = false
 		"sit":
@@ -362,7 +352,6 @@ func _enter(phase: String) -> void:
 			synth.tone(82.4, 0.2, "tri", 0.1, 1.3)  # the chair takes your weight
 		"title":
 			main.show_corners(true)  # in case the light never came on
-			_hint.visible = false
 			_tag.visible = false
 			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 			# The monitor now fills the view, so the room can go and the game's
@@ -396,7 +385,7 @@ func _process(delta: float) -> void:
 			_box.modulate.a = move_toward(_box.modulate.a, 0.0, delta * 4.0)
 		_ring()
 		_walk(delta)
-		_show_hints(delta)
+		_show_tag(delta)
 	match _phase:
 		"dark":
 			_shot_at(1.0, "00a-intro-dark")
@@ -684,23 +673,15 @@ func _thing_ahead() -> String:
 	return best
 
 
-func _show_hints(delta: float) -> void:
-	var idle := _phase == "roam" and not _errand
-	_hint.modulate.a = move_toward(_hint.modulate.a, 1.0 if idle else 0.0, delta * 2.0)
+## Names what you point at or, on the keyboard, what you face. Nothing else tells you what to do.
+func _show_tag(delta: float) -> void:
 	var thing := ""
-	if idle and not _pressed:
+	if _phase == "roam" and not _errand and not _pressed:
 		if _by_keys:
 			thing = _thing_ahead()
 		elif _pointing and not _is_touch() and not get_viewport().gui_get_hovered_control() is BaseButton:
 			thing = _thing_at(get_viewport().get_mouse_position())
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if thing and not _by_keys else Input.CURSOR_ARROW)
-	if not thing and _hint.modulate.a > 0.5:
-		# Point out what comes next, while it's in view.
-		var next := "computer" if _answered else "phone"
-		if _camera.is_position_in_frustum(_middle(next)):
-			thing = next
-		else:
-			thing = _thing_ahead()
 	_tag.modulate.a = move_toward(_tag.modulate.a, 1.0 if thing else 0.0, delta * 6.0)
 	if thing:
 		_tag.text = _label(thing)
@@ -766,8 +747,6 @@ func _layout() -> void:
 	var h := 138.0 if view.x > view.y else 168.0
 	_box.size = Vector2(w, h)
 	_box.position = Vector2((view.x - w) * 0.5, view.y - h - 36.0)
-	_hint.size = Vector2(w, 60.0)
-	_hint.position = Vector2((view.x - w) * 0.5, view.y - 60.0 - 28.0)
 
 
 # --- what the monitor shows ---
