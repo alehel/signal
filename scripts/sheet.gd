@@ -69,19 +69,25 @@ class Page extends Control:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint = Label.new()
-	_hint.text = "Hold Shift to look at your papers"
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint.add_theme_font_size_override("font_size", 17)
-	_hint.add_theme_color_override("font_color", Token.INK)
-	_hint.add_theme_color_override("font_outline_color", Color(0.01, 0.03, 0.03, 0.9))
-	_hint.add_theme_constant_override("outline_size", 7)
-	_hint.modulate.a = 0.0
+	_hint = hint("Hold Shift to look at your papers", 0)
 	add_child(_hint)
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_hint.offset_top = -30.0
-	_hint.offset_bottom = -4.0
+
+
+## A line of help at the bottom of the screen, `row` lines up. It is not shown yet.
+static func hint(text: String, row: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", 17)
+	l.add_theme_color_override("font_color", Token.INK)
+	l.add_theme_color_override("font_outline_color", Color(0.01, 0.03, 0.03, 0.9))
+	l.add_theme_constant_override("outline_size", 7)
+	l.modulate.a = 0.0
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	l.offset_top = -30.0 - row * 26.0
+	l.offset_bottom = -4.0 - row * 26.0
+	return l
 
 
 func has_paper() -> bool:

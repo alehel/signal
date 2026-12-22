@@ -1,18 +1,18 @@
 class_name Goggles
 extends RefCounted
 ## The star goggles, which know the constellations. They lie on the table in the control room until
-## you take them. On the roof, use them on the sky to put them on: the figures light up between
-## the stars, and the one you look at gets its name. Use them again to take them off. They
-## come off by themselves when you go back in.
+## you take them. Then they are out of sight, and a key puts them on and takes them off (the action
+## "goggles" in the Input Map). Through them, the figures light up between the stars, and the one
+## you look at gets its name.
 
 const PLACE := Vector3(1.86, Station.TOP, 4.08)  ## Where they lie, on the table in the control room.
 const TURN := PI + 0.3
 const SIZE := Vector3(0.168, 0.074, 0.040)       ## Of the part in front of your eyes, without the lenses and the strap.
 const LENS := Vector2(0.041, 0.031)              ## How far each lens is from the middle, and its radius.
-const HELD := Vector3(-0.125, -0.070, -0.27)     ## In your left hand, seen from your eyes. The charts are in the right.
-const HELD_TURN := Vector3(0.45, 0.50, 0.12)
+const AWAY := Vector3(-0.04, -0.17, -0.20)       ## Where they come from as you put them on, seen from your eyes: just out of view.
+const AWAY_TURN := Vector3(0.45, 0.50, 0.12)
 const AT_EYES := Vector3(0.0, 0.0, -0.09)
-const HELD_SIZE := 0.55    ## Small and close to your eyes, as the chart you carry, so that they don't reach into the walls.
+const WORN_SIZE := 0.55    ## Small and close to your eyes, as the chart you carry, so that they don't reach into the walls.
 const WEAR_SEC := 0.8      ## To put them on or take them off.
 const DARK_AT := 0.65      ## When they cover your eyes, as a part of that: just before you see through them.
 const FADE_SEC := 0.5
@@ -65,7 +65,7 @@ var _st: Station
 var _body: Node3D
 var _shade: Node3D     ## What only shows on the table: their shadow.
 var _layer := 1
-var _raised := 0.0     ## How far they are from your hand (0) to your eyes (1).
+var _raised := 0.0     ## How far they are from out of view (0) to your eyes (1).
 var _visor: ColorRect  ## What you see of them when they are on.
 var _sky: Node3D       ## The figures and the name, around your eyes.
 var _name: Label3D
@@ -196,6 +196,7 @@ func box() -> AABB:
 func take() -> void:
 	held = true
 	_shade.visible = false
+	_body.visible = false
 
 
 ## Puts them on or takes them off. Returns whether they are to be on now.
@@ -222,17 +223,18 @@ func remove_visor() -> void:
 	_visor.queue_free()
 
 
-## Shows them in your hand, seen from your `eyes`, or on your head, with the figures on the sky.
-func carry(delta: float, eyes: Transform3D, shown: bool) -> void:
-	worn = worn and _st.room == "roof"
+## Shows them on their way to your `eyes` or on them, with the figures on the sky. They come off
+## when your hands or your eyes are needed elsewhere, and you are not `free`.
+func carry(delta: float, eyes: Transform3D, free: bool) -> void:
+	worn = worn and free
 	_raised = move_toward(_raised, float(worn), delta / WEAR_SEC)
 	# You see the figures through the lenses, so not before those are there.
 	_on = minf(move_toward(_on, float(worn and _raised == 1.0), delta / FADE_SEC), smoothstep(DARK_AT, 1.0, _raised))
 	if held:
-		_body.visible = shown and _raised < DARK_AT
+		_body.visible = _raised > 0.0 and _raised < DARK_AT
 		var k := smoothstep(0.0, DARK_AT, _raised)
-		var turned := Basis(Quaternion.from_euler(HELD_TURN).slerp(Quaternion(Vector3.UP, PI), k)).scaled(Vector3.ONE * HELD_SIZE)
-		_body.transform = eyes * Transform3D(turned, HELD.lerp(AT_EYES, k))
+		var turned := Basis(Quaternion.from_euler(AWAY_TURN).slerp(Quaternion(Vector3.UP, PI), k)).scaled(Vector3.ONE * WORN_SIZE)
+		_body.transform = eyes * Transform3D(turned, AWAY.lerp(AT_EYES, k))
 		var layer: int = Quarters.LAYERS[_st.room]
 		if layer != _layer:
 			_layer = layer

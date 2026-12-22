@@ -115,6 +115,8 @@ var _dimmed := 0.0         ## How far that is, 0 to 1.
 var _box: PanelContainer
 var _text: Label
 var _more: Label
+var _goggles_hint: Label    ## Says which key puts the goggles on, until you have done it.
+var _goggles_known := false
 var _pointer: Control      ## The dot in the middle of the view.
 
 
@@ -164,6 +166,13 @@ func _ready() -> void:
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_build_dialog()
+	# What is printed on that key depends on the keyboard.
+	var event: InputEventKey = InputMap.action_get_events("goggles")[0]
+	var letter := event.physical_keycode
+	if OS.has_feature("pc") and DisplayServer.get_name() != "headless":  # a browser doesn't tell
+		letter = DisplayServer.keyboard_get_label_from_physical(letter)
+	_goggles_hint = Sheet.hint("Press %s to wear the star goggles" % OS.get_keycode_string(letter), 1)  # over the one for the papers
+	add_child(_goggles_hint)
 	_pointer = Control.new()
 	_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pointer.modulate.a = 0.0
@@ -254,7 +263,7 @@ static func _has_mouse() -> bool:
 
 
 ## The mouse: moving it looks around, a click uses or walks. If it is free, a click only
-## takes it back. Also E, which uses what you point at. Returns whether the event was for us.
+## takes it back. Also E, which uses what you point at, and the key for the goggles. Returns whether the event was for us.
 func handle(event: InputEvent) -> bool:
 	var button := event as InputEventMouseButton
 	if button and button.button_index == MOUSE_BUTTON_LEFT:
@@ -272,6 +281,9 @@ func handle(event: InputEvent) -> bool:
 		if _has_mouse() and (_can_walk() or _phase == "console") and not _errand:
 			_by_keys = false
 			_turn(-motion.screen_relative.x * LOOK_SPEED, -motion.screen_relative.y * LOOK_SPEED)
+		return true
+	if _phase == "roam" and event.is_action_pressed("goggles"):
+		_wear_goggles()
 		return true
 	var key := event as InputEventKey
 	if key and _phase == "console" and _console.type(key):
@@ -368,6 +380,7 @@ func _enter(phase: String) -> void:
 			synth.tone(98.0, 0.12, "tri", 0.08)
 		"reveal":
 			_pointer.visible = false
+			_goggles_hint.visible = false
 			# The monitor is now nearly as high as the window. The room around it becomes a
 			# still, and the game's own monitor effect takes over.
 			_box.visible = false
@@ -422,6 +435,8 @@ func _process(delta: float) -> void:
 		_station.aim_dish(_console.aim)
 		_walk(delta)
 		_show_pointer(delta)
+		var hinted := _station.goggles.held and not _goggles_known and _phase == "roam"
+		_goggles_hint.modulate.a = move_toward(_goggles_hint.modulate.a, float(hinted), delta * 3.0)
 	match _phase:
 		"dark":
 			_shot_at(1.0, "00a-intro-dark")
@@ -591,10 +606,11 @@ func _stroll() -> void:
 		await _pause(0.5)
 		_shot_once(leg[3])
 		if leg[3] == "00b-roof-west":
-			assert(_target() == "sky")
-			_use("sky")
+			_wear_goggles()
 			await _pause(2.0)
 			_shot_once("00b-roof-goggles")
+		elif leg[3] == "00b-roof-north":
+			_wear_goggles()
 	assert(_station.goggles.held and not _station.goggles.worn)
 	_use("stair door")
 	_strolling = false
@@ -941,11 +957,6 @@ func _use(thing: String) -> void:
 		synth.tone(392.0, 0.04, "tri", 0.08)  # off the table
 		synth.tone(1318.5, 0.05, "sin", 0.05, 0.12)
 		return
-	if thing == "sky":
-		var on := _station.goggles.use()
-		synth.tone(1318.5 if on else 1760.0, 0.05, "sin", 0.06)
-		synth.tone(1760.0 if on else 1318.5, 0.08, "sin", 0.06, 0.08)
-		return
 	if thing == "printer":
 		_printing = INF
 		_station.feed(0.0)
@@ -955,6 +966,16 @@ func _use(thing: String) -> void:
 		return
 	_goal = Vector2.INF
 	_enter({"phone": "pick up", "bed": "tidy", "computer": "sit"}[thing])
+
+
+## Puts the goggles on or takes them off, if you have them.
+func _wear_goggles() -> void:
+	if not _station.goggles.held:
+		return
+	_goggles_known = true
+	var on := _station.goggles.use()
+	synth.tone(1318.5 if on else 1760.0, 0.05, "sin", 0.06)
+	synth.tone(1760.0 if on else 1318.5, 0.08, "sin", 0.06, 0.08)
 
 
 func _flip(light: String) -> void:
@@ -973,21 +994,7 @@ func _middle(thing: String) -> Vector3:
 ## What a click or a key would use now, or "". The arrow keys turn in
 ## coarser steps, so with those it is enough to face it.
 func _target() -> String:
-	if _is_at_sky():
-		return "sky"
 	return _thing_ahead() if _by_keys else _thing_pointed_at()
-
-
-## Whether you stand on the roof with the goggles and look at the sky, which you use them on.
-func _is_at_sky() -> bool:
-	if _phase != "roam" or _station.room != "roof" or not _station.goggles.held:
-		return false
-	var ahead := _direction(_yaw, _pitch)
-	if not _station.skyline.is_clear(ahead):
-		return false
-	var h := Rooftop.HOUSE
-	var house := AABB(Vector3(h.position.x, Rooftop.HEIGHT, h.position.y), Vector3(h.size.x, Rooftop.HOUSE_HIGH, h.size.y))
-	return house.intersects_ray(_camera.position, ahead) == null
 
 
 ## The thing in the very middle of your view, or "".

@@ -82,7 +82,7 @@ Progress is saved at the start of each chapter. If you leave partway through, yo
 
 A new game opens in the dark, with a phone ringing. The light comes on, and you are standing next to your bed in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing, across the hall in the control room. You can see it from the bed, through two open doors. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
-There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light, a door, a drawer, a star chart, or the sky once you have the star goggles.
+There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it, and another which key puts on the star goggles, once you have those. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light, a door, a drawer, a star chart or the star goggles.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
@@ -99,6 +99,7 @@ The door at the end of the hall leads to the stairs, and those go up to the roof
 | Walk | Point at the floor and click | W A S D, or the up and down arrows |
 | Look around | Move it | Left and right arrows, Page Up and Page Down |
 | Use the phone, computer, printer, bed, lights, doors, drawers, star charts or star goggles | Point at it and click | Face it and press Space, Enter or E |
+| Put on the star goggles, or take them off | | G |
 
 The game holds the mouse while you are in the room. Esc frees it for the menu. In a browser, you may need to click the room before you can look around, at first and after the menu.
 
@@ -136,7 +137,9 @@ Click the front of a drawer to open or close it, and click a chart to take it. Y
 
 ### The star goggles
 
-A pair of goggles lies on the table in the control room. Click them to take them; you carry them in your left hand, and can still carry a chart in the other. On the roof, click the sky, or look at it and press Space, Enter or E, to put them on. Through them the constellations light up between the stars, and the one you look at is brighter and shows its name. Click the sky again to take them off. They come off by themselves when you go back in.
+A pair of goggles lies on the table in the control room. Click them to take them. They are then out of sight, and **G** puts them on and takes them off, wherever you walk. A line on screen says so until you have done it. Through them the constellations light up between the stars, and the one you look at is brighter and shows its name. The roof is the place for that. They come off by themselves when you sit down at the computer or pick up the phone.
+
+The key is the action `goggles` in the Input Map. It goes by its place on the keyboard, and the line on screen shows the letter that is printed there.
 
 `scripts/goggles.gd` has all of it. The figures are those on the star charts, in `scripts/charts.gd` and `scripts/station.gd`, and some that don't fit on any chart, in `FIGURES` there. Each is a list of lines through stars: right ascension in hours, then declination. They are placed in the same sky as the stars, so they always match it.
 
