@@ -4,6 +4,8 @@ extends HBoxContainer
 
 signal chosen(key: String)
 
+const KEY := 64.0  ## The size of a key.
+
 var accepting := false
 var _buttons := {}
 var _tween: Tween
@@ -22,21 +24,20 @@ func show_keys(keys: Array, labels := {}) -> void:
 		remove_child(c)
 		c.queue_free()
 	_buttons.clear()
-	var sz := clampf((get_viewport_rect().size.x - 82.0) / 6.0, 48.0, 64.0)
 	offset_left = 0.0
 	offset_right = 0.0
-	offset_top = -(sz + 32.0)
+	offset_top = -(KEY + 32.0)
 	offset_bottom = -32.0
 	for k in keys:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(sz, sz)
+		b.custom_minimum_size = Vector2(KEY, KEY)
 		b.tooltip_text = labels.get(k, "")
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_style(b, false)
 		var icon := GlyphIcon.new()
 		icon.key = k
 		b.add_child(icon)
-		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(sz * 0.16))
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(KEY * 0.16))
 		b.pressed.connect(_press.bind(k))
 		add_child(b)
 		_buttons[k] = b

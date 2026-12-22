@@ -66,9 +66,7 @@ func _read() -> void:
 			lamp = Token.THREAT if fmod(_t, 1.0) < 0.5 else Color(Token.THREAT, 0.2)
 	_left = text
 	_lamp = lamp
-	_right = "SNR %4.1f DB" % maxf(_snr, 0.0)
-	if size.x > size.y:
-		_right = BEARING + "      " + _right
+	_right = BEARING + "      SNR %4.1f DB" % maxf(_snr, 0.0)
 
 
 func _draw() -> void:

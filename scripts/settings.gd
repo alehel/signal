@@ -43,7 +43,7 @@ class Line extends Control:
 	var _held := false
 
 	func _init() -> void:
-		custom_minimum_size.y = 46  # room for a finger
+		custom_minimum_size.y = 46
 		focus_mode = Control.FOCUS_ALL
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		modulate.a = Menu.UNPICKED
@@ -262,4 +262,4 @@ func _layout() -> void:
 	var top := maxf(24.0, (view.y - high) * 0.42)
 	_title.position = Vector2(left - 2.0, top)
 	_rows.position = Vector2(left, top + 84.0)
-	_rows.size = Vector2(minf(view.x - left - 24.0, 540.0), high - 84.0)
+	_rows.size = Vector2(540.0, high - 84.0)

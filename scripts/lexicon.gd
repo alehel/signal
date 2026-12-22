@@ -1,23 +1,22 @@
 class_name Lexicon
 extends PanelContainer
-## The "decoded so far" sheet that slides up from the bottom: full width on a
-## phone, a centred sheet on a wide screen.
+## The "decoded so far" sheet that slides up from the bottom.
 
-const WIDE_MAX := 760.0
+const WIDTH := 760.0
 
 var is_open := false
 var _grid: GridContainer
 var _count: Label
-var _sb: StyleBoxFlat
 var _y := 0.0
 
 
 func _ready() -> void:
 	var sb := StyleBoxFlat.new()
-	_sb = sb
 	sb.bg_color = Color("081512")
 	sb.border_color = Color("1d3832")
 	sb.border_width_top = 1
+	sb.border_width_left = 1
+	sb.border_width_right = 1
 	sb.corner_radius_top_left = 22
 	sb.corner_radius_top_right = 22
 	sb.content_margin_left = 20
@@ -60,6 +59,7 @@ func _ready() -> void:
 	head.add_child(close)
 
 	_grid = GridContainer.new()
+	_grid.columns = 3
 	_grid.add_theme_constant_override("h_separation", 10)
 	_grid.add_theme_constant_override("v_separation", 10)
 	v.add_child(_grid)
@@ -118,14 +118,7 @@ func _process(delta: float) -> void:
 		visible = false
 		return
 	visible = true
-	var w := minf(vp.x, WIDE_MAX) if vp.x > vp.y else vp.x
-	var bw := 1 if w < vp.x else 0  # side edges only show when it doesn't span the screen
-	if _sb.border_width_left != bw:
-		_sb.border_width_left = bw
-		_sb.border_width_right = bw
-	_grid.columns = 3 if w >= 720.0 else 2
-	size = Vector2(w, 0.0)
-	size = Vector2(w, get_combined_minimum_size().y)
+	size = Vector2(WIDTH, get_combined_minimum_size().y)
 	var target := vp.y - size.y if is_open else vp.y + 10.0
 	_y += (target - _y) * minf(1.0, delta * 9.0)
-	position = Vector2((vp.x - w) * 0.5, _y)
+	position = Vector2((vp.x - WIDTH) * 0.5, _y)

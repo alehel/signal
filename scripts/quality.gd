@@ -4,7 +4,7 @@ extends Node
 ## things that cost the most and show the least. Nothing changes on one that can.
 ##
 ## In the intro: the room without lamp shadows and with coarser smoothing, then
-## at a lower resolution. In the game: the phone version of the monitor effect.
+## at a lower resolution. In the game: the cheap version of the monitor effect.
 
 const SLOW := 1.0 / 40.0  ## Seconds per frame that count as too slow.
 const WINDOW := 1.5       ## Seconds to measure before deciding.
@@ -21,14 +21,12 @@ var _sum := 0.0
 var _frames := 0
 
 
-## The 3D resolution for the intro. Big screens get at most 1440 lines (phones
-## 1080), which can't be told apart at that size and saves a lot of drawing. A
-## resolution chosen in the settings goes before that.
+## The 3D resolution for the intro. Big screens get at most 1440 lines,
+## which can't be told apart at that size and saves a lot of drawing. A resolution
+## chosen in the settings goes before that.
 static func room_scale(view: Viewport) -> float:
 	var px := (view as Window).size
-	var most := 1080.0 if OS.has_feature("mobile") else 1440.0
-	if room_lines:
-		most = room_lines
+	var most := float(room_lines) if room_lines else 1440.0
 	var k := most / maxf(1.0, minf(px.x, px.y))
 	return k if k < 0.9 else 1.0  # just under full size only blurs
 

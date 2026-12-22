@@ -4,7 +4,7 @@ You are a radio astronomer on the night shift, some time in the 1990s. The phone
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
 
-Built with Godot 4.7 (Compatibility renderer, so it also exports to the web and to phones). Everything is drawn and synthesised in code, so the project has no image or audio assets.
+Built with Godot 4.7 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code, so the project has no image or audio assets.
 
 ## Running it
 
@@ -23,8 +23,7 @@ Debug flags go after `--`:
 | `--returning` | Starts as a returning visitor. (Otherwise the real save in `user://signal.cfg` decides this.) |
 | `--chapter=N` | Starts at chapter N (0 to 8), as if resuming a save. Handy for testing a later chapter. Any chapter, including 0, skips the menu and the intro. |
 | `--shots=DIR` | Saves screenshots of key moments to `DIR`. Needs a real renderer, so it doesn't work with `--headless`. |
-| `--crt-overlay` | Uses the phone version of the CRT effect, drawn over the picture instead of reading the screen back. Phones always use it. |
-| `--phone` | On desktop, opens a portrait window so you can try the phone layout. |
+| `--crt-overlay` | Uses the cheap version of the CRT effect, drawn over the picture instead of reading the screen back. |
 
 A full smoke test takes about a minute and a half:
 
@@ -32,21 +31,11 @@ A full smoke test takes about a minute and a half:
 godot --headless --path . -- --autoplay --fast
 ```
 
-## Building an Android APK
+## Window and controls
 
-`export_presets.cfg` has an "Android" preset: 64-bit ARM phones, Android 7.0 or newer. You need Godot 4.7's export templates, and an Android SDK with build-tools set in Godot's editor settings. Then:
+The layout has a 1280×720 design size and stretches to fill the window. On desktop the window opens at three quarters of the screen, and there is a fullscreen button next to the sound button.
 
-```sh
-godot --headless --path . --export-release "Android" build/signal.apk
-```
-
-A release export needs a signing key. Godot reads it from `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER` and `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD`, so no key or password lives in the repository.
-
-## Desktop and phone
-
-The layout follows the shape of the window. A landscape window, such as the desktop app or a browser on a computer, uses a 1280×720 design size. A portrait window, such as a phone, uses 540×960. Both stretch to fill the screen, and the layout switches when you resize the window across square. On desktop the window opens landscape at three quarters of the screen, and there is a fullscreen button next to the sound button.
-
-Everything can be played with a mouse or a finger. On a keyboard:
+Everything can be played with a mouse. On a keyboard:
 
 | Key | What it does |
 | --- | --- |
@@ -61,7 +50,7 @@ Everything can be played with a mouse or a finger. On a keyboard:
 
 ## Slow computers
 
-The game watches its own frame rate. If it stays under 40 frames per second, the intro drops its shadows and some edge smoothing, then renders the room at a lower resolution. In the game itself, the monitor switches to the phone version of the CRT effect, behind a burst of static. Nothing changes on a computer that keeps up. The choice isn't saved, so each start begins at full quality.
+The game watches its own frame rate. If it stays under 40 frames per second, the intro drops its shadows and some edge smoothing, then renders the room at a lower resolution. In the game itself, the monitor switches to the cheap version of the CRT effect, behind a burst of static. Nothing changes on a computer that keeps up. The choice isn't saved, so each start begins at full quality.
 
 To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or antialiased `draw_line()` calls, because each of those is a draw call of its own. Put what doesn't move in `draw_still()` in `picture.gd`, and what does in `draw_live()`.
 
@@ -97,7 +86,7 @@ There are no instructions on screen: players are expected to know how to move ar
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet. The view goes dark for a moment each time.
 
-| To | Mouse or finger | Keyboard |
+| To | Mouse | Keyboard |
 | --- | --- | --- |
 | Walk | Click the floor | W A S D, or the up and down arrows |
 | Look around | Drag | Left and right arrows |
@@ -145,7 +134,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BE
 | `scripts/synth.gd` | Bells, blips, the drone, the swell, the swarm's rumble and the picture chirps, rendered to small WAVs on a thread at startup. |
 | `scripts/keyboard.gd` | The row of glyph keys you answer with. |
 | `scripts/lexicon.gd` | The "Decoded so far" sheet. |
-| `scripts/main.gd` | Builds the screen, picks the desktop or phone layout, handles taps and keys, saves progress, shows the menu, starts the transmission. |
+| `scripts/main.gd` | Builds the screen, handles taps and keys, saves progress, shows the menu, starts the transmission. |
 | `reference/signal.html` | The original browser prototype. |
 
 ## Growing the language

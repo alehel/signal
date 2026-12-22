@@ -74,7 +74,7 @@ func _add(label: String, action: Callable) -> Button:
 	b.text = label
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.custom_minimum_size.y = 46  # room for a finger
+	b.custom_minimum_size.y = 46
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size", 26)
 	# Just the words. The selected line is the bright one, whether the mouse or the
@@ -129,7 +129,7 @@ func hide_words(sec: float) -> void:
 
 
 static func left_edge(view: Vector2) -> float:
-	return maxf(36.0, view.x * 0.09)
+	return view.x * 0.09
 
 
 ## Everything starts from one line down the left side.

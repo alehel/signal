@@ -187,8 +187,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	var vp := get_viewport_rect().size
-	var wide := vp.x > vp.y
-	var h := vp.y * (0.4 if wide else 0.36)
+	var h := vp.y * 0.4
 	var w := h * W / H
 	if w > vp.x - 40.0:
 		w = vp.x - 40.0
@@ -196,7 +195,7 @@ func _process(delta: float) -> void:
 	if size != Vector2(w, h):
 		size = Vector2(w, h)
 		_fx_busy = true
-	position = Vector2((vp.x - w) * 0.5, vp.y * (0.075 if wide else 0.09))
+	position = Vector2((vp.x - w) * 0.5, vp.y * 0.075)
 	if _scan < 1.0:
 		_scan = minf(1.0, _scan + delta * _scan_speed)
 		if receiver:

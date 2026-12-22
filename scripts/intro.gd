@@ -102,8 +102,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_old_msaa = get_viewport().msaa_3d
-	# 4× takes over 100 MB on a big screen, which a phone may not have to spare.
-	get_viewport().msaa_3d = Viewport.MSAA_2X if OS.has_feature("mobile") else Viewport.MSAA_4X
+	get_viewport().msaa_3d = Viewport.MSAA_4X
 	rescale()
 	crt.visible = false
 
@@ -242,11 +241,7 @@ func _build_tag() -> void:
 	add_child(_tag)
 
 
-static func _is_touch() -> bool:
-	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
-
-
-## The mouse, or a finger: a drag looks around, a click uses or walks. Also E, which
+## The mouse: a drag looks around, a click uses or walks. Also E, which
 ## uses what you face. Returns whether the event was for us.
 func handle(event: InputEvent) -> bool:
 	var button := event as InputEventMouseButton
@@ -268,8 +263,7 @@ func handle(event: InputEvent) -> bool:
 			_dragged += motion.relative.length()
 			if _dragged >= DRAG:
 				# The room follows the pointer, as if you had taken hold of it.
-				var view := get_viewport_rect().size
-				var per_px := deg_to_rad(_camera.fov) / minf(view.x, view.y) * 1.3
+				var per_px := deg_to_rad(_camera.fov) / get_viewport_rect().size.y * 1.3
 				_turn(motion.relative.x * per_px, motion.relative.y * per_px)
 		return true
 	var key := event as InputEventKey
@@ -679,7 +673,7 @@ func _show_tag(delta: float) -> void:
 	if _phase == "roam" and not _errand and not _pressed:
 		if _by_keys:
 			thing = _thing_ahead()
-		elif _pointing and not _is_touch() and not get_viewport().gui_get_hovered_control() is BaseButton:
+		elif _pointing and not get_viewport().gui_get_hovered_control() is BaseButton:
 			thing = _thing_at(get_viewport().get_mouse_position())
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if thing and not _by_keys else Input.CURSOR_ARROW)
 	_tag.modulate.a = move_toward(_tag.modulate.a, 1.0 if thing else 0.0, delta * 6.0)
@@ -702,10 +696,7 @@ func _shot_at(at: float, shot_name: String) -> void:
 
 func _place_camera() -> void:
 	var view := get_viewport_rect().size
-	var portrait := view.y > view.x
-	# In portrait the width is the scarce side, so that is the angle to fix.
-	_camera.keep_aspect = Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
-	_camera.fov = 44.0 if portrait else 50.0
+	_camera.fov = 50.0
 
 	var screen := Station.SCREEN_AT
 	var eye := Vector3(_at.x, EYES, _at.y)
@@ -724,9 +715,8 @@ func _place_camera() -> void:
 			_station.chair.rotation.y = deg_to_rad(-65) * (1.0 - smoothstep(0.3, 2.0, _t))
 		"zoom":
 			# Stop where the glass just overfills the view, whatever its shape.
-			var half := tan(deg_to_rad(_camera.fov) * 0.5)
-			var tan_v := half * view.y / view.x if portrait else half
-			var tan_h := half if portrait else half * view.x / view.y
+			var tan_v := tan(deg_to_rad(_camera.fov) * 0.5)
+			var tan_h := tan_v * view.x / view.y
 			var near := minf(Station.SCREEN_SIZE.y * 0.5 / tan_v, Station.SCREEN_SIZE.x * 0.5 / tan_h) * 0.94
 			var k := smoothstep(0.0, 1.0, _t / ZOOM_SEC)
 			eye = SEAT.lerp(screen + Vector3(0, 0, near), k)
@@ -743,10 +733,8 @@ func _layout() -> void:
 	var view := get_viewport_rect().size
 	position = Vector2.ZERO
 	size = view
-	var w := minf(view.x - 40.0, 760.0)
-	var h := 138.0 if view.x > view.y else 168.0
-	_box.size = Vector2(w, h)
-	_box.position = Vector2((view.x - w) * 0.5, view.y - h - 36.0)
+	_box.size = Vector2(760.0, 138.0)
+	_box.position = Vector2((view.x - _box.size.x) * 0.5, view.y - _box.size.y - 36.0)
 
 
 # --- what the monitor shows ---

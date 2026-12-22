@@ -8,12 +8,11 @@ extends Node
 ##   --returning       start as a returning visitor
 ##   --chapter=N       start at chapter N, as if resuming a save (see Transmission.CHAPTERS)
 ##   --shots=DIR       save screenshots of key moments to DIR (needs a real renderer)
-##   --phone           on desktop, open a portrait window to try the phone layout
-##   --crt-overlay     use the phone version of the CRT effect (see crt.gd)
+##   --crt-overlay     use the cheap version of the CRT effect (see crt.gd)
 ##
-## The layout follows the window's shape. A landscape window (desktop, or a
-## browser on a computer) is laid out on a 1280×720 design size, a portrait one
-## (a phone) on 540×960. Either stretches to fill the window.
+## The game is for computers, in a window of its own or in a browser. It is laid out on
+## a 1280×720 design size, which stretches to fill the window: the view is never smaller
+## than that, but it can be wider or taller.
 ##
 ## The menu (menu.gd) comes first, on black. A new game then opens with the intro
 ## (intro.gd): the phone rings in the dark, the light comes on, and you are in the station.
@@ -24,8 +23,6 @@ extends Node
 signal touched(pos: Vector2)
 
 const SAVE_PATH := "user://signal.cfg"
-const DESKTOP_SIZE := Vector2i(1280, 720)
-const PHONE_SIZE := Vector2i(540, 960)
 
 var learned := {}
 var sky: Starfield
@@ -81,7 +78,7 @@ func _ready() -> void:
 	Quality.room_lines = settings.resolution.y
 	if not _fitted:
 		_fitted = true
-		_fit_window("--phone" in args)
+		_fit_window()
 		if settings.fullscreen and _has_window() and get_window().mode == Window.MODE_WINDOWED:
 			get_window().mode = Window.MODE_FULLSCREEN
 	get_window().size_changed.connect(_on_window_resized)
@@ -342,7 +339,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		handled = not lexicon.is_open and kb.focus_first()
 	elif event.is_action_pressed("ui_accept") and not menu:
 		# During a question, Enter first moves onto the keys; otherwise it taps
-		# just below the line, where a finger would.
+		# just below the line.
 		if lexicon.is_open or not kb.focus_first():
 			_tap(get_viewport().get_visible_rect().size * Vector2(0.5, 0.8))
 	elif _is_plain_key(event, KEY_L) and lex_button.visible:
@@ -392,22 +389,21 @@ static func _is_plain_key(event: InputEvent, key: Key) -> bool:
 
 
 ## On desktop, sizes the window to the resolution in the settings, as far as the screen
-## has room for it. If that is automatic, to three quarters of the screen: landscape, or
-## portrait with --phone. Leaves it alone on phones, in the browser, when
-## embedded in the editor, or when it already started fullscreen.
-func _fit_window(phone: bool) -> void:
+## has room for it. If that is automatic, to three quarters of the screen. Leaves it
+## alone in the browser, when embedded in the editor, or when it already started fullscreen.
+func _fit_window() -> void:
 	var win := get_window()
 	if not _has_window() or win.mode != Window.MODE_WINDOWED:
 		return
 	var screen := win.current_screen
 	var area := DisplayServer.screen_get_usable_rect(screen)
-	var aspect := 9.0 / 16.0 if phone else 16.0 / 9.0
+	var aspect := 16.0 / 9.0
 	var h := minf(area.size.y * 0.75, area.size.x * 0.75 / aspect)
 	win.size = Vector2i(roundi(h * aspect), roundi(h))
-	if settings.resolution and not phone:
+	if settings.resolution:
 		var px := Vector2(settings.resolution)
 		win.size = Vector2i(px * minf(1.0, minf(area.size.x / px.x, area.size.y / px.y)))
-	win.min_size = Vector2i(Vector2(360, 360) * DisplayServer.screen_get_scale(screen))
+	win.min_size = Vector2i(Vector2(640, 360) * DisplayServer.screen_get_scale(screen))
 	win.move_to_center()
 
 
@@ -416,12 +412,7 @@ static func _has_window() -> bool:
 	return OS.has_feature("pc") and DisplayServer.get_name() != "headless" and not Engine.is_embedded_in_editor()
 
 
-## Picks the design size that matches the window's shape.
 func _on_window_resized() -> void:
-	var win := get_window()
-	var design := DESKTOP_SIZE if win.size.x > win.size.y else PHONE_SIZE
-	if win.content_scale_size != design:
-		win.content_scale_size = design
 	if fullscreen_button:
 		fullscreen_button.inward = _is_fullscreen()
 	if intro and intro.has_room():
@@ -471,12 +462,12 @@ func _apply_setting(what: String) -> void:
 				_refit = true  # the window changes when you get back to it
 			elif _has_window():
 				win.mode = Window.MODE_WINDOWED  # it may be maximised
-				_fit_window(false)
+				_fit_window()
 		"fullscreen":
 			win.mode = Window.MODE_FULLSCREEN if settings.fullscreen else Window.MODE_WINDOWED
 			if _refit and not settings.fullscreen:
 				_refit = false
-				_fit_window.call_deferred(false)
+				_fit_window.call_deferred()
 
 
 func _start() -> void:

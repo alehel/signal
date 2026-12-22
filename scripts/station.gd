@@ -7,7 +7,7 @@ extends Node3D
 ##
 ## Used only by the intro. Units are metres; the desk faces +Z, towards you.
 ## Everything that doesn't move is merged by material at the end of _ready(),
-## which keeps hundreds of small parts cheap to draw on a phone.
+## which keeps hundreds of small parts cheap to draw.
 
 ## One piece of the room, until _merge() joins it with the others.
 class Part extends Node3D:
@@ -4192,16 +4192,13 @@ func _build_lights() -> void:
 	add_child(we)
 
 	# Only one light casts shadows: a second one makes the renderer draw most of
-	# the room again. The tube's shape the whole room; phones get the lamp's,
-	# which reach less far and are cheaper.
-	var phone := OS.has_feature("mobile")
+	# the room again. The tube's shape the whole room.
 	var tube := _omni(Vector3(1.2, 2.5, 1.5), Color("d6e6d2"), 0.8, 6.0)
-	if not phone:
-		tube.shadow_enabled = true
-		var view := get_viewport()
-		view.positional_shadow_atlas_size = 4096
-		view.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
-		view.set_positional_shadow_atlas_quadrant_subdiv(1, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+	tube.shadow_enabled = true
+	var view := get_viewport()
+	view.positional_shadow_atlas_size = 4096
+	view.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+	view.set_positional_shadow_atlas_quadrant_subdiv(1, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
 	tube.shadow_blur = 2.0
 	tube.shadow_opacity = 0.65
 	_omni(SCREEN_AT + Vector3(0, 0.0, 0.35), Color("c4ded2"), 0.22, 1.5)
@@ -4212,8 +4209,6 @@ func _build_lights() -> void:
 	lamp.spot_range = 1.8
 	lamp.spot_angle = 58.0
 	lamp.spot_angle_attenuation = 0.6
-	lamp.shadow_enabled = phone
-	lamp.shadow_blur = 1.5
 	add_child(lamp)
 	lamp.look_at(Vector3(-0.6, TOP, 0.0))
 	_omni(Vector3(-0.7, 1.05, 0.0), Color("ffc27a"), 0.32, 1.6)

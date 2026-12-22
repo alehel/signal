@@ -6,11 +6,9 @@ extends ColorRect
 ## `power` 1 is on, 0 is off: switching off squeezes the picture into a
 ## line, then a dot, the way old tubes did. `noise` is a burst of static.
 ##
-## On phones it uses OVERLAY instead: the same scanlines, dark rim, static
-## and switching off, drawn over the picture without reading the screen
-## back. Reading the whole screen every frame is slow on phone GPUs and
-## unreliable on some of their drivers. A computer that can't keep up is
-## switched to it as well (see quality.gd).
+## A computer that can't keep up is switched to OVERLAY instead (see quality.gd):
+## the same scanlines, dark rim, static and switching off, drawn over the picture
+## without reading the whole screen back every frame, which is slow.
 
 const SHADER := """
 shader_type canvas_item;
@@ -122,7 +120,7 @@ var _mat: ShaderMaterial
 func _init() -> void:
 	_mat = ShaderMaterial.new()
 	material = _mat
-	_use(OS.has_feature("mobile") or "--crt-overlay" in OS.get_cmdline_user_args())
+	_use("--crt-overlay" in OS.get_cmdline_user_args())
 
 
 func _use(light: bool) -> void:
