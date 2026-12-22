@@ -6,6 +6,7 @@ extends Control
 
 signal chosen(what: String)  ## "new" or "continue".
 
+const UNPICKED := 0.5  ## How bright the lines are that aren't selected.
 const ARM_SEC := 3.0  ## How long "New game" waits to be pressed again.
 
 ## Whether there is a save; set before adding to the tree.
@@ -34,7 +35,6 @@ func _ready() -> void:
 
 	_title = Label.new()
 	_title.text = "Signal"
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var spaced := FontVariation.new()
@@ -47,7 +47,7 @@ func _ready() -> void:
 
 	_rows = VBoxContainer.new()
 	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rows.add_theme_constant_override("separation", 10)
+	_rows.add_theme_constant_override("separation", 2)
 	_words.add_child(_rows)
 	if has_save:
 		_add("Continue", _choose.bind("continue"))
@@ -56,8 +56,7 @@ func _ready() -> void:
 		_add("Start", _choose.bind("new"))
 	if OS.has_feature("pc"):
 		_add("Quit", func(): get_tree().quit())
-	# So that Enter works at once. The outline only shows once the keyboard is used.
-	(_rows.get_child(0) as Button).grab_focus(true)
+	(_rows.get_child(0) as Button).grab_focus()
 
 	_words.modulate.a = 0.0
 	create_tween().tween_property(_words, "modulate:a", 1.0, 0.8).set_delay(0.2)
@@ -71,19 +70,24 @@ func press_first() -> void:
 func _add(label: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = label
-	b.custom_minimum_size = Vector2(250, 48)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.custom_minimum_size.y = 46  # room for a finger
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size", 20)
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+	b.add_theme_font_size_override("font_size", 26)
+	# Just the words. The selected line is the bright one, whether the mouse or the
+	# keyboard chose it. Only a mouse that moves can: one that happens to lie where
+	# a line appears must not change what Enter does.
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_disabled_color"]:
 		b.add_theme_color_override(state, Token.INK)
-	for state in ["normal", "hover", "pressed", "focus"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.04, 0.1, 0.09, 0.75) if state == "normal" else Color(0.07, 0.17, 0.15, 0.95)
-		sb.draw_center = state != "focus"
-		sb.border_color = Token.WARM if state == "focus" else Color("1d3832") if state == "normal" else Color("3b6459")
-		sb.set_border_width_all(2 if state == "focus" else 1)
-		sb.set_corner_radius_all(14)
-		b.add_theme_stylebox_override(state, sb)
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	b.modulate.a = UNPICKED
+	b.focus_entered.connect(func(): b.modulate.a = 1.0)
+	b.focus_exited.connect(func(): b.modulate.a = UNPICKED)
+	b.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseMotion and not b.disabled:
+			b.grab_focus())
 	b.pressed.connect(action)
 	_rows.add_child(b)
 	return b
@@ -94,9 +98,7 @@ func _choose(what: String) -> void:
 		return
 	_done = true
 	for b: Button in _rows.get_children():
-		b.release_focus()
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.focus_mode = Control.FOCUS_NONE
+		b.disabled = true
 	chosen.emit(what)
 
 
@@ -107,7 +109,6 @@ func _ask_new() -> void:
 		return
 	_armed = ARM_SEC
 	_new.text = "Erase progress? Press again"
-	_new.add_theme_font_size_override("font_size", 16)
 
 
 func _process(delta: float) -> void:
@@ -115,7 +116,6 @@ func _process(delta: float) -> void:
 		_armed -= delta
 		if _armed <= 0.0:
 			_new.text = "New game"
-			_new.add_theme_font_size_override("font_size", 20)
 	_layout()
 
 
@@ -126,11 +126,13 @@ func hide_words(sec: float) -> void:
 	await fade.finished
 
 
+## Everything starts from one line down the left side.
 func _layout() -> void:
 	var view := get_viewport_rect().size
 	position = Vector2.ZERO
 	size = view
-	_title.size = Vector2(view.x, 100.0)
-	_title.position = Vector2(0.0, view.y * 0.32 - 50.0)
+	var left := maxf(36.0, view.x * 0.09)
+	_title.size = Vector2(view.x - left, 100.0)
+	_title.position = Vector2(left - 4.0, view.y * 0.36 - 50.0)  # big letters have a wider margin of their own
 	_rows.size = _rows.get_combined_minimum_size()
-	_rows.position = Vector2((view.x - _rows.size.x) * 0.5, view.y * 0.5)
+	_rows.position = Vector2(left, view.y * 0.36 + 74.0)
