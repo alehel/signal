@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 	_alpha = move_toward(_alpha, _alpha_target, delta / 0.5)
 	_shake += delta
 	modulate.a = _alpha
-	size = get_viewport_rect().size
+	size = get_parent_area_size()
 	var ox := 0.0
 	if _shake < 0.45:
 		ox = sin(_shake * 50.0) * 7.0 * (1.0 - _shake / 0.45)

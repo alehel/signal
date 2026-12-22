@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
 			target = 0.0
 	_snr += (target + sin(_t * 1.7) * 0.4 - _snr) * minf(1.0, delta * 1.5)
 	position = Vector2.ZERO
-	size = get_viewport_rect().size
+	size = get_parent_area_size()
 	modulate.a = 1.0 - keys.modulate.a if keys and keys.visible else 1.0
 	_read()
 	var now := [_left, _right, _lamp, size]

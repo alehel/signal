@@ -38,7 +38,7 @@ func _process(_delta: float) -> void:
 	_last = now
 	# A covered or unfocused window is slowed down by the system, not by us, and
 	# the room is still being prepared while its shaders compile.
-	if not get_window().has_focus() or dt > 0.5 or (main.intro and not main.intro.is_ready()):
+	if not get_window().has_focus() or dt > 0.5 or (main.room and not main.room.is_ready()):
 		_restart_count()
 		return
 	if _wait > 0.0:

@@ -10,22 +10,42 @@ extends ColorRect
 ## the same scanlines, dark rim, static and switching off, drawn over the picture
 ## without reading the whole screen back every frame, which is slow.
 
+## The glass has rounded corners. Outside them is the room (see room.gd).
+const CORNER := 0.026  ## Their radius, as a part of the height.
+const ROOM := """
+uniform sampler2D room : filter_linear;
+uniform float room_light = 0.0;
+uniform vec2 px = vec2(960.0, 720.0);
+uniform float corner = 0.0;
+
+vec4 rounded(vec4 c, vec2 uv, vec2 at) {
+	vec2 d = max(abs(uv - 0.5) * px - px * 0.5 + corner, 0.0);
+	float outside = corner > 0.0 ? smoothstep(-0.7, 0.7, length(d) - corner) : 0.0;
+	return mix(c, vec4(texture(room, at).rgb * room_light, 1.0), outside);
+}
+"""
+
 const SHADER := """
 shader_type canvas_item;
 render_mode unshaded;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
+uniform vec4 area = vec4(0.0, 0.0, 1.0, 1.0);  // the part of the window that is the monitor
 uniform float power = 1.0;
 uniform float noise = 0.0;
 uniform float curve = 0.035;
 uniform float lines = 300.0;
-
+ROOM
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+vec3 picture(vec2 q) {
+	return texture(screen_tex, area.xy + clamp(q, 0.0, 1.0) * area.zw).rgb;
+}
+
 void fragment() {
-	vec2 uv = SCREEN_UV;
+	vec2 uv = UV;
 	// Curved glass.
 	vec2 c = uv * 2.0 - 1.0;
 	c *= 1.0 + curve * dot(c.yx, c.yx);
@@ -45,9 +65,9 @@ void fragment() {
 	vec3 col = vec3(0.0);
 	if (q.x >= 0.0 && q.x <= 1.0 && q.y >= 0.0 && q.y <= 1.0) {
 		float split = 0.0007 + 0.004 * noise;
-		col.r = texture(screen_tex, q + vec2(split, 0.0)).r;
-		col.g = texture(screen_tex, q).g;
-		col.b = texture(screen_tex, q - vec2(split, 0.0)).b;
+		col.r = picture(q + vec2(split, 0.0)).r;
+		col.g = picture(q).g;
+		col.b = picture(q - vec2(split, 0.0)).b;
 		col += (hash(q * 512.0 + TIME) - 0.5) * (0.03 + 0.35 * noise);
 		// The beam gets brighter as it is squeezed.
 		col *= 1.0 + (1.0 - sy) * 2.5 + (1.0 - sx) * 3.0;
@@ -62,7 +82,7 @@ void fragment() {
 	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
 		col = vec3(0.0);
 	}
-	COLOR = vec4(col, 1.0);
+	COLOR = rounded(vec4(col, 1.0), UV, SCREEN_UV);
 }
 """
 
@@ -74,7 +94,7 @@ render_mode unshaded;
 uniform float power = 1.0;
 uniform float noise = 0.0;
 uniform float lines = 300.0;
-
+ROOM
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
@@ -104,6 +124,7 @@ void fragment() {
 			COLOR.rgb *= step(0.001, speck);
 		}
 	}
+	COLOR = rounded(COLOR, UV, SCREEN_UV);
 }
 """
 
@@ -112,6 +133,7 @@ var power := 1.0:
 		power = v
 		_mat.set_shader_parameter("power", v)
 var noise := 0.0
+var room: Room  ## What is around the monitor, once there is something.
 
 var is_light := false  ## Using OVERLAY.
 var _mat: ShaderMaterial
@@ -126,7 +148,7 @@ func _init() -> void:
 func _use(light: bool) -> void:
 	is_light = light
 	var sh := Shader.new()
-	sh.code = OVERLAY if light else SHADER
+	sh.code = (OVERLAY if light else SHADER).replace("ROOM", ROOM)
 	_mat.shader = sh
 
 
@@ -158,8 +180,16 @@ func switch_off(sec := 1.1) -> void:
 
 func _process(delta: float) -> void:
 	position = Vector2.ZERO
-	size = get_viewport_rect().size
+	size = get_parent_area_size()
 	noise = move_toward(noise, 0.0, delta * 1.2)
 	_mat.set_shader_parameter("noise", noise)
-	var lines := get_viewport_rect().size.y * 0.42
+	var glass := get_parent() as Glass
+	var view := get_viewport_rect().size
+	_mat.set_shader_parameter("area", Vector4(glass.position.x / view.x, glass.position.y / view.y, size.x / view.x, size.y / view.y))
+	_mat.set_shader_parameter("px", size)
+	_mat.set_shader_parameter("corner", 0.0 if glass.whole else size.y * CORNER)
+	if room:
+		_mat.set_shader_parameter("room", room.texture())
+		_mat.set_shader_parameter("room_light", room.light)
+	var lines := get_parent_area_size().y * 0.42
 	_mat.set_shader_parameter("lines", lines)

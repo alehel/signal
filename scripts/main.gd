@@ -25,6 +25,7 @@ signal touched(pos: Vector2)
 const SAVE_PATH := "user://signal.cfg"
 
 var learned := {}
+var glass: Glass  ## The monitor: everything below is on it.
 var sky: Starfield
 var picture: Picture
 var stage: Stage
@@ -42,6 +43,7 @@ var restart_button: CornerButton
 var _restart_label: Label
 var _restart_armed := 0.0  ## Seconds left to confirm "start over".
 var transmission: Transmission
+var room: Room    ## The station, around the monitor. Not there in the menu.
 var intro: Intro  ## Only while the opening plays.
 var settings: Settings
 var menu: Menu    ## Only while it is up, or giving way to the game.
@@ -84,35 +86,37 @@ func _ready() -> void:
 	get_window().size_changed.connect(_on_window_resized)
 	_on_window_resized()
 
+	glass = Glass.new()
+	add_child(glass)
 	sky = Starfield.new()
-	add_child(sky)
+	glass.add_child(sky)
 	picture = Picture.new()
-	add_child(picture)
+	glass.add_child(picture)
 	stage = Stage.new()
-	add_child(stage)
+	glass.add_child(stage)
 	receiver = Receiver.new()
-	add_child(receiver)
+	glass.add_child(receiver)
 	picture.receiver = receiver
 	crt = Crt.new()
-	add_child(crt)
+	glass.add_child(crt)
 	synth = Synth.new()
 	add_child(synth)
 	synth.set_volume("Master", settings.master)
 	synth.set_volume("Music", settings.music)
 	synth.set_volume("Effects", settings.effects)
 	kb = GlyphKeyboard.new()
-	add_child(kb)
+	glass.add_child(kb)
 	receiver.keys = kb
 
 	lex_button = CornerButton.make("lexicon")
-	add_child(lex_button)
+	glass.add_child(lex_button)
 	lex_button.position = Vector2(14, 16)
 	lex_button.visible = false
 	lex_button.tooltip_text = "Decoded glyphs (L)"
 	lex_button.pressed.connect(func(): lexicon.open_sheet())
 
 	sound_button = CornerButton.make("sound")
-	add_child(sound_button)
+	glass.add_child(sound_button)
 	sound_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	sound_button.offset_left = -58
 	sound_button.offset_right = -14
@@ -123,7 +127,7 @@ func _ready() -> void:
 
 	if OS.has_feature("pc"):
 		fullscreen_button = CornerButton.make("fullscreen")
-		add_child(fullscreen_button)
+		glass.add_child(fullscreen_button)
 		fullscreen_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		fullscreen_button.offset_left = -110
 		fullscreen_button.offset_right = -66
@@ -136,7 +140,7 @@ func _ready() -> void:
 
 	var rx := -162 if fullscreen_button else -110
 	settings_button = CornerButton.make("settings")
-	add_child(settings_button)
+	glass.add_child(settings_button)
 	settings_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	settings_button.offset_left = rx
 	settings_button.offset_right = rx + 44
@@ -146,7 +150,7 @@ func _ready() -> void:
 	settings_button.pressed.connect(_open_settings)
 
 	restart_button = CornerButton.make("restart")
-	add_child(restart_button)
+	glass.add_child(restart_button)
 	restart_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	restart_button.offset_left = rx - 52
 	restart_button.offset_right = rx - 8
@@ -166,10 +170,10 @@ func _ready() -> void:
 	_restart_label.offset_top = 66
 	_restart_label.offset_bottom = 86
 	_restart_label.modulate.a = 0.0
-	add_child(_restart_label)
+	glass.add_child(_restart_label)
 
 	again_button = CornerButton.make("again", true)
-	add_child(again_button)
+	glass.add_child(again_button)
 	again_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	again_button.offset_left = -24
 	again_button.offset_right = 24
@@ -181,7 +185,7 @@ func _ready() -> void:
 	again_button.pressed.connect(_again)
 
 	lexicon = Lexicon.new()
-	add_child(lexicon)
+	glass.add_child(lexicon)
 	add_child(settings)
 	settings.changed.connect(_apply_setting)
 	settings.closed.connect(_on_settings_closed)
@@ -218,8 +222,8 @@ func _ready() -> void:
 		await _play_intro()
 	elif not has_progress() and _force_chapter < 0:
 		await _play_intro()
-	elif DisplayServer.get_name() != "headless":
-		crt.switch_on()
+	else:
+		await _sit_down()
 	if _autoplay:
 		await get_tree().create_timer(1.5).timeout
 		shot("00-start")
@@ -236,8 +240,8 @@ func _show_menu() -> String:
 	menu.has_save = has_progress()
 	menu.settings_asked.connect(_open_settings)
 	settings_button.visible = false  # the menu has a line for it
-	add_child(menu)
-	move_child(menu, lex_button.get_index())
+	glass.add_child(menu)
+	glass.move_child(menu, lex_button.get_index())
 	if _autoplay:
 		_autoplay_menu()
 	var what: String = await menu.chosen
@@ -247,12 +251,35 @@ func _show_menu() -> String:
 		await menu.hide_words(0.35)
 	else:
 		await menu.hide_words(0.35)
+		await _sit_down()
+		show_corners(true)
+	return what
+
+
+func _build_room() -> void:
+	room = Room.new()
+	room.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(room)
+	move_child(room, 0)
+	crt.room = room
+
+
+## Straight to the monitor, without the intro: black until the room is ready, and then
+## the monitor switches on in it.
+func _sit_down() -> void:
+	crt.power = 0.0
+	_build_room()
+	if not menu:
+		glass.whole = false
+	await room.surround(true)
+	glass.whole = false
+	if menu:
 		menu.queue_free()
 		menu = null
-		show_corners(true)
-		if DisplayServer.get_name() != "headless":
-			crt.switch_on()
-	return what
+	if DisplayServer.get_name() != "headless":
+		crt.switch_on()
+	else:
+		crt.power = 1.0
 
 
 func _autoplay_menu() -> void:
@@ -270,19 +297,28 @@ func show_corners(on: bool) -> void:
 		fullscreen_button.visible = on
 
 
+func fade_corners(to: float, sec: float) -> void:
+	var fade := create_tween().set_parallel()
+	for b: CornerButton in [sound_button, settings_button, fullscreen_button]:
+		if b:
+			fade.tween_property(b, "modulate:a", to, sec)
+
+
 ## The opening, on top of the game's screen but under its monitor effect.
 func _play_intro() -> void:
 	sky.visible = false
 	receiver.visible = false
+	_build_room()
 	intro = Intro.new()
+	intro.room = room
 	intro.process_mode = Node.PROCESS_MODE_PAUSABLE
 	intro.main = self
 	intro.synth = synth
 	intro.crt = crt
 	intro.sky = sky
 	intro.autoplay = _autoplay
-	add_child(intro)
-	move_child(intro, crt.get_index())
+	glass.add_child(intro)
+	glass.move_child(intro, crt.get_index())
 	if menu:
 		menu.queue_free()
 		menu = null
@@ -323,7 +359,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			get_viewport().set_input_as_handled()
-			_tap(event.position)
+			_tap(glass.place(event.position))
 		return
 	var handled := true
 	if event.is_action_pressed("ui_cancel"):
@@ -341,7 +377,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# During a question, Enter first moves onto the keys; otherwise it taps
 		# just below the line.
 		if lexicon.is_open or not kb.focus_first():
-			_tap(get_viewport().get_visible_rect().size * Vector2(0.5, 0.8))
+			_tap(glass.size * Vector2(0.5, 0.8))
 	elif _is_plain_key(event, KEY_L) and lex_button.visible:
 		if lexicon.is_open:
 			lexicon.close_sheet()
@@ -364,6 +400,8 @@ func _tap(pos: Vector2) -> void:
 		return
 	if intro:
 		intro.tap()
+		return
+	if room and not room.is_ready():
 		return
 	if lexicon.is_open:
 		lexicon.close_sheet()
@@ -417,6 +455,8 @@ func _on_window_resized() -> void:
 		fullscreen_button.inward = _is_fullscreen()
 	if intro and intro.has_room():
 		intro.rescale()
+	if room:
+		room.refresh()
 
 
 func _is_fullscreen() -> bool:
@@ -461,6 +501,8 @@ func _apply_setting(what: String) -> void:
 			Quality.room_lines = settings.resolution.y
 			if intro and intro.has_room():
 				intro.rescale()
+			if room:
+				room.refresh()
 			if _is_fullscreen():
 				_refit = true  # the window changes when you get back to it
 			elif _has_window():

@@ -260,8 +260,6 @@ const LAMPS := {"green": "5fe87c", "amber": "ffb04a", "red": "ff5a3c", "off": "1
 
 ## True once every shader has been compiled and the room can be shown.
 var warm := false
-## What the monitor shows; set before adding to the tree.
-var screen_texture: Texture2D
 ## The office chair. 0 faces the desk.
 var chair: Node3D
 
@@ -467,6 +465,19 @@ func hold_handset(eyes: Transform3D, lift: float) -> void:
 	var bend := Vector3((CORD_JACK.x + hand.x) * 0.5, CORD_JACK.y + 0.10, (CORD_JACK.z + hand.z) * 0.5)
 	_cord_mat.set_shader_parameter("hand", hand)
 	_cord_mat.set_shader_parameter("bend", (ph * CORD_REST).lerp(bend, smoothstep(0.0, 0.5, lift)))
+
+
+## What the monitor shows.
+func show_on_screen(picture: Texture2D) -> void:
+	_glass.set_shader_parameter("tex", picture)
+
+
+## You have sat down for good: the phone is quiet and on its hook, and the monitor
+## no longer shows anything by itself.
+func leave_be() -> void:
+	phone = "idle"
+	hold_handset(Transform3D.IDENTITY, 0.0)
+	show_on_screen(null)
 
 
 func set_glass_fade(v: float) -> void:
@@ -1946,7 +1957,8 @@ func _build_monitor() -> void:
 	var line := _mat(Color("6d6552"))
 	var ink := Color("5c5747")
 	# A square cabinet: a soft dish round the glass, a flat front with crisp edges
-	# whose chin bows down, then straight back before it narrows round the tube.
+	# whose chin bows down, narrow at the sides so that the speakers show beside the
+	# glass during the game (see room.gd), then straight back before it narrows round the tube.
 	var low := -0.008  # the front reaches further below the glass than above it
 	_mesh(Shapes.loft([
 		[s.x - 0.004, s.y - 0.004, 0.008, -0.004],
@@ -1957,19 +1969,19 @@ func _build_monitor() -> void:
 	], false, false, true), beige, Vector3.ZERO, m)
 	_mesh(Shapes.loft([
 		[s.x + 0.046, s.y + 0.046, 0.018, 0.037, 0.0, 0.0],
-		[0.564, 0.460, 0.005, 0.037, low, 0.014],
-		[0.570, 0.466, 0.007, 0.033, low, 0.014],
-		[0.570, 0.466, 0.007, -0.070, low, 0.014],
-		[0.560, 0.456, 0.006, -0.072, low, 0.012],
-		[0.560, 0.456, 0.006, -0.077, low, 0.012],
-		[0.564, 0.460, 0.007, -0.079, low, 0.012],
-		[0.550, 0.446, 0.010, -0.120, low, 0.0],
-		[0.530, 0.420, 0.012, -0.290, low, 0.0],
+		[0.500, 0.460, 0.005, 0.037, low, 0.014],
+		[0.506, 0.466, 0.007, 0.033, low, 0.014],
+		[0.506, 0.466, 0.007, -0.070, low, 0.014],
+		[0.496, 0.456, 0.006, -0.072, low, 0.012],
+		[0.496, 0.456, 0.006, -0.077, low, 0.012],
+		[0.500, 0.460, 0.007, -0.079, low, 0.012],
+		[0.486, 0.446, 0.010, -0.120, low, 0.0],
+		[0.470, 0.420, 0.012, -0.290, low, 0.0],
 		[0.400, 0.310, 0.014, -0.365, low, 0.0],
 		[0.400, 0.310, 0.014, -0.420, low, 0.0],
 	], false), beige, Vector3.ZERO, m)
 	# The seam between the front and the back shell, then vents over the top.
-	_mesh(Shapes.loft([[0.562, 0.458, 0.006, -0.072, low, 0.012], [0.562, 0.458, 0.006, -0.077, low, 0.012]], false, false), line, Vector3.ZERO, m)
+	_mesh(Shapes.loft([[0.498, 0.458, 0.006, -0.072, low, 0.012], [0.498, 0.458, 0.006, -0.077, low, 0.012]], false, false), line, Vector3.ZERO, m)
 	for i in 11:
 		var z := -0.135 - i * 0.0125
 		var top := low + 0.223 - (-0.120 - z) * 0.0765
@@ -1983,7 +1995,7 @@ func _build_monitor() -> void:
 	for side in [-1.0, 1.0]:
 		var pod := Node3D.new()
 		m.add_child(pod)
-		pod.position = Vector3(side * 0.304, -0.012, 0.0)
+		pod.position = Vector3(side * 0.272, -0.012, 0.0)
 		pod.rotation.y = side * 0.28
 		_mesh(Shapes.loft([[face.x - 0.001, face.y - 0.001, 0.003, -0.002], [face.x, face.y, 0.003, 0.0], [0.097, 0.366, 0.004, 0.0],
 			[0.100, 0.369, 0.005, -0.003], [0.100, 0.369, 0.005, -0.075], [0.080, 0.340, 0.010, -0.115]], false), beige, Vector3.ZERO, pod)
@@ -2019,7 +2031,7 @@ func _build_monitor() -> void:
 	_shadow(Vector2(0.42, 0.40), Vector3(0, CASE_TOP - TOP, SCREEN_AT.z - 0.13))
 
 	# A sticky note with the bearing, stuck to the corner of the bezel.
-	var note := _quad(Vector2(0.05, 0.05), Vector3(-0.262, 0.194, 0.0405), _drawn(Vector2i(128, 128), _draw_note), m)
+	var note := _quad(Vector2(0.05, 0.05), Vector3(-0.230, 0.194, 0.0405), _drawn(Vector2i(128, 128), _draw_note), m)
 	note.rotation = Vector3(-0.1, 0, 0.07)
 
 	var glass_mesh := PlaneMesh.new()
@@ -2031,7 +2043,6 @@ func _build_monitor() -> void:
 	sh.code = GLASS
 	_glass = ShaderMaterial.new()
 	_glass.shader = sh
-	_glass.set_shader_parameter("tex", screen_texture)
 	_mesh(glass_mesh.get_mesh_arrays(), _glass, Vector3.ZERO, m)
 	_mesh(Shapes.tube([Vector3(0.05, -0.05, -0.418), Vector3(0.09, -0.16, -0.45), Vector3(0.12, -0.36, -0.46), Vector3(0.14, -0.6, -0.49)], 0.006),
 		_mat(BLACK, 0.6), Vector3.ZERO, m)

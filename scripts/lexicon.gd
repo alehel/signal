@@ -64,7 +64,7 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("v_separation", 10)
 	v.add_child(_grid)
 	refresh({})
-	_y = get_viewport_rect().size.y + 10.0
+	_y = get_parent_area_size().y + 10.0
 	position.y = _y
 
 
@@ -111,7 +111,7 @@ func close_sheet() -> void:
 
 
 func _process(delta: float) -> void:
-	var vp := get_viewport_rect().size
+	var vp := get_parent_area_size()
 	# Laying out the sheet costs something, so it rests while it is put away.
 	if not is_open and _y > vp.y:
 		_y = vp.y + 10.0

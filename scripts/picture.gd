@@ -186,7 +186,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	if not visible:
 		return
-	var vp := get_viewport_rect().size
+	var vp := get_parent_area_size()
 	var h := vp.y * 0.4
 	var w := h * W / H
 	if w > vp.x - 40.0:

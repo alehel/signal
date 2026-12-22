@@ -164,7 +164,7 @@ func make_zero() -> void:
 
 
 func glyph_center() -> Vector2:
-	return global_position + Vector2(_gx() + s * 0.5, s * 0.5)
+	return (get_parent() as Control).position + position + Vector2(_gx() + s * 0.5, s * 0.5)
 
 
 func layout_width() -> float:

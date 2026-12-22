@@ -159,7 +159,7 @@ func beam(from: Vector2, to: Vector2, c := SEA) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	position = Vector2.ZERO
-	size = get_viewport_rect().size
+	size = get_parent_area_size()
 	var w := size.x
 	var h := size.y
 	var mn := minf(w, h)

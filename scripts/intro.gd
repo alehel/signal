@@ -63,6 +63,7 @@ const REVEAL_SEC := 1.6
 var main: Main
 var synth: Synth
 var crt: Crt
+var room: Room
 var sky: Starfield
 var autoplay := false
 
@@ -126,14 +127,13 @@ func _ready() -> void:
 	_scan.draw.connect(_draw_scan)
 	_scan_view.add_child(_scan)
 
-	_station = Station.new()
-	_station.screen_texture = _scan_view.get_texture()
-	add_child(_station)
+	_station = room.station
+	_station.show_on_screen(_scan_view.get_texture())
 	_station.chair.rotation.y = deg_to_rad(-65)
 	_camera = Camera3D.new()
 	_camera.near = 0.02
 	_camera.far = 400.0
-	_station.add_child(_camera)
+	add_child(_camera)
 	_camera.make_current()
 
 	_shade = ColorRect.new()
@@ -178,11 +178,6 @@ func _exit_tree() -> void:
 	_free_mouse()
 	get_viewport().msaa_3d = _old_msaa
 	get_viewport().scaling_3d_scale = 1.0
-
-
-## Whether the room is on screen, and not just being prepared.
-func is_ready() -> bool:
-	return _station == null or _station.warm
 
 
 func has_room() -> bool:
@@ -366,15 +361,20 @@ func _enter(phase: String) -> void:
 		"sit":
 			_from = Vector3(_at.x, EYES, _at.y)
 			synth.tone(82.4, 0.2, "tri", 0.1, 1.3)  # the chair takes your weight
+		"zoom":
+			main.fade_corners(0.0, 0.5)  # they move onto the monitor
 		"title":
 			main.show_corners(true)  # in case the light never came on
+			main.fade_corners(1.0, 0.8)
 			_pointer.visible = false
-			# The monitor now fills the view, so the room can go and the game's
-			# own monitor effect takes over.
+			# The monitor is now as high as the window. The room around it becomes a
+			# still, and the game's own monitor effect takes over.
 			_box.visible = false
 			_skip_button.visible = false
-			_station.queue_free()
+			Room.face_glass(_camera, get_viewport_rect().size)
+			room.surround()
 			_station = null
+			main.glass.whole = false
 			_scan_view.queue_free()
 			_shade.color = GAME_BG
 			crt.visible = true
@@ -452,6 +452,7 @@ func _process(delta: float) -> void:
 			_scan.modulate.a = 1.0 - smoothstep(0.6, 0.95, k)
 			_station.set_glass_fade(smoothstep(0.7, 1.0, k))
 			_shot_at(ZOOM_SEC * 0.5, "00d-intro-zoom")
+			_shot_at(ZOOM_SEC * 0.98, "00d-intro-close")
 			if k >= 1.0:
 				_enter("title")
 		"title":
@@ -797,12 +798,10 @@ func _place_camera() -> void:
 			look = eye + _direction(lerp_angle(_yaw, to.x, turned), lerpf(_pitch, to.y, turned))
 			_station.chair.rotation.y = deg_to_rad(-65) * (1.0 - smoothstep(0.3, 2.0, _t))
 		"zoom":
-			# Stop where the glass just overfills the view, whatever its shape.
-			var tan_v := tan(deg_to_rad(_camera.fov) * 0.5)
-			var tan_h := tan_v * view.x / view.y
-			var near := minf(Station.SCREEN_SIZE.y * 0.5 / tan_v, Station.SCREEN_SIZE.x * 0.5 / tan_h) * 0.94
+			# Stop where the glass is as high as the window; see room.gd.
 			var k := smoothstep(0.0, 1.0, _t / ZOOM_SEC)
-			eye = SEAT.lerp(screen + Vector3(0, 0, near), k)
+			eye = SEAT.lerp(screen + Vector3(0, 0, Room.distance(view)), k)
+			_camera.fov = lerpf(50.0, Room.LENS, k)
 			look = screen + GLANCE * (1.0 - k)
 			calm = 1.0 - k
 	# Steps and breathing move your head but don't turn it. Aiming from the swayed
@@ -814,7 +813,7 @@ func _place_camera() -> void:
 
 
 func _layout() -> void:
-	var view := get_viewport_rect().size
+	var view := get_parent_area_size()
 	position = Vector2.ZERO
 	size = view
 	_box.size = Vector2(760.0, 138.0)
