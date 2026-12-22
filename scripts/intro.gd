@@ -1,16 +1,17 @@
 class_name Intro
 extends Control
-## The opening. You are standing in the station at night, free to walk around,
-## and the phone is ringing. Answer it, and someone says a signal has been picked
-## up. Use the computer, and you sit down and lean into its screen, the title
-## comes up, and then the game begins on that screen.
+## The opening. It is dark, and a phone starts to ring. The light comes on, and you
+## are standing in the station at night, free to walk around. Answer the phone, and
+## someone says a signal has been picked up. Use the computer, and you sit down and
+## lean into its screen, the title comes up, and then the game begins on that screen.
 ##
 ## You can also make the bed, in two goes.
 ##
-## Phases: "roam" (you walk around), "tidy" (the view goes dark for a moment while
-## something on the bed is put in place), "talk" (the call; it's on speaker, so you can
-## still walk), "roam" again, and then "sit", "zoom", "title", "reveal". The computer
-## can be used without answering the phone. skip() jumps to the title.
+## Phases: "dark" (the phone rings), "light" (the light comes on), "roam" (you walk
+## around), "tidy" (the view goes dark for a moment while something on the bed is put
+## in place), "talk" (the call; it's on speaker, so you can still walk), "roam" again,
+## and then "sit", "zoom", "title", "reveal". The computer can be used without
+## answering the phone. skip() jumps to the title.
 
 signal finished
 
@@ -39,6 +40,8 @@ const TURN_SPEED := 1.7        ## Radians per second, with the arrow keys.
 const STEP := 0.72             ## Metres between footsteps.
 const DRAG := 8.0              ## A press that moves further than this looks around instead of clicking.
 const RING_EVERY := 4.0
+const DARK_SEC := 2.2          ## Until the light is switched on: long enough to hear one ring.
+const LIGHT_SEC := 1.2         ## From the click of the switch to a steady light.
 const TIDY_SEC := 1.3
 const TIDY_AT := 0.5           ## When things have moved: halfway through the dark.
 
@@ -55,7 +58,7 @@ var crt: Crt
 var sky: Starfield
 var autoplay := false
 
-var _phase := "roam"
+var _phase := "dark"
 var _t := 0.0          ## Seconds into the phase.
 var _clock := 0.0
 var _line := -1
@@ -72,7 +75,7 @@ var _pace := 0.0           ## 0 standing, 1 walking.
 var _walked := 0.0         ## Metres, for the footsteps.
 var _from := Vector3.ZERO  ## Where your eyes were when you began to sit down.
 var _answered := false
-var _next_ring := 1.2
+var _next_ring := 0.5
 var _tidied := false       ## Whether this go at the bed has been done.
 var _pressed := false
 var _dragged := 0.0
@@ -154,6 +157,7 @@ func _ready() -> void:
 	_skip_button.pressed.connect(skip)
 	add_child(_skip_button)
 	_skip_button.position = Vector2(14, 16)
+	_skip_button.visible = false
 	_build_hints()
 	_face(Vector3(-0.1, 1.35, -0.7), 1.0)
 	_place_camera()
@@ -280,7 +284,7 @@ func handle(event: InputEvent) -> bool:
 func _click(pos: Vector2) -> void:
 	if _phase == "talk":
 		tap()
-	elif _phase == "roam" and _station.warm:
+	elif _phase == "roam":
 		var thing := _thing_at(pos)
 		if thing:
 			_use(thing)
@@ -296,7 +300,7 @@ func _click(pos: Vector2) -> void:
 ## Space, Enter or E: use what you are facing. During the call, or for a tap then:
 ## finish the line being typed, or go on to the next.
 func tap() -> void:
-	if _phase == "roam" and _station.warm:
+	if _phase == "roam":
 		var thing := _thing_ahead()
 		if thing:
 			_use(thing)
@@ -312,7 +316,7 @@ func tap() -> void:
 
 
 func skip() -> void:
-	if _phase in ["roam", "tidy", "talk", "sit", "zoom"]:
+	if _phase in ["dark", "light", "roam", "tidy", "talk", "sit", "zoom"]:
 		_enter("title")
 
 
@@ -327,6 +331,14 @@ func _enter(phase: String) -> void:
 	_phase = phase
 	_t = 0.0
 	match phase:
+		"light":
+			main.show_corners(true)
+			_skip_button.visible = true
+			# The click of the switch. The tube tries once before it catches.
+			synth.tone(1568.0, 0.03, "tri", 0.12)
+			synth.tone(392.0, 0.04, "tri", 0.12, 0.02)
+			synth.tone(2637.0, 0.05, "sin", 0.03, 0.15)
+			synth.tone(2637.0, 0.05, "sin", 0.04, 0.6)
 		"talk":
 			_answered = true
 			_station.phone = "speaker"
@@ -342,6 +354,7 @@ func _enter(phase: String) -> void:
 			_from = Vector3(_at.x, EYES, _at.y)
 			synth.tone(82.4, 0.2, "tri", 0.1, 1.3)  # the chair takes your weight
 		"title":
+			main.show_corners(true)  # in case the light never came on
 			_hint.visible = false
 			_tag.visible = false
 			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
@@ -368,25 +381,29 @@ func _enter(phase: String) -> void:
 
 
 func _process(delta: float) -> void:
-	if _station and not _station.warm:
-		_layout()  # still black
-		return
 	_t += delta
 	_clock += delta
 	if _station:
-		_shade.color.a = 1.0 - smoothstep(0.3, 2.0, _clock)
-		if _phase == "tidy":
-			_shade.color.a = maxf(_shade.color.a, smoothstep(0.0, 0.42, _t) * (1.0 - smoothstep(0.62, TIDY_SEC, _t)))
+		_shade.color.a = _darkness()
 		if _phase != "talk":
 			_box.modulate.a = move_toward(_box.modulate.a, 0.0, delta * 4.0)
 		_ring()
 		_walk(delta)
 		_show_hints(delta)
 	match _phase:
+		"dark":
+			_shot_at(1.0, "00a-intro-dark")
+			if _t >= DARK_SEC and _station.warm:
+				_enter("light")
+		"light":
+			if _t >= LIGHT_SEC:
+				# Not _enter(), which is for the end of the call.
+				_phase = "roam"
+				_t = 0.0
 		"roam":
 			if not _answered:
 				_shot_at(2.6, "00a-intro-room")
-			if autoplay and _clock > 3.0 and not _errand:
+			if autoplay and (_answered or _t > 3.0) and not _errand:
 				if _answered:
 					_use("bed" if _station.bed_made < 2 else "computer")
 				else:
@@ -422,6 +439,21 @@ func _process(delta: float) -> void:
 		_place_camera()
 		_scan.queue_redraw()
 	_layout()
+
+
+## How black the view is, 0 to 1.
+func _darkness() -> float:
+	match _phase:
+		"dark":
+			return 1.0
+		"light":
+			# One dim flash, dark again, and then on. No faster: flicker can trigger seizures.
+			if _t < 0.6:
+				return 0.55 if _t > 0.15 and _t < 0.24 else 1.0
+			return 0.35 * (1.0 - smoothstep(0.6, LIGHT_SEC, _t))
+		"tidy":
+			return smoothstep(0.0, 0.42, _t) * (1.0 - smoothstep(0.62, TIDY_SEC, _t))
+	return 0.0
 
 
 func _talk(delta: float) -> void:
@@ -647,7 +679,7 @@ func _thing_ahead() -> String:
 
 func _show_hints(delta: float) -> void:
 	var idle := _phase == "roam" and not _errand
-	_hint.modulate.a = move_toward(_hint.modulate.a, 1.0 if idle and _clock > 2.0 else 0.0, delta * 2.0)
+	_hint.modulate.a = move_toward(_hint.modulate.a, 1.0 if idle else 0.0, delta * 2.0)
 	var thing := ""
 	if idle and not _pressed:
 		if _by_keys:

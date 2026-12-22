@@ -1,6 +1,6 @@
 # Signal
 
-You are a radio astronomer on the night shift, some time in the 1990s. The phone rings: the dish has picked up a signal. You sit down at the computer, and something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
+You are a radio astronomer on the night shift, some time in the 1990s. The phone rings in the dark. You turn on the light, and answer: the dish has picked up a signal. You sit down at the computer, and something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
 
@@ -21,7 +21,7 @@ Debug flags go after `--`:
 | `--autoplay` | Plays the whole thing by itself, answering one question wrong on purpose to exercise the "explain again" path. Quits at the end. |
 | `--fast` | Runs at 4× speed. |
 | `--returning` | Starts as a returning visitor. (Otherwise the real save in `user://signal.cfg` decides this.) |
-| `--chapter=N` | Starts at chapter N (0 to 8), as if resuming a save. Handy for testing a later chapter. Any chapter, including 0, skips the intro. |
+| `--chapter=N` | Starts at chapter N (0 to 8), as if resuming a save. Handy for testing a later chapter. Any chapter, including 0, skips the menu and the intro. |
 | `--shots=DIR` | Saves screenshots of key moments to `DIR`. Needs a real renderer, so it doesn't work with `--headless`. |
 | `--crt-overlay` | Uses the phone version of the CRT effect, drawn over the picture instead of reading the screen back. Phones always use it. |
 | `--phone` | On desktop, opens a portrait window so you can try the phone layout. |
@@ -64,15 +64,19 @@ The game watches its own frame rate. If it stays under 40 frames per second, the
 
 To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or antialiased `draw_line()` calls, because each of those is a draw call of its own. Put what doesn't move in `draw_still()` in `picture.gd`, and what does in `draw_live()`.
 
+## The menu
+
+The game opens on a menu on a black screen, as if you were already standing in the dark station. Starting turns on the light. A new player sees **Start**. Someone with a save sees **Continue** and **New game**, which wipes the save, so it has to be pressed twice. On a computer there is also **Quit**. The arrow keys and Enter work too.
+
 ## Saving and starting over
 
 Progress is saved at the start of each chapter. If you leave partway through, you come back to the start of the chapter you were in. Someone who has finished gets a short "welcome back" instead of the whole story.
 
-The start-over button (top right, next to the sound button) wipes the save and begins again from the dark. It appears once there is something to wipe, and you have to press it twice so a stray tap can't undo your progress. At the very end, the "listen again" button does the same thing.
+The start-over button (top right, next to the sound button) wipes the save and begins again from the dark, without going back to the menu. It appears once there is something to wipe, and you have to press it twice so a stray tap can't undo your progress. At the very end, the "listen again" button does the same thing.
 
 ## The intro
 
-A new game opens in the station at night, seen through your own eyes. You can walk around, and the phone is ringing. Click it to walk over and answer; the call is on speaker, and a click goes on to the next line. Click the computer to sit down and lean into the monitor. "Signal" comes up on it, and the game begins on that screen. The computer works without answering the phone, too.
+A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Click it to walk over and answer; the call is on speaker, and a click goes on to the next line. Click the computer to sit down and lean into the monitor. "Signal" comes up on it, and the game begins on that screen. The computer works without answering the phone, too.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet. The view goes dark for a moment each time.
 
@@ -84,7 +88,7 @@ You can also make the bed: the first click puts the pillows in place, the second
 
 The skip button (top left) or Esc jumps to the title. It plays for new players and after starting over, not when you come back to a save.
 
-The room is 3D, and its shaders compile behind the opening black, which takes a second or two the first time.
+The room is 3D, and its shaders compile while it is dark, which takes a second or two the first time. The light waits for that.
 
 The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BED_CORNER` and `STAND_CORNER` there say where you can walk, and `USABLE` in `scripts/station.gd` says where the phone and the computer are.
 
@@ -113,7 +117,8 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BE
 | `scripts/starfield.gd` | Stars, the glowing core, ripples and beams. |
 | `scripts/picture.gd` | The pictures the signal sends, drawn in code and received line by line like slow-scan radio. |
 | `scripts/crt.gd` | The monitor: scanlines, curved glass, static, and switching on and off. One shader over the screen, under the buttons. |
-| `scripts/intro.gd` | The opening: walking around, the phone call, the first-person camera, the title, and the handover to the game. |
+| `scripts/menu.gd` | The first screen: start, continue, new game, quit. |
+| `scripts/intro.gd` | The opening: the dark and the light, walking around, the phone call, the first-person camera, the title, and the handover to the game. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/shapes.gd` | Mesh and texture recipes for that room. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
@@ -122,7 +127,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BE
 | `scripts/synth.gd` | Bells, blips, the drone, the swell, the swarm's rumble and the picture chirps, rendered to small WAVs on a thread at startup. |
 | `scripts/keyboard.gd` | The row of glyph keys you answer with. |
 | `scripts/lexicon.gd` | The "Decoded so far" sheet. |
-| `scripts/main.gd` | Builds the screen, picks the desktop or phone layout, handles taps and keys, saves progress, starts the transmission. |
+| `scripts/main.gd` | Builds the screen, picks the desktop or phone layout, handles taps and keys, saves progress, shows the menu, starts the transmission. |
 | `reference/signal.html` | The original browser prototype. |
 
 ## Growing the language

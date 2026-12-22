@@ -15,10 +15,11 @@ extends Node
 ## browser on a computer) is laid out on a 1280×720 design size, a portrait one
 ## (a phone) on 540×960. Either stretches to fill the window.
 ##
-## A new player first sees the intro (intro.gd): the station, the phone, and sitting down.
+## The menu (menu.gd) comes first, on black. A new game then opens with the intro
+## (intro.gd): the phone rings in the dark, the light comes on, and you are in the station.
 ## The player then sits at a radio telescope's monitor: an old CRT with the
 ## receiver's readout along the bottom. Progress is saved at the start of each
-## chapter, and "start over" (top right, or R) wipes it.
+## chapter, and "start over" (top right, or R) wipes it and goes back to the dark.
 
 signal touched(pos: Vector2)
 
@@ -44,6 +45,10 @@ var _restart_label: Label
 var _restart_armed := 0.0  ## Seconds left to confirm "start over".
 var transmission: Transmission
 var intro: Intro  ## Only while the opening plays.
+var menu: Menu    ## Only while it is up, or giving way to the game.
+
+## Set by "start over", which goes past the menu when the scene loads again.
+static var _past_menu := false
 
 var _started := false
 var _autoplay := false
@@ -171,16 +176,62 @@ func _ready() -> void:
 		quality.main = self
 		add_child(quality)
 	sky.call_pulse.connect(func(): synth.glyph("q"))
-	if not has_progress() and _force_chapter < 0:
+	if _autoplay:
+		transmission.finished.connect(_on_autoplay_done)
+	var past_menu := _past_menu or _force_chapter >= 0
+	_past_menu = false
+	if not past_menu:
+		if await _show_menu() == "continue":
+			_start()
+			return
+		await _play_intro()
+	elif not has_progress() and _force_chapter < 0:
 		await _play_intro()
 	elif DisplayServer.get_name() != "headless":
 		crt.switch_on()
 	if _autoplay:
-		transmission.finished.connect(_on_autoplay_done)
 		await get_tree().create_timer(1.5).timeout
 		shot("00-start")
 		await get_tree().create_timer(0.5).timeout
 		_start()
+
+
+## The menu, until something is chosen: "new" or "continue". For a new game its black
+## stays up until the intro takes over.
+func _show_menu() -> String:
+	restart_button.visible = false
+	menu = Menu.new()
+	menu.has_save = has_progress()
+	add_child(menu)
+	move_child(menu, lex_button.get_index())
+	if _autoplay:
+		_autoplay_menu()
+	var what: String = await menu.chosen
+	if what == "new":
+		_forget()
+		show_corners(false)
+		await menu.hide_words(0.35)
+	else:
+		await menu.hide_words(0.35)
+		menu.queue_free()
+		menu = null
+		if DisplayServer.get_name() != "headless":
+			crt.switch_on()
+	return what
+
+
+func _autoplay_menu() -> void:
+	await get_tree().create_timer(2.5).timeout
+	shot("00-menu")
+	await get_tree().create_timer(0.5).timeout
+	menu.press_first()
+
+
+## The sound and fullscreen buttons, which would spoil the dark.
+func show_corners(on: bool) -> void:
+	sound_button.visible = on
+	if fullscreen_button:
+		fullscreen_button.visible = on
 
 
 ## The opening, on top of the game's screen but under its monitor effect.
@@ -195,6 +246,9 @@ func _play_intro() -> void:
 	intro.autoplay = _autoplay
 	add_child(intro)
 	move_child(intro, crt.get_index())
+	if menu:
+		menu.queue_free()
+		menu = null
 	await intro.finished
 	intro = null
 
@@ -238,7 +292,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			handled = false
 	elif _is_navigation(event):
 		handled = not lexicon.is_open and kb.focus_first()
-	elif event.is_action_pressed("ui_accept"):
+	elif event.is_action_pressed("ui_accept") and not menu:
 		# During a question, Enter first moves onto the keys; otherwise it taps
 		# just below the line, where a finger would.
 		if lexicon.is_open or not kb.focus_first():
@@ -259,6 +313,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _tap(pos: Vector2) -> void:
+	if menu:
+		return
 	if intro:
 		intro.tap()
 		return
@@ -391,12 +447,18 @@ func _save(key: String, value: Variant) -> void:
 
 ## Forgets everything and starts again from the dark.
 func restart() -> void:
+	_forget()
+	_past_menu = true
+	get_tree().reload_current_scene.call_deferred()  # after the key or click that asked for it
+
+
+func _forget() -> void:
+	_force_returning = false
 	if not _autoplay:
 		var cfg := ConfigFile.new()
 		cfg.set_value("progress", "chapter", 0)
 		cfg.set_value("progress", "done", false)
 		cfg.save(SAVE_PATH)
-	get_tree().reload_current_scene()
 
 
 ## The first press asks; a second press within a few seconds starts over.
