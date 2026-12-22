@@ -138,6 +138,8 @@ var moon_width: float
 var sun: Vector3
 var planets := {}
 
+var _dome: ShaderMaterial
+var _stars: StandardMaterial3D
 var _century: float
 var _to_room: Basis   ## From the equator and equinox of the date to the room.
 var _star_way: Basis  ## The same, from those of 2000, which star catalogues use.
@@ -282,6 +284,12 @@ func _process(_delta: float) -> void:
 		global_position = camera.global_position
 
 
+## How well your eyes are used to the dark, 0 to 1. Away from the lamps you see more.
+func adapt(k: float) -> void:
+	_stars.albedo_color.a = lerpf(1.0, 2.4, k)
+	_dome.set_shader_parameter("milky", MILKY_WAY * lerpf(1.0, 1.7, k))
+
+
 func _build_dome() -> void:
 	var ball := SphereMesh.new()
 	ball.radius = RADIUS + 20.0
@@ -298,6 +306,7 @@ func _build_dome() -> void:
 	m.set_shader_parameter("moon", moon)
 	m.set_shader_parameter("moonlight", moon_lit * smoothstep(-1.0, 6.0, height(moon)))
 	m.set_shader_parameter("milky", MILKY_WAY)
+	_dome = m
 	_show(ball, m)
 
 
@@ -328,6 +337,7 @@ func _build_stars() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_texture = Shapes.radial(Color.WHITE, Color(1, 1, 1, 0), 0.3)
 	dot.material = m
+	_stars = m
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true

@@ -82,7 +82,7 @@ Progress is saved at the start of each chapter. If you leave partway through, yo
 
 A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
-There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed or a light.
+There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, the door or a light.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
@@ -90,11 +90,13 @@ You use everything from where you stand, as long as it is within reach. The game
 
 The lights go on and off. Click the lamp on the desk or the one by the bed, or the switch by the door for the ceiling light. The fire exit sign over the door is always lit.
 
+The door behind you leads to the stairs, and those go up to the roof. From there you see the whole sky and the land all the way round, and you can look almost straight up. Click the door to open it; it falls shut behind you. The stairs have lamps of their own, a red one at the top so that you keep your night vision, and as you leave the light your eyes get used to the dark and you see the stars more clearly. The phone goes on ringing meanwhile, if you haven't answered it.
+
 | To | Mouse | Keyboard |
 | --- | --- | --- |
 | Walk | Point at the floor and click | W A S D, or the up and down arrows |
 | Look around | Move it | Left and right arrows |
-| Use the phone, computer, printer, bed or lights | Point at it and click | Face it and press Space, Enter or E |
+| Use the phone, computer, printer, bed, door or lights | Point at it and click | Face it and press Space, Enter or E |
 
 The game holds the mouse while you are in the room. Esc frees it for the menu. In a browser, you may need to click the room before you can look around, at first and after the menu.
 
@@ -102,7 +104,7 @@ The game holds the mouse while you are in the room. Esc frees it for the menu. I
 
 The room is 3D, and its shaders compile while it is dark, which takes a second or two the first time. The light waits for that.
 
-The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BED_CORNER` and `STAND_CORNER` there say where you can walk, `REACH` how close you must be to use something, and `USABLE` in `scripts/station.gd` says where the things you can use are. `LIGHTS` there lists the lights; `_switched()` and `_shine()` tie a light source or a glowing material to one of them.
+The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BED_CORNER` and `STAND_CORNER` there say where you can walk, `PATH`, `ROOF` and `STAIRHOUSE` the same for the stairs and the roof, `REACH` how close you must be to use something, and `USABLE` in `scripts/station.gd` says where the things you can use are. `LIGHTS` there lists the lights; `_switched()` and `_shine()` tie a light source or a glowing material to one of them.
 
 ## Finding the signal
 
@@ -180,7 +182,7 @@ The station is the Ravnmoen Radio Observatory (R.R.O.), on a plain above a fjord
 python3 tools/make_valley.py map.png
 ```
 
-The sky is the real one for that far north and east, on 14 October 1994 at 22:07, the time on the clock. The sky and the far landscape go all the way round, though the window only shows a piece of them. The ground nearby only covers what you can see from inside; there is none behind the station yet.
+The sky is the real one for that far north and east, on 14 October 1994 at 22:07, the time on the clock. The sky and the far landscape go all the way round, though the window only shows a piece of them. The ground and the woods behind the station only show from the roof, so they are hidden while the door to the stairs is shut.
 
 | To change | Look in `scripts/night_sky.gd` |
 | --- | --- |

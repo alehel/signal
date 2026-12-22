@@ -8,6 +8,7 @@ extends Control
 ## signal, you lean into the screen, and the game begins on it.
 ##
 ## You can also make the bed, in two goes, and turn the lamps and the ceiling light on and off.
+## The door behind you leads to the stairs, and those to the roof, where you can look at the stars.
 ##
 ## Phases: "dark" (the phone rings), "light" (the light comes on), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
@@ -34,12 +35,18 @@ const START := Vector2(-0.35, 3.6)  ## Where you start: just out of bed, with a 
 const REACH := 1.25            ## How close, along the floor, something must be for you to use it.
 const STOPS := {               ## Where --autoplay stands to use things.
 	"phone": Vector2(-0.66, 0.82), "bed": Vector2(-1.0, 2.75), "computer": Vector2(0.62, 1.35),
-	"ceiling light": Vector2(Station.SWITCH_AT.x - 0.06, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-0.97, 3.95), "printer": Vector2(-1.7, 0.75)}
+	"ceiling light": Vector2(Station.SWITCH_AT.x - 0.06, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-0.97, 3.95), "printer": Vector2(-1.7, 0.75), "door": Vector2(Station.DOOR_X, 4.2)}
 const FLOOR := Rect2(-2.3, 0.7, 4.6, 3.6)  ## Where you can walk: clear of the walls and all but the chair, the bed and the night stand.
 const CHAIR := Vector2(0.0, 0.98)
 const CHAIR_ROOM := 0.56       ## How close to the middle of the chair you can get.
 const BED_CORNER := Vector2(-1.4, 2.38)  ## You can't be both left of this and behind it.
 const STAND_CORNER := Vector2(-0.98, 4.04)  ## The same for the night stand.
+const PATH := Vector2(0.44, 0.96)  ## Where you can walk on the stairs and through the doors at both ends: x.
+const SWING := 5.72            ## On the stairs, the door swings as far as this: z.
+const ROOF := Rect2(-2.55, -0.4, 5.1, 14.65)  ## Where you can walk on the roof, apart from the next.
+const STAIRHOUSE := Rect2(-0.22, 6.2, 1.84, 5.25)
+const DOOR_FREE := 2.0         ## The door falls shut once you are this far from it.
+const HIGHEST := 1.5           ## How far up you can look, in radians: almost straight up.
 const SPEED := 1.5             ## Metres per second.
 const TURN_SPEED := 1.7        ## Radians per second, with the arrow keys.
 const STEP := 0.72             ## Metres between footsteps.
@@ -77,6 +84,9 @@ var _shot_done := {}
 var _chores := ["bed lamp", "ceiling light", "desk lamp", "ceiling light"]  ## Lights left for --autoplay.
 
 var _at := START
+var _place := "room"       ## Where that is: in the "room", on the "stairs" or on the "roof", which is above the room.
+var _strolled := false     ## Whether --autoplay has been to the roof,
+var _strolling := false    ## and whether it is there now.
 var _yaw := 0.0            ## 0 faces the desk; positive is to the left.
 var _pitch := 0.0
 var _gaze := Vector3.INF   ## Something --autoplay turns your head towards, or INF.
@@ -279,10 +289,9 @@ func _click() -> void:
 		if thing:
 			_use(thing)
 			return
-		var ray := _direction(_yaw, _pitch)
-		if ray.y < -0.02:
-			var spot := _camera.position - ray * (_camera.position.y / ray.y)
-			_goal = _clear(Vector2(spot.x, spot.z))
+		var spot := _spot_ahead()
+		if spot.is_finite():
+			_goal = spot
 
 
 ## Space, Enter or E: use what you point at. During the call, or for a tap then:
@@ -346,7 +355,7 @@ func _enter(phase: String) -> void:
 				synth.tone(73.4, 0.12, "tri", 0.12, TIDY_SEC[1] - 0.2)
 				synth.tone(65.4, 0.14, "tri", 0.10, TIDY_SEC[1] - 0.03)
 		"sit":
-			_from = Vector3(_at.x, EYES, _at.y)
+			_from = _eyes()
 			synth.tone(82.4, 0.2, "tri", 0.1, 1.1)  # the chair takes your weight
 		"console":
 			var to := _angles(SEAT, Station.SCREEN_AT + GLANCE)
@@ -356,7 +365,7 @@ func _enter(phase: String) -> void:
 		"stand":
 			_console.release()
 			_console.keys = Vector2.ZERO
-			_from = Vector3(_at.x, EYES, _at.y)
+			_from = _eyes()
 			synth.tone(98.0, 0.12, "tri", 0.08)
 		"reveal":
 			_pointer.visible = false
@@ -410,6 +419,7 @@ func _process(delta: float) -> void:
 		_station.beat = _console.beat() * _console.strength() if _console.is_on() else 0.0
 		_station.aim_dish(_console.aim)
 		_walk(delta)
+		_tend_door(delta)
 		_show_pointer(delta)
 	match _phase:
 		"dark":
@@ -422,7 +432,7 @@ func _process(delta: float) -> void:
 		"roam":
 			if not _answered:
 				_shot_at(2.6, "00a-intro-room")
-			if autoplay and (_answered or _t > 3.0) and not _errand:
+			if autoplay and (_answered or _t > 3.0) and not _errand and not _strolling:
 				if _answered:
 					_play_on()
 				else:
@@ -536,6 +546,9 @@ func _talk(delta: float) -> void:
 func _play_on() -> void:
 	if _station.bed_made < 2:
 		_visit("bed")
+	elif _chores.is_empty() and not _strolled:
+		_strolled = true
+		_stroll()
 	elif _chores.is_empty():
 		if _printing < 0.0:
 			_visit("computer")
@@ -548,6 +561,39 @@ func _play_on() -> void:
 		_shot_at(0.0, "00b-intro-lights%d" % _chores.size())
 		_t = 0.0
 		_visit(_chores.pop_front())
+
+
+## The way --autoplay takes to the roof, and back.
+func _stroll() -> void:
+	_strolling = true
+	_visit("door")
+	while not _station.is_passable():
+		await _pause(0.1)
+	_shot_once("00b-stairs-door")
+	# [where to go, where to look from there, the name of a picture]
+	var x := Station.DOOR_X
+	for leg: Array in [[Vector2(x, 5.5), Vector3(x, 2.6, 9.0), "00b-stairs-up"], [Vector2(x, 10.6), Vector3(x, 5.4, 14.0), "00b-stairs-out"],
+			[Vector2(x, 12.6), Vector3(x, 14.0, 20.0), "00b-roof-north"], [Vector2(x, 12.8), Vector3(x, 4.6, 9.0), "00b-roof-stairhouse"],
+			[Vector2(1.9, 4.0), Vector3(0.0, 5.0, -9.0), "00b-roof-south"], [Vector2(1.9, -0.4), Vector3(-6.0, 9.0, -20.0), "00b-roof-moon"],
+			[Vector2(-2.0, -0.4), Vector3(-12.0, 0.0, -14.0), "00b-roof-down"], [Vector2(-2.0, 9.0), Vector3(-20.0, 22.0, 9.0), "00b-roof-west"],
+			[Vector2(x, 7.5), Vector3(x, 1.0, 4.7), "00b-stairs-down"], [Vector2(x, Station.DOORWAY + 1.1), Vector3(x, 1.0, 4.7), "00b-stairs-back"]]:
+		_goal = leg[0]
+		while _goal.is_finite():
+			await _pause(0.05)
+		_gaze = leg[1]
+		while _gaze.is_finite():
+			await _pause(0.05)
+		await _pause(0.5)
+		_shot_once(leg[2])
+	assert(_things() == ["door"])
+	_use("door")
+	while not _station.is_passable():
+		await _pause(0.1)
+	_goal = Vector2(x, 3.9)
+	while _goal.is_finite():
+		await _pause(0.05)
+	assert(_place == "room")
+	_strolling = false
 
 
 ## What --autoplay does at the computer: prints the thread and gets up for it, and then
@@ -617,7 +663,7 @@ func _ring() -> void:
 		return
 	_next_ring = _clock + RING_EVERY
 	_station.ring()
-	synth.ring(0.12 / maxf(1.0, _at.distance_to(PHONE) * 0.6))
+	synth.ring((0.12 if _place == "room" else 0.03) / maxf(1.0, _at.distance_to(PHONE) * 0.6))
 
 
 ## The modem needs the line, so a phone that you didn't answer goes quiet.
@@ -658,18 +704,19 @@ func _can_walk() -> bool:
 
 func _walk(delta: float) -> void:
 	var before := _at
+	var speed := SPEED * (0.75 if _on_steps() else 1.0)
 	if _can_walk():
 		var steer := _steer(delta)
 		if steer != Vector2.ZERO:
 			_goal = Vector2.INF
 			_errand = ""
 			_gaze = Vector3.INF
-			var to := _clear(_at + steer * SPEED * delta)
+			var to := _clear(_at + steer * speed * delta)
 			if _phase == "talk":
 				to = _tethered(to)
 			_at = to
 		elif _goal.is_finite():
-			_at = _clear(_at.move_toward(_way_to(_goal), SPEED * delta))
+			_at = _clear(_at.move_toward(_way_to(_goal), speed * delta))
 			if _at.distance_to(_goal) < 0.02:
 				_goal = Vector2.INF
 		if _gaze.is_finite() and _face(_gaze, 1.0 - exp(-4.0 * delta)):
@@ -679,6 +726,19 @@ func _walk(delta: float) -> void:
 			_errand = ""
 			assert(_in_reach(thing))
 			_use(thing)
+	match _place:
+		"room":
+			if _at.y > Station.DOORWAY:
+				_place = "stairs"
+		"stairs":
+			if _at.y < Station.DOORWAY:
+				_place = "room"
+			elif _at.y > Station.EXIT:
+				_place = "roof"
+		"roof":
+			# Not beside the stairhouse, only through its door.
+			if _at.y < Station.EXIT and _at.x > STAIRHOUSE.position.x + 0.1 and _at.x < STAIRHOUSE.end.x - 0.1 and _at.y > STAIRHOUSE.position.y + 0.1:
+				_place = "stairs"
 	var moved := _at.distance_to(before)
 	_pace = move_toward(_pace, minf(1.0, moved / maxf(delta * SPEED, 0.0001)), delta * 5.0)
 	if floorf((_walked + moved) / STEP) > floorf(_walked / STEP):
@@ -700,8 +760,129 @@ func _steer(delta: float) -> Vector2:
 	return Vector2(side, -ahead).normalized().rotated(-_yaw)
 
 
-## The nearest place to `p` where there is room to stand.
+func _on_steps() -> bool:
+	return _place == "stairs" and Station.climb(_at.y) > 0.0 and Station.climb(_at.y) < Station.ROOF
+
+
+## Height of the floor in one of the places you can be.
+static func _floor_at(place: String, z: float) -> float:
+	return {"room": 0.0, "stairs": Station.climb(z), "roof": Station.ROOF}[place]
+
+
+## Where your eyes are when you stand.
+func _eyes() -> Vector3:
+	return Vector3(_at.x, EYES + _floor_at(_place, _at.y), _at.y)
+
+
+## The door falls shut behind you. If it opens while you stand behind it, you step back.
+func _tend_door(delta: float) -> void:
+	if _station.is_door_open() and _at.distance_to(Vector2(Station.DOOR_X, Station.DOORWAY)) > DOOR_FREE:
+		_station.open_door(false)
+	if _place == "stairs" and _station.is_door_open() and not _station.is_passable() and _at.y < SWING:
+		_at.y = move_toward(_at.y, SWING, delta * 2.5)
+	if _station.tend_door(delta, _place != "room"):
+		synth.tone(61.7, 0.16, "tri", 0.16)
+		synth.tone(932.3, 0.03, "tri", 0.05, 0.03)  # the latch
+	_station.outdoors = {"room": 0.0, "stairs": smoothstep(7.0, Station.EXIT, _at.y), "roof": 1.0}[_place]
+
+
+## Where you point at the floor, the steps or the roof, or the nearest place to that where you
+## can stand. INF for nowhere. Follows your gaze through the doors, but not through walls.
+func _spot_ahead() -> Vector2:
+	var place := _place
+	var p := _camera.position
+	var ray := _direction(_yaw, _pitch) * 0.05
+	for i in 1600:
+		var last := p
+		p += ray
+		var beside := absf(p.x - Station.DOOR_X) > Station.DOOR.x * 0.5
+		var hit := false
+		match place:
+			"room":
+				if p.z > Station.DOORWAY:
+					if beside or p.y > Station.DOOR.y or not _station.is_passable():
+						hit = true
+					else:
+						place = "stairs"
+			"stairs":
+				if p.z < Station.DOORWAY:
+					if beside or p.y > Station.DOOR.y or not _station.is_passable():
+						hit = true
+					else:
+						place = "room"
+				elif p.z > Station.EXIT:
+					if beside or p.y > Station.ROOF + Station.EXIT_HIGH:
+						hit = true
+					else:
+						place = "roof"
+				elif p.x < Station.WELL.x or p.x > Station.WELL.y:
+					hit = true
+				elif p.y > Station._stair_ceiling(p.z):
+					return Vector2.INF
+			"roof":
+				if Station.STAIRHOUSE.has_point(Vector2(p.x, p.z)) and p.y < Station.ROOF + 2.4:
+					if last.z < Station.EXIT or beside or p.y > Station.ROOF + Station.EXIT_HIGH:
+						hit = true
+					else:
+						place = "stairs"
+		if hit and ray.y >= 0.0:
+			return Vector2.INF
+		if hit or p.y <= _floor_at(place, p.z):
+			var at := Vector2(p.x, p.z)
+			match place:
+				"stairs":
+					return at.clamp(Vector2(PATH.x, _landing()), Vector2(PATH.y, Station.EXIT))
+				"roof":
+					return _clear_roof(at)
+			return _clear_room(at)
+	return Vector2.INF
+
+
+## How near the door you can stand on the stairs: right up to it, or through it.
+func _landing() -> float:
+	return FLOOR.end.y if _station.is_passable() else Station.DOORWAY + 0.3
+
+
+## The nearest place to `p` where there is room to stand, for a step from where you are.
 func _clear(p: Vector2) -> Vector2:
+	match _place:
+		"room":
+			# In the doorway you can't step aside.
+			if _at.y > FLOOR.end.y:
+				p.x = clampf(p.x, PATH.x, PATH.y)
+			if p.y > FLOOR.end.y and _station.is_passable() and p.x >= PATH.x and p.x <= PATH.y:
+				return p
+			return _clear_room(p)
+		"stairs":
+			return Vector2(clampf(p.x, PATH.x, PATH.y), maxf(p.y, _landing()))
+	if _at.y < STAIRHOUSE.end.y and _at.x >= PATH.x and _at.x <= PATH.y and _at.y > Station.EXIT - 0.01:
+		p.x = clampf(p.x, PATH.x, PATH.y)
+	if p.y > Station.EXIT - 0.3 and p.y < STAIRHOUSE.end.y and p.x >= PATH.x and p.x <= PATH.y:
+		return p
+	return _clear_roof(p)
+
+
+## The same on the roof, away from the parapet and the stairhouse.
+static func _clear_roof(p: Vector2) -> Vector2:
+	p = p.clamp(ROOF.position, ROOF.end)
+	var house := STAIRHOUSE
+	if not house.has_point(p):
+		return p
+	var gaps := [p.x - house.position.x, house.end.x - p.x, p.y - house.position.y, house.end.y - p.y]
+	match gaps.find(gaps.min()):
+		0:
+			p.x = house.position.x
+		1:
+			p.x = house.end.x
+		2:
+			p.y = house.position.y
+		3:
+			p.y = house.end.y
+	return p
+
+
+## And in the room.
+static func _clear_room(p: Vector2) -> Vector2:
 	p = p.clamp(FLOOR.position, FLOOR.end)
 	# The bed first: stepping out from it can lead to the night stand, but not back.
 	for corner: Vector2 in [BED_CORNER, STAND_CORNER]:
@@ -728,8 +909,19 @@ func _tethered(p: Vector2) -> Vector2:
 
 
 ## Where to head for to reach `goal`: straight there, or past the bed or the chair if
-## one is in the way.
+## one is in the way. Through the doors you go straight.
 func _way_to(goal: Vector2) -> Vector2:
+	match _place:
+		"stairs":
+			return goal if goal.x >= PATH.x and goal.x <= PATH.y else Vector2(Station.DOOR_X, goal.y)
+		"roof":
+			return _way_round(goal)
+	if _at.y > FLOOR.end.y - 0.02 and goal.y > FLOOR.end.y and _at.x >= PATH.x and _at.x <= PATH.y:
+		return goal
+	if _at.y > FLOOR.end.y:
+		return Vector2(_at.x, FLOOR.end.y - 0.05)
+	if goal.y > FLOOR.end.y:
+		goal = Vector2(Station.DOOR_X, FLOOR.end.y)
 	if (_at.y > BED_CORNER.y) != (goal.y > BED_CORNER.y):
 		# Where the straight line passes the foot of the bed.
 		var x := lerpf(_at.x, goal.x, (BED_CORNER.y - _at.y) / (goal.y - _at.y))
@@ -747,16 +939,60 @@ func _way_to(goal: Vector2) -> Vector2:
 	return _at + (-here.normalized()).rotated(sense * past) * maxf(0.1, here.length() * cos(past))
 
 
+## The same on the roof, where only the stairhouse is in the way.
+func _way_round(goal: Vector2) -> Vector2:
+	var house := STAIRHOUSE
+	var front := Vector2(Station.DOOR_X, house.end.y)
+	if _at.y < house.end.y and _at.x >= PATH.x and _at.x <= PATH.y and _at.y >= Station.EXIT - 0.01:
+		return goal if goal.x >= PATH.x and goal.x <= PATH.y else Vector2(_at.x, house.end.y + 0.01)
+	if house.grow(-0.01).has_point(goal):
+		if _at.distance_to(front) < 0.05:
+			return goal
+		goal = front
+	if not _is_behind_house(_at, goal):
+		return goal
+	# By way of a corner: the one you can see that makes the way shortest. A little outside it, to get past.
+	house = house.grow(0.05)
+	var corners := [house.position, Vector2(house.end.x, house.position.y), house.end, Vector2(house.position.x, house.end.y)]
+	var best := goal
+	var least := INF
+	for i in 4:
+		var c: Vector2 = corners[i]
+		if _at.distance_to(c) < 0.03 or _is_behind_house(_at, c):
+			continue
+		var rest := c.distance_to(goal)
+		if _is_behind_house(c, goal):
+			rest = INF
+			for k: int in [(i + 1) % 4, (i + 3) % 4]:
+				rest = minf(rest, c.distance_to(corners[k]) + corners[k].distance_to(goal))
+		if _at.distance_to(c) + rest < least:
+			least = _at.distance_to(c) + rest
+			best = c
+	return best
+
+
+## Whether the stairhouse is between two places on the roof.
+static func _is_behind_house(a: Vector2, b: Vector2) -> bool:
+	var house := STAIRHOUSE.grow(-0.02)
+	var corners := [house.position, Vector2(house.end.x, house.position.y), house.end, Vector2(house.position.x, house.end.y)]
+	if house.has_point(a) or house.has_point(b):
+		return true
+	for i in 4:
+		if Geometry2D.segment_intersects_segment(a, b, corners[i], corners[(i + 1) % 4]) != null:
+			return true
+	return false
+
+
 ## Turns your head by hand, which stops it turning by itself.
 func _turn(yaw: float, pitch: float) -> void:
 	_gaze = Vector3.INF
 	_yaw = wrapf(_yaw + yaw, -PI, PI)
-	_pitch = clampf(_pitch + pitch, -1.2, 0.9)
+	_pitch = clampf(_pitch + pitch, -1.2, HIGHEST)
 
 
 ## Turns your head part of the way towards something. True once you face it.
 func _face(at: Vector3, part: float) -> bool:
-	var to := _angles(Vector3(_at.x, EYES, _at.y), at)
+	var to := _angles(_eyes(), at)
 	_yaw = lerp_angle(_yaw, to.x, part)
 	_pitch = lerpf(_pitch, to.y, part)
 	return absf(angle_difference(_yaw, to.x)) + absf(_pitch - to.y) < 0.04
@@ -776,14 +1012,17 @@ static func _direction(yaw: float, pitch: float) -> Vector3:
 
 ## What can be used now, from where you are.
 func _things() -> Array:
-	if _phase != "roam":
+	if _phase != "roam" or _place == "roof":
 		return []
+	var door := [] if _station.is_door_open() else ["door"]
+	if _place == "stairs":
+		return door.filter(_in_reach)
 	var things := ["computer"] if _answered else ["phone", "computer"]
 	if _station.bed_made < 2:
 		things.append("bed")
 	if _printing > PRINT_SEC and is_finite(_printing):
 		things.append("printer")
-	return (things + Station.LIGHTS).filter(_in_reach)
+	return (things + door + Station.LIGHTS).filter(_in_reach)
 
 
 ## The boxes to click on.
@@ -806,6 +1045,11 @@ func _in_reach(thing: String) -> bool:
 func _use(thing: String) -> void:
 	if thing in Station.LIGHTS:
 		_flip(thing)
+		return
+	if thing == "door":
+		_station.open_door(true)
+		synth.tone(1046.5, 0.03, "tri", 0.07)
+		synth.tone(103.8, 0.10, "tri", 0.07, 0.08)
 		return
 	if thing == "printer":
 		_printing = INF
@@ -896,7 +1140,7 @@ func _place_camera() -> void:
 	_camera.fov = 50.0
 
 	var screen := Station.SCREEN_AT
-	var eye := Vector3(_at.x, EYES, _at.y)
+	var eye := _eyes()
 	var look := eye + _direction(_yaw, _pitch)
 	var sway := Vector3.ZERO
 	var calm := 1.0
