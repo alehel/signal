@@ -25,9 +25,10 @@ const EYES := 1.64             ## Height of your eyes when standing.
 const DOOR := Vector2(-0.35, 3.6)  ## Where you start. On the floor: x and z.
 const AT_PHONE := Vector2(-0.66, 0.82)
 const ASIDE := Vector2(0.62, 1.35)  ## Beside the chair, where you sit down from.
-const FLOOR := Rect2(-2.3, 0.7, 4.6, 3.6)  ## Where you can walk: clear of the walls and all but one thing.
+const FLOOR := Rect2(-2.3, 0.7, 4.6, 3.6)  ## Where you can walk: clear of the walls and all but the chair and the bed.
 const CHAIR := Vector2(0.0, 0.98)
 const CHAIR_ROOM := 0.56       ## How close to the middle of the chair you can get.
+const BED_CORNER := Vector2(-1.4, 2.38)  ## You can't be both left of this and behind it.
 const SPEED := 1.5             ## Metres per second.
 const TURN_SPEED := 1.7        ## Radians per second, with the arrow keys.
 const STEP := 0.72             ## Metres between footsteps.
@@ -490,6 +491,11 @@ func _steer(delta: float) -> Vector2:
 ## The nearest place to `p` where there is room to stand.
 func _clear(p: Vector2) -> Vector2:
 	p = p.clamp(FLOOR.position, FLOOR.end)
+	if p.x < BED_CORNER.x and p.y > BED_CORNER.y:
+		if BED_CORNER.x - p.x < p.y - BED_CORNER.y:
+			p.x = BED_CORNER.x
+		else:
+			p.y = BED_CORNER.y
 	var out := p - CHAIR
 	if out.length() >= CHAIR_ROOM:
 		return p
@@ -501,8 +507,14 @@ func _clear(p: Vector2) -> Vector2:
 	return p
 
 
-## Where to head for to reach `goal`: straight there, or past the chair if it's in the way.
+## Where to head for to reach `goal`: straight there, or past the bed or the chair if
+## one is in the way.
 func _way_to(goal: Vector2) -> Vector2:
+	if (_at.y > BED_CORNER.y) != (goal.y > BED_CORNER.y):
+		# Where the straight line passes the foot of the bed.
+		var x := lerpf(_at.x, goal.x, (BED_CORNER.y - _at.y) / (goal.y - _at.y))
+		if x < BED_CORNER.x - 0.001:
+			goal = BED_CORNER
 	var near := Geometry2D.get_closest_point_to_segment(CHAIR, _at, goal)
 	if near.distance_to(CHAIR) >= CHAIR_ROOM - 0.01:
 		return goal

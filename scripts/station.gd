@@ -25,6 +25,9 @@ const USABLE := {
 	"computer": [AABB(Vector3(-0.29, 0.74, -0.65), Vector3(0.58, 0.69, 0.52)), AABB(Vector3(-0.24, 0.74, -0.13), Vector3(0.48, 0.05, 0.32))],
 }
 
+## Where the bed stands on the floor: x and z.
+const BED := Rect2(-2.58, 2.64, 0.92, 1.98)
+
 const OUTSIDE := 2  ## Render layer of the world beyond the window.
 const TOP := 0.74   ## Height of the desk.
 const CASE_TOP := TOP + 0.124  ## Top of the computer, which the monitor stands on.
@@ -250,6 +253,7 @@ func _ready() -> void:
 	_build_chair()
 	_build_rack()
 	_build_cabinet()
+	_build_bed()
 	_build_walls()
 	_build_lights()
 	_merge()
@@ -3605,6 +3609,73 @@ func _build_walls() -> void:
 	rocker.rotation.x = 0.09
 	for y in [-0.045, 0.045]:
 		_screw(Vector3(0, y, 0.009), 0.0032, sw)
+
+
+## For the long nights: a steel bed in the corner by the door, its head to the wall.
+func _build_bed() -> void:
+	var bed := Node3D.new()
+	add_child(bed)
+	bed.position = Vector3(BED.get_center().x, 0, BED.get_center().y)
+	var w := BED.size.x * 0.5
+	var l := BED.size.y * 0.5
+	var enamel := _mat(Color("8d9288"), 0.4)
+	var sheet := _mat(Color("c9c6b8"))
+	var flat := Vector3(-PI * 0.5, 0, 0)
+	# A bent tube at each end, with bars, on rubber feet. The head is taller.
+	for end in [-1.0, 1.0]:
+		var top := 0.70 if end < 0.0 else 0.92
+		var z: float = end * (l - 0.018)
+		var x := w - 0.018
+		_mesh(Shapes.tube([Vector3(-x, 0.02, z), Vector3(-x, top * 0.5, z), Vector3(-x, top - 0.09, z), Vector3(-x + 0.026, top - 0.026, z), Vector3(-x + 0.09, top, z),
+			Vector3(0, top, z), Vector3(x - 0.09, top, z), Vector3(x - 0.026, top - 0.026, z), Vector3(x, top - 0.09, z), Vector3(x, top * 0.5, z), Vector3(x, 0.02, z)], 0.016, 5, 10), enamel, Vector3.ZERO, bed)
+		_rod(Vector3(-x, 0.30, z), Vector3(x, 0.30, z), 0.011, enamel, bed)
+		for i in 5:
+			var at := (i - 2) * 0.145
+			_rod(Vector3(at, 0.30, z), Vector3(at, top, z), 0.007, enamel, bed)
+		for side in [-1.0, 1.0]:
+			_cylinder(0.021, 0.035, Vector3(side * x, 0.0175, z), _mat(BLACK), bed, -1.0, 12)
+	for side in [-1.0, 1.0]:
+		_box(Vector3(0.022, 0.045, l * 2.0 - 0.05), Vector3(side * (w - 0.022), 0.285, 0), enamel, bed, 0.004)
+	# The mattress, in its sheet, and a pillow with a dent where a head has been.
+	var level := func(v: Vector3) -> Vector3: return v
+	_mesh(Shapes.cushion(Vector2(w * 2.0 - 0.06, l * 2.0 - 0.08), 0.06, [[0.05, 0.16], [0.02, 0.153], [0.005, 0.135], [0.0, 0.11], [0.0, 0.05], [0.005, 0.02], [0.03, 0.0]], level),
+		sheet, Vector3(0, 0.30, 0), bed).rotation = flat
+	var dent := func(v: Vector3) -> Vector3:
+		return Vector3(v.x, v.y, v.z * (1.0 - 0.25 * exp(-v.length_squared() / 0.012)) + 0.006 * sin(v.x * 21.0 + v.y * 9.0))
+	var pillow := _mesh(Shapes.cushion(Vector2(0.62, 0.38), 0.07, [[0.17, 0.112], [0.11, 0.108], [0.06, 0.092], [0.025, 0.070], [0.006, 0.046], [0.0, 0.032], [0.012, 0.014], [0.06, 0.0]], dent),
+		_mat(Color("dcd9cc")), Vector3(0.02, 0.45, l - 0.27), bed)
+	pillow.rotation = flat + Vector3(0.10, 0.07, 0)
+	# A wool blanket with a stripe near the foot, hanging over the open side, and the sheet folded back over it.
+	var wool := _grained(Color("4d5f56"), "speck", 5.0)
+	var stripe := _grained(Color("a59a76"), "speck", 5.0)
+	var foot := -l + 0.075
+	_mesh(_drape(w, foot, foot + 0.20, 0.0), wool, Vector3.ZERO, bed)
+	_mesh(_drape(w, foot + 0.20, foot + 0.29, 0.0), stripe, Vector3.ZERO, bed)
+	_mesh(_drape(w, foot + 0.29, 0.36, 0.0), wool, Vector3.ZERO, bed)
+	_mesh(_drape(w, 0.26, 0.42, 0.006), sheet, Vector3.ZERO, bed)
+	_shadow(Vector2(w * 2.0 + 0.30, l * 2.0 + 0.30), Vector3(bed.position.x, 0.0024 - TOP, bed.position.z))
+
+
+## Cloth lying over the bed from z0 to z1 and hanging down its open side, `lift` above
+## what is under it. The folds follow z, so pieces that meet have no step between them.
+func _drape(w: float, z0: float, z1: float, lift: float) -> Array:
+	# Across the bed: from the wall, over the mattress, and down.
+	var across: Array[Vector2] = [Vector2(-w + 0.022, 0.38), Vector2(-w + 0.026, 0.44), Vector2(-w + 0.055, 0.466)]
+	for i in 9:
+		across.append(Vector2(lerpf(-w + 0.12, w - 0.10, i / 8.0), 0.468))
+	across.append_array([Vector2(w - 0.055, 0.466), Vector2(w - 0.028, 0.452), Vector2(w - 0.016, 0.425), Vector2(w - 0.008, 0.37), Vector2(w - 0.002, 0.31), Vector2(w + 0.004, 0.25)])
+	var rows: Array[PackedVector3Array] = []
+	var count := maxi(2, ceili((z1 - z0) / 0.03))
+	for j in count + 1:
+		var z := lerpf(z0, z1, float(j) / count)
+		var row := PackedVector3Array()
+		for q in across:
+			var hang := clampf((0.45 - q.y) / 0.2, 0.0, 1.0) if q.x > 0.0 else 0.0
+			var fold := sin(z * 19.0) + 0.6 * sin(z * 31.0 + 1.3)
+			var crease := 0.0035 * (sin(z * 13.0 + q.x * 9.0) + sin(z * 7.0 - q.x * 17.0)) if absf(q.x) < w - 0.05 else 0.0
+			row.append(Vector3(q.x + lift + fold * 0.008 * hang, q.y + lift + crease + 0.012 * hang * sin(z * 4.0), z))
+		rows.append(row)
+	return Shapes.grid(rows)
 
 
 ## The way in, behind you: a painted door in a wooden frame, with a sign over it,

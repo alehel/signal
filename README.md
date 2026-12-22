@@ -84,7 +84,7 @@ The skip button (top left) or Esc jumps to the title. It plays for new players a
 
 The room is 3D, and its shaders compile behind the opening black, which takes a second or two the first time.
 
-The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR` and `CHAIR` there say where you can walk, and `USABLE` in `scripts/station.gd` says where the phone and the computer are.
+The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR` and `BED_CORNER` there say where you can walk, and `USABLE` in `scripts/station.gd` says where the phone and the computer are.
 
 ## The chapters
 
