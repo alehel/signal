@@ -8,10 +8,11 @@ extends Control
 ## You can also make the bed, in two goes.
 ##
 ## Phases: "dark" (the phone rings), "light" (the light comes on), "roam" (you walk
-## around), "tidy" (the view goes dark for a moment while something on the bed is put
-## in place), "talk" (the call; it's on speaker, so you can still walk), "roam" again,
-## and then "sit", "zoom", "title", "reveal". The computer can be used without
-## answering the phone. skip() jumps to the title.
+## around), "pick up" (the view goes dark for a moment while you lift the handset),
+## "talk" (the call; you can move as far as the cord lets you), "hang up" (dark for a
+## moment again), "roam" again, and then "sit", "zoom", "title", "reveal". "tidy" is the
+## same dark moment, for the bed. The computer can be used without answering the phone.
+## skip() jumps to the title.
 
 signal finished
 
@@ -42,8 +43,12 @@ const DRAG := 8.0              ## A press that moves further than this looks aro
 const RING_EVERY := 4.0
 const DARK_SEC := 2.2          ## Until the light is switched on: long enough to hear one ring.
 const LIGHT_SEC := 1.2         ## From the click of the switch to a steady light.
-const TIDY_SEC := 1.3
-const TIDY_AT := 0.5           ## When things have moved: halfway through the dark.
+const BLINKS := ["tidy", "pick up", "hang up"]  ## Phases where the view goes dark while something is moved.
+const BLINK_SEC := 1.3
+const BLINK_AT := 0.5          ## When things have moved: halfway through the dark.
+const CORD_REACH := 1.2        ## How far from the phone you can go with the handset, along the floor.
+const CALL_VIEW := Vector3(-0.42, 0.74, 0.08)  ## Where you look when the call begins: the phone, the cord and the computer.
+const HANDSET := Vector3(-0.24, -0.16, 0.0)  ## Where the cord ends, seen from your eyes: at your left side, always out of view.
 
 const SEAT := Vector3(0.0, 1.3, 0.83)
 const GLANCE := Vector3(0.0, -0.125, 0.0)  ## From the glass to where you look once seated, so the desk is in view.
@@ -76,7 +81,7 @@ var _walked := 0.0         ## Metres, for the footsteps.
 var _from := Vector3.ZERO  ## Where your eyes were when you began to sit down.
 var _answered := false
 var _next_ring := 0.5
-var _tidied := false       ## Whether this go at the bed has been done.
+var _moved := false        ## Whether things have been moved in this dark moment.
 var _pressed := false
 var _dragged := 0.0
 var _by_keys := false      ## Whether the keyboard was used last, and not the mouse.
@@ -304,11 +309,11 @@ func tap() -> void:
 	elif _line + 1 < LINES.size():
 		_say(_line + 1)
 	else:
-		_enter("roam")
+		_enter("hang up")
 
 
 func skip() -> void:
-	if _phase in ["dark", "light", "roam", "tidy", "talk", "sit", "zoom"]:
+	if _phase in ["dark", "light", "roam", "talk", "sit", "zoom"] or _phase in BLINKS:
 		_enter("title")
 
 
@@ -331,16 +336,11 @@ func _enter(phase: String) -> void:
 			synth.tone(392.0, 0.04, "tri", 0.12, 0.02)
 			synth.tone(2637.0, 0.05, "sin", 0.03, 0.15)
 			synth.tone(2637.0, 0.05, "sin", 0.04, 0.6)
-		"talk":
-			_answered = true
-			_station.phone = "speaker"
-			synth.tone(1100.0, 0.06, "tri", 0.05)
-			_gaze = Station.SCREEN_AT + Vector3(-0.2, 0.05, 0.0)
-		"roam":
-			_station.phone = "idle"
-			synth.tone(880.0, 0.06, "tri", 0.05)
-		"tidy":
-			_tidied = false
+		"pick up":
+			_answered = true  # no more ringing
+			_moved = false
+		"tidy", "hang up":
+			_moved = false
 		"sit":
 			_from = Vector3(_at.x, EYES, _at.y)
 			synth.tone(82.4, 0.2, "tri", 0.1, 1.3)  # the chair takes your weight
@@ -387,9 +387,7 @@ func _process(delta: float) -> void:
 				_enter("light")
 		"light":
 			if _t >= LIGHT_SEC:
-				# Not _enter(), which is for the end of the call.
-				_phase = "roam"
-				_t = 0.0
+				_enter("roam")
 		"roam":
 			if not _answered:
 				_shot_at(2.6, "00a-intro-room")
@@ -398,8 +396,8 @@ func _process(delta: float) -> void:
 					_use("bed" if _station.bed_made < 2 else "computer")
 				else:
 					_use("phone")
-		"tidy":
-			_tidy()
+		"tidy", "pick up", "hang up":
+			_blink()
 		"talk":
 			_talk(delta)
 		"sit":
@@ -441,8 +439,8 @@ func _darkness() -> float:
 			if _t < 0.6:
 				return 0.55 if _t > 0.15 and _t < 0.24 else 1.0
 			return 0.35 * (1.0 - smoothstep(0.6, LIGHT_SEC, _t))
-		"tidy":
-			return smoothstep(0.0, 0.42, _t) * (1.0 - smoothstep(0.62, TIDY_SEC, _t))
+		"tidy", "pick up", "hang up":
+			return smoothstep(0.0, 0.42, _t) * (1.0 - smoothstep(0.62, BLINK_SEC, _t))
 	return 0.0
 
 
@@ -471,19 +469,33 @@ func _talk(delta: float) -> void:
 			tap()
 
 
-## One go at the bed. What moves does so while the view is dark.
-func _tidy() -> void:
-	if not _tidied and _t >= TIDY_AT:
-		_tidied = true
-		_station.make_bed()
-		# Two soft pats.
-		synth.tone(73.4, 0.12, "tri", 0.12)
-		synth.tone(65.4, 0.14, "tri", 0.10, 0.17)
-	if _t >= TIDY_SEC:
-		_shot_at(0.0, "00b-intro-bed%d" % _station.bed_made)
-		# Not _enter(), which is for the end of the call.
-		_phase = "roam"
-		_t = 0.0
+## The bed, or lifting the handset, or putting it back. What moves does so while the view is dark.
+func _blink() -> void:
+	if not _moved and _t >= BLINK_AT:
+		_moved = true
+		match _phase:
+			"tidy":
+				_station.make_bed()
+				# Two soft pats.
+				synth.tone(73.4, 0.12, "tri", 0.12)
+				synth.tone(65.4, 0.14, "tri", 0.10, 0.17)
+			"pick up":
+				_station.phone = "call"
+				# Off the cradle, and the hook clicks.
+				synth.tone(196.0, 0.04, "tri", 0.10)
+				synth.tone(1100.0, 0.03, "tri", 0.05, 0.09)
+				_face(CALL_VIEW, 1.0)
+			"hang up":
+				_station.phone = "idle"
+				# One end lands before the other.
+				synth.tone(146.8, 0.05, "tri", 0.12)
+				synth.tone(123.5, 0.06, "tri", 0.12, 0.07)
+	if _t >= BLINK_SEC:
+		if _phase == "tidy":
+			_shot_at(0.0, "00b-intro-bed%d" % _station.bed_made)
+		elif _phase == "hang up":
+			_shot_at(0.0, "00b-intro-hung-up")
+		_enter("talk" if _phase == "pick up" else "roam")
 
 
 ## The phone rings until you answer it, louder the closer you are.
@@ -509,7 +521,10 @@ func _walk(delta: float) -> void:
 			_goal = Vector2.INF
 			_errand = ""
 			_gaze = Vector3.INF
-			_at = _clear(_at + steer * SPEED * delta)
+			var to := _clear(_at + steer * SPEED * delta)
+			if _phase == "talk":
+				to = _tethered(to)
+			_at = to
 		elif _goal.is_finite():
 			_at = _clear(_at.move_toward(_way_to(_goal), SPEED * delta))
 			if _at.distance_to(_goal) < 0.02:
@@ -519,7 +534,7 @@ func _walk(delta: float) -> void:
 		if _errand and not _goal.is_finite() and not _gaze.is_finite():
 			var thing := _errand
 			_errand = ""
-			_enter({"phone": "talk", "bed": "tidy", "computer": "sit"}[thing])
+			_enter({"phone": "pick up", "bed": "tidy", "computer": "sit"}[thing])
 	var moved := _at.distance_to(before)
 	_pace = move_toward(_pace, minf(1.0, moved / maxf(delta * SPEED, 0.0001)), delta * 5.0)
 	if floorf((_walked + moved) / STEP) > floorf(_walked / STEP):
@@ -560,6 +575,13 @@ func _clear(p: Vector2) -> Vector2:
 		var dy := FLOOR.position.y - CHAIR.y
 		p = Vector2(CHAIR.x + (1.0 if out.x >= 0.0 else -1.0) * sqrt(CHAIR_ROOM * CHAIR_ROOM - dy * dy), FLOOR.position.y)
 	return p
+
+
+## The nearest place to `p` that the cord of the phone reaches, or where you are.
+func _tethered(p: Vector2) -> Vector2:
+	var phone := Vector2(Station.CORD_JACK.x, Station.CORD_JACK.z)
+	p = _clear(phone + (p - phone).limit_length(CORD_REACH))
+	return p if p.distance_to(phone) <= CORD_REACH + 0.001 else _at
 
 
 ## Where to head for to reach `goal`: straight there, or past the bed or the chair if
@@ -704,7 +726,7 @@ func _place_camera() -> void:
 	var sway := Vector3.ZERO
 	var calm := 1.0
 	match _phase:
-		"roam", "tidy", "talk":
+		"roam", "talk", "tidy", "pick up", "hang up":
 			sway.y = sin(_walked / STEP * TAU) * 0.008 * _pace
 		"sit":
 			var down := smoothstep(0.1, 2.0, _t)
@@ -727,6 +749,7 @@ func _place_camera() -> void:
 	sway += Vector3(sin(_clock * 0.6) * 0.0012, sin(_clock * 1.3) * 0.001, 0.0) * calm
 	_camera.look_at_from_position(eye, look)
 	_camera.position += sway
+	_station.hold_cord(_camera.transform * HANDSET)
 
 
 func _layout() -> void:

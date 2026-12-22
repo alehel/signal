@@ -80,11 +80,11 @@ The start-over button (top right, next to the sound button) wipes the save and b
 
 ## The intro
 
-A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Click it to walk over and answer; the call is on speaker, and a click goes on to the next line. Click the computer to sit down and lean into the monitor. "Signal" comes up on it, and the game begins on that screen. The computer works without answering the phone, too.
+A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Click it to walk over and answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down and lean into the monitor. "Signal" comes up on it, and the game begins on that screen. The computer works without answering the phone, too.
 
 There are no instructions on screen: players are expected to know how to move around in a game. The only help is a short label on the phone, computer or bed when you point at it with a mouse, or face it on the keyboard.
 
-You can also make the bed: the first click puts the pillows in place, the second the duvet. The view goes dark for a moment each time.
+You can also make the bed: the first click puts the pillows in place, the second the duvet. The view goes dark for a moment each time, as it does when you pick up the phone and hang up.
 
 | To | Mouse | Keyboard |
 | --- | --- | --- |

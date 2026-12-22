@@ -38,6 +38,8 @@ const OUTSIDE := 2  ## Render layer of the world beyond the window.
 const TOP := 0.74   ## Height of the desk.
 const CASE_TOP := TOP + 0.124  ## Top of the computer, which the monitor stands on.
 
+const CORD_JACK := Vector3(-0.642, TOP + 0.016, -0.032)  ## Where the cord to the handset leaves the phone.
+const CORD_TURNS := 64
 const PHONE_SHEET := Vector2i(392, 348)  ## Pixels in the sheet of lettering for the phone.
 const DRAWER_SHEET := Vector2i(272, 376)  ## And for the cards and the tag on the desk.
 
@@ -170,6 +172,37 @@ void fragment() {
 }
 """
 
+## The curly cord while you hold the handset: a coil along a curve from `jack` to
+## `hand`. UV is how far along the cord a point is and the angle round the coil;
+## UV2.x is the angle round the wire.
+const CORD_SHADER := """
+shader_type spatial;
+uniform vec3 jack;
+uniform vec3 hand;
+uniform float turns;
+const float COIL = 0.007;
+const float WIRE = 0.0022;
+void vertex() {
+	float k = UV.x;
+	// It leaves the phone nearly flat, and then rises to you.
+	vec3 bend = vec3(mix(jack.x, hand.x, 0.5), jack.y + 0.10, mix(jack.z, hand.z, 0.5));
+	vec3 at = mix(mix(jack, bend, k), mix(bend, hand, k), k);
+	vec3 along = 2.0 * mix(bend - jack, hand - bend, k);
+	vec3 dir = normalize(along);
+	vec3 side = normalize(vec3(jack.z - hand.z, 0.0, hand.x - jack.x));
+	vec3 up = cross(side, dir);
+	vec3 out_dir = side * cos(UV.y) + up * sin(UV.y);
+	float r = COIL * smoothstep(0.0, 0.03, k);
+	vec3 wire = normalize(along / (turns * TAU) + (up * cos(UV.y) - side * sin(UV.y)) * r);
+	NORMAL = out_dir * cos(UV2.x) + cross(wire, out_dir) * sin(UV2.x);
+	VERTEX = at + out_dir * r + NORMAL * WIRE;
+}
+void fragment() {
+	ALBEDO = vec3(0.020, 0.022, 0.025);
+	ROUGHNESS = 0.4;
+}
+"""
+
 const RACK_W := 0.56     ## Width of the panels in the rack.
 const RACK_FACE := 0.295 ## How far forward they are.
 const RACK_PX := 1800.0  ## Pixels per metre in the sheet of lettering for the rack.
@@ -222,11 +255,16 @@ var bed_made := 0
 var _bed: Node3D
 var _bed_layers := {}  ## The pillows and the quilt, each as [slept in, made].
 
-## What the phone is doing: "ringing", "speaker" (a call on the loudspeaker) or "idle".
-var phone := "ringing"
+## What the phone is doing: "ringing", "call" (you are holding the handset) or "idle".
+var phone := "ringing":
+	set(v):
+		phone = v
+		_show_handset()
 
 var _phone_mat: StandardMaterial3D
-var _speaker_mat: StandardMaterial3D
+var _handset: Node3D  ## With its cord, as they lie on the phone.
+var _cord: MeshInstance3D  ## The cord while you hold the handset.
+var _cord_mat: ShaderMaterial
 var _rang := -10.0  ## When it last rang.
 var _leds: Array[Dictionary] = []
 var _needles: Array[Node3D] = []
@@ -298,16 +336,26 @@ func ring() -> void:
 	_rang = _t
 
 
+## While you hold the handset, only its cord is seen, going from the phone to you.
+func _show_handset() -> void:
+	_handset.visible = phone != "call"
+	_cord.visible = phone == "call"
+
+
+## Where your end of the cord is.
+func hold_cord(at: Vector3) -> void:
+	_cord_mat.set_shader_parameter("hand", at)
+
+
 func set_glass_fade(v: float) -> void:
 	_glass.set_shader_parameter("fade", v)
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	# Its lamps flicker with each ring, and blink slowly while somebody is on speaker.
-	var lit := fmod(_t, 0.9) < 0.45 if phone == "speaker" else phone == "ringing" and _t - _rang < 1.1 and fmod(_t - _rang, 0.18) < 0.11
+	# Its lamps flicker with each ring, and blink slowly during a call.
+	var lit := fmod(_t, 0.9) < 0.45 if phone == "call" else phone == "ringing" and _t - _rang < 1.1 and fmod(_t - _rang, 0.18) < 0.11
 	_phone_mat.emission_energy_multiplier = 1.4 if lit else 0.1
-	_speaker_mat.emission_energy_multiplier = 1.0 if phone == "speaker" else 0.05
 	for led in _leds:
 		led.mat.emission_energy_multiplier = 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
 	# The meters jump with the signal on the monitor: three beats, then a rest.
@@ -2151,21 +2199,27 @@ func _build_phone() -> void:
 			Vector3(hx, y, z), deck).rotation.x = -PI * 0.5
 		_mesh(Shapes.lathe([[0.0235, 0.0], [0.0225, 0.001], [0.0, 0.0012]]), hole, Vector3(hx, y + 0.008, z), deck)
 	_box(Vector3(0.012, 0.012, 0.008), Vector3(hx, y + 0.004, -0.046), _mat(Color("dcd8ca"), 0.5), deck, 0.002)
+	# What you lift is merged by itself, so it can be hidden. `raised` is level with the deck.
+	_handset = Node3D.new()
+	ph.add_child(_handset)
+	_moving.append(_handset)
+	var raised := Node3D.new()
+	_handset.add_child(raised)
+	raised.transform = deck.transform
 	# The handset: a squared-off grip that bends down to an earpiece and a mouthpiece.
 	var half := [[0.040, 0.016, 0.007, 0.107, 0.066], [0.048, 0.026, 0.010, 0.103, 0.065], [0.052, 0.030, 0.011, 0.094, 0.066],
 		[0.052, 0.030, 0.011, 0.070, 0.068], [0.047, 0.026, 0.010, 0.054, 0.075], [0.041, 0.022, 0.009, 0.036, 0.081], [0.038, 0.020, 0.009, 0.012, 0.083]]
 	var back := half.map(func(q): return [q[0], q[1], q[2], -q[3], q[4]])
 	back.reverse()
-	_mesh(Shapes.loft(half + back, true, true, true), black, Vector3(hx, y - 0.036, 0), deck)
+	_mesh(Shapes.loft(half + back, true, true, true), black, Vector3(hx, y - 0.036, 0), raised)
 	for z in [-0.080, 0.080]:
-		_mesh(Shapes.lathe([[0.019, 0.0], [0.0215, 0.003], [0.0225, 0.012]]), black, Vector3(hx, y + 0.008, z), deck)
-	_box(Vector3(0.022, 0.001, 0.07), Vector3(hx, y + 0.0572, 0), dark, deck, 0.0)
+		_mesh(Shapes.lathe([[0.019, 0.0], [0.0215, 0.003], [0.0225, 0.012]]), black, Vector3(hx, y + 0.008, z), raised)
+	_box(Vector3(0.022, 0.001, 0.07), Vector3(hx, y + 0.0572, 0), dark, raised, 0.0)
 
 	# The display, the maker's name, and the big message lamp.
 	_box(Vector3(0.106, 0.007, 0.040), Vector3(0.008, y + 0.002, -0.082), black, deck, 0.002)
 	_quad(Vector2(0.092, 0.027), Vector3(0.008, y + 0.0058, -0.084), _drawn(Vector2i(276, 81), _draw_lcd, false), deck).rotation.x = -PI * 0.5
 	_phone_mat = _glow(RED)
-	_speaker_mat = _glow(GREEN)
 	_box(Vector3(0.030, 0.008, 0.013), Vector3(0.086, y + 0.002, -0.092), _phone_mat, deck, 0.003)
 	_text("MESSAGE", Vector3(0.086, y + 0.0006, -0.079), 0.0055, Color("d8d6cc"), deck).rotation.x = -PI * 0.5
 
@@ -2185,12 +2239,12 @@ func _build_phone() -> void:
 	_box(Vector3(0.043, 0.002, 0.090), Vector3(0.0865, y, -0.012), dark, deck, 0.0008)
 	_sticker(Vector2(0.038, 0.0855), Vector3(0.0865, y + 0.0014, -0.012), sheet, Rect2(288, 0, 104, 234), deck)
 
-	# Hold, mute, redial and speaker, which has a lamp.
+	# Hold, mute, redial and speaker, which has a lamp. It is off: you use the handset.
 	for i in 4:
 		var at := Vector3(-0.020 + i * 0.034, y + 0.003, 0.047)
 		_box(Vector3(0.029, 0.007, 0.0125), at, _mat(Color("a9aaa5"), 0.5), deck, 0.0015)
 		_sticker(Vector2(0.026, 0.0095), at + Vector3(0, 0.0037, 0), sheet, Rect2(i * 98, 312, 98, 36), deck)
-	_box(Vector3(0.012, 0.0025, 0.0028), Vector3(0.082, y + 0.0008, 0.0585), _speaker_mat, deck, 0.0008)
+	_box(Vector3(0.012, 0.0025, 0.0028), Vector3(0.082, y + 0.0008, 0.0585), _mat(GREEN.darkened(0.75), 0.4), deck, 0.0008)
 
 	# The loudspeaker, its volume rocker, and the hole for the microphone.
 	for i in 6:
@@ -2202,14 +2256,58 @@ func _build_phone() -> void:
 	_cylinder(0.0016, 0.001, Vector3(0.104, y + 0.0002, 0.084), hole, deck, -1.0, 8)
 
 	# The curly cord to the handset, and the line out of the back.
-	_rod(Vector3(hx, 0.069, 0.104), Vector3(hx, 0.066, 0.122), 0.004, black, ph)
+	_rod(Vector3(hx, 0.069, 0.104), Vector3(hx, 0.066, 0.122), 0.004, black, _handset)
 	var bend := Vector3(-0.135, 0.011, 0.122)
 	_mesh(Shapes.tube(Shapes.coil(Vector3(hx, 0.066, 0.122), bend, 10, 0.007, 0.008)
-		+ Shapes.coil(bend, Vector3(-0.128, 0.011, -0.06), 17, 0.007, 0.0), 0.0022, 2, 5), black, Vector3.ZERO, ph)
+		+ Shapes.coil(bend, Vector3(-0.128, 0.011, -0.06), 17, 0.007, 0.0), 0.0022, 2, 5), black, Vector3.ZERO, _handset)
+	_build_cord()
 	_box(Vector3(0.014, 0.012, 0.008), Vector3(0.05, 0.022, -0.112), black, deck, 0.001)
 	_mesh(Shapes.tube([Vector3(-0.505, TOP + 0.024, -0.13), Vector3(-0.44, TOP + 0.004, -0.19), Vector3(-0.42, TOP + 0.003, -0.35),
 		Vector3(-0.47, TOP + 0.003, -0.52), Vector3(-0.48, TOP + 0.004, -0.67), Vector3(-0.48, TOP - 0.15, -0.69)], 0.002), dark)
 	_shadow(Vector2(0.36, 0.34), Vector3(-0.52, 0, -0.01))
+
+
+## The cord while you hold the handset. CORD_SHADER bends it, as you move about with it.
+func _build_cord() -> void:
+	var steps := CORD_TURNS * 10
+	var sides := 5
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var along := PackedVector2Array()
+	var around := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for i in steps + 1:
+		for s in sides:
+			verts.append(CORD_JACK)
+			normals.append(Vector3.UP)
+			along.append(Vector2(float(i) / steps, i * TAU / 10.0))
+			around.append(Vector2(s * TAU / sides, 0))
+			if i < steps:
+				var a := i * sides + s
+				var b := i * sides + (s + 1) % sides
+				indices.append_array([a, a + sides, b, b, a + sides, b + sides])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = along
+	arrays[Mesh.ARRAY_TEX_UV2] = around
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var shader := Shader.new()
+	shader.code = CORD_SHADER
+	_cord_mat = ShaderMaterial.new()
+	_cord_mat.shader = shader
+	_cord_mat.set_shader_parameter("jack", CORD_JACK)
+	_cord_mat.set_shader_parameter("hand", CORD_JACK + Vector3(0, 0.7, 0.9))
+	_cord_mat.set_shader_parameter("turns", float(CORD_TURNS))
+	_cord = MeshInstance3D.new()
+	_cord.mesh = mesh
+	_cord.material_override = _cord_mat
+	_cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cord.custom_aabb = AABB(Vector3(-3, 0, -1), Vector3(6, 3, 6))  # wherever it is bent to
+	add_child(_cord)
 
 
 func _build_clutter() -> void:
@@ -5631,7 +5729,7 @@ func _merge() -> void:
 		# A lamp redraws all its shadows whenever something that casts one moves.
 		# The needles never stop, and their shadows are too small to see.
 		# The chair turns as you sit down, and its shadow is hardly in view.
-		if key[0] != self and key[0].get_parent() != _bed:
+		if key[0] != self and key[0] != _handset and key[0].get_parent() != _bed:
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		key[0].add_child(joined)
 	for part in _parts:
@@ -5651,6 +5749,8 @@ func _warm_up() -> void:
 		var kind := g.get_class()
 		if m:
 			kind = str([m.shading_mode, m.transparency, m.uv1_triplanar])
+		elif g == _cord:
+			kind = "cord"
 		elif g is MeshInstance3D:
 			kind = "glass"
 		if not kinds.has(kind):
@@ -5661,6 +5761,7 @@ func _warm_up() -> void:
 			g.visible = true
 		await get_tree().process_frame
 	await get_tree().process_frame
+	_show_handset()
 	warm = true
 
 
