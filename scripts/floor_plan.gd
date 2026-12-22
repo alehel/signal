@@ -40,6 +40,8 @@ const CABINET := Rect2(1.94, 8.63, 1.32, 1.12)  ## For the charts, in the archiv
 const FURNITURE: Array[Rect2] = [
 	Rect2(-2.6, -0.75, 5.2, 1.15),  # the desk, and the cabinet and the rack beside it
 	Rect2(0.5, 3.8, 1.6, 0.85),     # the table for charts
+	Rect2(-2.6, 2.0, 0.88, 1.8), Rect2(-2.6, 3.91, 0.44, 0.68),     # the sofa, and the cupboard for coffee
+	Rect2(2.3, 2.74, 0.3, 0.92), Rect2(-0.5, 4.54, 0.94, 0.11),     # the bookcase, and the radiator by the door
 	Rect2(-3.6, 4.85, 0.45, 1.1),   # the lockers in the hall
 	Rect2(1.2, 4.75, 1.0, 0.1),     # the coats
 	Rect2(-3.6, 7.34, 0.96, 2.01), Rect2(-2.64, 8.98, 0.45, 0.37),  # the bed and the night stand

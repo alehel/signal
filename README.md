@@ -113,7 +113,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 
 | Room | What is in it |
 | --- | --- |
-| Control room | The desk, the computer, the phone, the receivers, and the hook for a star chart. A table with some rolls and the star goggles on it. |
+| Control room | The desk, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee machine, a bookcase, and a table with some rolls and the star goggles on it. |
 | Hall | The doors to all the other rooms, and to the stairs. Coats and lockers. |
 | Bedroom | The bed, where the game begins. |
 | Bathroom | Toilet, basin and shower. |
@@ -123,7 +123,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 
 The charts show the real stars from `scripts/stars.gd`. Together they cover the whole way round the sky, and they overlap.
 
-`scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The roof lies over the rooms, so it has a navigation map of its own, and halfway up the stairs you go from one to the other. The rooms themselves are built in `scripts/quarters.gd`, and the stairs and the roof in `scripts/rooftop.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
+`scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The roof lies over the rooms, so it has a navigation map of its own, and halfway up the stairs you go from one to the other. The rooms themselves are built in `scripts/quarters.gd`, the back of the control room in `scripts/lounge.gd`, and the stairs and the roof in `scripts/rooftop.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
 
 ### The star charts
 
@@ -196,6 +196,7 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/quarters.gd` | The rooms behind the control room: the hall, the bedroom, the bathroom and the archive with its star charts. |
+| `scripts/lounge.gd` | The back of the control room: the sofa, the coffee, the books, and the prints on the walls. |
 | `scripts/rooftop.gd` | The stairs at the end of the hall, and the roof. |
 | `scripts/floor_plan.gd` | Where the rooms, doors and furniture are, where you can walk, and what a wall hides. |
 | `scripts/charts.gd` | The star charts: where each one is, the one you carry, the drawers, and how they are drawn. |
