@@ -10,7 +10,7 @@ const LENS := 25.0       ## The camera's field of view in front of the monitor. 
 const LIVE_SEC := 1.5    ## Until the picture is frozen: long enough for a light that was just switched on.
 const FADE_SEC := 1.2
 const DIM := 0.5         ## How bright the still is during the game: with every lamp on, it would outshine the monitor.
-const DIM_SEC := 3.0     ## To get there from the room's own light, while the title is up.
+                         ## The intro gets there while you lean in (see _draw_dimming() in intro.gd).
 
 var station: Station
 
@@ -106,8 +106,7 @@ func surround(from_black := false) -> void:
 	if from_black:
 		create_tween().tween_property(self, "light", DIM, FADE_SEC)
 	else:
-		light = 1.0
-		create_tween().tween_property(self, "light", DIM, DIM_SEC)
+		light = DIM
 
 
 ## Fits the still to the window and the settings.

@@ -97,6 +97,8 @@ var _camera: Camera3D
 var _scan_view: SubViewport
 var _scan: Control
 var _shade: ColorRect
+var _dimming: Control      ## Darkens the room, but not the monitor, while you lean in.
+var _dimmed := 0.0         ## How far that is, 0 to 1.
 var _title: Label
 var _box: PanelContainer
 var _text: Label
@@ -136,6 +138,10 @@ func _ready() -> void:
 	add_child(_camera)
 	_camera.make_current()
 
+	_dimming = Control.new()
+	_dimming.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dimming.draw.connect(_draw_dimming)
+	add_child(_dimming)
 	_shade = ColorRect.new()
 	_shade.color = Color.BLACK
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -367,7 +373,7 @@ func _enter(phase: String) -> void:
 			main.show_corners(true)  # in case the light never came on
 			main.fade_corners(1.0, 0.8)
 			_pointer.visible = false
-			# The monitor is now as high as the window. The room around it becomes a
+			# The monitor is now nearly as high as the window. The room around it becomes a
 			# still, and the game's own monitor effect takes over.
 			_box.visible = false
 			_skip_button.visible = false
@@ -376,6 +382,7 @@ func _enter(phase: String) -> void:
 			_station = null
 			main.glass.whole = false
 			_scan_view.queue_free()
+			_dimming.visible = false
 			_shade.color = GAME_BG
 			crt.visible = true
 			crt.power = 1.0
@@ -449,6 +456,7 @@ func _process(delta: float) -> void:
 				_enter("zoom")
 		"zoom":
 			var k := _t / ZOOM_SEC
+			_dimmed = smoothstep(0.0, 0.85, k)
 			_scan.modulate.a = 1.0 - smoothstep(0.6, 0.95, k)
 			_station.set_glass_fade(smoothstep(0.7, 1.0, k))
 			_shot_at(ZOOM_SEC * 0.5, "00d-intro-zoom")
@@ -469,6 +477,8 @@ func _process(delta: float) -> void:
 				return
 	if _station:
 		_place_camera()
+		if _dimmed > 0.0:
+			_dimming.queue_redraw()
 		_scan.queue_redraw()
 	_layout()
 
@@ -798,7 +808,7 @@ func _place_camera() -> void:
 			look = eye + _direction(lerp_angle(_yaw, to.x, turned), lerpf(_pitch, to.y, turned))
 			_station.chair.rotation.y = deg_to_rad(-65) * (1.0 - smoothstep(0.3, 2.0, _t))
 		"zoom":
-			# Stop where the glass is as high as the window; see room.gd.
+			# Stop where the glass is nearly as high as the window; see room.gd.
 			var k := smoothstep(0.0, 1.0, _t / ZOOM_SEC)
 			eye = SEAT.lerp(screen + Vector3(0, 0, Room.distance(view)), k)
 			_camera.fov = lerpf(50.0, Room.LENS, k)
@@ -810,6 +820,35 @@ func _place_camera() -> void:
 	_camera.look_at_from_position(eye, look)
 	_camera.position += sway
 	_station.hold_handset(_camera.transform, _lifted())
+
+
+## A dark sheet over the view, with a hole where the monitor's glass is, so that its light
+## stays as it was. It ends at the brightness the room has during the game.
+func _draw_dimming() -> void:
+	if _dimmed == 0.0:
+		return
+	# A little inside the edge, where the bezel overlaps the glass, or it would be left as a bright line.
+	var half := Station.SCREEN_SIZE * 0.5 - Vector2(0.002, 0.002)
+	var radius := Station.SCREEN_SIZE.y * Crt.CORNER
+	var middle := _camera.unproject_position(Station.SCREEN_AT)
+	var points := PackedVector2Array()
+	var indices := PackedInt32Array()
+	const STEPS := 6  # in each rounded corner
+	const COUNT := 4 * (STEPS + 1)
+	for corner in 4:
+		var turn := corner * PI * 0.5
+		var way := Vector2(1, 1).rotated(turn).sign()
+		for i in STEPS + 1:
+			var p := way * (half - Vector2(radius, radius)) + Vector2.from_angle(turn + i * PI * 0.5 / STEPS) * radius
+			var edge := _camera.unproject_position(Station.SCREEN_AT + Vector3(p.x, p.y, 0.0))
+			# Each point of the hole, and one straight out from it, far outside the window.
+			var a := points.size()
+			points.append(edge)
+			points.append(middle + (edge - middle) * 40.0)
+			var b := (a + 2) % (COUNT * 2)
+			indices.append_array([a, a + 1, b + 1, a, b + 1, b])
+	RenderingServer.canvas_item_add_triangle_array(_dimming.get_canvas_item(), indices, points,
+		PackedColorArray([Color(0, 0, 0, _dimmed * (1.0 - Room.DIM))]))
 
 
 func _layout() -> void:

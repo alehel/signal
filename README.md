@@ -33,7 +33,7 @@ godot --headless --path . -- --autoplay --fast
 
 ## Window and controls
 
-The layout has a 1280×720 design size and stretches to fill the window. The game itself is played on the monitor's 4:3 screen, which is as high as the window. On a wider window you see the monitor's bezel and speakers beside it, and on a very wide one the wall behind. On a window narrower than 4:3 the screen is as wide as the window instead. On desktop the window opens at three quarters of the screen, and there is a fullscreen button next to the sound button.
+The layout has a 1280×720 design size and stretches to fill the window. The game itself is played on the monitor's 4:3 screen, which is nearly as high as the window, with a little of the bezel above and below (`FILL` in `scripts/glass.gd` says how much). On a wider window you see the monitor's bezel and speakers beside it, and on a very wide one the wall behind. On a window narrower than 4:3 the screen is nearly as wide as the window instead. On desktop the window opens at three quarters of the screen, and there is a fullscreen button next to the sound button.
 
 Everything can be played with a mouse. On a keyboard:
 
@@ -80,7 +80,7 @@ The start-over button (top right, next to the sound button) wipes the save and b
 
 ## The intro
 
-A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Click it to walk over and answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down and lean into the monitor. "Signal" comes up on it, and the game begins on that screen. The computer works without answering the phone, too. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
+A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Click it to walk over and answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down and lean into the monitor, while the room around it dims. "Signal" comes up on it, and the game begins on that screen. The computer works without answering the phone, too. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
 There are no instructions on screen: players are expected to know how to move around in a game. The only help is a small dot in the middle of the view, which turns orange on something you can use: the phone, the computer, the bed or a light.
 
@@ -131,7 +131,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BE
 | `scripts/settings.gd` | The settings screen, and the file they are kept in. |
 | `scripts/intro.gd` | The opening: the dark and the light, walking around, the phone call, the first-person camera, the title, and the handover to the game. |
 | `scripts/glass.gd` | The part of the window that is the monitor's screen. The game is laid out inside it. |
-| `scripts/room.gd` | The room around the monitor during the game: takes the still, and dims it. |
+| `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/shapes.gd` | Mesh and texture recipes for that room. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
