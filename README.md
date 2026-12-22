@@ -82,7 +82,7 @@ Progress is saved at the start of each chapter. If you leave partway through, yo
 
 A new game opens in the dark, with a phone ringing. The light comes on, and you are standing next to your bed in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing, across the hall in the control room. You can see it from the bed, through two open doors. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
-There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it, and another which key puts on the star goggles, once you have those. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light, a door, a drawer, a star chart or the star goggles.
+There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it, and another shows for a few seconds when you take the star goggles, and says which key puts them on. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light, a door, a drawer, a star chart or the star goggles.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
@@ -137,7 +137,7 @@ Click the front of a drawer to open or close it, and click a chart to take it. Y
 
 ### The star goggles
 
-A pair of goggles lies on the table in the control room. Click them to take them. They are then out of sight, and **G** puts them on and takes them off, wherever you walk. A line on screen says so until you have done it. Through them the constellations light up between the stars, and the one you look at is brighter and shows its name. The roof is the place for that. They come off by themselves when you sit down at the computer or pick up the phone.
+A pair of goggles lies on the table in the control room. Click them to take them. They are then out of sight, and **G** puts them on and takes them off, wherever you walk. A line on screen says so for a few seconds when you take them (`HINT_SEC` in `scripts/intro.gd`). Through them the constellations light up between the stars, and the one you look at is brighter and shows its name. The roof is the place for that. They come off by themselves when you sit down at the computer or pick up the phone.
 
 The key is the action `goggles` in the Input Map. It goes by its place on the keyboard, and the line on screen shows the letter that is printed there.
 

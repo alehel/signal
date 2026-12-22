@@ -62,6 +62,7 @@ const GLANCE := Vector3(0.0, -0.125, 0.0)  ## From the glass to where you look o
 const SIT_SEC := 2.2
 const STAND_SEC := 1.0
 const PRINT_SEC := 4.4
+const HINT_SEC := 5.0          ## How long the line about the goggles shows.
 const AWAY := 0.75             ## How far you must look away from the monitor for a click to mean you get up, in radians.
 const ZOOM_SEC := 3.2
 const REVEAL_SEC := 1.6
@@ -115,8 +116,8 @@ var _dimmed := 0.0         ## How far that is, 0 to 1.
 var _box: PanelContainer
 var _text: Label
 var _more: Label
-var _goggles_hint: Label    ## Says which key puts the goggles on, until you have done it.
-var _goggles_known := false
+var _goggles_hint: Label    ## Says which key puts the goggles on, when you have just taken them.
+var _hint_left := HINT_SEC  ## Seconds that it still shows, unless you press the key before that.
 var _pointer: Control      ## The dot in the middle of the view.
 
 
@@ -435,7 +436,9 @@ func _process(delta: float) -> void:
 		_station.aim_dish(_console.aim)
 		_walk(delta)
 		_show_pointer(delta)
-		var hinted := _station.goggles.held and not _goggles_known and _phase == "roam"
+		var hinted := _station.goggles.held and _hint_left > 0.0 and _phase == "roam"
+		if hinted:
+			_hint_left -= delta
 		_goggles_hint.modulate.a = move_toward(_goggles_hint.modulate.a, float(hinted), delta * 3.0)
 	match _phase:
 		"dark":
@@ -972,7 +975,7 @@ func _use(thing: String) -> void:
 func _wear_goggles() -> void:
 	if not _station.goggles.held:
 		return
-	_goggles_known = true
+	_hint_left = 0.0
 	var on := _station.goggles.use()
 	synth.tone(1318.5 if on else 1760.0, 0.05, "sin", 0.06)
 	synth.tone(1760.0 if on else 1318.5, 0.08, "sin", 0.06, 0.08)
