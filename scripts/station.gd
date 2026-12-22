@@ -40,6 +40,10 @@ const CASE_TOP := TOP + 0.124  ## Top of the computer, which the monitor stands 
 
 const CORD_JACK := Vector3(-0.642, TOP + 0.016, -0.032)  ## Where the cord to the handset leaves the phone.
 const CORD_TURNS := 64
+const CORD_REST := Vector3(-0.166, 0.002, 0.213)  ## What the cord bends towards as the handset leaves the phone or lands. These are in the phone's space.
+const HANDSET_AT := Vector3(-0.079, 0.080, 0.0)  ## The middle of the handset on the phone.
+const HANDSET_END := Vector3(-0.079, 0.066, 0.122)  ## Where the cord goes into it.
+const EAR := Vector3(-0.24, -0.16, 0.0)  ## Where that end is while you hold it, seen from your eyes: at your left side, always out of view.
 const PHONE_SHEET := Vector2i(392, 348)  ## Pixels in the sheet of lettering for the phone.
 const DRAWER_SHEET := Vector2i(272, 376)  ## And for the cards and the tag on the desk.
 
@@ -173,19 +177,18 @@ void fragment() {
 """
 
 ## The curly cord while you hold the handset: a coil along a curve from `jack` to
-## `hand`. UV is how far along the cord a point is and the angle round the coil;
+## `hand`, pulled towards `bend`. UV is how far along the cord a point is and the angle round the coil;
 ## UV2.x is the angle round the wire.
 const CORD_SHADER := """
 shader_type spatial;
 uniform vec3 jack;
 uniform vec3 hand;
+uniform vec3 bend;
 uniform float turns;
 const float COIL = 0.007;
 const float WIRE = 0.0022;
 void vertex() {
 	float k = UV.x;
-	// It leaves the phone nearly flat, and then rises to you.
-	vec3 bend = vec3(mix(jack.x, hand.x, 0.5), jack.y + 0.10, mix(jack.z, hand.z, 0.5));
 	vec3 at = mix(mix(jack, bend, k), mix(bend, hand, k), k);
 	vec3 along = 2.0 * mix(bend - jack, hand - bend, k);
 	vec3 dir = normalize(along);
@@ -259,10 +262,11 @@ var _bed_layers := {}  ## The pillows and the quilt, each as [slept in, made].
 var phone := "ringing":
 	set(v):
 		phone = v
-		_show_handset()
 
 var _phone_mat: StandardMaterial3D
-var _handset: Node3D  ## With its cord, as they lie on the phone.
+var _handset: Node3D
+var _lift := 0.0           ## 0 with the handset on the phone, 1 with it at your ear.
+var _rest_cord: Node3D     ## The cord while the handset is on the phone.
 var _cord: MeshInstance3D  ## The cord while you hold the handset.
 var _cord_mat: ShaderMaterial
 var _rang := -10.0  ## When it last rang.
@@ -336,15 +340,43 @@ func ring() -> void:
 	_rang = _t
 
 
-## While you hold the handset, only its cord is seen, going from the phone to you.
+## At your ear the handset is out of view, and only its cord is seen, going from the phone to you.
 func _show_handset() -> void:
-	_handset.visible = phone != "call"
-	_cord.visible = phone == "call"
+	_handset.visible = _lift < 1.0
+	_rest_cord.visible = _lift == 0.0
+	_cord.visible = _lift > 0.0
+	# No shadow on the way: the lamps would redraw all of theirs in every frame.
+	for part: GeometryInstance3D in _handset.find_children("*", "GeometryInstance3D", true, false):
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _lift == 0.0 \
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## Where your end of the cord is.
-func hold_cord(at: Vector3) -> void:
-	_cord_mat.set_shader_parameter("hand", at)
+## Puts the handset on its way from the phone (0) to your ear (1). `eyes` is where you
+## look from: your end of the cord follows you.
+func hold_handset(eyes: Transform3D, lift: float) -> void:
+	if lift != _lift:
+		_lift = lift
+		_show_handset()
+	if lift == 0.0:
+		_handset.transform = Transform3D.IDENTITY
+		return
+	var ph := (_handset.get_parent() as Node3D).transform
+	# At your ear it is upright, with its back to the left and the mouthpiece a little forward.
+	var down := Vector3(0.0, -0.94, -0.34)
+	var held := eyes.basis * Basis(Vector3.LEFT.cross(down), Vector3.LEFT, down)
+	var from := ph * HANDSET_AT
+	var to := eyes * EAR + held * (HANDSET_AT - HANDSET_END)
+	# Straight up off the phone first, and then to you.
+	var over := from + Vector3(0.0, 0.3, 0.05)
+	var turned := Basis(ph.basis.get_rotation_quaternion().slerp(held.get_rotation_quaternion(), smoothstep(0.1, 1.0, lift)))
+	var at := from.lerp(over, lift).lerp(over.lerp(to, lift), lift)
+	var placed := Transform3D(turned, at - turned * HANDSET_AT)
+	_handset.transform = ph.affine_inverse() * placed
+	var hand := placed * HANDSET_END
+	# In your hand, the cord leaves the phone nearly flat and then rises to you.
+	var bend := Vector3((CORD_JACK.x + hand.x) * 0.5, CORD_JACK.y + 0.10, (CORD_JACK.z + hand.z) * 0.5)
+	_cord_mat.set_shader_parameter("hand", hand)
+	_cord_mat.set_shader_parameter("bend", (ph * CORD_REST).lerp(bend, smoothstep(0.0, 0.5, lift)))
 
 
 func set_glass_fade(v: float) -> void:
@@ -2193,16 +2225,19 @@ func _build_phone() -> void:
 	_mesh(Shapes.loft([[0.236, 0.225, 0.017, 0.011], [0.234, 0.223, 0.017, 0.0]]), dark, Vector3.ZERO, deck).rotation.x = -PI * 0.5
 
 	# The cradle: two raised beds with cups sunk in them, and the hook switch.
-	var hx := -0.079
+	var hx := HANDSET_AT.x
 	for z in [-0.080, 0.080]:
 		_mesh(Shapes.loft([[0.052, 0.046, 0.008, 0.008], [0.058, 0.052, 0.009, 0.004], [0.060, 0.054, 0.009, -0.001]]), grey,
 			Vector3(hx, y, z), deck).rotation.x = -PI * 0.5
 		_mesh(Shapes.lathe([[0.0235, 0.0], [0.0225, 0.001], [0.0, 0.0012]]), hole, Vector3(hx, y + 0.008, z), deck)
 	_box(Vector3(0.012, 0.012, 0.008), Vector3(hx, y + 0.004, -0.046), _mat(Color("dcd8ca"), 0.5), deck, 0.002)
-	# What you lift is merged by itself, so it can be hidden. `raised` is level with the deck.
+	# What you lift is merged by itself, so it can move. `raised` is level with the deck.
 	_handset = Node3D.new()
 	ph.add_child(_handset)
 	_moving.append(_handset)
+	_rest_cord = Node3D.new()
+	ph.add_child(_rest_cord)
+	_moving.append(_rest_cord)
 	var raised := Node3D.new()
 	_handset.add_child(raised)
 	raised.transform = deck.transform
@@ -2256,10 +2291,10 @@ func _build_phone() -> void:
 	_cylinder(0.0016, 0.001, Vector3(0.104, y + 0.0002, 0.084), hole, deck, -1.0, 8)
 
 	# The curly cord to the handset, and the line out of the back.
-	_rod(Vector3(hx, 0.069, 0.104), Vector3(hx, 0.066, 0.122), 0.004, black, _handset)
+	_rod(Vector3(hx, 0.069, 0.104), HANDSET_END, 0.004, black, _handset)
 	var bend := Vector3(-0.135, 0.011, 0.122)
-	_mesh(Shapes.tube(Shapes.coil(Vector3(hx, 0.066, 0.122), bend, 10, 0.007, 0.008)
-		+ Shapes.coil(bend, Vector3(-0.128, 0.011, -0.06), 17, 0.007, 0.0), 0.0022, 2, 5), black, Vector3.ZERO, _handset)
+	_mesh(Shapes.tube(Shapes.coil(HANDSET_END, bend, 10, 0.007, 0.008)
+		+ Shapes.coil(bend, Vector3(-0.128, 0.011, -0.06), 17, 0.007, 0.0), 0.0022, 2, 5), black, Vector3.ZERO, _rest_cord)
 	_build_cord()
 	_box(Vector3(0.014, 0.012, 0.008), Vector3(0.05, 0.022, -0.112), black, deck, 0.001)
 	_mesh(Shapes.tube([Vector3(-0.505, TOP + 0.024, -0.13), Vector3(-0.44, TOP + 0.004, -0.19), Vector3(-0.42, TOP + 0.003, -0.35),
@@ -2301,6 +2336,7 @@ func _build_cord() -> void:
 	_cord_mat.shader = shader
 	_cord_mat.set_shader_parameter("jack", CORD_JACK)
 	_cord_mat.set_shader_parameter("hand", CORD_JACK + Vector3(0, 0.7, 0.9))
+	_cord_mat.set_shader_parameter("bend", CORD_JACK + Vector3(0, 0.1, 0.45))
 	_cord_mat.set_shader_parameter("turns", float(CORD_TURNS))
 	_cord = MeshInstance3D.new()
 	_cord.mesh = mesh
@@ -5729,7 +5765,7 @@ func _merge() -> void:
 		# A lamp redraws all its shadows whenever something that casts one moves.
 		# The needles never stop, and their shadows are too small to see.
 		# The chair turns as you sit down, and its shadow is hardly in view.
-		if key[0] != self and key[0] != _handset and key[0].get_parent() != _bed:
+		if key[0] != self and key[0] != _handset and key[0] != _rest_cord and key[0].get_parent() != _bed:
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		key[0].add_child(joined)
 	for part in _parts:
