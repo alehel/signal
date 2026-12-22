@@ -3652,19 +3652,12 @@ func _build_bed() -> void:
 	_pillow(Vector2(0.62, 0.40), 0.62, Vector3(0.05, 0.480, l - 0.315), Vector3(-1.72, 0.0, -0.20), _mat(Color("e2dac6")), bed)
 	# The cushion has ended up on the floor.
 	_pillow(Vector2(0.33, 0.33), 0.22, Vector3(w + 0.17, 0.012, 0.42), Vector3(-1.50, 0.05, 0.5), _grained(Color("c08a35"), "speck", 5.0), bed)
-	# The creased sheet; a plump tartan quilt thrown back from it, showing its lining;
-	# and a knitted throw across the foot, half pulled off.
+	# The creased sheet, and a plump tartan quilt thrown back from it, showing its lining.
 	_mesh(_drape(w, func(_u): return -0.45, func(_u): return l - 0.10, "sheet"), sheet, Vector3.ZERO, bed)
 	var tartan := _grained(Color.WHITE, "speck", 1.0 / 0.24)
 	tartan.albedo_texture = _tartan()
 	_mesh(_drape(w, func(_u): return QUILT_FOOT, _quilt_edge, "quilt"), tartan, Vector3.ZERO, bed)
 	_mesh(_turned_back(w), _mat(Color("c9a77c")), Vector3.ZERO, bed)
-	var wool := _mat(Color("d8c9a4"))
-	_mesh(_drape(w, func(u): return -0.70 - 0.16 * u * u, func(u): return -0.40 - 0.10 * u + 0.03 * sin(u * 9.0), "throw"), wool, Vector3.ZERO, bed)
-	for i in 18:
-		# Its fringe.
-		var z := -0.853 + i * 0.0205
-		_rod(Vector3(w + 0.022, 0.262, z), Vector3(w + 0.020 + 0.004 * sin(i * 2.3), 0.205, z + 0.004 * sin(i * 1.7)), 0.0028, wool, bed)
 	_shadow(Vector2(w * 2.0 + 0.30, l * 2.0 + 0.30), Vector3(bed.position.x, 0.0024 - TOP, bed.position.z))
 
 
@@ -3735,11 +3728,19 @@ func _lie(q: Vector2, z: float, up: float) -> Vector3:
 
 
 ## Cloth lying over the bed and hanging down its open side. `from` and `to` give where it
-## starts and ends along the bed for each `u`. `kind` is "sheet", "quilt" or "throw".
+## starts and ends along the bed for each `u`. `kind` is "sheet" or "quilt".
+## The quilt also hangs down over the foot of the mattress.
 func _drape(w: float, from: Callable, to: Callable, kind: String) -> Array:
 	var line := _across(w)
 	var rows: Array[PackedVector3Array] = []
-	var count := 56 if kind == "throw" else 64
+	var count := 64
+	if kind == "quilt":
+		for down: Vector2 in [Vector2(-0.957, 0.17), Vector2(-0.957, 0.11), Vector2(-0.957, 0.05), Vector2(-0.950, 0.016), Vector2(-0.935, 0.003)]:
+			var end := PackedVector3Array()
+			for q in line:
+				var at := _lie(q, down.x, 0.0)
+				end.append(Vector3(at.x, minf(at.y, 0.468 - down.y), at.z))
+			rows.append(end)
 	for j in count + 1:
 		var row := PackedVector3Array()
 		for i in line.size():
@@ -3749,10 +3750,9 @@ func _drape(w: float, from: Callable, to: Callable, kind: String) -> Array:
 			match kind:
 				"sheet": up = 0.013 * _creases(Vector2(line[i].x * 0.5 + z * 0.8, z * 0.25 - line[i].x * 0.9), 0.26)
 				"quilt": up = _quilt_height(u, z)
-				"throw": up = _quilt_height(u, z) + 0.010 + (0.006 if j % 4 < 2 else 0.0)
 			row.append(_lie(line[i], z, up))
 		rows.append(row)
-	return Shapes.grid(rows, 0.85 if kind == "throw" else 0.1)
+	return Shapes.grid(rows, 0.1)
 
 
 ## The end of the quilt, rolled over at its edge and lying back on top of itself.
