@@ -43,7 +43,7 @@ const FURNITURE: Array[Rect2] = [
 	Rect2(-2.6, 2.0, 0.88, 1.8), Rect2(-2.6, 3.91, 0.44, 0.68),     # the sofa, and the cupboard for coffee
 	Rect2(2.3, 2.74, 0.3, 0.92), Rect2(-0.5, 4.54, 0.94, 0.11),     # the bookcase, and the radiator by the door
 	Rect2(-3.6, 4.85, 0.45, 1.1),   # the lockers in the hall
-	Rect2(1.2, 4.75, 1.0, 0.1),     # the coats
+	Rect2(0.7, 4.75, 1.7, 0.1),     # the coats
 	Rect2(-3.6, 7.34, 0.96, 2.01), Rect2(-2.64, 8.98, 0.45, 0.37),  # the bed and the night stand
 	Rect2(-3.6, 6.2, 0.58, 1.0), Rect2(-1.22, 7.6, 0.42, 0.95),     # the wardrobe and the chest of drawers
 	Rect2(-0.45, 7.83, 0.40, 0.72), Rect2(0.68, 6.95, 0.42, 0.55), Rect2(0.25, 7.7, 0.85, 0.85),  # toilet, basin and shower

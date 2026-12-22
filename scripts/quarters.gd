@@ -198,13 +198,13 @@ func _build_hall() -> void:
 	_st._shadow(Vector2(0.60, 1.20), Vector3(r.position.x + 0.24, 0.003 - Station.TOP, r.get_center().y))
 
 	# Coats on a rail by the way out, with boots under them on a mat.
-	var rail := _st._on_wall(Vector3(1.7, 0, r.position.y), 0.0)
-	_st._box(Vector3(1.0, 0.09, 0.02), Vector3(0, 1.72, 0.01), _wood[0], rail, 0.004)
+	var rail := _st._on_wall(Vector3(1.56, 0, r.position.y), 0.0)
+	_st._box(Vector3(1.32, 0.09, 0.02), Vector3(0, 1.72, 0.01), _wood[0], rail, 0.004)
 	for i in 5:
-		var x := (i - 2) * 0.21
+		var x := (i - 2) * 0.28
 		_st._mesh(Shapes.tube([Vector3(x, 1.73, 0.015), Vector3(x, 1.725, 0.06), Vector3(x, 1.75, 0.085)], 0.006, 4, 7), _steel, Vector3.ZERO, rail)
-	Coats.new(_st).build(rail, [-0.42, 0.0, 0.42])
-	_st._box(Vector3(0.95, 0.012, 0.32), Vector3(0, 0.006, 0.19), _st._mat(Color("2b2c2b")), rail, 0.004)
+	Coats.new(_st).build(rail, [-0.56, 0.0, 0.56])
+	_st._box(Vector3(1.25, 0.012, 0.32), Vector3(0, 0.006, 0.19), _st._mat(Color("2b2c2b")), rail, 0.004)
 	for pair: Array in [[-0.30, Color("38432f")], [0.18, Color("4a3524")]]:
 		for s in [-0.055, 0.055]:
 			var leather := _st._mat(pair[1], 0.5)
