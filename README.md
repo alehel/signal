@@ -79,13 +79,15 @@ Progress is saved at the start of each chapter. If you leave partway through, yo
 
 ## The intro
 
-A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Click it to walk over and answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down and lean into the monitor, while the room around it dims. The game begins on that screen. The computer works without answering the phone, too. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
+A new game opens in the dark, with a phone ringing. The light comes on, and you are standing in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down and lean into the monitor, while the room around it dims. The game begins on that screen. The computer works without answering the phone, too. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
-There are no instructions on screen: players are expected to know how to move around in a game. The only help is a small dot in the middle of the view, which turns orange on something you can use: the phone, the computer, the bed or a light.
+There are no instructions on screen: players are expected to know how to move around in a game. The only help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer, the bed or a light.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
-The lights go on and off. Click the lamp on the desk or the one by the bed, or the switch by the door for the ceiling light. If you are close enough to reach it, you stay where you are; otherwise you walk over first. The fire exit sign over the door is always lit.
+You use everything from where you stand, as long as it is within reach. The game never walks you to a set spot first. Clicking something further away is like clicking the floor there: you walk that way, but nothing is used.
+
+The lights go on and off. Click the lamp on the desk or the one by the bed, or the switch by the door for the ceiling light. The fire exit sign over the door is always lit.
 
 | To | Mouse | Keyboard |
 | --- | --- | --- |
@@ -99,7 +101,7 @@ The game holds the mouse while you are in the room. Esc frees it for the menu. I
 
 The room is 3D, and its shaders compile while it is dark, which takes a second or two the first time. The light waits for that.
 
-The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BED_CORNER` and `STAND_CORNER` there say where you can walk, and `USABLE` in `scripts/station.gd` says where the things you can use are. `LIGHTS` there lists the lights; `_switched()` and `_shine()` tie a light source or a glowing material to one of them.
+The lines are in `LINES` at the top of `scripts/intro.gd`. `FLOOR`, `CHAIR`, `BED_CORNER` and `STAND_CORNER` there say where you can walk, `REACH` how close you must be to use something, and `USABLE` in `scripts/station.gd` says where the things you can use are. `LIGHTS` there lists the lights; `_switched()` and `_shine()` tie a light source or a glowing material to one of them.
 
 ## The chapters
 

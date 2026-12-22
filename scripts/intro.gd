@@ -9,10 +9,9 @@ extends Control
 ##
 ## Phases: "dark" (the phone rings), "light" (the light comes on), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
-## as far as the cord lets you), "go back" (to the phone), "hang up" (you put the handset
-## down), "roam" again, and then "sit", "zoom", "reveal". In "tidy", the
+## as far as the cord lets you), "hang up" (you put the handset down), "roam" again, and then "sit", "zoom", "reveal". In "tidy", the
 ## pillows or the quilt move to their place. The computer can be used without answering
-## the phone.
+## the phone. Everything is used from where you stand, as long as it is within reach.
 ## skip() jumps to the reveal, where the game comes up on the monitor.
 
 signal finished
@@ -29,13 +28,10 @@ const GAME_BG := Color(0.0196, 0.051, 0.047)
 
 const EYES := 1.64             ## Height of your eyes when standing.
 const START := Vector2(-0.35, 3.6)  ## Where you start: just out of bed, with a clear view of the phone. On the floor: x and z.
-const AT_PHONE := Vector2(-0.66, 0.82)
-const AT_BED := Vector2(-1.0, 2.75)
-const AT_SWITCH := Vector2(Station.SWITCH_AT.x - 0.06, 3.95)
-const AT_DESK_LAMP := Vector2(-0.85, 0.75)
-const AT_BED_LAMP := Vector2(-0.97, 3.95)
-const REACH := 1.25            ## How close, along the floor, a light must be to turn it on or off from where you are.
-const ASIDE := Vector2(0.62, 1.35)  ## Beside the chair, where you sit down from.
+const REACH := 1.25            ## How close, along the floor, something must be for you to use it.
+const STOPS := {               ## Where --autoplay stands to use things.
+	"phone": Vector2(-0.66, 0.82), "bed": Vector2(-1.0, 2.75), "computer": Vector2(0.62, 1.35),
+	"ceiling light": Vector2(Station.SWITCH_AT.x - 0.06, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-0.97, 3.95)}
 const FLOOR := Rect2(-2.3, 0.7, 4.6, 3.6)  ## Where you can walk: clear of the walls and all but the chair, the bed and the night stand.
 const CHAIR := Vector2(0.0, 0.98)
 const CHAIR_ROOM := 0.56       ## How close to the middle of the chair you can get.
@@ -50,8 +46,8 @@ const RING_EVERY := 4.0
 const DARK_SEC := 2.2          ## Until the light is switched on: long enough to hear one ring.
 const LIFT_SEC := 0.65         ## For the handset to get from the phone to your ear, or back.
 const TIDY_SEC := [1.3, 0.9]   ## For the pillows to get to their place, and then the quilt.
-const CORD_REACH := 1.2        ## How far from the phone you can go with the handset, along the floor.
-const CALL_VIEW := Vector3(-0.42, 0.74, 0.08)  ## Where you look when the call begins: the phone, the cord and the computer.
+const PHONE := Vector2(Station.CORD_JACK.x, Station.CORD_JACK.z)
+const CORD_REACH := 1.2        ## How far from the phone you can go with the handset, along the floor, and pick it up from.
 
 const SEAT := Vector3(0.0, 1.3, 0.83)
 const GLANCE := Vector3(0.0, -0.125, 0.0)  ## From the glass to where you look once seated, so the desk is in view.
@@ -77,9 +73,9 @@ var _chores := ["bed lamp", "ceiling light", "desk lamp", "ceiling light"]  ## L
 var _at := START
 var _yaw := 0.0            ## 0 faces the desk; positive is to the left.
 var _pitch := 0.0
-var _gaze := Vector3.INF   ## Something your head is turning towards, or INF.
+var _gaze := Vector3.INF   ## Something --autoplay turns your head towards, or INF.
 var _goal := Vector2.INF   ## Where you are walking to by yourself, or INF.
-var _errand := ""          ## What you will use when you get there.
+var _errand := ""          ## What --autoplay will use when it gets there.
 var _pace := 0.0           ## 0 standing, 1 walking.
 var _walked := 0.0         ## Metres, for the footsteps.
 var _from := Vector3.ZERO  ## Where your eyes were when you began to sit down.
@@ -273,8 +269,6 @@ func _click() -> void:
 		if ray.y < -0.02:
 			var spot := _camera.position - ray * (_camera.position.y / ray.y)
 			_goal = _clear(Vector2(spot.x, spot.z))
-			_errand = ""
-			_gaze = Vector3.INF
 
 
 ## Space, Enter or E: use what you point at. During the call, or for a tap then:
@@ -292,7 +286,7 @@ func tap() -> void:
 	elif _line + 1 < LINES.size():
 		_say(_line + 1)
 	else:
-		_enter("go back")
+		_enter("hang up")
 
 
 func skip() -> void:
@@ -316,13 +310,9 @@ func _enter(phase: String) -> void:
 		"pick up":
 			_answered = true  # no more ringing
 			_station.phone = "call"
-			_gaze = CALL_VIEW
 			# Off the cradle, and the hook clicks.
 			synth.tone(196.0, 0.04, "tri", 0.10)
 			synth.tone(1100.0, 0.03, "tri", 0.05, 0.09)
-		"go back":
-			_use("phone")
-			_errand = "hang up"
 		"tidy":
 			if _station.bed_made == 0:
 				# A soft pat as each pillow lands.
@@ -392,7 +382,7 @@ func _process(delta: float) -> void:
 				if _answered:
 					_play_on()
 				else:
-					_use("phone")
+					_visit("phone")
 		"tidy":
 			_tidy()
 		"pick up":
@@ -455,7 +445,7 @@ func _lifted() -> float:
 	match _phase:
 		"pick up":
 			return smoothstep(0.0, LIFT_SEC, _t)
-		"talk", "go back":
+		"talk":
 			return 1.0
 		"hang up":
 			return 1.0 - smoothstep(0.0, LIFT_SEC, _t)
@@ -491,13 +481,20 @@ func _talk(delta: float) -> void:
 ## light on again, and sits down.
 func _play_on() -> void:
 	if _station.bed_made < 2:
-		_use("bed")
+		_visit("bed")
 	elif _chores.is_empty():
-		_use("computer")
+		_visit("computer")
 	elif _t > 1.5:
 		_shot_at(0.0, "00b-intro-lights%d" % _chores.size())
 		_t = 0.0
-		_use(_chores.pop_front())
+		_visit(_chores.pop_front())
+
+
+## Walks up to something, and then uses it.
+func _visit(thing: String) -> void:
+	_errand = thing
+	_goal = STOPS[thing]
+	_gaze = _middle(thing)
 
 
 ## Tidying the bed.
@@ -517,7 +514,7 @@ func _ring() -> void:
 		return
 	_next_ring = _clock + RING_EVERY
 	_station.ring()
-	synth.ring(0.12 / maxf(1.0, _at.distance_to(AT_PHONE) * 0.6))
+	synth.ring(0.12 / maxf(1.0, _at.distance_to(PHONE) * 0.6))
 
 
 # --- walking ---
@@ -528,8 +525,8 @@ func _can_walk() -> bool:
 
 func _walk(delta: float) -> void:
 	var before := _at
-	if _can_walk() or _phase in ["pick up", "go back"]:
-		var steer := _steer(delta) if _can_walk() else Vector2.ZERO
+	if _can_walk():
+		var steer := _steer(delta)
 		if steer != Vector2.ZERO:
 			_goal = Vector2.INF
 			_errand = ""
@@ -547,10 +544,8 @@ func _walk(delta: float) -> void:
 		if _errand and not _goal.is_finite() and not _gaze.is_finite():
 			var thing := _errand
 			_errand = ""
-			if thing in Station.LIGHTS:
-				_flip(thing)
-			else:
-				_enter({"phone": "pick up", "bed": "tidy", "computer": "sit", "hang up": "hang up"}[thing])
+			assert(_in_reach(thing))
+			_use(thing)
 	var moved := _at.distance_to(before)
 	_pace = move_toward(_pace, minf(1.0, moved / maxf(delta * SPEED, 0.0001)), delta * 5.0)
 	if floorf((_walked + moved) / STEP) > floorf(_walked / STEP):
@@ -595,9 +590,8 @@ func _clear(p: Vector2) -> Vector2:
 
 ## The nearest place to `p` that the cord of the phone reaches, or where you are.
 func _tethered(p: Vector2) -> Vector2:
-	var phone := Vector2(Station.CORD_JACK.x, Station.CORD_JACK.z)
-	p = _clear(phone + (p - phone).limit_length(CORD_REACH))
-	return p if p.distance_to(phone) <= CORD_REACH + 0.001 else _at
+	p = _clear(PHONE + (p - PHONE).limit_length(CORD_REACH))
+	return p if p.distance_to(PHONE) <= CORD_REACH + 0.001 else _at
 
 
 ## Where to head for to reach `goal`: straight there, or past the bed or the chair if
@@ -647,26 +641,39 @@ static func _direction(yaw: float, pitch: float) -> Vector3:
 
 # --- the phone, the computer, the bed and the lights ---
 
-## What can be used now.
+## What can be used now, from where you are.
 func _things() -> Array:
 	if _phase != "roam":
 		return []
 	var things := ["computer"] if _answered else ["phone", "computer"]
 	if _station.bed_made < 2:
 		things.append("bed")
-	return things + Station.LIGHTS
+	return (things + Station.LIGHTS).filter(_in_reach)
 
 
-## Walk up to something, and then use it. A light within reach goes on or off right away.
+## The boxes to click on.
+func _boxes(thing: String) -> Array:
+	var boxes: Array = Station.USABLE[thing]
+	return boxes + [Station.CUSHION] if thing == "bed" and _station.bed_made == 0 else boxes
+
+
+func _in_reach(thing: String) -> bool:
+	match thing:
+		"phone":
+			return _at.distance_to(PHONE) <= CORD_REACH  # or the cord would pull you in
+		"computer":
+			return _at.distance_to(CHAIR) <= REACH  # you use it by sitting down
+	return _boxes(thing).any(func(box: AABB):
+		return _at.distance_to(_at.clamp(Vector2(box.position.x, box.position.z), Vector2(box.end.x, box.end.z))) <= REACH)
+
+
+## Uses something that is within reach, from where you are.
 func _use(thing: String) -> void:
-	var middle := _middle(thing)
-	if thing in Station.LIGHTS and _at.distance_to(Vector2(middle.x, middle.z)) < REACH:
+	if thing in Station.LIGHTS:
 		_flip(thing)
 		return
-	_errand = thing
-	_goal = {"phone": AT_PHONE, "bed": AT_BED, "computer": ASIDE,
-		"ceiling light": AT_SWITCH, "desk lamp": AT_DESK_LAMP, "bed lamp": AT_BED_LAMP}[thing]
-	_gaze = middle
+	_goal = Vector2.INF
+	_enter({"phone": "pick up", "bed": "tidy", "computer": "sit"}[thing])
 
 
 func _flip(light: String) -> void:
@@ -695,11 +702,8 @@ func _thing_pointed_at() -> String:
 	var best := ""
 	var least := INF
 	for thing in _things():
-		var boxes: Array = Station.USABLE[thing]
-		if thing == "bed" and _station.bed_made == 0:
-			boxes = boxes + [Station.CUSHION]
-		for box: AABB in boxes:
-			# Easier to hit from across the room.
+		for box: AABB in _boxes(thing):
+			# Easier to hit from further away.
 			var hit: Variant = box.grow(0.012 * from.distance_to(box.get_center())).intersects_ray(from, ray)
 			if hit != null and from.distance_to(hit) < least:
 				least = from.distance_to(hit)
@@ -755,7 +759,7 @@ func _place_camera() -> void:
 	var sway := Vector3.ZERO
 	var calm := 1.0
 	match _phase:
-		"roam", "talk", "tidy", "pick up", "go back", "hang up":
+		"roam", "talk", "tidy", "pick up", "hang up":
 			sway.y = sin(_walked / STEP * TAU) * 0.008 * _pace
 		"sit":
 			var down := smoothstep(0.1, 2.0, _t)
