@@ -163,6 +163,7 @@ const SKY := 280.0  ## How far away the clouds are. The stars are further out; s
 const DISH_AT := Vector2(-29.5, -76.0)  ## The big radio telescope, seen from above: x and z.
 const DISHES: Array[Vector2] = [Vector2(-11.5, -99), Vector2(-66, -108)]  ## The two small ones.
 const HUT_AT := Vector2(-24.0, -69.0)
+const LANES := [[1.5, Color("6f8250")], [1.15, Color("a8a48e")], [0.3, Color("7f8a62")]]  ## The road, with grass between the wheel tracks: how wide, and the colour.
 const HUT_TURN := -0.1
 const HUT_SHEET := Vector2i(256, 256)
 const EYES := 1.64  ## As in intro.gd: from this height the outside is drawn as it really looks.
@@ -176,6 +177,8 @@ const FIELD_SHEET := Vector2i(2048, 512)
 const FLAT := Vector2(-0.92, 0.78)  ## Between these x per metre of distance the ground lies straight ahead. Beyond them it curves around you; see _bend().
 const SIDE := 1.0                   ## How much further it goes on, to either side: enough for the view from the far corners of the room.
 const BEHIND := Vector2(3.45, 3.01)  ## And from there, how far to the left and right until the two sides meet behind the station. Only seen from the roof.
+const LOT := Vector2(10.5, -5.0)  ## The middle of the gravel in front of the station, where the road ends.
+const LOT_SIZE := Vector2(5.0, 4.4)
 const BIRCHES := 6  ## How many different ones are drawn.
 const BIRCH_SHEET := Vector2i(1536, 256)
 
@@ -421,6 +424,8 @@ var _blob: StandardMaterial3D
 var _crease_noise := FastNoiseLite.new()  ## For rumpled cloth.
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
+var _tint: FastNoiseLite
+var _way_out := PackedVector2Array()  ## Points along _road_out().
 
 
 func _ready() -> void:
@@ -1242,7 +1247,8 @@ func _from_clearing(at: Vector2) -> float:
 	# [from, to, how far it reaches to either side]
 	for part in [[Vector2(2, -18), Vector2(-12, -52), 19.0], [Vector2(-12, -52), DISH_AT, 14.0], [DISH_AT, DISHES[0], 8.0], [DISH_AT, DISHES[1], 8.0], [DISHES[0], DISHES[0], 11.0], [DISHES[1], DISHES[1], 10.0]]:
 		gap = minf(gap, at.distance_to(Geometry2D.get_closest_point_to_segment(at, part[0], part[1])) - part[2])
-	return gap + 2.2 * sin(at.x * 0.23 + 1.0) + 1.8 * sin(at.y * 0.31 + at.x * 0.1)
+	gap += 2.2 * sin(at.x * 0.23 + 1.0) + 1.8 * sin(at.y * 0.31 + at.x * 0.1)
+	return minf(gap, _from_road_out(at) - 4.0)
 
 
 func _build_outside() -> void:
@@ -1342,6 +1348,14 @@ static func _bend_turn(at: Vector3) -> float:
 	var line := at.x / -at.z
 	var edge := clampf(line, FLAT.x, FLAT.y)
 	return (line - edge) / (1.0 + edge * edge)
+
+
+## The other way: where what is at a place in the end was before it was bent. Both are x and z.
+static func _unbend(at: Vector2) -> Vector2:
+	var way := atan2(at.x, -at.y)
+	var edge := tan(clampf(way, atan(FLAT.x), atan(FLAT.y)))
+	var ahead := at.length() / sqrt(1.0 + edge * edge)
+	return Vector2(edge + (way - atan(edge)) * (1.0 + edge * edge), -1.0) * ahead
 
 
 ## Bends a mesh made by Shapes.terrain.
@@ -1537,12 +1551,7 @@ func _build_ground() -> void:
 	var depths := PackedFloat32Array()
 	for j in 45:
 		depths.append(1.0 / lerpf(1.0 / FIELD_FAR, 1.0 / FIELD_NEAR, pow(j / 44.0, 1.0 / 0.6)))
-	var tint := FastNoiseLite.new()
-	tint.seed = 3
-	tint.frequency = 0.05
-	var paint := func(at: Vector3, _up: Vector3) -> Color:
-		var c := Color.WHITE.darkened(clampf(0.12 - tint.get_noise_2d(at.x, at.z * 1.6) * 0.45, 0.0, 0.4))
-		return c.lerp(Color(0.40, 0.40, 0.44), 0.8 * smoothstep(-2.0, 4.0, _from_clearing(Vector2(at.x, at.z))))  # dead leaves under the trees
+	var paint := func(at: Vector3, _up: Vector3) -> Color: return _shade(at)
 	var close := PackedFloat32Array([FIELD_NEAR + 0.5, 11.0, 9.5, 8.0, 6.5, 5.0, 3.0, 1.01])
 	var left := FLAT.x - SIDE - BEHIND.x
 	var right := FLAT.y + SIDE + BEHIND.y
@@ -1560,6 +1569,61 @@ func _build_ground() -> void:
 		var height := _field if part.size() < 6 else func(x: float, z: float) -> float: return _field(x, z) - 0.03  # just under the edge of the others
 		_mesh(_bent(Shapes.terrain(_columns(lines.x, lines.x + lines.y, part[1]), far, height, paint)), sheet,
 			Vector3.ZERO, part[4] if part.size() > 4 else self).layers = OUTSIDE
+	_build_near_road()
+
+
+## How the ground differs from what is drawn on it, from place to place.
+func _shade(at: Vector3) -> Color:
+	if not _tint:
+		_tint = FastNoiseLite.new()
+		_tint.seed = 3
+		_tint.frequency = 0.05
+	var c := Color.WHITE.darkened(clampf(0.12 - _tint.get_noise_2d(at.x, at.z * 1.6) * 0.45, 0.0, 0.4))
+	return c.lerp(Color(0.40, 0.40, 0.44), 0.8 * smoothstep(-2.0, 4.0, _from_clearing(Vector2(at.x, at.z))))  # dead leaves under the trees
+
+
+## The end of the road, by the station. It is too close for the sheets, and only seen from the roof.
+func _build_near_road() -> void:
+	const RIM := 48
+	var road := _road_from_station()
+	for k in LANES.size():
+		var tris := PackedVector2Array()
+		for i in road.size() - 1:
+			if road[i].y > -FIELD_NEAR - 1.0 and (k < 2 or road[i].y < LOT.y - LOT_SIZE.y):
+				var q := _piece(road, i, LANES[k][0])
+				tris.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
+		if k < 2:
+			var rim := func(i: int) -> Vector2:
+				var a := i * TAU / RIM
+				return Vector2.from_angle(a) * (LOT_SIZE + Vector2.ONE * (0.18 - k * 0.18 + sin(a * 3.0 + 1.0) * 0.16 + sin(a * 7.0) * 0.07))
+			for i in RIM:
+				for ring in 5:
+					var a: Vector2 = rim.call(i)
+					var b: Vector2 = rim.call(i + 1)
+					var near := ring / 5.0
+					var far := near + 0.2
+					tris.append_array([LOT + a * near, LOT + a * far, LOT + b * far, LOT + a * near, LOT + b * far, LOT + b * near])
+		var verts := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var colors := PackedColorArray()
+		for i in range(0, tris.size(), 3):
+			# Seen from above.
+			var turns := (tris[i + 1] - tris[i]).cross(tris[i + 2] - tris[i]) > 0.0
+			for n: int in [0, 1, 2] if turns else [0, 2, 1]:
+				var p := tris[i + n]
+				var spot := _unbend(p)
+				var up := _field(spot.x, spot.y)
+				var by := _unbend(p + Vector2(0.5, 0))
+				var on := _unbend(p + Vector2(0, 0.5))
+				verts.append(Vector3(p.x, up + 0.03 + 0.012 * k, p.y))
+				normals.append(Vector3(up - _field(by.x, by.y), 0.5, up - _field(on.x, on.y)).normalized())
+				colors.append((LANES[k][1] as Color) * _shade(Vector3(spot.x, 0, spot.y)))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_COLOR] = colors
+		_mesh(arrays, _painted(), Vector3.ZERO, _rooms.roof).layers = OUTSIDE
 
 
 ## A radio telescope with a dish of radius `r`. They all aim at the same spot in the sky.
@@ -1656,8 +1720,11 @@ func _build_yard() -> void:
 	for i in 34:
 		var k := i / 33.0
 		var post := _on_ground(_road(k) + Vector2(-1.5, 0.4))
+		if k > 0.5 and _from_road_out(Vector2(post.x, post.z)) < 1.1:
+			last = Vector3.INF  # an opening, where the road goes on
+			continue
 		_box(Vector3(0.09, 0.95, 0.09), post + Vector3(0, 0.3, 0), wood, null, 0.0)
-		if i > 0:
+		if i > 0 and last.is_finite():
 			for y in [0.35, 0.62]:
 				_rod(last + Vector3(0, y, 0), post + Vector3(0, y, 0), 0.022, wood)
 		last = post
@@ -1869,9 +1936,46 @@ func _build_car(at: Vector2, turn: float) -> void:
 	_box(Vector3(0.2, 0.045, 0.05), Vector3(0, 0.155, 0.98), _mat(Color("dcdac8")), car, 0.0)
 
 
-## The gravel road, from below the window to the dish: k runs from 0 to 1.
+## The gravel road, from the field in front of the window to the dish: k runs from 0 to 1.
 func _road(k: float) -> Vector2:
 	return Vector2(6, -24).bezier_interpolate(Vector2(2, -44), Vector2(-34, -44), DISH_AT + Vector2(2, 5), k)
+
+
+## Halfway to the dish another road branches off, to the coast: this far on it leaves the plain. It
+## goes on from the same place in ROADS in tools/make_valley.py.
+func _road_out(k: float) -> Vector2:
+	return _road(0.5).bezier_interpolate(Vector2(-32, -56.5), Vector2(-66, -84), Vector2(-92, -118), k)
+
+
+## How far a place is from that.
+func _from_road_out(at: Vector2) -> float:
+	if at.x > 0.0:
+		return INF
+	if _way_out.is_empty():
+		for i in 11:
+			_way_out.append(_road_out(i / 10.0))
+	var gap := INF
+	for i in 10:
+		gap = minf(gap, at.distance_to(Geometry2D.get_closest_point_to_segment(at, _way_out[i], _way_out[i + 1])))
+	return gap
+
+
+## Points along the road, from the station to the edge of the plain.
+func _road_from_station() -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in 24:
+		points.append(LOT.bezier_interpolate(Vector2(10, -13), Vector2(8, -14), _road(0.0), i / 24.0))
+	for i in 20:
+		points.append(_road(i / 40.0))
+	for i in 61:
+		points.append(_road_out(i / 60.0))
+	return points
+
+
+## The corners of a piece of road, `wide` across, from point `i` to the next.
+func _piece(road: PackedVector2Array, i: int, wide: float) -> PackedVector2Array:
+	var side := func(k: int) -> Vector2: return (road[mini(k + 1, road.size() - 1)] - road[maxi(k - 1, 0)]).orthogonal().normalized() * wide * 0.5
+	return PackedVector2Array([road[i] - side.call(i), road[i + 1] - side.call(i + 1), road[i + 1] + side.call(i + 1), road[i] + side.call(i)])
 
 
 ## Where a place on the ground is on the sheet for the ground, in pixels.
@@ -1926,17 +2030,14 @@ func _draw_heath(c: Control, which: int) -> void:
 ## The clearing: heath, the road, and the shadows of what stands there.
 func _draw_clearing(c: Control) -> void:
 	_draw_heath(c, 31)
-	# The road, with grass between the wheel tracks.
-	for lane in [[1.5, Color("6f8250")], [1.15, Color("a8a48e")], [0.3, Color("7f8a62")]]:
-		var left := PackedVector2Array()
-		var right := PackedVector2Array()
-		for i in 41:
-			var p := _road(i / 40.0)
-			var side: Vector2 = (_road(i / 40.0 + 0.01) - p).orthogonal().normalized() * lane[0] * 0.5
-			left.append(p - side)
-			right.append(p + side)
-		right.reverse()
-		_patch(c, left + right, lane[1])
+	var to_dish := PackedVector2Array()
+	for i in 21:
+		to_dish.append(_road(0.5 + i / 40.0))
+	for lane: Array in LANES:
+		for road: PackedVector2Array in [_road_from_station(), to_dish]:
+			for i in road.size() - 1:
+				if road[i].y < -FIELD_NEAR:
+					_patch(c, _piece(road, i, lane[0]), lane[1])
 	_patch(c, _oval(DISH_AT + Vector2(2.5, 0.8), Vector2(6.5, 4.0)), Color("a19e88"))
 	# Shadows fall away from the moon, and are long while it is low.
 	var away := -Vector2(sky.moon.x, sky.moon.z).normalized()

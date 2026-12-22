@@ -1,6 +1,6 @@
 class_name Skyline
 extends Node3D
-## Everything beyond the plain: the fjord, the woods, the mountains, and lights in the houses.
+## Everything beyond the plain: the fjord, the woods, the mountains, the roads, and lights in the houses.
 ## valley.gd holds what the place looks like from here, all the way round; this lights it like
 ## the evening in night_sky.gd. It is so far off that it follows you around, as the sky does.
 
@@ -142,6 +142,7 @@ func _ready() -> void:
 	land.material_override = m
 	land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(land)
+	_lay_roads()
 	_light_houses()
 
 
@@ -161,6 +162,73 @@ static func _to_map(way: Vector3) -> Vector3:
 static func on_map(x: float, z: float) -> Vector2:
 	var at := _to_map(Vector3(x, 0, z)) / Station.SCALE
 	return Vector2(at.x, at.y)
+
+
+## The roads, pale in the moonlight. Seen from here they are flat strips, so thin that far away they
+## fade instead of getting narrower than a pixel or so.
+func _lay_roads() -> void:
+	const WIDE := 7.0      # Metres, with the verges.
+	const THIN := 0.055    # Degrees.
+	var data := Marshalls.base64_to_raw(Valley.ROADS)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var last := []
+	var before := Vector2.INF
+	for i in data.size() / 6:
+		var far := float(data.decode_u16(i * 6 + 4))
+		if far == 0.0:
+			last = []
+			before = Vector2.INF
+			continue
+		var at := Vector2(data.decode_u16(i * 6) * 0.01, data.decode_s16(i * 6 + 2) * 0.001)  # degrees around and up
+		if not before.is_finite():
+			before = at
+			continue
+		# How wide it looks: all of it where it leads away from you, and hardly anything where it runs across.
+		var along := (at - before) / Vector2(1.0, maxf(0.004, tan(deg_to_rad(-at.y))))
+		var lean := absf(along.normalized().y)
+		var wide := rad_to_deg(WIDE / far) * lerpf(maxf(0.004, tan(deg_to_rad(-at.y))), 1.0, lean)
+		var side := (at - before).orthogonal().normalized() * maxf(wide, THIN) * 0.5
+		var haze := 0.22 + 0.62 * (1.0 - exp(-far / 9000.0))
+		var c := Color(0.36, 0.42, 0.45).lerp(Color(0.120, 0.235, 0.315), haze)
+		# Trees along it hide some of it, and all the more where you see it from the side.
+		c.a = clampf(wide / THIN, 0.2, 0.8) * (0.72 + 0.28 * sin(i * 0.9) * sin(i * 0.37 + 1.0))
+		if not last or i + 2 >= data.size() / 6 or data.decode_u16((i + 1) * 6 + 4) == 0:
+			c.a = 0.0
+		var edge := [_toward(at - side), _toward(at + side), c]
+		if last:
+			for corner: Array in [last, edge]:
+				st.set_color(corner[2])
+				st.add_vertex(corner[0])
+			st.set_color(edge[2])
+			st.add_vertex(edge[1])
+			st.set_color(last[2])
+			st.add_vertex(last[0])
+			st.set_color(edge[2])
+			st.add_vertex(edge[1])
+			st.set_color(last[2])
+			st.add_vertex(last[1])
+		last = edge
+		before = at
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.disable_fog = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var roads := MeshInstance3D.new()
+	roads.mesh = st.commit()
+	roads.material_override = m
+	roads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(roads)
+
+
+## A place just in front of the land, from degrees around on the map and up.
+static func _toward(at: Vector2) -> Vector3:
+	var turn := deg_to_rad(at.x - NightSky.FACING)
+	var up := deg_to_rad(at.y)
+	return Vector3(sin(turn) * cos(up), sin(up), -cos(turn) * cos(up)) * (RADIUS - 7.0)
 
 
 func _light_houses() -> void:

@@ -208,7 +208,7 @@ What the printer has printed stays with you, with a corner of it always in view.
 
 ## The valley and the night sky
 
-The station is the Ravnmoen Radio Observatory (R.R.O.), on a plain above a fjord in the far north of Norway. The place is invented. `tools/make_valley.py` shapes it from a few lists: where the valleys and the fjord run, which peaks stand out, and where people live. No map data went into it. The tool then looks in every direction from the station and notes what is in sight, and `scripts/skyline.gd` lights that. To change the valley, change the lists and make it again. It takes under a minute, and draws a map too if you give it a name for one:
+The station is the Ravnmoen Radio Observatory (R.R.O.), on a plain above a fjord in the far north of Norway. The place is invented. `tools/make_valley.py` shapes it from a few lists: where the valleys and the fjord run, which peaks stand out, where people live, and where the roads go. No map data went into it. The tool then looks in every direction from the station and notes what is in sight, and `scripts/skyline.gd` lights that. To change the valley, change the lists and make it again. It takes under a minute, and draws a map too if you give it a name for one:
 
 ```sh
 python3 tools/make_valley.py map.png
@@ -223,6 +223,8 @@ The sky is the real one for that far north and east, on 14 October 1994 at 22:07
 | How many stars you see, and how clear the Milky Way is | `FAINTEST`, `EXTINCTION`, `MILKY_WAY` |
 
 The stars, the moon, the moonlight on the land and the dishes all follow from those. The terrace and the fjord are laid out for the way the window faces, so change `AHEAD` in `tools/make_valley.py` too if you change `FACING`.
+
+The road from the station is in two parts: `_road_out()` in `scripts/station.gd` takes it to the edge of the plain, and `ROADS` in `tools/make_valley.py` goes on from there. If you move the place where they meet, move it in both.
 
 - **Stars**: 9843 of them, from [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing), with their real place, brightness and colour. The moonlight and the thick air near the horizon hide the faint ones.
 - **Moon and planets**: worked out from their orbits. For this evening the moon is within a hundredth of a degree of NASA's Horizons, and the planets within a tenth. The moon has its real size, phase, tilt and wobble.

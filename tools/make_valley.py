@@ -47,6 +47,12 @@ VALLEYS = [
 PEAKS = [(-2300, -11800, 420, 1900), (4300, -9600, 520, 1700), (6900, -900, 260, 1800), (-9300, -11600, 330, 2200), (-1900, 6800, 450, 1700), (5900, 6900, 520, 1900), (-7300, -600, 360, 1700), (1500, -5600, 160, 1300)]
 # Where people live: east, north, how far it spreads, how many houses with a light on.
 VILLAGES = [(1500, -2050, 420, 26), (2900, -2700, 520, 13), (-2700, -4650, 550, 15), (-300, -3000, 450, 12), (-4300, -7300, 700, 12), (5000, -2700, 700, 9), (-3900, -2700, 500, 9), (-7900, -9200, 900, 10), (-7600, -5000, 700, 7), (1500, 1900, 450, 6)]
+# Roads: the one from the station, from where the plain ends (EDGE in _road_out() in station.gd), down
+# to the coast and on to the villages at the head of the fjord; and the one along the coast, to the sea.
+ROADS = [
+    [(115, -356), (190, -560), (330, -760), (560, -900), (800, -1080), (1010, -1330), (1200, -1600), (1400, -1900), (1700, -2230), (2150, -2560), (2800, -2700), (3700, -2880), (5000, -2750)],
+    [(330, -760), (120, -960), (-250, -1130), (-650, -1180), (-1100, -1150), (-1500, -1150), (-1900, -1300), (-2200, -1500), (-2500, -1850), (-2750, -2150), (-3100, -2430), (-3500, -2620), (-3850, -2900), (-4100, -3250)],
+]
 
 # --- noise ---
 
@@ -237,6 +243,33 @@ def houses():
     return out
 
 
+def along(points, step):
+    """Places along a smooth line through these points, about `step` metres apart."""
+    for i in range(len(points) - 1):
+        a, b, c, d = points[max(i - 1, 0)], points[i], points[i + 1], points[min(i + 2, len(points) - 1)]
+        count = max(1, round(math.dist(b, c) / step))
+        for k in range(count):
+            t = k / count
+            yield tuple(0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t ** 3) for p, q, r, s in zip(a, b, c, d))
+    yield points[-1]
+
+
+def road(points):
+    """What is in sight of a road: direction, height and distance along it. A distance of 0 is where it is hidden."""
+    out, hidden = [], True
+    for x, y in along(points, 20):
+        far = math.hypot(x, y)
+        angle = lambda r, more: math.degrees(math.atan2(height(x * r / far, y * r / far, r * 0.0016) + more - eye - r * r * BEND, r))
+        mine = angle(far, 1.0)
+        if all(angle(NEAR + (far - 30 - NEAR) * k / 200, 0) < mine for k in range(200)):
+            out.append(struct.pack("<HhH", round(math.degrees(math.atan2(x, y)) % 360 * 100), round(mine * 1000), round(far)))
+            hidden = False
+        elif not hidden:
+            out.append(bytes(6))
+            hidden = True
+    return b"".join(out + ([] if hidden else [bytes(6)]))
+
+
 def draw_map(row):
     """One row of the map: 24 km across, north up, lit from the north-west."""
     out, size, step = bytearray(), 800, 30.0
@@ -262,6 +295,7 @@ if __name__ == "__main__":
         if len(sys.argv) > 1:
             open(sys.argv[1], "wb").write(png(800, 800, pool.map(draw_map, range(800), 10)))
         columns = pool.map(look, range(WIDE), 50)
+        roads = b"".join(pool.map(road, ROADS))
     picture = []
     for half in (0, 1):
         for y in range(TALL - 1, -1, -1):
@@ -295,5 +329,8 @@ const WOODS := "%s"
 
 ## Houses with a light on: direction (degrees x 100), height (degrees x 1000), distance in m.
 const LIGHTS := "%s"
-''' % (eye, EYES, LOW, HIGH, TALL, text(png(WIDE, 2 * TALL + 1, picture)), GRID, SPACE, text(near), text(woods), text(b"".join(lights))))
+
+## The roads, where they are in sight: the same for points along them. A distance of 0 ends a stretch.
+const ROADS := "%s"
+''' % (eye, EYES, LOW, HIGH, TALL, text(png(WIDE, 2 * TALL + 1, picture)), GRID, SPACE, text(near), text(woods), text(b"".join(lights)), text(roads)))
     print("ground %.1f m, %d lights, %d kB, skyline %.1f to %.1f degrees" % (ground, len(lights), os.path.getsize("scripts/valley.gd") // 1000, min(t for _, t in columns), max(t for _, t in columns)))
