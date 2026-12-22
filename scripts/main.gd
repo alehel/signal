@@ -400,13 +400,6 @@ func _set_up_window() -> void:
 	if settings.fullscreen:
 		get_window().mode = Window.MODE_EXCLUSIVE_FULLSCREEN
 		_refit = true
-	elif _is_fullscreen():
-		# Settings from before there was a startup file. Too early to change the window yet.
-		settings.save()
-		_refit = true
-		await get_tree().create_timer(0.5).timeout
-		get_window().mode = Window.MODE_WINDOWED
-		_refit_window()
 	else:
 		_fit_window()
 
