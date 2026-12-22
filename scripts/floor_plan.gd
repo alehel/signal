@@ -32,6 +32,7 @@ const BODY := 0.3          ## How close to things the middle of you gets.
 const ELBOW := 0.24        ## A door stops against you at this distance.
 const CHAIR := Vector2(0.0, 0.98)
 const CHAIR_ROOM := 0.56   ## How close to the middle of the chair you can get.
+const CABINET := Rect2(1.94, 8.63, 1.32, 1.12)  ## For the charts, in the archive.
 ## What stands on the floor. The bed and the rest of the bedroom are in quarters.gd too.
 const FURNITURE: Array[Rect2] = [
 	Rect2(-2.6, -0.75, 5.2, 1.15),  # the desk, and the cabinet and the rack beside it
@@ -41,12 +42,19 @@ const FURNITURE: Array[Rect2] = [
 	Rect2(-3.6, 7.34, 0.96, 2.01), Rect2(-2.64, 8.98, 0.45, 0.37),  # the bed and the night stand
 	Rect2(-3.6, 6.2, 0.58, 1.0), Rect2(-1.22, 7.6, 0.42, 0.95),     # the wardrobe and the chest of drawers
 	Rect2(-0.45, 7.83, 0.40, 0.72), Rect2(0.68, 6.95, 0.42, 0.55), Rect2(0.25, 7.7, 0.85, 0.85),  # toilet, basin and shower
-	Rect2(4.18, 6.35, 0.42, 3.0), Rect2(1.2, 7.4, 0.5, 1.3), Rect2(1.92, 8.8, 1.36, 0.95),        # shelves, rolls and the chart cabinet
+	Rect2(4.18, 6.35, 0.42, 3.0), Rect2(1.2, 7.4, 0.5, 1.3), CABINET,  # shelves, rolls and the chart cabinet
 ]
 const CM := 100.0  ## The navigation is in centimetres: it counts in whole cells of 1.
 
 ## Each of DOORS: whether it is to be `open`, and how far on the way it is (`part`, 0 to 1).
 var doors := {}
+
+## Whether a drawer of the cabinet is open, and takes up the floor in front of it.
+var is_drawer_out := false:
+	set(v):
+		if v != is_drawer_out:
+			is_drawer_out = v
+			_bake()
 
 var _map: RID
 var _region: RID
@@ -151,6 +159,8 @@ func _bake() -> void:
 			around.add_obstruction_outline(PackedVector2Array([(a + side) * CM, (b + side) * CM, (b - side) * CM, (a - side) * CM]))
 	for thing in FURNITURE:
 		around.add_obstruction_outline(_outline(thing))
+	if is_drawer_out:
+		around.add_obstruction_outline(_outline(CABINET.grow_side(SIDE_TOP, Charts.DRAWER_OUT)))
 	var chair := PackedVector2Array()
 	for i in 24:
 		chair.append((CHAIR + Vector2.from_angle(i * TAU / 24.0) * (CHAIR_ROOM - BODY)) * CM)

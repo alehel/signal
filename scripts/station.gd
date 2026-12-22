@@ -391,6 +391,7 @@ var _env: Environment
 var plan := FloorPlan.new()  ## Where the rooms are, and which doors are open.
 ## The room you are in. Only what can be in view from there is drawn.
 var room := "control"
+var charts := Charts.new(self)
 var _quarters: Quarters
 var _rooms := {}           ## The rooms behind the control room, as nodes to show and hide.
 var _control: Array[Node3D] = []  ## Everything in the control room and outside, for the same.
@@ -446,11 +447,13 @@ func _ready() -> void:
 	_build_cabinet()
 	_build_walls()
 	_quarters.build()
+	charts.build()
 	_build_lights()
 	_merge()
 	for part in get_children():
-		if part is Node3D and not part is Part and not part is Light3D and part != _cord and not part in _rooms.values():
+		if part is Node3D and not part is Part and not part is Light3D and part != _cord and not part in charts.nodes() and not part in _rooms.values():
 			_control.append(part)
+	charts.settle()
 	_settle_papers()
 	_warm_up()
 
@@ -666,6 +669,7 @@ func leave_be() -> void:
 	phone = "idle"
 	room = "control"
 	hold_handset(Transform3D.IDENTITY, 0.0)
+	charts.carry(Transform3D.IDENTITY, false)
 	show_on_screen(null)
 
 
@@ -2025,7 +2029,7 @@ func _draw_drawer_sheet(c: Control) -> void:
 	var ink := Color("27345a")
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), PAPER)
 	for i in 3:
-		c.draw_string(font, Vector2(0, 56 + i * 80), ["FORMS", "TAPE LOGS", "SKY CHARTS"][i], HORIZONTAL_ALIGNMENT_CENTER, 272, 42, ink)
+		c.draw_string(font, Vector2(0, 56 + i * 80), ["FORMS", "TAPE LOGS", "MANUALS"][i], HORIZONTAL_ALIGNMENT_CENTER, 272, 42, ink)
 	c.draw_rect(Rect2(0, 240, 272, 136), Color("a9aba6"))
 	c.draw_rect(Rect2(8, 248, 256, 120), Color("4b4f50"), false, 3.0)
 	c.draw_string(font, Vector2(0, 288), "R.R.O. PROPERTY", HORIZONTAL_ALIGNMENT_CENTER, 272, 23, Color("33373a"))
@@ -3983,7 +3987,7 @@ func _build_walls() -> void:
 	# Each group is built facing +Z with the wall at z = 0, and then turned.
 	_build_corkboard(_on_wall(Vector3(-2.6, 1.6, 1.0), PI * 0.5))
 	var prints := _drawn(RIGHT_SHEET, _draw_right_sheet, true, 2)  # sharp enough to read the chart
-	_build_star_chart(_on_wall(Vector3(2.6, 1.6, 0.75), -PI * 0.5), prints)
+	_build_chart_hook(_on_wall(Vector3(2.6, 1.6, 0.75), -PI * 0.5), prints)
 	_build_whiteboard(_on_wall(Vector3(2.6, 1.6, 2.0), -PI * 0.5), prints)
 	_build_extinguisher(_on_wall(Vector3(2.6, 1.08, -0.18), -PI * 0.5), prints)
 	var signs := _drawn(BACK_SHEET, _draw_back_sheet)
@@ -4489,18 +4493,15 @@ func _push_pin(at: Vector3, c: Color, parent: Node3D, rng: RandomNumberGenerator
 	pin.rotation = Vector3(PI * 0.5 + rng.randf_range(-0.12, 0.2), 0, rng.randf_range(-0.15, 0.15))
 
 
-func _build_star_chart(n: Node3D, prints: Material) -> void:
-	# A poster between two wooden rails, on a string.
-	var wood := _mat(Color("6b4a2e"), 0.5)
-	_mesh(Shapes.halo(Vector2(0.89, 0.99), 0.03, 0.8), _blob, Vector3(0, -0.012, 0.0012), n)
-	var hang := func(x: float, y: float) -> float:
-		return 0.006 * (1.0 - y * y) + 0.002 * x * x
-	_mesh(Shapes.sheet(Vector2(0.9, 1.0), _portion(CHART, RIGHT_SHEET), hang), prints, Vector3(0, 0, 0.006), n)
-	for y in [-0.5, 0.5]:
-		_mesh(Shapes.loft([[0.93, 0.022, 0.004, 0.017], [0.936, 0.028, 0.006, 0.013], [0.936, 0.028, 0.006, 0.001]], true, false), wood, Vector3(0, y, 0), n)
-	for x in [-1.0, 1.0]:
-		_rod(Vector3(x * 0.3, 0.513, 0.008), Vector3(0, 0.6, 0.008), 0.0012, _mat(PAPER), n)
-	_screw(Vector3(0, 0.6, 0.008), 0.005, n)
+## Where the star chart belongs. It is empty: the wall has kept its colour behind it, and
+## there is a note.
+func _build_chart_hook(n: Node3D, prints: Material) -> void:
+	_quad(Vector2(0.9, 1.0), Vector3(0, 0, 0.0008), _mat(Color("c4c1a6")), n)
+	var curl := func(_x: float, y: float) -> float:
+		return 0.0015 + 0.006 * pow(0.5 - y * 0.5, 2.0)
+	var note := _mesh(Shapes.sheet(Vector2(0.21, 0.16), _portion(CHART_NOTE, RIGHT_SHEET), curl), prints, Vector3(0.02, 0.10, 0), n)
+	note.rotation.z = 0.05
+	charts.add_hook(Charts.HOOK, n, 1)
 
 
 func _build_whiteboard(n: Node3D, prints: Material) -> void:
@@ -5305,11 +5306,11 @@ static func scrawl(c: CanvasItem, s: String, at: Vector2, h: float, col: Color, 
 
 
 ## The prints on the right wall: the whiteboard, the star chart and the fire signs.
-const RIGHT_SHEET := Vector2i(768, 1180)
+const RIGHT_SHEET := Vector2i(768, 740)
 const BOARD := Rect2(0, 0, 768, 504)
-const CHART := Rect2(0, 508, 604, 671)
-const FIRE_SIGN := Rect2(608, 508, 156, 210)
-const FIRE_LABEL := Rect2(608, 722, 156, 229)
+const CHART_NOTE := Rect2(332, 508, 300, 228)
+const FIRE_SIGN := Rect2(4, 508, 156, 210)
+const FIRE_LABEL := Rect2(168, 508, 156, 229)
 ## The figures that the star chart on the wall shows, as lines through stars: right ascension
 ## in hours, declination. The people on the bulletin board go by these; see Console.POSTS.
 const FIGURES := {
@@ -5337,11 +5338,18 @@ const BRIGHT := {"Vega": [18.62, 38.8, -34, -7], "Deneb": [20.69, 45.3, -20, -9]
 func _draw_right_sheet(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("16283f"))
 	c.draw_rect(BOARD.grow(3), Color("dfe3e0"))
-	c.draw_rect(Rect2(607, 506, 161, 446), SIGN_WHITE)
-	for part in [[BOARD, _draw_board], [CHART, _draw_chart], [FIRE_SIGN, _draw_fire_sign], [FIRE_LABEL, _draw_fire_label]]:
+	c.draw_rect(Rect2(0, 507, 326, 233), SIGN_WHITE)
+	for part in [[BOARD, _draw_board], [CHART_NOTE, _draw_chart_note], [FIRE_SIGN, _draw_fire_sign], [FIRE_LABEL, _draw_fire_label]]:
 		c.draw_set_transform(part[0].position)
 		part[1].call(c, part[0].size)
 	c.draw_set_transform(Vector2.ZERO)
+
+
+func _draw_chart_note(c: Control, d: Vector2) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, d), Color("e0cc5a"))
+	c.draw_rect(Rect2(0, 0, d.x, 26), Color(0, 0, 0, 0.05))
+	for i in 4:
+		scrawl(c, ["charts are in", "the archive", "hang up the", "one you need"][i], Vector2(24, 70 + i * 44), 24.0, PEN, 3.4)
 
 
 ## Where a star falls on a map with the pole at `pole`, east to the left as in the sky.
@@ -6090,7 +6098,7 @@ func _merge() -> void:
 		# A lamp redraws all its shadows whenever something that casts one moves.
 		# The needles never stop, and their shadows are too small to see.
 		# The chair turns as you sit down, and its shadow is hardly in view.
-		if not key[0] in [self, _handset, _rest_cord, _dish, _dish_head] + _rooms.values() + _leaves.values():
+		if not key[0] in [self, _handset, _rest_cord, _dish, _dish_head] + _rooms.values() + _leaves.values() + charts.drawers():
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		key[0].add_child(joined)
 	for part in _parts:

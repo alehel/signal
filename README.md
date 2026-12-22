@@ -82,7 +82,7 @@ Progress is saved at the start of each chapter. If you leave partway through, yo
 
 A new game opens in the dark, with a phone ringing. The light comes on, and you are standing next to your bed in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing, across the hall in the control room. You can see it from the bed, through two open doors. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
-There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light or a door.
+There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light, a door, a drawer or a star chart.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
@@ -95,8 +95,8 @@ The doors open and close with a click too. A door that meets you on its way wait
 | To | Mouse | Keyboard |
 | --- | --- | --- |
 | Walk | Point at the floor and click | W A S D, or the up and down arrows |
-| Look around | Move it | Left and right arrows |
-| Use the phone, computer, printer, bed, lights or doors | Point at it and click | Face it and press Space, Enter or E |
+| Look around | Move it | Left and right arrows, Page Up and Page Down |
+| Use the phone, computer, printer, bed, lights, doors, drawers or star charts | Point at it and click | Face it and press Space, Enter or E |
 
 The game holds the mouse while you are in the room. Esc frees it for the menu. In a browser, you may need to click the room before you can look around, at first and after the menu.
 
@@ -110,15 +110,23 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 
 | Room | What is in it |
 | --- | --- |
-| Control room | The desk, the computer, the phone, the receivers and the star chart. A table to unroll charts on. |
+| Control room | The desk, the computer, the phone, the receivers, and the hook for a star chart. A table with some rolls on it. |
 | Hall | The doors to all the other rooms, and the way out. Coats and lockers. |
 | Bedroom | The bed, where the game begins. |
 | Bathroom | Toilet, basin and shower. |
 | Archive | Star charts: some on the walls, some rolled up in pigeonholes, and a cabinet with a drawer for each part of the sky. Boxes of papers. |
 
-The charts in the archive are in the style of the one in the control room, and show the real stars from `scripts/stars.gd`. Together with that one, they cover the whole way round the sky. For now they are only there to look at: the drawers don't open, and nothing can be taken down or hung up.
+The charts show the real stars from `scripts/stars.gd`, all but the one you need, which only has what the thread is about. Together they cover the whole way round the sky.
 
 `scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The rooms themselves are built in `scripts/quarters.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
+
+### The star charts
+
+The hook for the star chart in the control room is empty at first, with a note that says where the charts are. The one you need is in a drawer in the archive. There are six, and each can go on the hook: nothing tells you that you have the wrong one, except that the places on your paper aren't on it.
+
+Click the front of a drawer to open or close it, and click a chart to take it. You carry one at a time, rolled up, with its name on the outside. Click a hook, an open drawer or the top of the cabinet to put it there. If there is a chart already, the two change places. The signal can be found without a chart, by someone who knows where to point the dish.
+
+`scripts/charts.gd` has the charts (`CHARTS`), which one is needed (`NEEDED`), and where each is at first (`START`). The labels on the drawers are `DRAWERS` in `scripts/quarters.gd`.
 
 ## Finding the signal
 
@@ -126,7 +134,7 @@ At the computer you still look around with the mouse, and click what the dot poi
 
 1. The computer starts up and dials a bulletin board. Three people each say where in the sky they hear something, from a wide area to one spot, and one of them what his receiver reads.
 2. **Print** sends the thread to the printer on the filing cabinet. Get up and tear it off. Only the paper shows how that receiver is set up: a converter takes 1350.4 MHz off, and it reads 70.0, so the signal is at 1420.4.
-3. The star chart is on the right wall. Hold the paper next to it: inside the Summer Triangle, between the Harp and the Arrow, right by the Swan's beak. Read RA off the bottom edge and DEC off the side: about 19h 20m, +27. The dish starts out pointing at another place on the same chart, and the buttons steer it the way you would move on the chart, so left makes RA higher.
+3. Fetch the summer sky from the archive, and hang it on the right wall. Hold the paper next to it: inside the Summer Triangle, between the Harp and the Arrow, right by the Swan's beak. Read RA off the bottom edge and DEC off the side: about 19h 20m, +27. The dish starts out pointing at another place on the same chart, and the buttons steer it the way you would move on the chart, so left makes RA higher.
 4. Under **Receiver**, set the frequency (click the arrows, or type the digits) and steer the dish (hold the buttons, or the arrow keys). A click moves it half a degree; held, it goes slowly at first and then faster. You see it turn outside the window, towards the place in the real sky that it is pointed at. Within about ten degrees there is something faint; within half a degree, the receiver locks on.
 
 | To change | Look in `scripts/console.gd` |
@@ -174,6 +182,7 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/quarters.gd` | The rooms behind the control room: the hall, the bedroom, the bathroom and the archive with its star charts. |
 | `scripts/floor_plan.gd` | Where the rooms, doors and furniture are, where you can walk, and what a wall hides. |
+| `scripts/charts.gd` | The star charts: where each one is, the one you carry, the drawers, and how they are drawn. |
 | `scripts/night_sky.gd` | The sky outside: the stars, the planets, the moon and the Milky Way, and where they are. |
 | `scripts/skyline.gd` | The fjord, the mountains and the lights beyond the plain. |
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |

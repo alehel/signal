@@ -5,7 +5,8 @@ extends Control
 ## across the hall, in the control room. Answer it, and
 ## someone tells you what hobbyists are talking about. Use the computer, and you sit down
 ## at it, and look for the signal (see console.gd). You can get up again at any time: to
-## fetch what the printer has printed, and to read the star chart. Once you have the
+## fetch what the printer has printed, and to find the right star chart in the archive and hang
+## it up (see charts.gd). Once you have the
 ## signal, you lean into the screen, and the game begins on it.
 ##
 ## You can also make the bed, in two goes, turn the lights on and off, and open and close the doors.
@@ -37,7 +38,10 @@ const STOPS := {               ## Where --autoplay stands to use things.
 	"phone": Vector2(-0.66, 0.82), "bed": Vector2(-2.0, 7.45), "computer": Vector2(0.62, 1.35), "printer": Vector2(-1.7, 0.75),
 	"ceiling light": Vector2(-0.70, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-1.87, 8.60),
 	"hall light": Vector2(-2.2, 5.4), "bedroom light": Vector2(-2.0, 6.9), "bathroom light": Vector2(0.3, 6.9), "archive light": Vector2(2.4, 6.9),
-	"control door": Vector2(-1.0, 4.1), "bedroom door": Vector2(-1.7, 7.4), "bathroom door": Vector2(0.0, 5.4), "archive door": Vector2(1.7, 5.4)}
+	"control door": Vector2(-1.0, 4.1), "bedroom door": Vector2(-1.7, 7.4), "bathroom door": Vector2(0.0, 5.4), "archive door": Vector2(1.7, 5.4),
+	Charts.HOOK: Vector2(1.5, 0.75)}
+const AT_CABINET := Vector2(2.6, 8.2)  ## And for the drawers.
+const CABINET_REACH := 2.1     ## The hooks behind the cabinet, and its top, are further away than REACH.
 const SPEED := 1.5             ## Metres per second.
 const TURN_SPEED := 1.7        ## Radians per second, with the arrow keys.
 const STEP := 0.72             ## Metres between footsteps.
@@ -73,7 +77,7 @@ var _line := -1
 var _letters := 0.0
 var _shot_done := {}
 ## What is left for --autoplay to try.
-var _chores := ["bed lamp", "bedroom light", "bedroom light", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "hall light",
+var _chores := ["bed lamp", "bedroom light", "bedroom light", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "drawer 4", "in drawer 4", Charts.HOOK, "drawer 3", "in drawer 3", Charts.HOOK, "hall light",
 	"hall light", "ceiling light", "desk lamp", "ceiling light"]
 
 var _at := START
@@ -554,6 +558,7 @@ func _play_on() -> void:
 ## What --autoplay does at the computer: prints the thread and gets up for it, and then
 ## finds the signal.
 func _work() -> void:
+	assert(_station.charts.spots[Charts.HOOK].chart == Charts.NEEDED)
 	while not _console.is_on():
 		await _pause(0.2)
 		if _console.state == "boot":
@@ -597,7 +602,7 @@ func _shot_once(shot_name: String) -> void:
 ## Walks up to something, and then uses it.
 func _visit(thing: String) -> void:
 	_errand = thing
-	_goal = _clear(STOPS[thing])
+	_goal = _clear(STOPS.get(thing, AT_CABINET))
 	_gaze = _middle(thing)
 
 
@@ -662,6 +667,8 @@ func _walk(delta: float) -> void:
 	for door in _station.swing_doors(delta, _at):
 		synth.tone(92.5, 0.10, "tri", 0.14)
 		synth.tone(740.0, 0.03, "tri", 0.05, 0.02)
+	if _station.charts.slide(delta, _at):
+		synth.tone(110.0, 0.06, "tri", 0.10)
 	if _can_walk():
 		var ahead := Vector3.INF  # what --autoplay looks at on a longer way
 		var steer := _steer(delta)
@@ -680,6 +687,8 @@ func _walk(delta: float) -> void:
 				_goal = Vector2.INF  # there, or as near as it gets
 			elif _errand and _at.distance_to(_goal) > 1.5:
 				ahead = Vector3(next.x, EYES - 0.15, next.y)
+		elif _phase == "roam":
+			_at = _at.move_toward(_clear(_at), SPEED * delta)  # back from a drawer that opens
 		if ahead.is_finite():
 			_face(ahead, 1.0 - exp(-4.0 * delta))
 		elif _gaze.is_finite() and _face(_gaze, 1.0 - exp(-4.0 * delta)) and not _goal.is_finite():
@@ -699,13 +708,14 @@ func _walk(delta: float) -> void:
 ## Which way the keys say to walk, on the floor. Left and right arrow turn you instead.
 func _steer(delta: float) -> Vector2:
 	var turn := Input.get_axis("ui_right", "ui_left")
-	if turn:
-		_turn(turn * TURN_SPEED * delta, 0.0)
+	var tilt := Input.get_axis("ui_page_down", "ui_page_up")
+	if turn or tilt:
+		_turn(turn * TURN_SPEED * delta, tilt * TURN_SPEED * 0.6 * delta)
 	var ahead := float(Input.is_physical_key_pressed(KEY_W) or Input.is_action_pressed("ui_up")) \
 		- float(Input.is_physical_key_pressed(KEY_S) or Input.is_action_pressed("ui_down"))
 	var side := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	# Not W A S D: those go with the mouse.
-	if turn or Input.is_action_pressed("ui_up") or Input.is_action_pressed("ui_down"):
+	if turn or tilt or Input.is_action_pressed("ui_up") or Input.is_action_pressed("ui_down"):
 		_by_keys = true
 	return Vector2(side, -ahead).normalized().rotated(-_yaw)
 
@@ -757,6 +767,7 @@ func _things() -> Array:
 		things.append("bed")
 	if _printing > PRINT_SEC and is_finite(_printing):
 		things.append("printer")
+	things += _station.charts.things()
 	return (things + Station.LIGHTS + FloorPlan.DOORS.keys()).filter(_in_reach)
 
 
@@ -766,6 +777,8 @@ func _boxes(thing: String) -> Array:
 		return [_station.door_box(thing)]
 	if Station.SWITCHES.has(thing):
 		return [Station.switch_box(thing)]
+	if _station.charts.has(thing):
+		return [_station.charts.box(thing)]
 	var boxes: Array = Station.USABLE[thing]
 	return boxes + [Station.CUSHION] if thing == "bed" and _station.bed_made == 0 else boxes
 
@@ -783,7 +796,7 @@ func _in_reach(thing: String) -> bool:
 		return FloorPlan.room_at(_at) in ["hall", FloorPlan.DOORS[thing].room] and _at.distance_to(near.call(_boxes(thing)[0])) <= REACH
 	return _boxes(thing).any(func(box: AABB):
 		var to: Vector2 = near.call(box)
-		return _at.distance_to(to) <= REACH and _station.plan.sight(_at, to).distance_to(to) < 0.05)
+		return _at.distance_to(to) <= (CABINET_REACH if thing in ["left hook", "right hook", "cabinet"] else REACH) and _station.plan.sight(_at, to).distance_to(to) < 0.05)
 
 
 ## Uses something that is within reach, from where you are.
@@ -796,6 +809,15 @@ func _use(thing: String) -> void:
 		if _station.use_door(thing):
 			synth.tone(880.0, 0.03, "tri", 0.08)
 			synth.tone(587.3, 0.04, "tri", 0.07, 0.06)
+		return
+	if _station.charts.has(thing):
+		_station.charts.use(thing)
+		if thing.begins_with("drawer"):
+			synth.tone(130.8, 0.10, "tri", 0.08)
+			synth.tone(146.8, 0.12, "tri", 0.06, 0.09)
+		else:
+			synth.tone(1661.2, 0.03, "tri", 0.05)  # paper, and the wooden rail
+			synth.tone(415.3, 0.04, "tri", 0.08, 0.08)
 		return
 	if thing == "printer":
 		_printing = INF
@@ -821,8 +843,8 @@ func _middle(thing: String) -> Vector3:
 	return (_boxes(thing)[0] as AABB).get_center()
 
 
-## What a click or a key would use now, or "". The arrow keys can't look up or down, so
-## with those it is enough to face it.
+## What a click or a key would use now, or "". The arrow keys turn in
+## coarser steps, so with those it is enough to face it.
 func _target() -> String:
 	return _thing_ahead() if _by_keys else _thing_pointed_at()
 
@@ -836,7 +858,8 @@ func _thing_pointed_at() -> String:
 	for thing in _things():
 		for box: AABB in _boxes(thing):
 			# Easier to hit from further away.
-			var hit: Variant = box.grow(0.012 * from.distance_to(box.get_center())).intersects_ray(from, ray)
+			var wider := 0.0 if _station.charts.is_exact(thing) else 0.012 * from.distance_to(box.get_center())
+			var hit: Variant = box.grow(wider).intersects_ray(from, ray)
 			if hit != null and from.distance_to(hit) < least:
 				least = from.distance_to(hit)
 				best = thing
@@ -923,6 +946,7 @@ func _place_camera() -> void:
 	_camera.look_at_from_position(eye, look)
 	_camera.position += sway
 	_station.hold_handset(_camera.transform, _lifted())
+	_station.charts.carry(_camera.transform, _phase in ["roam", "talk", "tidy", "pick up", "hang up"])
 
 
 ## A dark sheet over the view, with a hole where the monitor's glass is, so that its light

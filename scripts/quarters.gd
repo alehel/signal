@@ -17,39 +17,13 @@ const TRIM := Color("6b6250")
 const PLATE := Vector2(0.88, 2.035)  ## A door, a little smaller than its doorway.
 const THICK := 0.04
 
-## The charts that are out in the archive, in the style of the one in the control room: a name, and
-## the right ascension at the right edge. Each is five hours wide.
-const CHARTS := [["THE AUTUMN SKY", 22.0], ["THE WINTER SKY", 3.0], ["THE SPRING SKY", 8.0], ["THE EARLY SUMMER SKY", 13.0]]
-const CHART_SIZE := Vector2(604, 671)  ## In pixels.
-const FAINTEST := 5.0  ## The faintest stars on them, in magnitudes.
-const FIGURES := [
-	[0.14, 29.1, 23.06, 28.1, 23.08, 15.2, 0.22, 15.2, 0.14, 29.1, 0.66, 30.9, 1.16, 35.6, 2.07, 42.3],  # Pegasus and Andromeda
-	[2.12, 23.5, 1.91, 20.8], [1.88, 29.6, 2.16, 35.0, 2.29, 33.8, 1.88, 29.6],  # Aries, Triangulum
-	[5.92, 7.4, 5.68, -1.9, 5.60, -1.2, 5.53, -0.3, 5.42, 6.35, 5.92, 7.4],  # Orion, as far as his belt
-	[5.63, 21.1, 4.60, 16.5, 4.33, 15.6, 4.48, 19.2, 5.44, 28.6],  # Taurus
-	[5.28, 46.0, 5.99, 44.9, 5.99, 37.2, 5.44, 28.6, 4.95, 33.2, 5.28, 46.0],  # Auriga
-	[7.58, 31.9, 6.73, 25.1, 6.38, 22.5], [6.63, 16.4, 7.34, 22.0, 7.76, 28.0, 7.58, 31.9],  # Gemini
-	[3.14, 41.0, 3.41, 49.9, 3.72, 47.8, 3.96, 40.0, 3.90, 31.9], [7.66, 5.2, 7.45, 8.3],  # Perseus, Canis Minor
-	[9.76, 23.8, 9.88, 26.0, 10.28, 23.4, 10.33, 19.8, 10.12, 16.8, 10.14, 12.0, 11.24, 15.4, 11.82, 14.6, 11.24, 20.5, 10.33, 19.8],  # Leo
-	[11.03, 56.4, 11.90, 53.7, 12.26, 57.0, 12.90, 56.0], [13.40, 54.9, 13.79, 49.3],  # the Plough
-	[14.26, 19.2, 14.75, 27.1, 15.26, 33.3, 15.03, 40.4, 14.53, 38.3, 14.53, 30.4, 14.26, 19.2],  # Bootes
-	[15.46, 29.1, 15.58, 26.7, 15.71, 26.3, 15.83, 26.1, 15.96, 26.9],  # Corona Borealis
-	[16.71, 38.9, 16.69, 31.6, 17.00, 30.9, 17.25, 36.8, 16.71, 38.9],  # Hercules
-]
-## Where names go on them: right ascension and declination.
-const WORDS := {
-	"PEGASUS": [23.6, 21.5], "ANDROMEDA": [1.5, 46.0], "THE RAM": [2.0, 17.0], "ORION": [5.1, 1.5], "THE BULL": [4.2, 23.0],
-	"THE CHARIOTEER": [5.6, 50.5], "THE TWINS": [6.9, 34.5], "PERSEUS": [3.65, 53.0], "Procyon": [7.3, 2.0], "THE LION": [10.9, 8.5],
-	"THE PLOUGH": [11.9, 49.0], "THE HERDSMAN": [14.6, 45.0], "Arcturus": [14.0, 15.5], "THE CROWN": [15.7, 21.5], "HERCULES": [16.9, 26.5],
-}
 const DRAWERS := ["POLAR SKY   +60 to +90", "SPRING   8h - 13h", "EARLY SUMMER   13h - 18h", "SUMMER   17h - 22h", "AUTUMN   22h - 3h",
 	"WINTER   3h - 8h", "OLD CHARTS   1950.0", "SKETCHES", "BLANK CHARTS"]
 const SPINES := ["SCANS", "TAPE LOGS", "LETTERS", "REPORTS", "SKY SURVEY", "ACCOUNTS", "WEATHER", "REPAIRS"]
-const SHEET := Vector2i(1208, 1760)   ## The charts, and the labels under them.
+const SHEET := Vector2i(1208, 360)    ## All the labels.
 const LABEL := Vector2(302, 60)       ## The label of a drawer.
 const SPINE := Vector2(100, 76)       ## And of a box: 12 in a row.
-const LABELS_AT := 1344.0
-const SPINES_AT := 1530.0
+const SPINES_AT := 190.0  ## Under those of the drawers.
 
 var _st: Station
 ## Wood whose grain runs across (0), up (1) or along z (2).
@@ -434,24 +408,9 @@ func _build_archive() -> void:
 	_st._build_switch("archive light")
 	_build_shelves(Vector3(r.end.x, 0, 7.85))
 	_build_rolls(Vector3(r.position.x, 0, 8.05))
-	_build_cabinet(Vector3(2.6, 0, r.end.y))
-	# Two more charts, on the wall over the cabinet.
-	for i in 2:
-		_hang(i + 2, _st._on_wall(Vector3(3.08 - i * 1.02, 1.64, r.end.y), PI))
-
-
-## A chart from CHARTS on the wall, between two rails.
-func _hang(chart: int, n: Node3D) -> void:
-	_st._mesh(Shapes.halo(Vector2(0.80, 0.89), 0.03, 0.8), _st._blob, Vector3(0, -0.012, 0.0012), n)
-	var lift := func(x: float, y: float) -> float:
-		return 0.006 * (1.0 - y * y) + 0.002 * x * x
-	_st._mesh(Shapes.sheet(Vector2(0.81, 0.90), _on_sheet(_chart_at(chart)), lift), _paper, Vector3(0, 0, 0.006), n)
-	for y in [-0.45, 0.45]:
-		_st._mesh(Shapes.loft([[0.84, 0.022, 0.004, 0.017], [0.846, 0.028, 0.006, 0.013], [0.846, 0.028, 0.006, 0.001]], true, false), _st._mat(Color("6b4a2e"), 0.5), Vector3(0, y, 0), n)
-
-
-static func _chart_at(chart: int) -> Rect2:
-	return Rect2(Vector2(chart % 2, chart / 2) * CHART_SIZE, CHART_SIZE)
+	_build_cabinet(Vector3(FloorPlan.CABINET.get_center().x, 0, r.end.y))
+	_st.charts.add_hook("left hook", _st._on_wall(Vector3(3.11, 1.64, r.end.y), PI), ARCHIVE)
+	_st.charts.add_hook("right hook", _st._on_wall(Vector3(2.09, 1.64, r.end.y), PI), ARCHIVE)
 
 
 func _on_sheet(r: Rect2) -> Rect2:
@@ -536,46 +495,55 @@ func _roll(at: Vector3, r: float, long: float, parent: Node3D) -> void:
 
 
 ## The cabinet for charts that lie flat: wide, shallow drawers, sorted by the part of the sky.
+## They open; see charts.gd.
 func _build_cabinet(at: Vector3) -> void:
 	var n := _st._on_wall(at, PI)
-	const W := 1.32
-	const D := 0.90
+	var w := FloorPlan.CABINET.size.x
+	var d := FloorPlan.CABINET.size.y
 	const STEP := 0.088
 	var paint := _st._mat(Color("7d8a80"), 0.5)
 	var front := _st._mat(Color("8d998d"), 0.5)
 	var dark := _st._mat(Color("26302c"))
 	var top := 0.12 + DRAWERS.size() * STEP
-	_st._box(Vector3(W - 0.06, 0.10, D - 0.08), Vector3(0, 0.05, D * 0.5 - 0.02), dark, n, 0.0)
-	_st._box(Vector3(W, top - 0.09, D - 0.02), Vector3(0, (top + 0.09) * 0.5, D * 0.5 - 0.01), paint, n, 0.004)
-	_st._box(Vector3(W - 0.03, top - 0.12, 0.002), Vector3(0, (top + 0.10) * 0.5, D - 0.0195), dark, n, 0.0)
-	_st._box(Vector3(W + 0.03, 0.028, D + 0.02), Vector3(0, top + 0.014, (D + 0.02) * 0.5), _wood[0], n, 0.006)
+	_st._box(Vector3(w - 0.06, 0.10, d - 0.08), Vector3(0, 0.05, d * 0.5 - 0.02), dark, n, 0.0)
+	# A steel case, dark inside.
+	for s in [-1.0, 1.0]:
+		_st._box(Vector3(0.014, top - 0.09, d - 0.02), Vector3(s * (w * 0.5 - 0.007), (top + 0.09) * 0.5, d * 0.5 - 0.01), paint, n, 0.003)
+		_st._box(Vector3(0.002, top - 0.12, d - 0.04), Vector3(s * (w * 0.5 - 0.0155), (top + 0.10) * 0.5, d * 0.5 - 0.01), dark, n, 0.0)
+	_st._box(Vector3(w - 0.03, 0.014, d - 0.022), Vector3(0, 0.107, d * 0.5 - 0.012), paint, n, 0.0)
+	_st._box(Vector3(w - 0.03, top - 0.10, 0.01), Vector3(0, (top + 0.10) * 0.5, 0.01), dark, n, 0.0)
+	_st._box(Vector3(w + 0.03, 0.028, d + 0.02), Vector3(0, top + 0.014, (d + 0.02) * 0.5), _wood[0], n, 0.006)
 	for i in DRAWERS.size():
 		var y := top - 0.004 - (i + 0.5) * STEP
-		# One wasn't pushed in all the way.
-		var z := D - 0.012 + (0.05 if i == 5 else 0.0)
-		_st._box(Vector3(W - 0.036, STEP - 0.007, 0.07), Vector3(0, y, z - 0.026), front, n, 0.003)
+		var drawer := Node3D.new()
+		n.add_child(drawer)
+		_st._moving.append(drawer)
+		var z := d - 0.012
+		_st._box(Vector3(w - 0.036, STEP - 0.007, 0.018), Vector3(0, y, z), front, drawer, 0.003)
+		var floor_y := y - STEP * 0.5 + 0.009
+		_st._box(Vector3(w - 0.05, 0.004, d - 0.04), Vector3(0, floor_y, d * 0.5 - 0.005), paint, drawer, 0.0)
 		for s in [-1.0, 1.0]:
-			_st._mesh(_st._cup_pull(), _st._mat(Color("85867f"), 0.25), Vector3(s * 0.42, y - 0.012, z + 0.009), n)
-		_st._box(Vector3(0.262, 0.056, 0.004), Vector3(0, y, z + 0.010), _steel, n, 0.0015)
-		_st._mesh(Shapes.sheet(Vector2(0.250, 0.0497), _on_sheet(Rect2(Vector2(i % 4, i / 4) * LABEL + Vector2(0, LABELS_AT), LABEL)), _st._level, 1),
-			_paper, Vector3(0, y, z + 0.0126), n)
-	# A chart lies on it, held down by two weights, next to a magnifier on its rim.
+			_st._box(Vector3(0.006, 0.05, d - 0.04), Vector3(s * (w * 0.5 - 0.027), floor_y + 0.025, d * 0.5 - 0.005), front, drawer, 0.0)
+			_st._mesh(_st._cup_pull(), _st._mat(Color("85867f"), 0.25), Vector3(s * 0.42, y - 0.012, z + 0.009), drawer)
+		_st._box(Vector3(0.262, 0.056, 0.004), Vector3(0, y, z + 0.010), _steel, drawer, 0.0015)
+		_st._mesh(Shapes.sheet(Vector2(0.250, 0.0497), _on_sheet(Rect2(Vector2(i % 4, i / 4) * LABEL, LABEL)), _st._level, 1),
+			_paper, Vector3(0, y, z + 0.0126), drawer)
+		var shut := AABB(Vector3(-w * 0.5, y - STEP * 0.5, d - 0.003), Vector3(w, STEP, 0.003))
+		_st.charts.add_drawer("drawer %d" % i, n, drawer, Vector3(0, floor_y + 0.003, d * 0.5 + 0.005), shut, ARCHIVE)
+	_st.charts.add_shelf("cabinet", n, Vector3(0.14, top + 0.029, 0.57), ARCHIVE)
+	# Two weights to hold a chart down, and a magnifier.
+	for p in [Vector3(-0.22, top + 0.028, 0.16), Vector3(0.52, top + 0.028, 0.92)]:
+		_st._mesh(Shapes.lathe([[0.026, 0.0], [0.028, 0.004], [0.028, 0.030], [0.024, 0.034], [0.008, 0.036], [0.008, 0.048], [0.0, 0.050]], 22), _st._mat(Color("a08a52"), 0.3), p, n)
 	var flat := Node3D.new()
 	n.add_child(flat)
-	flat.position = Vector3(0.14, top + 0.029, 0.46)
-	flat.rotation = Vector3(-PI * 0.5, 0, 0)
-	var curl := func(x: float, y: float) -> float:
-		return 0.0015 + 0.022 * pow(absf(x), 9.0) + 0.002 * y * y
-	_st._mesh(Shapes.sheet(Vector2(0.72, 0.80), _on_sheet(_chart_at(1)), curl, 14), _paper, Vector3(0, 0, 0), flat)
-	for p in [Vector2(-0.30, 0.33), Vector2(0.29, -0.32)]:
-		_st._mesh(Shapes.lathe([[0.026, 0.0], [0.028, 0.004], [0.028, 0.022], [0.024, 0.026], [0.008, 0.028], [0.008, 0.040], [0.0, 0.042]], 22), _st._mat(Color("a08a52"), 0.3),
-			Vector3(p.x, p.y, 0.004), flat).rotation.x = PI * 0.5
+	flat.position = Vector3(-0.49, top + 0.029, 0.60)
+	flat.rotation.x = -PI * 0.5
 	var ring := []
 	for i in 25:
 		ring.append(Vector3(cos(i * TAU / 24.0) * 0.042, sin(i * TAU / 24.0) * 0.042, 0.010))
-	_st._mesh(Shapes.tube(ring, 0.005, 1, 7), _st._mat(Station.BLACK, 0.4), Vector3(-0.50, 0.05, 0), flat)
-	_st._rod(Vector3(-0.50, 0.005, 0.009), Vector3(-0.505, -0.11, 0.009), 0.008, _st._mat(Station.BLACK, 0.4), flat)
-	_st._shadow(Vector2(W + 0.18, D + 0.18), Vector3(at.x, 0.003 - Station.TOP, at.z - D * 0.5))
+	_st._mesh(Shapes.tube(ring, 0.005, 1, 7), _st._mat(Station.BLACK, 0.4), Vector3.ZERO, flat)
+	_st._rod(Vector3(0, -0.045, 0.009), Vector3(-0.005, -0.16, 0.009), 0.008, _st._mat(Station.BLACK, 0.4), flat)
+	_st._shadow(Vector2(w + 0.18, d + 0.18), Vector3(at.x, 0.003 - Station.TOP, at.z - d * 0.5))
 
 
 ## In the control room, where the bed used to be: a table to unroll charts on.
@@ -602,68 +570,12 @@ func _build_table() -> void:
 
 func _draw_sheet(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("e0dcc8"))
-	for i in CHARTS.size():
-		c.draw_set_transform(_chart_at(i).position)
-		_draw_chart(c, CHARTS[i][0], CHARTS[i][1])
-	c.draw_set_transform(Vector2.ZERO)
 	var ink := Color("2a2f33")
 	for i in DRAWERS.size():
-		var at := Vector2(i % 4, i / 4) * LABEL + Vector2(0, LABELS_AT)
+		var at := Vector2(i % 4, i / 4) * LABEL
 		_st._centred(c, DRAWERS[i], at.y + 38, LABEL.x, 22, ink, at.x)
 	for i in 24:
 		var at := Vector2(i % 12, i / 12) * SPINE + Vector2(0, SPINES_AT)
 		c.draw_rect(Rect2(at + Vector2(3, 3), SPINE - Vector2(6, 6)), Color("8c3a30"), false, 2.0)
 		_st._centred(c, SPINES[i % SPINES.size()], at.y + 32, SPINE.x, 14, ink, at.x)
 		_st._centred(c, str(1971 + (i * 7) % 24), at.y + 60, SPINE.x, 24, ink, at.x)
-
-
-## Five hours of the sky, to the same scale as the chart in the control room (see
-## Station._draw_chart()), with every star down to FAINTEST.
-func _draw_chart(c: Control, title: String, from: float) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, CHART_SIZE), Color("16283f"))
-	var ink := Color("9db8ca")
-	var star := Color("ece6cd")
-	var warm := Color("e0b878")
-	var box := Rect2(74, 26, 502, 502)
-	c.draw_rect(box, Color("1b3250"))
-	# Hours count on past 24, from the right edge to the left.
-	var at := func(ra: float, dec: float) -> Vector2:
-		return box.position + Vector2(1.0 - fposmod(ra - from, 24.0) / 5.0, (60.0 - dec) / 67.0) * box.size
-	for i in 6:
-		var x := box.end.x - i * box.size.x / 5.0
-		c.draw_line(Vector2(x, box.position.y), Vector2(x, box.end.y + 7), Color(ink, 0.4), 1.4, true)
-		_st._centred(c, "%dh" % (int(from + i) % 24), box.end.y + 28, 60, 22, star, x - 30)
-	for dec in range(0, 61, 10):
-		var y: float = at.call(from, dec).y
-		c.draw_line(Vector2(box.position.x - 7, y), Vector2(box.end.x, y), Color(ink, 0.4), 1.4, true)
-		c.draw_string(c.get_theme_default_font(), Vector2(10, y + 8), "+%d" % dec if dec else "0", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, star)
-	_st._centred(c, "RA", box.end.y + 52, box.size.x, 22, warm, box.position.x)
-	c.draw_string(c.get_theme_default_font(), Vector2(10, at.call(from, 35.0).y + 8), "DEC", HORIZONTAL_ALIGNMENT_RIGHT, 54, 22, warm)
-
-	for figure: Array in FIGURES:
-		var last := Vector2.INF
-		for i in range(0, figure.size(), 2):
-			var p: Vector2 = at.call(figure[i], figure[i + 1])
-			if not box.has_point(p):
-				p = Vector2.INF
-			elif last.is_finite():
-				c.draw_line(last, p, ink, 2.0, true)
-			last = p
-	var data := Marshalls.base64_to_raw(Stars.DATA)
-	for i in Stars.COUNT:
-		var k := i * 6
-		var bright := data[k + 4] / 25.0 - 2.0
-		if bright > FAINTEST:
-			break  # they are in order
-		var p: Vector2 = at.call(data.decode_u16(k) * 24.0 / 65536.0, data.decode_u16(k + 2) * 180.0 / 65535.0 - 90.0)
-		if box.grow(-4.0).has_point(p):
-			c.draw_circle(p, clampf(5.2 - bright, 1.0, 6.5), star, true, -1.0, true)
-	c.draw_rect(box, ink, false, 2.0)
-	for word: String in WORDS:
-		var p: Vector2 = at.call(WORDS[word][0], WORDS[word][1])
-		if box.has_point(p):
-			var x := clampf(p.x - 90, box.position.x + 2, box.end.x - 182)
-			_st._centred(c, word, p.y + 7, 180, 19, ink, x)
-	c.draw_line(Vector2(12, 594), Vector2(CHART_SIZE.x - 12, 594), Color(ink, 0.7), 1.4)
-	_st._write(c, title, Vector2(28, 632), 30, star)
-	_st._write(c, "R.R.O.   Epoch 2000.0   East is to the left", Vector2(29, 653), 14, ink)
