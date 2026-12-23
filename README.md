@@ -223,6 +223,7 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/bedroom.gd` | The bedroom: the wardrobe, the chest of drawers with the radio, and the curtains. The bed is in `station.gd`. |
 | `scripts/bathroom.gd` | The bathroom: the toilet, the basin, the shower and the washing machine. |
 | `scripts/entrance.gd` | The entrance: the front door, the coat rail and the boots. |
+| `scripts/boots.gd` | The two pairs of boots there, and how a boot is made from rings. |
 | `scripts/outhouse.gd` | The garage, and the utility room with the fuse box and the tank for hot water. |
 | `scripts/lounge.gd` | The back of the control room: the sofa, the coffee and the books. |
 | `scripts/photos.gd` | The photos on the walls, how they are framed, what there is to read about them, and their credits. |
