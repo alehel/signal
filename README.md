@@ -133,7 +133,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 
 | Room | What is in it |
 | --- | --- |
-| Control room | The desk, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee machine, a bookcase, and a table with some rolls and the star goggles on it. |
+| Control room | The desk with a copy of Doom on it, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee machine, a bookcase, and a table with some rolls and the star goggles on it. |
 | Hall | In the middle of the house, with doors to the control room, the bedroom, the bathroom, the archive, the entrance and the stairs. A bench and lockers. |
 | Entrance | The front door, on the side of the road. It stays shut until the dish loses its power: click it before that, and you remember that you are still on duty (`ON_DUTY` in `scripts/intro.gd`). An empty coat rail, boots and a bench. |
 | Garage | Empty, with an oil stain and tyre marks where the car stands. The big door stays shut. The timer for the engine heater is on the wall beside it. |

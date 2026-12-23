@@ -318,6 +318,62 @@ static func tile(size: Vector2, lip: float) -> Array:
 	return st.commit_to_arrays()
 
 
+## The face of something moulded, facing up at height `face`: a rounded rectangle, with `sunk` places in
+## it that go down to `bottom` with sloping sides.
+static func sunken(d: Vector2, r: float, sunk: Array[Rect2], face: float, bottom: float) -> Array:
+	const SLOPE := 0.0006
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var add := func(corners: PackedVector3Array, normal: Vector3) -> void:
+		if (corners[2] - corners[0]).cross(corners[1] - corners[0]).dot(normal) < 0.0:
+			corners.reverse()
+		verts.append_array(corners)
+		for i in 3:
+			normals.append(normal)
+	# Cut along every edge of the sunken places, all the way across, or there would be gaps where a
+	# corner of one piece meets the side of another.
+	var xs := [-d.x, d.x]
+	var ys := [-d.y, d.y]
+	for hole in sunk:
+		xs.append_array([hole.position.x, hole.end.x])
+		ys.append_array([hole.position.y, hole.end.y])
+	xs.sort()
+	ys.sort()
+	var outline := rounded(d, r)
+	for k in ys.size() - 1:
+		for h in xs.size() - 1:
+			var piece := Rect2(xs[h], ys[k], xs[h + 1] - xs[h], ys[k + 1] - ys[k])
+			if minf(piece.size.x, piece.size.y) < 0.00001 or sunk.any(func(hole: Rect2) -> bool: return hole.has_point(piece.get_center())):
+				continue
+			var corners := PackedVector2Array([piece.position, Vector2(piece.end.x, piece.position.y), piece.end, Vector2(piece.position.x, piece.end.y)])
+			for part in Geometry2D.intersect_polygons(outline, corners):
+				var order := Geometry2D.triangulate_polygon(part)
+				for i in range(0, order.size(), 3):
+					var three := PackedVector3Array()
+					for m in 3:
+						three.append(Vector3(part[order[i + m]].x, face, part[order[i + m]].y))
+					add.call(three, Vector3.UP)
+	for hole in sunk:
+		var low := hole.grow(-SLOPE)
+		var ring := func(q: Rect2, y: float) -> Array:
+			return [Vector3(q.position.x, y, q.position.y), Vector3(q.end.x, y, q.position.y), Vector3(q.end.x, y, q.end.y), Vector3(q.position.x, y, q.end.y)]
+		var top: Array = ring.call(hole, face)
+		var under: Array = ring.call(low, bottom)
+		for i in 4:
+			var j := (i + 1) % 4
+			var inward: Vector3 = [Vector3.BACK, Vector3.LEFT, Vector3.FORWARD, Vector3.RIGHT][i]
+			var normal := (inward * (face - bottom) + Vector3.UP * SLOPE).normalized()
+			add.call(PackedVector3Array([top[i], top[j], under[j]]), normal)
+			add.call(PackedVector3Array([top[i], under[j], under[i]]), normal)
+		add.call(PackedVector3Array([under[0], under[1], under[2]]), Vector3.UP)
+		add.call(PackedVector3Array([under[0], under[2], under[3]]), Vector3.UP)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = verts
+	out[Mesh.ARRAY_NORMAL] = normals
+	return out
+
+
 ## A sheet of paper or a label facing +Z, showing `cut` (0 to 1) of its texture.
 ## `lift` gives how far each point stands forward, from x and y between -1 and 1.
 static func sheet(d: Vector2, cut: Rect2, lift: Callable, cells := 6) -> Array:
