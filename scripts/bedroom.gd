@@ -705,9 +705,9 @@ static func _draw_stations(c: Control) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
 	for line: Array in [["NRK P1", Vector2(50, 122), "91,2", 322], ["NRK P2", Vector2(43, 244), "87,6", 331], ["NRK P3", Vector2(54, 392), "102,6", 312], ["P4", Vector2(47, 518), "104,0", 317]]:
-		var slope := rng.randf_range(0.015, 0.055)
+		var slope := rng.randf_range(0.0, 0.012)
 		Station.scrawl(c, line[0], line[1], 48.0, Color("2a3a70"), 999, slope)
-		Station.scrawl(c, line[2], Vector2(line[3], line[1].y - slope * (line[3] - line[1].x) + rng.randf_range(-5, 5)), 48.0, Color("2a3a70"), 999, slope)
+		Station.scrawl(c, line[2], Vector2(line[3], line[1].y - slope * (line[3] - line[1].x) + rng.randf_range(-2, 2)), 48.0, Color("2a3a70"), 999, slope)
 
 
 ## One half of the runner, with its end to the left: eight-petalled stars between rows of teeth.

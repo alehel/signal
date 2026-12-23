@@ -4911,7 +4911,7 @@ static func scrawl(c: CanvasItem, s: String, at: Vector2, h: float, col: Color, 
 				v = (v + 1) % versions
 			used[place] = v
 			code = first + v
-		var foot := at.y - slope * (x - at.x) + rng.randf_range(-0.025, 0.025) * h
+		var foot := at.y - slope * (x - at.x) + rng.randf_range(-0.01, 0.01) * h
 		if n < count:
 			HANDWRITING.draw_char(c.get_canvas_item(), Vector2(x, foot), code, fs, col)
 		x += HANDWRITING.get_char_size(code, fs).x
