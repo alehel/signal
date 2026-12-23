@@ -9,6 +9,7 @@ extends Node
 ##   --chapter=N       start at chapter N, as if resuming a save (see Transmission.CHAPTERS)
 ##   --until=N         stop after chapter N
 ##   --shots=DIR       save screenshots of key moments to DIR (needs a real renderer)
+##   --lang=CODE       play in this language, "en" or "nb" (--autoplay is in English without it)
 ##   --crt-overlay     use the cheap version of the CRT effect (see crt.gd)
 ##
 ## The game is for computers, in a window of its own or in a browser. It is laid out on
@@ -73,11 +74,17 @@ func _ready() -> void:
 			until = int(a.trim_prefix("--until="))
 
 	settings = Settings.new()
+	if _autoplay:
+		settings.language = "en"
 	settings.keep = not _autoplay
 	if settings.keep:
 		settings.load_saved()
 	else:
 		settings.fullscreen = false
+	for a in args:
+		if a.begins_with("--lang=") and Settings.LANGUAGES.has(a.trim_prefix("--lang=")):
+			settings.language = a.trim_prefix("--lang=")
+	TranslationServer.set_locale(settings.locale())
 	Quality.room_lines = settings.resolution.y
 	if not _fitted:
 		_fitted = true
@@ -449,6 +456,12 @@ func _apply_setting(what: String) -> void:
 				synth.sample_music()
 			if what != "music":
 				synth.glyph("q")
+		"language":
+			TranslationServer.set_locale(settings.locale())
+			if room:
+				await room.station.reprint()
+				if room:
+					room.refresh()  # the still around the monitor, too
 		"resolution":
 			Quality.room_lines = settings.resolution.y
 			if intro and intro.has_room():

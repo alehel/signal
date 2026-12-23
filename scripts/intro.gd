@@ -30,19 +30,23 @@ const LINES := [
 	"It's probably nothing. But you're the one with the big dish.",
 	"Take a look, would you?",
 ]
+const ON_DUTY := "I'm still on duty."  ## What you think when you try the front door.
+const THOUGHT_SEC := 2.5      ## How long that shows.
 const LETTERS_PER_SEC := 38.0
 const GAME_BG := Color(0.0196, 0.051, 0.047)
 
 const EYES := 1.64             ## Height of your eyes when standing.
-const START := Vector2(-1.75, 7.9)  ## Where you start: just out of bed, with a view of the phone through both doors. On the floor: x and z.
+const START := Vector2(-0.75, 9.4)  ## Where you start: just out of bed, facing the open door. You hear the phone, and it gets louder as you come closer. On the floor: x and z.
 const REACH := 1.25            ## How close, along the floor, something must be for you to use it.
 const STOPS := {               ## Where --autoplay stands to use things.
-	"phone": Vector2(-0.66, 0.82), "bed": Vector2(-2.0, 7.45), "computer": Vector2(0.62, 1.35), "printer": Vector2(-1.7, 0.75),
-	"ceiling light": Vector2(-0.70, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-1.87, 8.60),
-	"hall light": Vector2(-2.2, 5.4), "bedroom light": Vector2(-2.0, 6.9), "bathroom light": Vector2(0.3, 6.9), "archive light": Vector2(2.4, 6.9),
-	"control door": Vector2(-1.0, 4.1), "bedroom door": Vector2(-1.7, 7.4), "bathroom door": Vector2(0.0, 5.4), "archive door": Vector2(1.7, 5.4), "stair door": Vector2(1.9, 5.4),
+	"phone": Vector2(-0.66, 0.82), "bed": Vector2(-1.0, 8.95), "computer": Vector2(0.62, 1.35), "printer": Vector2(-1.7, 0.75),
+	"ceiling light": Vector2(-0.70, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-0.87, 10.10),
+	"hall light": Vector2(-1.0, 6.5), "bedroom light": Vector2(-1.0, 8.0), "bathroom light": Vector2(1.3, 8.0), "archive light": Vector2(3.4, 8.0),
+	"control door": Vector2(-1.0, 4.1), "bedroom door": Vector2(-0.7, 8.5), "bathroom door": Vector2(1.0, 6.5), "archive door": Vector2(2.7, 6.5), "stair door": Vector2(2.9, 6.4),
+	"entrance door": Vector2(2.9, 5.4), "entrance light": Vector2(5.0, 5.2), "front door": Vector2(4.2, 0.3), "garage door": Vector2(4.9, 3.0), "garage light": Vector2(6.5, 2.2),
+	"utility door": Vector2(11.4, 5.2), "utility light": Vector2(10.8, 6.5),
 	Charts.HOOK: Vector2(1.5, 0.75), "goggles": Vector2(1.8, 3.45)}
-const AT_CABINET := Vector2(2.6, 8.2)  ## And for the drawers.
+const AT_CABINET := Vector2(3.6, 9.3)  ## And for the drawers.
 const CABINET_REACH := 2.1     ## The hooks behind the cabinet, and its top, are further away than REACH.
 const HIGHEST := 1.5           ## How far up you can look, in radians: almost straight up.
 const SPEED := 1.5             ## Metres per second.
@@ -82,7 +86,8 @@ var _letters := 0.0
 var _shot_done := {}
 ## What is left for --autoplay to try.
 var _chores := ["bed lamp", "bedroom light", "bedroom light", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "drawer 7", "in drawer 7", Charts.HOOK, "drawer 6", "in drawer 6", Charts.HOOK, "hall light",
-	"hall light", "ceiling light", "desk lamp", "ceiling light", "goggles"]
+	"hall light", "ceiling light", "desk lamp", "ceiling light", "goggles", "entrance door", "entrance door", "entrance light", "entrance light", "front door",
+	"garage door", "garage light", "utility door", "utility light"]
 
 var _at := START
 var _strolled := false     ## Whether --autoplay has been to the roof,
@@ -114,9 +119,12 @@ var _dimming: Control      ## Darkens the room, but not the monitor, while you l
 var _prepared := false     ## The still of the room is being drawn; see room.gd.
 var _dimmed := 0.0         ## How far that is, 0 to 1.
 var _box: PanelContainer
+var _who: Label
+var _thought_left := 0.0   ## Seconds that a thought of your own still shows in the box.
 var _text: Label
 var _more: Label
 var _goggles_hint: Label    ## Says which key puts the goggles on, when you have just taken them.
+var _goggles_key := ""
 var _hint_left := HINT_SEC  ## Seconds that it still shows, unless you press the key before that.
 var _pointer: Control      ## The dot in the middle of the view.
 
@@ -172,7 +180,9 @@ func _ready() -> void:
 	var letter := event.physical_keycode
 	if OS.has_feature("pc") and DisplayServer.get_name() != "headless":  # a browser doesn't tell
 		letter = DisplayServer.keyboard_get_label_from_physical(letter)
-	_goggles_hint = Sheet.hint("Press %s to wear the star goggles" % OS.get_keycode_string(letter), 1)  # over the one for the papers
+	_goggles_key = OS.get_keycode_string(letter)
+	_goggles_hint = Sheet.hint("", 1)  # over the one for the papers
+	_word_hint()
 	add_child(_goggles_hint)
 	_pointer = Control.new()
 	_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -183,6 +193,15 @@ func _ready() -> void:
 	_place_camera()
 	# Right away, and not when the light comes on: a browser only allows it soon after a click.
 	hold_mouse()
+
+
+func _word_hint() -> void:
+	_goggles_hint.text = tr("Press %s to wear the star goggles") % _goggles_key
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _goggles_hint:
+		_word_hint()
 
 
 func _exit_tree() -> void:
@@ -227,11 +246,11 @@ func _build_dialog() -> void:
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rows.add_theme_constant_override("separation", 6)
 	_box.add_child(rows)
-	var who := Label.new()
-	who.text = SPEAKER
-	who.add_theme_font_size_override("font_size", 14)
-	who.add_theme_color_override("font_color", Token.WARM)
-	rows.add_child(who)
+	_who = Label.new()
+	_who.text = SPEAKER
+	_who.add_theme_font_size_override("font_size", 14)
+	_who.add_theme_color_override("font_color", Token.WARM)
+	rows.add_child(_who)
 	_text = Label.new()
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
@@ -325,8 +344,10 @@ func tap() -> void:
 		return
 	if _phase != "talk" or _line < 0:
 		return
-	if _letters < _text.text.length():
-		_letters = _text.text.length()
+	# The label translates its text itself, so this is not as long as what it shows.
+	var total := tr(_text.text).length()
+	if _letters < total:
+		_letters = total
 	elif _line + 1 < LINES.size():
 		_say(_line + 1)
 	else:
@@ -341,8 +362,23 @@ func skip() -> void:
 func _say(i: int) -> void:
 	_line = i
 	_letters = 0.0
+	_who.visible = true
+	_text.remove_theme_font_override("font")
 	_text.text = LINES[i]
 	_text.visible_characters = 0
+
+
+## Shows something you think yourself, for a moment. It is in italics, unlike what people say.
+func _think(thought: String) -> void:
+	_thought_left = THOUGHT_SEC
+	_who.visible = false
+	var italic := FontVariation.new()
+	italic.base_font = get_theme_default_font()
+	italic.variation_transform = Transform2D(Vector2(1.0, 0.2), Vector2(0.0, 1.0), Vector2.ZERO)
+	_text.add_theme_font_override("font", italic)
+	_text.text = thought
+	_text.visible_characters = -1
+	_more.modulate.a = 0.0
 
 
 func _enter(phase: String) -> void:
@@ -425,10 +461,11 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if _station:
 		_station.room = _station.plan.follow(_at)
-		_station.outdoors = {"roof": 1.0, "stairs": smoothstep(4.95, Rooftop.EXIT, _at.x)}.get(_station.room, 0.0)
+		_station.outdoors = {"roof": 1.0, "stairs": smoothstep(5.95, Rooftop.EXIT, _at.x)}.get(_station.room, 0.0)
 		_shade.color.a = _darkness()
 		if _phase != "talk":
-			_box.modulate.a = move_toward(_box.modulate.a, 0.0, delta * 4.0)
+			_thought_left = maxf(0.0, _thought_left - delta) if _phase == "roam" else 0.0
+			_box.modulate.a = move_toward(_box.modulate.a, float(_thought_left > 0.0), delta * 4.0)
 		_ring()
 		_feed(delta)
 		_console.seated = _phase == "console"
@@ -542,13 +579,14 @@ func _talk(delta: float) -> void:
 			_say(0)
 		return
 	_box.modulate.a = move_toward(_box.modulate.a, 1.0, delta * 4.0)
-	var total := _text.text.length()
+	var line := tr(_text.text)
+	var total := line.length()
 	var before := int(_letters)
 	_letters = minf(_letters + delta * LETTERS_PER_SEC, total)
 	var now := int(_letters)
 	_text.visible_characters = now
 	# A muffled telephone voice: one short tone every few letters.
-	if now / 3 != before / 3 and now < total and _text.text[now] != " ":
+	if now / 3 != before / 3 and now < total and line[now] != " ":
 		synth.tone([196.0, 220.0, 233.1, 207.7][now % 4], 0.06, "tri", 0.05)
 	_more.modulate.a = 1.0 if now == total and fmod(_clock, 0.9) < 0.55 else 0.0
 	if now == total and _line == 1:
@@ -592,12 +630,12 @@ func _stroll() -> void:
 	# [where to go, whether that is upstairs, where to look from there, the name of a picture]
 	var z := Rooftop.DOOR_AT.y
 	var out := Rooftop.EXIT
-	for leg: Array in [[Vector2(1.7, z), false, Vector3(5.0, 1.6, z), "00b-stairs-door"], [Vector2(3.4, z), false, Vector3(7.0, 2.6, z), "00b-stairs-up"],
+	for leg: Array in [[Vector2(2.7, z), false, Vector3(6.0, 1.6, z), "00b-stairs-door"], [Vector2(4.4, z), false, Vector3(8.0, 2.6, z), "00b-stairs-up"],
 			[Vector2(out - 0.6, z), true, Vector3(out + 3.0, 5.4, z), "00b-stairs-out"], [Vector2(out + 1.4, z), true, Vector3(20.0, 14.0, z), "00b-roof-east"],
-			[Vector2(out + 1.6, z), true, Vector3(6.0, 4.6, z), "00b-roof-stairhouse"], [Vector2(3.0, 2.0), true, Vector3(0.0, 6.0, -9.0), "00b-roof-south"],
-			[Vector2(1.9, -0.3), true, Vector3(-6.0, 9.0, -20.0), "00b-roof-moon"], [Vector2(-3.2, -0.3), true, Vector3(-12.0, 0.0, -14.0), "00b-roof-down"],
-			[Vector2(-2.0, 8.0), true, Vector3(-20.0, 22.0, 9.0), "00b-roof-west"], [Vector2(2.0, 9.4), true, Vector3(2.0, 6.0, 20.0), "00b-roof-north"],
-			[Vector2(out - 1.5, z), true, Vector3(2.65, 1.0, z), "00b-stairs-down"], [Vector2(1.7, z), false, Vector3(4.0, 1.4, z), "00b-stairs-back"]]:
+			[Vector2(out + 1.6, z), true, Vector3(7.0, 4.6, z), "00b-roof-stairhouse"], [Vector2(3.0, 2.0), true, Vector3(0.0, 6.0, -9.0), "00b-roof-south"],
+			[Vector2(1.9, -0.3), true, Vector3(-6.0, 9.0, -20.0), "00b-roof-moon"], [Vector2(-2.2, -0.3), true, Vector3(-12.0, 0.0, -14.0), "00b-roof-down"],
+			[Vector2(-2.1, 8.0), true, Vector3(-20.0, 22.0, 9.0), "00b-roof-west"], [Vector2(2.0, 10.3), true, Vector3(2.0, 6.0, 20.0), "00b-roof-north"],
+			[Vector2(out - 1.5, z), true, Vector3(3.65, 1.0, z), "00b-stairs-down"], [Vector2(2.7, z), false, Vector3(5.0, 1.4, z), "00b-stairs-back"]]:
 		_goal = leg[0]
 		_goal_up = leg[1]
 		while _goal.is_finite():
@@ -894,7 +932,7 @@ static func _direction(yaw: float, pitch: float) -> Vector3:
 func _things() -> Array:
 	if _phase != "roam" or _station.plan.is_up:
 		return []
-	var things := ["computer"] if _answered else ["phone", "computer"]
+	var things := ["computer", "front door"] if _answered else ["phone", "computer", "front door"]
 	if _station.bed_made < 2:
 		things.append("bed")
 	if _printing > PRINT_SEC and is_finite(_printing):
@@ -929,7 +967,7 @@ func _in_reach(thing: String) -> bool:
 		return _at.clamp(Vector2(box.position.x, box.position.z), Vector2(box.end.x, box.end.z))
 	if FloorPlan.DOORS.has(thing):
 		# From either side of it, but not through a wall.
-		return FloorPlan.room_at(_at) in ["hall", FloorPlan.DOORS[thing].room] and _at.distance_to(near.call(_boxes(thing)[0])) <= REACH
+		return FloorPlan.room_at(_at) in FloorPlan.sides(thing) and _at.distance_to(near.call(_boxes(thing)[0])) <= REACH
 	return _boxes(thing).any(func(box: AABB):
 		var to: Vector2 = near.call(box)
 		return _at.distance_to(to) <= (CABINET_REACH if thing in ["left hook", "right hook", "cabinet"] else REACH) and _station.plan.sight(_at, to).distance_to(to) < 0.05)
@@ -954,6 +992,9 @@ func _use(thing: String) -> void:
 		else:
 			synth.tone(1661.2, 0.03, "tri", 0.05)  # paper, and the wooden rail
 			synth.tone(415.3, 0.04, "tri", 0.08, 0.08)
+		return
+	if thing == "front door":
+		_think(ON_DUTY)
 		return
 	if thing == "goggles":
 		_station.goggles.take()

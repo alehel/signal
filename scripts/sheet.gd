@@ -73,6 +73,12 @@ func _ready() -> void:
 	add_child(_hint)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		for p: Page in _pages.values():
+			p.queue_redraw()
+
+
 ## A line of help at the bottom of the screen, `row` lines up. It is not shown yet.
 static func hint(text: String, row: int) -> Label:
 	var l := Label.new()
@@ -217,7 +223,7 @@ func _write_notes(delta: float) -> void:
 
 
 func _note(k: String) -> String:
-	return NOTES[k][-1] if _revised.has(k) else NOTES[k][0]
+	return tr(NOTES[k][-1] if _revised.has(k) else NOTES[k][0])
 
 
 # --- drawing ---

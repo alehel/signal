@@ -24,31 +24,34 @@ const SCREEN_SIZE := Vector2(0.44, 0.33)
 ## What the player can use, as boxes to click on. The first is the thing itself.
 const USABLE := {
 	"phone": [AABB(Vector3(-0.66, 0.74, -0.15), Vector3(0.28, 0.11, 0.28))],
-	"bed": [AABB(Vector3(-3.58, 0.25, 7.34), Vector3(0.92, 0.50, 1.98))],
+	"bed": [AABB(Vector3(-2.58, 0.25, 8.84), Vector3(0.92, 0.50, 1.98))],
 	"computer": [AABB(Vector3(-0.29, 0.74, -0.65), Vector3(0.58, 0.69, 0.52)), AABB(Vector3(-0.24, 0.74, -0.13), Vector3(0.48, 0.05, 0.32))],
 	"desk lamp": [AABB(Vector3(-0.86, 1.15, -0.30), Vector3(0.22, 0.18, 0.23)), AABB(Vector3(-1.06, 0.74, -0.44), Vector3(0.20, 0.38, 0.18))],
-	"bed lamp": [AABB(Vector3(-2.59, 0.56, 9.07), Vector3(0.23, 0.33, 0.23))],
+	"bed lamp": [AABB(Vector3(-1.59, 0.56, 10.57), Vector3(0.23, 0.33, 0.23))],
 	"printer": [AABB(Vector3(-2.12, 1.12, -0.56), Vector3(0.58, 0.40, 0.46))],
+	"front door": [AABB(Vector3(3.76, 0.0, -0.80), Vector3(0.88, 2.04, 0.08))],
 }
 ## The lights. The first one of each room is on the ceiling and has a switch by the door.
 const ROOM_LIGHTS := {
 	"control": ["ceiling light", "desk lamp"], "hall": ["hall light"], "bedroom": ["bedroom light", "bed lamp"],
-	"bathroom": ["bathroom light"], "archive": ["archive light"]}
-const LIGHTS := ["ceiling light", "desk lamp", "hall light", "bedroom light", "bed lamp", "bathroom light", "archive light"]
-const LEFT_OFF := ["bathroom light", "archive light"]  ## Those that nobody left on.
-## Where the switches are, on the wall, and whether they face the window (or away from it).
+	"bathroom": ["bathroom light"], "archive": ["archive light"],
+	"entrance": ["entrance light"], "garage": ["garage light"], "utility": ["utility light"]}
+const LIGHTS := ["ceiling light", "desk lamp", "hall light", "bedroom light", "bed lamp", "bathroom light", "archive light", "entrance light", "garage light", "utility light"]
+const LEFT_OFF := ["bathroom light", "archive light", "garage light", "utility light"]  ## Those that nobody left on.
+## Where the switches are, on the wall, and how far that is turned: 0 faces away from the window, and PI towards it.
 const SWITCHES := {
-	"ceiling light": [Vector3(-0.64, 1.2, 4.65), true], "hall light": [Vector3(-2.06, 1.2, 6.05), true],
-	"bedroom light": [Vector3(-2.06, 1.2, 6.15), false], "bathroom light": [Vector3(0.56, 1.2, 6.15), false],
-	"archive light": [Vector3(2.46, 1.2, 6.15), false]}
+	"ceiling light": [Vector3(-0.64, 1.2, 4.65), PI], "hall light": [Vector3(-1.06, 1.2, 7.15), PI],
+	"bedroom light": [Vector3(-1.06, 1.2, 7.25), 0.0], "bathroom light": [Vector3(1.56, 1.2, 7.25), 0.0],
+	"archive light": [Vector3(3.46, 1.2, 7.25), 0.0], "entrance light": [Vector3(5.0, 1.2, 5.85), PI],
+	"garage light": [Vector3(5.8, 1.2, 2.32), PI * 0.5], "utility light": [Vector3(11.26, 1.2, 5.95), 0.0]}
 const STRIKE_SEC := 1.2    ## From the click of the switch to a steady ceiling light.
 const NIGHT_AMBIENT := 0.07  ## What is left of the light from everywhere when all of them are off.
 
 ## Where the bed stands on the floor: x and z.
-const BED := Rect2(-3.58, 7.34, 0.92, 1.98)
-const NIGHT_STAND := Rect2(-2.61, 8.98, 0.42, 0.34)
+const BED := Rect2(-2.58, 8.84, 0.92, 1.98)
+const NIGHT_STAND := Rect2(-1.61, 10.48, 0.42, 0.34)
 ## The cushion on the floor: part of the bed until it is picked up.
-const CUSHION := AABB(Vector3(-2.70, 0.0, 8.54), Vector3(0.42, 0.12, 0.42))
+const CUSHION := AABB(Vector3(-1.70, 0.0, 10.04), Vector3(0.42, 0.12, 0.42))
 const PILLOW_LANDS := [0.6, 0.8, 1.0]  ## When each pillow is in its place, as parts of the time it takes to do them all.
 const PILLOW_TAKES := 0.6
 const QUILT_FOOT := -0.915  ## Where the quilt starts, from the middle of the bed.
@@ -423,6 +426,9 @@ var _mats := {}
 var _plain := {}  ## The materials in _mats, to look them up by.
 var _grains := {}
 var _papers: Array[Dictionary] = []
+var _sheets: Array[Dictionary] = []  ## How to draw each of them again.
+var _outdated := false
+var _reprinting := false
 var _exit: StandardMaterial3D  ## The face of the fire exit signs.
 var _blob: StandardMaterial3D
 var _crease_noise := FastNoiseLite.new()  ## For rumpled cloth.
@@ -525,8 +531,7 @@ func door_box(door: String) -> AABB:
 
 ## The box to click on for the switch of a ceiling light.
 static func switch_box(light: String) -> AABB:
-	var at: Vector3 = SWITCHES[light][0]
-	return AABB(at - Vector3(0.04, 0.06, 0.02 if SWITCHES[light][1] else 0.0), Vector3(0.08, 0.12, 0.02))
+	return Transform3D(Basis(Vector3.UP, SWITCHES[light][1]), SWITCHES[light][0]) * AABB(Vector3(-0.04, -0.06, 0.0), Vector3(0.08, 0.12, 0.02))
 
 
 ## Hides the rooms that can't be in view.
@@ -730,12 +735,12 @@ func _process(delta: float) -> void:
 func _build_room() -> void:
 	var wall := _grained(Color("b3b196"), "plaster", 5.0)
 	# The wall behind the desk, around a window 2.4 m wide.
-	_box(Vector3(6.0, 1.36, 0.1), Vector3(0, 0.68, -0.8), wall, null, 0.0)
-	_box(Vector3(6.0, 0.4, 0.1), Vector3(0, 2.5, -0.8), wall, null, 0.0)
-	_box(Vector3(1.8, 0.94, 0.1), Vector3(-2.1, 1.83, -0.8), wall, null, 0.0)
-	_box(Vector3(1.8, 0.94, 0.1), Vector3(2.1, 1.83, -0.8), wall, null, 0.0)
-	_box(Vector3(0.1, 2.7, 6.0), Vector3(-2.65, 1.35, 2.0), wall, null, 0.0)
-	_box(Vector3(0.1, 2.7, 6.0), Vector3(2.65, 1.35, 2.0), wall, null, 0.0)
+	_box(Vector3(5.3, 1.36, 0.1), Vector3(0, 0.68, -0.8), wall, null, 0.0)
+	_box(Vector3(5.3, 0.4, 0.1), Vector3(0, 2.5, -0.8), wall, null, 0.0)
+	_box(Vector3(1.45, 0.94, 0.1), Vector3(-1.925, 1.83, -0.8), wall, null, 0.0)
+	_box(Vector3(1.45, 0.94, 0.1), Vector3(1.925, 1.83, -0.8), wall, null, 0.0)
+	_box(Vector3(0.1, 2.7, 5.55), Vector3(-2.65, 1.35, 1.925), wall, null, 0.0)
+	_box(Vector3(0.05, 2.7, 5.55), Vector3(2.625, 1.35, 1.925), wall, null, 0.0)
 	_quarters.build_wall("control", 2, 2.7, wall)
 
 	_along_walls(_skirting(), 0.0, _mat(Color("6b6250"), 0.6))
@@ -2190,11 +2195,11 @@ func _draw_drawer_sheet(c: Control) -> void:
 	var ink := Color("27345a")
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), PAPER)
 	for i in 3:
-		c.draw_string(font, Vector2(0, 56 + i * 80), ["FORMS", "TAPE LOGS", "MANUALS"][i], HORIZONTAL_ALIGNMENT_CENTER, 272, 42, ink)
+		c.draw_string(font, Vector2(0, 56 + i * 80), tr(["FORMS", "TAPE LOGS", "MANUALS"][i]), HORIZONTAL_ALIGNMENT_CENTER, 272, 42, ink)
 	c.draw_rect(Rect2(0, 240, 272, 136), Color("a9aba6"))
 	c.draw_rect(Rect2(8, 248, 256, 120), Color("4b4f50"), false, 3.0)
-	c.draw_string(font, Vector2(0, 288), "R.R.O. PROPERTY", HORIZONTAL_ALIGNMENT_CENTER, 272, 23, Color("33373a"))
-	c.draw_string(font, Vector2(0, 340), "No. 0417", HORIZONTAL_ALIGNMENT_CENTER, 272, 42, Color("33373a"))
+	c.draw_string(font, Vector2(0, 288), tr("R.R.O. PROPERTY"), HORIZONTAL_ALIGNMENT_CENTER, 272, 23, Color("33373a"))
+	c.draw_string(font, Vector2(0, 340), tr("No. 0417"), HORIZONTAL_ALIGNMENT_CENTER, 272, 42, Color("33373a"))
 
 
 ## A waste bin with a rolled rim, and paper that was thrown at it.
@@ -4170,7 +4175,7 @@ func _build_walls() -> void:
 
 ## The switch for a ceiling light, by the handle of the door: a plate with a rocker in a recess.
 func _build_switch(light: String) -> void:
-	var sw := _on_wall(SWITCHES[light][0], PI if SWITCHES[light][1] else 0.0)
+	var sw := _on_wall(SWITCHES[light][0], SWITCHES[light][1])
 	_mesh(Shapes.loft([[0.074, 0.114, 0.007, 0.009], [0.08, 0.12, 0.009, 0.006], [0.08, 0.12, 0.009, 0.0]], true, false), _mat(BEIGE, 0.5), Vector3.ZERO, sw)
 	_box(Vector3(0.034, 0.058, 0.002), Vector3(0, 0, 0.0088), _mat(Color("6d654f")), sw, 0.0)
 	var rocker := Node3D.new()
@@ -4460,7 +4465,7 @@ func _build_night_stand() -> void:
 	# The rug: woven in bands, with a fringe at both ends.
 	var rug := Node3D.new()
 	_here.add_child(rug)
-	rug.position = Vector3(-2.22, 0, 8.00)
+	rug.position = Vector3(-1.22, 0, 9.50)
 	rug.rotation.y = 0.05
 	var red := _grained(Color("8f4334"), "carpet", 3.4)
 	var cream := _grained(Color("cdb98c"), "carpet", 3.4)
@@ -4826,27 +4831,50 @@ func _switched(light: String, source: Light3D) -> void:
 ## A material showing what `draw` paints, rendered once. `draw` gets the canvas.
 ## `density` is how many pixels there are to each of those that `draw` counts in.
 func _drawn(px: Vector2i, draw: Callable, opaque := true, density := 1) -> StandardMaterial3D:
-	var view := SubViewport.new()
-	view.size = px * density
-	view.disable_3d = true
-	view.transparent_bg = true
-	view.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(view)
-	var c := Control.new()
-	c.size = px
-	c.scale = Vector2.ONE * density
-	c.draw.connect(draw.bind(c))
-	view.add_child(c)
 	var m := _mat(Color.WHITE).duplicate() as StandardMaterial3D
-	m.albedo_texture = view.get_texture()
-	_papers.append({"view": view, "mat": m})
+	_sheets.append({"px": px, "draw": draw, "density": density, "mat": m})
+	m.albedo_texture = _print_sheet(_sheets[-1]).get_texture()
 	if not opaque:
 		_unshade(m)
 	return m
 
 
+func _print_sheet(sheet: Dictionary) -> SubViewport:
+	var view := SubViewport.new()
+	view.size = sheet.px * sheet.density
+	view.disable_3d = true
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(view)
+	var c := Control.new()
+	c.size = sheet.px
+	c.scale = Vector2.ONE * sheet.density
+	c.draw.connect((sheet.draw as Callable).bind(c))
+	view.add_child(c)
+	_papers.append({"view": view, "mat": sheet.mat})
+	return view
+
+
+## Draws everything again, in the language that was just chosen. The lettering that is made of
+## Label3D follows by itself.
+func reprint() -> void:
+	_outdated = true
+	if _reprinting or DisplayServer.get_name() == "headless":
+		return
+	_reprinting = true
+	while not warm:
+		await get_tree().process_frame
+	while _outdated:
+		_outdated = false
+		for sheet in _sheets:
+			_print_sheet(sheet)
+		await _settle_papers()
+	_reprinting = false
+
+
+## In the language of the player, if locale/ has it. So do _centred() and scrawl().
 func _write(c: Control, s: String, at: Vector2, fs: int, col: Color) -> void:
-	c.draw_string(c.get_theme_default_font(), at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	c.draw_string(c.get_theme_default_font(), at, tr(s), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
 func _draw_note(c: Control) -> void:
@@ -5185,7 +5213,7 @@ func _draw_paper_sheet(c: Control) -> void:
 
 
 func _centred(c: Control, s: String, y: float, w: float, fs: int, col: Color, x := 0.0) -> void:
-	c.draw_string(c.get_theme_default_font(), Vector2(x, y), s, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
+	c.draw_string(c.get_theme_default_font(), Vector2(x, y), tr(s), HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
 
 
 func _draw_rota(c: Control, d: Vector2) -> void:
@@ -5249,7 +5277,7 @@ func _draw_calendar(c: Control, d: Vector2) -> void:
 	_write(c, "OCTOBER", Vector2(14, 210), 25, Color("8c2f2a"))
 	_write(c, "1994", Vector2(200, 210), 25, Color("8c2f2a"))
 	for i in 7:
-		_centred(c, "SMTWTFS"[i], 232, 34, 15, Color("7a7467"), 16 + i * 34)
+		_centred(c, tr("SMTWTFS")[i], 232, 34, 15, Color("7a7467"), 16 + i * 34)
 	c.draw_line(Vector2(14, 238), Vector2(d.x - 14, 238), Color("7a7467"), 1.5)
 	# The first was a Saturday.
 	for day in 31:
@@ -5404,10 +5432,11 @@ func _draw_people(c: Control, d: Vector2) -> void:
 const STROKES := {
 	"a": "43 13 05 17 36 43 43 47", "b": "00 07 07 04 23 45 27 06", "c": "43 23 05 27 46", "d": "44 13 05 17 36 40 40 47",
 	"e": "06 44 33 23 04 06 17 46", "f": "40 21 24 27/04 44", "g": "43 13 05 16 35 43 43 48 29 08", "h": "00 07 07 04 23 44 47",
-	"i": "04 07/01 01", "k": "00 07/33 05 05 37", "l": "00 06 17", "m": "03 07 07 04 13 24 27 27 24 33 44 47",
+	"i": "04 07/01 01", "j": "24 27 19 08/21 21", "k": "00 07/33 05 05 37", "l": "00 06 17", "m": "03 07 07 04 13 24 27 27 24 33 44 47",
 	"n": "03 07 07 04 23 44 47", "o": "23 05 27 45 23", "p": "03 09/04 23 45 27 06", "r": "03 07 07 05 23 33", "s": "33 13 04 35 36 17 06",
 	"t": "10 15 27 37/03 33", "u": "03 05 17 36 43 43 47", "v": "03 27 27 43", "w": "03 17 17 24 24 37 37 43", "x": "03 37/33 07",
 	"y": "03 25 25/43 19", "z": "03 43 43 07 07 47",
+	"æ": "03 23 26 07 05 25/25 45 43 23 25 27 47", "ø": "23 05 27 45 23/43 07", "å": "43 13 05 17 36 43 43 47/20 31 22 11 20",
 	"B": "00 07/00 21 32 13 03/03 34 46 27 07", "L": "00 07 07 37", "M": "07 00 00 24 24 40 40 47", "N": "07 00 00 47 47 40", "O": "20 04 27 44 20",
 	"S": "41 20 01 13 34 46 27 06", "V": "00 27 27 40", "T": "00 40/20 27",
 	"0": "20 03 27 44 20", "1": "02 20 20 27", "2": "02 10 31 33 07 07 47", "3": "01 20 32 13 13 35 27 06", "4": "30 05 05 45/33 38",
@@ -5419,6 +5448,7 @@ const STROKES := {
 ## Writes `s` by hand from `at` on the baseline; `h` is the height of a capital.
 ## Only the first `count` letters, if that is given. Returns how wide it all is.
 static func scrawl(c: CanvasItem, s: String, at: Vector2, h: float, col: Color, w: float, count := 999) -> float:
+	s = TranslationServer.translate(s)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = s.hash()
 	var k := h / 7.0

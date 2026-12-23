@@ -24,6 +24,7 @@ Debug flags go after `--`:
 | `--chapter=N` | Starts at chapter N (0 to 8), as if resuming a save. Handy for testing a later chapter. Any chapter, including 0, skips the menu and the intro. |
 | `--until=N` | Stops after chapter N. With `--chapter`, this plays just a part of the story. |
 | `--shots=DIR` | Saves screenshots of key moments to `DIR`. Needs a real renderer, so it doesn't work with `--headless`. |
+| `--lang=CODE` | Plays in this language, `en` or `nb`. Without it, `--autoplay` is in English. |
 | `--crt-overlay` | Uses the cheap version of the CRT effect, drawn over the picture instead of reading the screen back. |
 
 A full smoke test takes a few seconds, as `--fixed-fps` doesn't wait for real time:
@@ -67,10 +68,19 @@ Open them from the menu. The arrow keys select and change; so do clicks and drag
 | Master volume | The volume of everything. The two below are parts of it. |
 | Music | The volume of the drone and the swelling chord. |
 | Effects | The volume of everything else: the phone, the bells, footsteps and so on. |
+| Language | English or Norwegian. Automatic follows the system, and is English if there is no translation. It changes right away, also what is printed in the room. |
 | Resolution | The size of the window. In fullscreen, which always fills the screen, it is how finely the 3D room is drawn; text and glyphs stay sharp. Automatic picks a size that suits the screen. Only on a computer. |
 | Fullscreen | On or off. On to begin with. Only on a computer. |
 
 They are kept in `user://settings.cfg`, apart from the save, so starting over doesn't touch them. Whether to start in fullscreen is also kept in `user://startup.cfg`, which Godot reads before it opens the window. `scripts/settings.gd` has the screen and the file; `_apply_setting()` in `main.gd` puts a change into effect.
+
+## Languages
+
+The English text in the code is the key, and `locale/nb.po` has the Norwegian for it. What isn't in that file stays in English. That is on purpose for the computer and what it prints, the equipment, and the star charts and the goggles, since the people on the bulletin board use the names on the charts as clues.
+
+Labels and buttons translate themselves. What is drawn in code goes through `tr()`: in the station, `_write()`, `_centred()` and `scrawl()` do that for you. The handwriting only has the letters in `STROKES` in `scripts/station.gd`, so a translated note may need a new one there.
+
+To add a language, copy `locale/nb.po`, add the copy under Localization in the project settings, and add its code to `LANGUAGES` in `scripts/settings.gd` and to `locale()` there.
 
 ## Saving and starting over
 
@@ -80,15 +90,15 @@ Progress is saved at the start of each chapter. If you leave partway through, yo
 
 ## The intro
 
-A new game opens in the dark, with a phone ringing. The light comes on, and you are standing next to your bed in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing, across the hall in the control room. You can see it from the bed, through two open doors. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
+A new game opens in the dark, with a phone ringing. The light comes on, and you are standing next to your bed in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing, across the hall in the control room. You can't see it from the bed, but it gets louder as you come closer. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
-There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it, and another shows for a few seconds when you take the star goggles, and says which key puts them on. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light, a door, a drawer, a star chart or the star goggles.
+There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it, and another shows for a few seconds when you take the star goggles, and says which key puts them on. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light, a door (the front door too), a drawer, a star chart or the star goggles.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
 You use everything from where you stand, as long as it is within reach. The game never walks you to a set spot first. Clicking something further away is like clicking the floor there: you walk that way, but nothing is used.
 
-The lights go on and off. Click the lamp on the desk or the one by the bed, or the switch by the door of each room for its ceiling light. The lights in the bathroom and the archive are off at first. The fire exit signs are always lit.
+The lights go on and off. Click the lamp on the desk or the one by the bed, or the switch by the door of each room for its ceiling light. The lights in the bathroom, the archive, the garage and the utility room are off at first. The fire exit signs are always lit.
 
 The doors open and close with a click too. A door that meets you on its way waits until you step aside.
 
@@ -114,16 +124,19 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 | Room | What is in it |
 | --- | --- |
 | Control room | The desk, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee machine, a bookcase, and a table with some rolls and the star goggles on it. |
-| Hall | The doors to all the other rooms, and to the stairs. An empty coat rail, boots and lockers. |
+| Hall | In the middle of the house, with doors to the control room, the bedroom, the bathroom, the archive, the entrance and the stairs. A bench and lockers. |
+| Entrance | The front door, on the side of the road. That one stays shut: click it, and you remember that you are still on duty (`ON_DUTY` in `scripts/intro.gd`). An empty coat rail, boots and a bench. |
+| Garage | Empty, with an oil stain where the car stands. The big door stays shut. |
+| Utility room | Behind the garage, under the top of the stairs: the fuse box, the tank for hot water, and bags of grit and salt. |
 | Bedroom | The bed, where the game begins. |
-| Bathroom | Toilet, basin and shower. |
+| Bathroom | Toilet, basin, shower and washing machine. |
 | Archive | Star charts: some on the walls, some rolled up in pigeonholes, and a cabinet with a drawer for each chart. Boxes of papers. |
-| Stairs | Eighteen steps up, and a door that leads down and out. That one stays shut. |
-| Roof | Nothing between you and the stars. |
+| Stairs | Eighteen steps up to the roof. |
+| Roof | Over the whole house, with the same outline. Nothing between you and the stars. |
 
 The charts show the real stars from `scripts/stars.gd`. Together they cover the whole way round the sky, and they overlap.
 
-`scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The roof lies over the rooms, so it has a navigation map of its own, and halfway up the stairs you go from one to the other. The rooms themselves are built in `scripts/quarters.gd`, the back of the control room in `scripts/lounge.gd`, and the stairs and the roof in `scripts/rooftop.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
+`scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The roof lies over the rooms, so it has a navigation map of its own, and halfway up the stairs you go from one to the other. The outline of the roof is `EDGE` in `scripts/rooftop.gd`: change it when you move the outer walls. The rooms themselves are built in `scripts/quarters.gd`, the back of the control room in `scripts/lounge.gd`, and the stairs and the roof in `scripts/rooftop.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
 
 ### The star charts
 
@@ -191,11 +204,12 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/crt.gd` | The monitor: scanlines, curved glass, static, and switching on and off. One shader over the screen, under the buttons. |
 | `scripts/menu.gd` | The first screen: start, continue, new game, quit. Also the pause menu that Esc opens. |
 | `scripts/settings.gd` | The settings screen, and the file they are kept in. |
+| `locale/nb.po` | The Norwegian text. |
 | `scripts/intro.gd` | The opening: the dark and the light, walking around, the phone call, the first-person camera, and the handover to the game. |
 | `scripts/glass.gd` | The part of the window that is the monitor's screen. The game is laid out inside it. |
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
-| `scripts/quarters.gd` | The rooms behind the control room: the hall, the bedroom, the bathroom and the archive with its star charts. |
+| `scripts/quarters.gd` | The rooms around the control room: the hall, the bedroom, the bathroom, the archive with its star charts, the entrance, the garage and the utility room. |
 | `scripts/lounge.gd` | The back of the control room: the sofa, the coffee, the books, and the prints on the walls. |
 | `scripts/rooftop.gd` | The stairs at the end of the hall, and the roof. |
 | `scripts/floor_plan.gd` | Where the rooms, doors and furniture are, where you can walk, and what a wall hides. |

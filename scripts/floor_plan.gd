@@ -9,23 +9,35 @@ extends RefCounted
 const WALL := 0.1  ## How thick the walls between the rooms are.
 const ROOMS := {
 	"control": Rect2(-2.6, -0.75, 5.2, 5.4),
-	"hall": Rect2(-3.6, 4.75, 6.2, 1.3),
-	"bedroom": Rect2(-3.6, 6.15, 2.8, 3.2),
-	"bathroom": Rect2(-0.7, 6.15, 1.8, 2.4),
-	"archive": Rect2(1.2, 6.15, 3.4, 3.6),
-	"stairs": Rect2(2.7, 4.85, Rooftop.EXIT - WALL * 0.5 - 2.7, 1.1),
+	"hall": Rect2(-2.6, 4.75, 6.2, 2.4),
+	"bedroom": Rect2(-2.6, 7.25, 2.8, 3.6),
+	"bathroom": Rect2(0.3, 7.25, 1.8, 3.6),
+	"archive": Rect2(2.2, 7.25, 3.4, 3.6),
+	"entrance": Rect2(2.7, -0.75, 3.0, 5.4),
+	"garage": Rect2(5.8, -0.75, 6.6, 6.6),
+	"stairs": Rect2(3.7, 6.0, TURN + 0.8 - 3.7, 1.1),  # only the lower part: the upper one is over the utility room
+	"utility": Rect2(8.5, 5.95, 3.9, 1.2),
 }
-## Each door joins the hall to a `room`. `x` is the middle of the doorway and `z` the middle of
+## The rest of the entrance, which goes round the corner of the hall. There is no wall in between.
+const NOOK := Rect2(3.7, 4.65, 2.0, 1.2)
+## All of the stairs.
+const STAIRWELL := Rect2(3.7, 6.0, Rooftop.EXIT - WALL * 0.5 - 3.7, 1.1)
+## Each door joins the hall, or the room it is `from`, to a `room`. `x` is the middle of the doorway and `z` the middle of
 ## the wall. `hinge` is the side it hangs on (-1: the left on a map, 1: the right), `way` where it
 ## opens to (-1 or 1 along z), and `far` how far, in degrees. One in a wall that runs along z is
 ## `turned` a quarter: what is said of x is then so of -z, and what is said of z of x.
 const DOORS := {
 	"control door": {"room": "control", "x": -1.35, "z": 4.7, "hinge": -1, "way": 1, "far": 172.0},
-	"bedroom door": {"room": "bedroom", "x": -1.35, "z": 6.1, "hinge": 1, "way": 1, "far": 84.0},
-	"bathroom door": {"room": "bathroom", "x": -0.15, "z": 6.1, "hinge": -1, "way": 1, "far": 84.0},
-	"archive door": {"room": "archive", "x": 1.75, "z": 6.1, "hinge": -1, "way": 1, "far": 84.0},
-	"stair door": {"room": "stairs", "x": 2.65, "z": 5.4, "hinge": -1, "way": 1, "far": 88.0, "turned": true},
+	"bedroom door": {"room": "bedroom", "x": -0.35, "z": 7.2, "hinge": 1, "way": 1, "far": 84.0},
+	"bathroom door": {"room": "bathroom", "x": 0.85, "z": 7.2, "hinge": -1, "way": 1, "far": 84.0},
+	"archive door": {"room": "archive", "x": 2.75, "z": 7.2, "hinge": -1, "way": 1, "far": 84.0},
+	"stair door": {"room": "stairs", "x": 3.65, "z": 6.55, "hinge": -1, "way": 1, "far": 88.0, "turned": true},
+	"entrance door": {"room": "entrance", "x": 3.65, "z": 5.3, "hinge": -1, "way": 1, "far": 88.0, "turned": true},
+	"garage door": {"room": "garage", "from": "entrance", "x": 5.75, "z": 3.0, "hinge": -1, "way": 1, "far": 172.0, "turned": true},
+	"utility door": {"room": "utility", "from": "garage", "x": 10.6, "z": 5.9, "hinge": -1, "way": -1, "far": 172.0},
 }
+## The front door, on the side of the road. It stays shut, so it is not one of DOORS.
+const FRONT_DOOR := {"x": 4.2, "z": -0.8}
 const DOORWAY := Vector2(0.9, 2.05)
 const PIVOT := 0.035       ## How far the hinges stand out from the wall.
 const SWING_SEC := 0.9
@@ -35,21 +47,23 @@ const BODY := 0.3          ## How close to things the middle of you gets.
 const ELBOW := 0.24        ## A door stops against you at this distance.
 const CHAIR := Vector2(0.0, 0.98)
 const CHAIR_ROOM := 0.56   ## How close to the middle of the chair you can get.
-const CABINET := Rect2(1.94, 8.63, 1.32, 1.12)  ## For the charts, in the archive.
+const CABINET := Rect2(2.94, 9.73, 1.32, 1.12)  ## For the charts, in the archive.
 ## What stands on the floor. The bed and the rest of the bedroom are in quarters.gd too.
 const FURNITURE: Array[Rect2] = [
 	Rect2(-2.6, -0.75, 5.2, 1.15),  # the desk, and the cabinet and the rack beside it
 	Rect2(0.5, 3.8, 1.6, 0.85),     # the table for charts
 	Rect2(-2.6, 2.0, 0.88, 1.8), Rect2(-2.6, 3.91, 0.44, 0.68),     # the sofa, and the cupboard for coffee
 	Rect2(2.3, 2.74, 0.3, 0.92), Rect2(-0.5, 4.54, 0.94, 0.11),     # the bookcase, and the radiator by the door
-	Rect2(-3.6, 4.85, 0.45, 1.1),   # the lockers in the hall
-	Rect2(1.2, 4.75, 1.0, 0.1),     # the coat rail, and the boots
-	Rect2(-3.6, 7.34, 0.96, 2.01), Rect2(-2.64, 8.98, 0.45, 0.37),  # the bed and the night stand
-	Rect2(-3.6, 6.2, 0.58, 1.0), Rect2(-1.22, 7.6, 0.42, 0.95),     # the wardrobe and the chest of drawers
-	Rect2(-0.45, 7.83, 0.40, 0.72), Rect2(0.68, 6.95, 0.42, 0.55), Rect2(0.25, 7.7, 0.85, 0.85),  # toilet, basin and shower
-	Rect2(4.18, 6.35, 0.42, 3.0), Rect2(1.2, 7.4, 0.5, 1.3), CABINET,  # shelves, rolls and the chart cabinet
+	Rect2(-2.6, 5.4, 0.45, 1.1), Rect2(0.85, 4.75, 1.3, 0.38),     # the lockers and the bench in the hall
+	Rect2(2.7, 0.5, 0.1, 1.0), Rect2(2.7, 2.35, 0.38, 1.3),         # the coat rail with the boots, and the bench by the front door
+	Rect2(8.5, 6.42, 0.98, 0.73), Rect2(11.68, 6.43, 0.72, 0.72),   # the bags, and the tank for hot water
+	Rect2(-2.6, 8.84, 0.96, 2.01), Rect2(-1.64, 10.48, 0.45, 0.37),  # the bed and the night stand
+	Rect2(-2.6, 7.3, 0.58, 1.0), Rect2(-0.22, 9.1, 0.42, 0.95),     # the wardrobe and the chest of drawers
+	Rect2(0.55, 10.13, 0.40, 0.72), Rect2(1.68, 8.05, 0.42, 0.55), Rect2(1.25, 10.0, 0.85, 0.85),  # toilet, basin and shower
+	Rect2(0.3, 8.26, 0.62, 0.62),   # the washing machine
+	Rect2(5.18, 7.45, 0.42, 3.0), Rect2(2.2, 8.5, 0.5, 1.3), CABINET,  # shelves, rolls and the chart cabinet
 ]
-const TURN := 6.9          ## Halfway up the stairs: from here on (x), you walk on the plan of the roof.
+const TURN := 7.2          ## Halfway up the stairs: from here on (x), you walk on the plan of the roof.
 const CM := 100.0  ## The navigation is in centimetres: it counts in whole cells of 1.
 
 ## Each of DOORS: whether it is to be `open`, and how far on the way it is (`part`, 0 to 1).
@@ -75,7 +89,7 @@ var _passable := {}
 
 func _init() -> void:
 	for door in DOORS:
-		var ajar: bool = door in ["control door", "bedroom door"]
+		var ajar: bool = door in ["control door", "bedroom door", "entrance door"]
 		doors[door] = {"open": ajar, "part": float(ajar)}
 	_map = _new_map()
 	_region = _new_region(_map)
@@ -180,7 +194,7 @@ func _gap(door: String, at: Vector2) -> float:
 ## Works out where you can walk.
 func _bake() -> void:
 	var around := NavigationMeshSourceGeometryData2D.new()
-	for room: Rect2 in ROOMS.values():
+	for room: Rect2 in ROOMS.values() + [NOOK.grow_side(SIDE_TOP, 0.05)]:
 		around.add_traversable_outline(_outline(room))
 	for door: String in DOORS:
 		_passable[door] = is_passable(door)
@@ -206,7 +220,7 @@ func _bake() -> void:
 ## The same for the roof: all of it but the walls of the stairhouse, which you enter through its door.
 func _bake_roof() -> void:
 	var around := NavigationMeshSourceGeometryData2D.new()
-	around.add_traversable_outline(_outline(Rooftop.EDGE.grow(-Rooftop.PARAPET.x)))
+	around.add_traversable_outline(PackedVector2Array(Array(Rooftop.inside()).map(func(p: Vector2): return p * CM)))
 	for wall in Rooftop.house_walls():
 		around.add_obstruction_outline(_outline(wall))
 	_lay(_roof_region, around)
@@ -236,14 +250,18 @@ func clear(p: Vector2, up := is_up) -> Vector2:
 
 ## Notices when you go up or down the stairs. Returns the room you are in.
 func follow(you: Vector2) -> String:
-	if (ROOMS.stairs as Rect2).has_point(you):
-		is_up = you.x > TURN
+	if is_up:
+		is_up = not (STAIRWELL.has_point(you) and you.x < TURN)
+	else:
+		is_up = (ROOMS.stairs as Rect2).has_point(you) and you.x > TURN
 	return where(you, is_up)
 
 
 ## The room that a place is in, or "roof".
 static func where(p: Vector2, up: bool) -> String:
-	return "roof" if up and not (ROOMS.stairs as Rect2).has_point(p) else room_at(p)
+	if up:
+		return "stairs" if STAIRWELL.has_point(p) else "roof"
+	return room_at(p)
 
 
 ## Where to head for first, to get from one place to another. If there is no way, it leads to
@@ -266,7 +284,7 @@ static func room_at(p: Vector2) -> String:
 	for room: String in ROOMS:
 		if (ROOMS[room] as Rect2).has_point(p):
 			return room
-	return "hall"
+	return "entrance" if NOOK.has_point(p) else "hall"
 
 
 ## The last place you can see from `from`, in the direction of `to`: that itself, or where a wall
@@ -283,7 +301,7 @@ func sight(from: Vector2, to: Vector2) -> Vector2:
 
 
 func is_open(p: Vector2) -> bool:
-	for room: Rect2 in ROOMS.values():
+	for room: Rect2 in ROOMS.values() + [NOOK]:
 		if room.has_point(p):
 			return true
 	for door: String in DOORS:
@@ -292,22 +310,24 @@ func is_open(p: Vector2) -> bool:
 	return false
 
 
-## The rooms that can be in view from `room`: through its door the hall, and from there every
-## room with an open door. The roof only shows from the hall and the stairs.
+## The two rooms that a door joins.
+static func sides(door: String) -> Array:
+	return [DOORS[door].get("from", "hall"), DOORS[door].room]
+
+
+## The rooms that can be in view from `room`: all that you can get to through open doors. The roof
+## only shows from the hall, the entrance and the stairs.
 func in_view(room: String) -> Array[String]:
 	if room == "roof":
 		return in_view("stairs")
 	var seen: Array[String] = [room]
-	if room == "stairs" or room == "hall" and doors["stair door"].part > 0.0:
+	for next in seen:  # it grows on the way
+		for door: String in DOORS:
+			var both := sides(door)
+			if doors[door].part > 0.0 and next in both:
+				var other: String = both[1 - both.find(next)]
+				if not other in seen:
+					seen.append(other)
+	if room == "stairs" or room in ["hall", "entrance"] and "stairs" in seen:
 		seen.append("roof")
-	var ajar := {}
-	for door: String in DOORS:
-		ajar[DOORS[door].room] = doors[door].part > 0.0
-	if room != "hall":
-		if not ajar[room]:
-			return seen
-		seen.append("hall")
-	for other: String in ajar:
-		if ajar[other] and other != room:
-			seen.append(other)
 	return seen

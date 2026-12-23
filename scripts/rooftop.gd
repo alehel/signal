@@ -10,7 +10,7 @@ extends RefCounted
 const HEIGHT := 3.24       ## Of the roof you walk on: eighteen steps up.
 const STEPS := 18
 const TREAD := 0.26
-const DOOR_AT := Vector2(2.65, 5.4)  ## The door to the stairs, in floor_plan.gd: x and z.
+const DOOR_AT := Vector2(3.65, 6.55)  ## The door to the stairs, in floor_plan.gd: x and z.
 const FIRST_STEP := 1.15   ## Where the first step rises, in metres from that door.
 const OUT := 6.5           ## The way out onto the roof: the outside of the house. From the door too,
 const EXIT := DOOR_AT.x + OUT  ## and as x on the map.
@@ -21,7 +21,11 @@ const BEND := 1.5          ## Where the ceiling starts to rise, and
 const LEVEL := BEND + (HEIGHT - 0.29) * TREAD * STEPS / HEIGHT  ## where it is level again.
 const HOUSE := Rect2(EXIT - 4.205, DOOR_AT.y - 0.67, 4.205, 1.34)  ## What stands on the roof over them: x and z on the map.
 const HOUSE_HIGH := 2.4
-const EDGE := Rect2(-3.75, -0.85, 15.75, 10.8)  ## The outside of the parapet, around all the rooms.
+## The outside of the parapet, which follows the walls of the rooms below, as rectangles,
+const WINGS: Array[Rect2] = [Rect2(-2.75, -0.85, 15.3, 8.2), Rect2(-2.75, 7.35, 8.5, 3.6)]
+## and its corners.
+const EDGE: PackedVector2Array = [Vector2(-2.75, -0.85), Vector2(12.55, -0.85), Vector2(12.55, 7.35), Vector2(5.75, 7.35),
+	Vector2(5.75, 10.95), Vector2(-2.75, 10.95)]
 const PARAPET := Vector2(0.2, 0.95)  ## How thick and high it is.
 
 var _st: Station
@@ -53,6 +57,11 @@ static func _climb(z: float) -> float:
 
 static func _ceiling(z: float) -> float:
 	return minf(2.55 + maxf(0.0, z - BEND) * HEIGHT / STEPS / TREAD, HEIGHT + 2.26)
+
+
+## The corners of the roof inside the parapet.
+static func inside() -> PackedVector2Array:
+	return Geometry2D.offset_polygon(EDGE, -PARAPET.x, Geometry2D.JOIN_MITER)[0]
 
 
 ## What you can't walk through on the roof: the walls of the house, and the vents behind it.
@@ -135,23 +144,8 @@ func _build_stairs() -> void:
 		_st._rod(at, at + Vector3(0, -0.06, 0), 0.007, steel, n)
 		_st._rod(at + Vector3(0, -0.06, 0), at + Vector3(-0.075, -0.06, 0), 0.007, steel, n)
 
-	# The door that leads down and out, on the landing. It is shut. Like the others, but with a bar to push.
-	var down := Node3D.new()
-	n.add_child(down)
-	down.position = Vector3(WELL.y, 0, 0.61)
-	down.rotation.y = -PI * 0.5
-	for side in [-1.0, 1.0]:
-		_st._box(Vector3(0.06, 2.06, 0.03), Vector3(side * 0.43, 1.03, 0.012), line, down, 0.004)
-	_st._box(Vector3(0.92, 0.06, 0.03), Vector3(0, 2.05, 0.012), line, down, 0.004)
-	_st._box(Vector3(0.81, 2.03, 0.02), Vector3(0, 1.015, 0.004), _st._mat(Color("59686b"), 0.5), down, 0.002)
-	var panels := Node3D.new()
-	down.add_child(panels)
-	panels.scale.x = 0.79 / Quarters.PLATE.x
-	_st._door_face(panels, 0.0)
-	for side in [-1.0, 1.0]:
-		_st._box(Vector3(0.03, 0.09, 0.05), Vector3(side * 0.31, 1.04, 0.035), steel, down, 0.004)
-	_st._rod(Vector3(-0.31, 1.04, 0.06), Vector3(0.31, 1.04, 0.06), 0.013, _st._mat(Color("a8322a"), 0.4), down)
-	_st._exit_sign(_st._on_wall(Vector3(DOOR_AT.x + down.position.z, 0, DOOR_AT.y - WELL.y), 0.0))
+	# The way out is through the hall, for those who come down.
+	_st._exit_sign(_st._on_wall(Vector3(DOOR_AT.x + 0.055, 0, DOOR_AT.y), PI * 0.5))
 
 	# The lamps: a plain one below, and a red one above, so that you keep your night vision.
 	for lamp in [[Vector3(mid, 2.55, 0.6), Color("ffe2b0"), 1.3], [Vector3(mid, HEIGHT + 2.26, OUT - 0.45), Station.RED, 0.8]]:
@@ -186,38 +180,54 @@ func _build_roof() -> void:
 	var zinc := _st._mat(Color("8d979c"), 0.85)
 	var wood := _st._grained(Color("8a7d68"), "wood", 3.0)
 	var dark := _st._mat(Color("34383a"), 0.7)
-	var edge := EDGE
 	var house := HOUSE
 
 	# Strips of felt, laid across, with a gap for the stairs.
 	var felts := [_st._grained(Color("5d6367"), "speck", 2.2), _st._grained(Color("555b5f"), "speck", 2.2)]
-	var z := edge.position.y
 	var strip := 0
-	while z < edge.end.y - 0.01:
-		var to := minf(z + 1.0, edge.end.y)
-		var runs := [[edge.position.x, edge.end.x, z, to]]
-		if to > house.position.y and z < house.end.y:
-			runs = [[edge.position.x, house.position.x, z, to], [house.end.x, edge.end.x, z, to],
-				[house.position.x, house.end.x, z, minf(to, house.position.y)], [house.position.x, house.end.x, maxf(z, house.end.y), to]]
-		for run in runs:
-			if run[3] - run[2] > 0.001:
-				_facet(n, Vector3(run[0], HEIGHT, run[2]), Vector3(run[1], HEIGHT, run[2]), Vector3(run[1], HEIGHT, run[3]), Vector3(run[0], HEIGHT, run[3]), Vector3.UP, felts[strip % 2])
-				if run[2] == z:
-					_st._box(Vector3(run[1] - run[0], 0.006, 0.05), Vector3((run[0] + run[1]) * 0.5, HEIGHT + 0.002, z), dark, n, 0.0)
-		z = to
-		strip += 1
+	for wing in WINGS:
+		var z := wing.position.y
+		while z < wing.end.y - 0.01:
+			var to := minf(z + 1.0, wing.end.y)
+			var runs := [[wing.position.x, wing.end.x, z, to]]
+			if to > house.position.y and z < house.end.y:
+				runs = [[wing.position.x, house.position.x, z, to], [house.end.x, wing.end.x, z, to],
+					[house.position.x, house.end.x, z, minf(to, house.position.y)], [house.position.x, house.end.x, maxf(z, house.end.y), to]]
+			for run in runs:
+				if run[3] - run[2] > 0.001:
+					_facet(n, Vector3(run[0], HEIGHT, run[2]), Vector3(run[1], HEIGHT, run[2]), Vector3(run[1], HEIGHT, run[3]), Vector3(run[0], HEIGHT, run[3]), Vector3.UP, felts[strip % 2])
+					if run[2] == z:
+						_st._box(Vector3(run[1] - run[0], 0.006, 0.05), Vector3((run[0] + run[1]) * 0.5, HEIGHT + 0.002, z), dark, n, 0.0)
+			z = to
+			strip += 1
 
-	# The parapet, under a metal cap.
+	# The parapet, under a metal cap, and the outside of the walls below it.
 	var thick := PARAPET.x
 	var tall := PARAPET.y
-	var mid := edge.get_center()
-	for side in [-1.0, 1.0]:
-		var x: float = mid.x + side * (edge.size.x - thick) * 0.5
-		_st._box(Vector3(thick, tall + 0.4, edge.size.y), Vector3(x, HEIGHT + tall * 0.5 - 0.2, mid.y), render, n, 0.0)
-		_st._box(Vector3(thick + 0.08, 0.035, edge.size.y + 0.08), Vector3(x, HEIGHT + tall + 0.012, mid.y), zinc, n, 0.006)
-		var at: float = mid.y + side * (edge.size.y - thick) * 0.5
-		_st._box(Vector3(edge.size.x - thick * 2.0, tall + 0.4, thick), Vector3(mid.x, HEIGHT + tall * 0.5 - 0.2, at), render, n, 0.0)
-		_st._box(Vector3(edge.size.x - thick * 2.0 - 0.08, 0.035, thick + 0.08), Vector3(mid.x, HEIGHT + tall + 0.012, at), zinc, n, 0.006)
+	for i in EDGE.size():
+		var a := EDGE[i]
+		var b := EDGE[(i + 1) % EDGE.size()]
+		var along := (b - a).normalized()
+		var inward := Vector2(-along.y, along.x)
+		# Every piece fills the corner where it ends. In an inner corner, the next one does.
+		var next := (EDGE[(i + 2) % EDGE.size()] - b).normalized()
+		var before := (a - EDGE[i - 1]).normalized()
+		var from := a + along * (thick if along.dot(Vector2(-before.y, before.x)) > 0.0 else 0.0)
+		var to := b + along * (0.0 if next.dot(inward) > 0.0 else thick)
+		var mid := (from + to) * 0.5 + inward * thick * 0.5
+		var long := from.distance_to(to)
+		var is_across := absf(along.x) > 0.5
+		_st._box(Vector3(long, tall + 0.4, thick) if is_across else Vector3(thick, tall + 0.4, long), Vector3(mid.x, HEIGHT + tall * 0.5 - 0.2, mid.y), render, n, 0.0)
+# The cap sticks out a little on both sides, and is mitred at the corners.
+		var turned := Vector2(-before.y, before.x) + inward
+		var turning := inward + Vector2(-next.y, next.x)
+		var cap := func(at: Vector2, corner: Vector2, deep: float, up: float) -> Vector3:
+			return Vector3(at.x + corner.x * deep, HEIGHT + tall + up, at.y + corner.y * deep)
+		var far := thick + 0.04
+		_facet(n, cap.call(a, turned, -0.04, 0.03), cap.call(b, turning, -0.04, 0.03), cap.call(b, turning, far, 0.03), cap.call(a, turned, far, 0.03), Vector3.UP, zinc)
+		for side: Array in [[-0.04, -1.0], [far, 1.0]]:
+			_facet(n, cap.call(a, turned, side[0], -0.005), cap.call(b, turning, side[0], -0.005), cap.call(b, turning, side[0], 0.03), cap.call(a, turned, side[0], 0.03), Vector3(inward.x, 0, inward.y) * side[1], zinc)
+		_facet(n, Vector3(a.x, -3.0, a.y), Vector3(b.x, -3.0, b.y), Vector3(b.x, HEIGHT, b.y), Vector3(a.x, HEIGHT, a.y), Vector3(-inward.x, 0, -inward.y), render)
 
 	# The stairhouse: a wedge that rises with the stairs.
 	n = _from_door()
@@ -264,7 +274,7 @@ func _build_roof() -> void:
 		_st._mesh(Shapes.lathe([[vent[2] * 1.7, 0.0], [vent[2] * 1.7, 0.03], [0.0, 0.11]], 20), zinc, at + Vector3(0, vent[1] + 0.04, 0), n)
 		_st._cylinder(vent[2] * 0.6, 0.06, at + Vector3(0, vent[1] + 0.02, 0), dark, n)
 	n = _st._here
-	var mast := Vector3(edge.position.x + 0.26, HEIGHT, edge.end.y - 0.26)
+	var mast := Vector3(EDGE[5].x + 0.26, HEIGHT, EDGE[5].y - 0.26)
 	_st._rod(mast, mast + Vector3(0, 3.0, 0), 0.022, zinc, n, 0.014)
 	_st._rod(mast + Vector3(-0.3, 2.7, 0), mast + Vector3(0.3, 2.7, 0), 0.009, zinc, n)
 	_st._box(Vector3(0.18, 0.09, 0.006), mast + Vector3(0.36, 2.78, 0), dark, n, 0.0)

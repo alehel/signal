@@ -1,12 +1,12 @@
 class_name Settings
 extends Control
-## The settings: how loud it all is, and the music and the effects within that, and on a computer the
-## resolution and fullscreen. Opened from the menu.
+## The settings: how loud it all is, and the music and the effects within that, the language, and on a
+## computer the resolution and fullscreen. Opened from the menu.
 ##
 ## Holds the values and keeps them in a file of their own, so that starting over
 ## doesn't wipe them. main.gd puts them into effect whenever `changed` is emitted.
 
-signal changed(what: String)  ## "master", "music", "effects", "resolution" or "fullscreen".
+signal changed(what: String)  ## "master", "music", "effects", "language", "resolution" or "fullscreen".
 signal closed
 
 const PATH := "user://settings.cfg"
@@ -14,12 +14,17 @@ const STARTUP_PATH := "user://startup.cfg"
 const STEP := 0.05
 const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080),
 	Vector2i(2560, 1440), Vector2i(3840, 2160)]
+## The languages by their codes, in their own words. The texts are in locale/, except for English,
+## which is what the code says.
+const LANGUAGES := {"": "Automatic", "en": "English", "nb": "Norsk"}
 const COLUMN := 204.0  ## From the names to the values.
 const INDENT := 30.0   ## How far in a line is that belongs to the one above.
 
 var master := 1.0
 var music := 1.0
 var effects := 1.0
+## One of LANGUAGES. Empty: that of the system, if there is a translation.
+var language := ""
 ## Zero: chosen by the game, from the size of the screen.
 var resolution := Vector2i.ZERO
 var fullscreen := true
@@ -50,6 +55,10 @@ class Line extends Control:
 		modulate.a = Menu.UNPICKED
 		focus_entered.connect(_light.bind(1.0))
 		focus_exited.connect(_light.bind(Menu.UNPICKED))
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSLATION_CHANGED:
+			queue_redraw()
 
 	func _light(a: float) -> void:
 		modulate.a = a
@@ -106,9 +115,9 @@ class Line extends Control:
 			var bend := size.y * 0.5
 			draw_line(Vector2(5, -8), Vector2(5, bend if part == "last" else size.y - 6.0), twig, 1.5)
 			draw_line(Vector2(5, bend), Vector2(INDENT - 8.0, bend), twig, 1.5)
-			draw_string(font, Vector2(INDENT, y - 2.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Token.INK)
+			draw_string(font, Vector2(INDENT, y - 2.0), tr(label), HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Token.INK)
 		else:
-			draw_string(font, Vector2(0, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Token.INK)
+			draw_string(font, Vector2(0, y), tr(label), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Token.INK)
 		if is_level:
 			var track := _track()
 			var mid := size.y * 0.5
@@ -118,7 +127,7 @@ class Line extends Control:
 			draw_circle(Vector2(x, mid), 4.5 if part else 7.0, Token.INK, true, -1.0, true)
 			draw_string(font, Vector2(track.y + 20.0, y - 2.0), "%d%%" % roundi(level * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 18 if part else 20, Token.INK)
 		elif value:
-			draw_string(font, Vector2(COLUMN, y - 2.0), "‹  %s  ›" % value.call(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Token.INK)
+			draw_string(font, Vector2(COLUMN, y - 2.0), "‹  %s  ›" % tr(value.call()), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Token.INK)
 
 
 func _ready() -> void:
@@ -142,6 +151,7 @@ func _ready() -> void:
 	_add_level("Master volume", "master")
 	_add_level("Music", "music", "middle")
 	_add_level("Effects", "effects", "last")
+	_add("Language", _change_language, func(): return LANGUAGES[language])
 	if OS.has_feature("pc") and not Engine.is_embedded_in_editor():
 		_add("Resolution", _change_resolution, _resolution_text)
 		_add("Fullscreen", func(_way: int):
@@ -210,6 +220,9 @@ func load_saved() -> void:
 	master = clampf(float(cfg.get_value("sound", "master", 1.0)), 0.0, 1.0)
 	music = clampf(float(cfg.get_value("sound", "music", 1.0)), 0.0, 1.0)
 	effects = clampf(float(cfg.get_value("sound", "effects", 1.0)), 0.0, 1.0)
+	language = str(cfg.get_value("text", "language", ""))
+	if not LANGUAGES.has(language):
+		language = ""
 	var size_px := Vector2i(cfg.get_value("screen", "resolution", Vector2i.ZERO))
 	resolution = size_px if size_px in SIZES else Vector2i.ZERO
 	fullscreen = cfg.get_value("screen", "fullscreen", true)
@@ -222,6 +235,7 @@ func save() -> void:
 	cfg.set_value("sound", "master", master)
 	cfg.set_value("sound", "music", music)
 	cfg.set_value("sound", "effects", effects)
+	cfg.set_value("text", "language", language)
 	cfg.set_value("screen", "resolution", resolution)
 	cfg.set_value("screen", "fullscreen", fullscreen)
 	cfg.save(PATH)
@@ -236,6 +250,20 @@ func save() -> void:
 func _changed(what: String) -> void:
 	save()
 	changed.emit(what)
+
+
+func _change_language(way: int) -> void:
+	var codes := LANGUAGES.keys()
+	language = codes[posmod(codes.find(language) + way, codes.size())]
+	_changed("language")
+
+
+## The code of the language to show.
+func locale() -> String:
+	if language:
+		return language
+	# A system may call Norwegian any of these.
+	return "nb" if OS.get_locale_language() in ["nb", "no", "nn"] else "en"
 
 
 ## Automatic, and then the sizes that this screen has room for.

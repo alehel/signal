@@ -1,0 +1,419 @@
+# Signal in Norwegian. The English text in the game is the key: what is not listed here stays in English.
+# That goes for all on the computer and its paper, the equipment, and the star charts, whose names are clues.
+msgid ""
+msgstr ""
+"Language: nb\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# --- The menus and the settings ---
+
+msgid "Paused"
+msgstr "Pause"
+
+msgid "Continue"
+msgstr "Fortsett"
+
+msgid "Skip intro"
+msgstr "Hopp over introen"
+
+msgid "New game"
+msgstr "Nytt spill"
+
+msgid "Settings"
+msgstr "Innstillinger"
+
+msgid "Quit"
+msgstr "Avslutt"
+
+msgid "Erase progress? Press again"
+msgstr "Slette fremgangen? Trykk igjen"
+
+msgid "Master volume"
+msgstr "Hovedvolum"
+
+msgid "Music"
+msgstr "Musikk"
+
+msgid "Effects"
+msgstr "Effekter"
+
+msgid "Language"
+msgstr "Språk"
+
+msgid "Resolution"
+msgstr "Oppløsning"
+
+msgid "Fullscreen"
+msgstr "Fullskjerm"
+
+msgid "On"
+msgstr "På"
+
+msgid "Off"
+msgstr "Av"
+
+msgid "Back"
+msgstr "Tilbake"
+
+msgid "Automatic"
+msgstr "Automatisk"
+
+# --- Hints ---
+
+msgid "Hold Shift to look at your papers"
+msgstr "Hold inne Shift for å se på papirene dine"
+
+msgid "Your papers (hold Shift)"
+msgstr "Papirene dine (hold inne Shift)"
+
+msgid "Press %s to wear the star goggles"
+msgstr "Trykk %s for å ta på stjernebrillene"
+
+msgid "Listen again"
+msgstr "Hør igjen"
+
+# --- The call, and what you think ---
+
+msgid "Are you up? Have you seen the board tonight?"
+msgstr "Er du våken? Har du sett oppslagstavla i kveld?"
+
+msgid "Amateurs. A handful of them, and they all hear the same thing."
+msgstr "Amatører. En håndfull av dem, og alle hører det samme."
+
+msgid "It's probably nothing. But you're the one with the big dish."
+msgstr "Det er sikkert ingenting. Men det er du som har den store parabolen."
+
+msgid "Take a look, would you?"
+msgstr "Ta en titt, er du snill."
+
+msgid "I'm still on duty."
+msgstr "Jeg er fortsatt på vakt."
+
+# --- Your notes beside the glyphs. Handwritten: see STROKES in station.gd for the letters there are ---
+
+msgid "nothing"
+msgstr "ingenting"
+
+msgid "one"
+msgstr "en"
+
+msgid "two"
+msgstr "to"
+
+msgid "three"
+msgstr "tre"
+
+msgid "four"
+msgstr "fire"
+
+msgid "five"
+msgstr "fem"
+
+msgid "and"
+msgstr "og"
+
+msgid "makes"
+msgstr "blir"
+
+msgid "true"
+msgstr "sant"
+
+msgid "false"
+msgstr "usant"
+
+msgid "who?"
+msgstr "hvem?"
+
+msgid "me = the signal"
+msgstr "meg = signalet"
+
+msgid "you = me!"
+msgstr "du = meg!"
+
+msgid "planet?"
+msgstr "planet?"
+
+msgid "home"
+msgstr "hjem"
+
+msgid "them??"
+msgstr "dem??"
+
+msgid "eaters"
+msgstr "spiserne"
+
+# --- The signs on the doors ---
+
+msgid "CONTROL ROOM"
+msgstr "KONTROLLROM"
+
+msgid "ON CALL"
+msgstr "VAKTROM"
+
+msgid "ARCHIVE"
+msgstr "ARKIV"
+
+msgid "STAIRS"
+msgstr "TRAPP"
+
+msgid "ENTRANCE"
+msgstr "INNGANG"
+
+msgid "GARAGE"
+msgstr "GARASJE"
+
+msgid "UTILITY"
+msgstr "TEKNISK"
+
+# --- Other signs and labels ---
+
+msgid "FIRE"
+msgstr "BRANN-"
+
+msgid "EXTINGUISHER"
+msgstr "SLUKKER"
+
+msgid "POWDER"
+msgstr "PULVER"
+
+msgid "Pull pin"
+msgstr "Dra splint"
+
+msgid "Aim low"
+msgstr "Sikt lavt"
+
+msgid "Squeeze"
+msgstr "Klem inn"
+
+msgid "QUIET ZONE"
+msgstr "STILLE SONE"
+
+msgid "No radios"
+msgstr "Ingen radio"
+
+msgid "No microwave"
+msgstr "Ingen mikro"
+
+msgid "Door stays shut"
+msgstr "Hold døra lukket"
+
+msgid "R.R.O.  RECEIVERS IN USE"
+msgstr "R.R.O.  MOTTAKERE I BRUK"
+
+msgid "GRIT"
+msgstr "GRUS"
+
+msgid "COFFEE"
+msgstr "KAFFE"
+
+msgid "10 A  LIGHTS   16 A  SOCKETS\n16 A  HOT WATER   25 A  DISH"
+msgstr "10 A  LYS   16 A  STIKK\n16 A  BEREDER   25 A  PARABOL"
+
+msgid "FORMS"
+msgstr "SKJEMAER"
+
+msgid "TAPE LOGS"
+msgstr "BÅNDLOGG"
+
+msgid "MANUALS"
+msgstr "MANUALER"
+
+msgid "R.R.O. PROPERTY"
+msgstr "TILHØRER R.R.O."
+
+msgid "No. 0417"
+msgstr "Nr. 0417"
+
+msgid "SCANS"
+msgstr "SKANN"
+
+msgid "LETTERS"
+msgstr "BREV"
+
+msgid "REPORTS"
+msgstr "RAPPORTER"
+
+msgid "SKY SURVEY"
+msgstr "HIMMELEN"
+
+msgid "ACCOUNTS"
+msgstr "REGNSKAP"
+
+msgid "WEATHER"
+msgstr "VÆR"
+
+msgid "REPAIRS"
+msgstr "REPARASJON"
+
+msgid "THE SKY AT 21 CENTIMETRES"
+msgstr "HIMMELEN VED 21 CENTIMETER"
+
+msgid "R.R.O.  HI SURVEYS 1 - 6"
+msgstr "R.R.O.  HI-KART 1 - 6"
+
+# --- The names beside the phone, its display, and the emergency list ---
+
+msgid "Control"
+msgstr "Kontroll"
+
+msgid "Dish 2"
+msgstr "Parab. 2"
+
+msgid "Gate"
+msgstr "Port"
+
+msgid "Weather"
+msgstr "Vær"
+
+msgid "Home"
+msgstr "Hjem"
+
+msgid "LINE 1"
+msgstr "LINJE 1"
+
+msgid "EMERGENCY"
+msgstr "NØDNUMMER"
+
+msgid "Power"
+msgstr "Strøm"
+
+# --- The rota, the plan and the calendar ---
+
+msgid "NIGHT SHIFT"
+msgstr "NATTEVAKT"
+
+msgid "R.R.O.  10 - 16 October"
+msgstr "R.R.O.  10. - 16. oktober"
+
+msgid "Mon"
+msgstr "Man"
+
+msgid "Tue"
+msgstr "Tir"
+
+msgid "Wed"
+msgstr "Ons"
+
+msgid "Thu"
+msgstr "Tor"
+
+msgid "Fri"
+msgstr "Fre"
+
+msgid "Sat"
+msgstr "Lør"
+
+msgid "Sun"
+msgstr "Søn"
+
+msgid "OBSERVING"
+msgstr "OBSERVASJON"
+
+msgid "HI survey 7"
+msgstr "HI-kart 7"
+
+msgid "M31 map"
+msgstr "M31-kart"
+
+msgid "Stow dish"
+msgstr "Parkering"
+
+msgid "stay on it!"
+msgstr "følg med!"
+
+msgid "Wind limit 45 km/h"
+msgstr "Vindgrense 45 km/t"
+
+msgid "OCTOBER"
+msgstr "OKTOBER"
+
+msgid "SMTWTFS"
+msgstr "SMTOTFL"
+
+msgid "SURVEY FIELD 7"
+msgstr "KARTFELT 7"
+
+# --- Notes, by hand ---
+
+msgid "horn B"
+msgstr "horn B"
+
+msgid "fixed!"
+msgstr "fikset!"
+
+msgid "(again)"
+msgstr "(igjen)"
+
+msgid "loose!"
+msgstr "løs!"
+
+msgid "tell Moe"
+msgstr "ring Moe"
+
+msgid "dish 2"
+msgstr "parabol 2"
+
+msgid "slow in"
+msgstr "treg i"
+
+msgid "the cold"
+msgstr "kulda"
+
+msgid "buy"
+msgstr "kjøp"
+
+msgid "coffee"
+msgstr "kaffe"
+
+msgid "(real)"
+msgstr "(ekte)"
+
+msgid "Fri 14 Oct"
+msgstr "Fre 14. okt"
+
+msgid "19:30  survey"
+msgstr "19:30  kartlegging"
+
+msgid "field 7 ok"
+msgstr "felt 7 ok"
+
+msgid "dish 2 slow"
+msgstr "parabol 2 treg"
+
+msgid "in the cold"
+msgstr "i kulda"
+
+msgid "new gears ??"
+msgstr "nye tannhjul ??"
+
+msgid "ask Dr. Moe"
+msgstr "spør dr. Moe"
+
+msgid "wish you were here"
+msgstr "hilsen fra havet"
+
+msgid "charts are in"
+msgstr "kartene er i"
+
+msgid "the archive"
+msgstr "arkivet"
+
+msgid "catalogue has"
+msgstr "katalogen har"
+
+msgid "the numbers"
+msgstr "tallene"
+
+msgid "ask site 2"
+msgstr "spør nr. 2"
+
+msgid "dish 2 slow - oil it"
+msgstr "smør parabol 2"
+
+msgid "drift = 0"
+msgstr "avdrift = 0"
+
+msgid "10 min late"
+msgstr "10 min sen"

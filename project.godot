@@ -42,6 +42,10 @@ ui_toggle_fullscreen={
 ]
 }
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://locale/nb.po")
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
