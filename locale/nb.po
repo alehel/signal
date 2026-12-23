@@ -289,6 +289,12 @@ msgstr "SATURN SOM SIGD"
 msgid "THE BLUE MARBLE"
 msgstr "DEN BLÅ KLINKEKULA"
 
+msgid "Washing powder"
+msgstr "Vaskepulver"
+
+msgid "White and coloured"
+msgstr "Hvitt og kulørt"
+
 # --- The names beside the phone, its display, and the emergency list ---
 
 msgid "Control"
