@@ -4,7 +4,7 @@ You are a radio astronomer on the night shift, some time in the 1990s. You are u
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
 
-Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code, except for the photos on the walls: those are real, and `photos/CREDITS.md` says whose they are.
+Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code, except for the handwriting, which is a font made from real handwriting, and the photos on the walls: those are real too, and `photos/CREDITS.md` says whose they are.
 
 ## Running it
 
@@ -86,7 +86,7 @@ The settings are kept in `user://settings.cfg`, apart from the save, so starting
 
 The English text in the code is the key, and `locale/nb.po` has the Norwegian for it. What isn't in that file stays in English. That is on purpose for the computer and what it prints, the equipment, and the star charts and the goggles, since the people on the bulletin board use the names on the charts as clues.
 
-Labels and buttons translate themselves. What is drawn in code goes through `tr()`: in the station, `_write()`, `_centred()` and `scrawl()` do that for you. The handwriting only has the letters in `STROKES` in `scripts/station.gd`, so a translated note may need a new one there.
+Labels and buttons translate themselves. What is drawn in code goes through `tr()`: in the station, `_write()`, `_centred()` and `scrawl()` do that for you. The handwriting is a font, `fonts/hand.ttf`, traced from real handwriting. It has the characters in `HAND` in `scripts/station.gd`, with several versions of most of them.
 
 To add a language, copy `locale/nb.po`, add the copy under Localization in the project settings, and add its code to `LANGUAGES` in `scripts/settings.gd` and to `locale()` there.
 

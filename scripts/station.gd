@@ -4376,7 +4376,7 @@ func _write(c: Control, s: String, at: Vector2, fs: int, col: Color) -> void:
 func _draw_note(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("e8d45c"))
 	for i in 3:
-		_write(c, ["horn B", "fixed!", "(again)"][i], Vector2(12, 40 + i * 34), 24, Color("27345a"))
+		scrawl(c, ["horn B", "fixed!", "(again)"][i], Vector2(12, 40 + i * 34), 18.0, Color("27345a"))
 
 
 ## The lettering for the phone: digits, a card of names, and the function keys.
@@ -4393,7 +4393,7 @@ func _draw_phone_sheet(c: Control) -> void:
 	c.draw_rect(Rect2(288, 0, 104, 234), PAPER)
 	var names := ["Control", "Dish 2", "Gate", "Weather", "Dr. Moe", "Home"]
 	for i in names.size():
-		_write(c, names[i], Vector2(296, 27 + i * 39), 22, Color("27345a"))
+		scrawl(c, names[i], Vector2(294, 28 + i * 39), 15.0, Color("27345a"))
 		c.draw_line(Vector2(292, 37 + i * 39), Vector2(388, 37 + i * 39), Color("a5a28f"), 1.5)
 	c.draw_rect(Rect2(0, 312, 392, 36), Color("a9aaa5"))
 	for i in 4:
@@ -4705,7 +4705,7 @@ func _draw_paper_sheet(c: Control) -> void:
 		c.draw_rect(r, note[1])
 		c.draw_rect(Rect2(r.position, Vector2(r.size.x, 14)), Color(0, 0, 0, 0.05))  # the glued strip lies flat
 		for i in 3:
-			scrawl(c, note[2][i], r.position + Vector2(8, 32 + i * 22), note[3], PEN, 2.0)
+			scrawl(c, note[2][i], r.position + Vector2(8, 32 + i * 22), note[3], PEN)
 
 
 func _centred(c: Control, s: String, y: float, w: float, fs: int, col: Color, x := 0.0) -> void:
@@ -4725,7 +4725,7 @@ func _draw_rota(c: Control, d: Vector2) -> void:
 		c.draw_line(Vector2(x, 70), Vector2(x, 294), line, 1.6)
 	for i in 7:
 		_write(c, rows[i * 2], Vector2(26, 93 + i * 32), 19, PRINT)
-		scrawl(c, rows[i * 2 + 1], Vector2(92, 94 + i * 32), 16.0, PEN, 2.2)
+		scrawl(c, rows[i * 2 + 1], Vector2(92, 94 + i * 32), 16.0, PEN)
 	# Tonight.
 	var ring := PackedVector2Array()
 	for i in 34:
@@ -4747,7 +4747,7 @@ func _draw_schedule(c: Control, d: Vector2) -> void:
 		_write(c, plan[i * 2], Vector2(16, y), 17, PRINT)
 		_write(c, plan[i * 2 + 1], Vector2(82, y), 17, PRINT)
 	c.draw_line(Vector2(79, 230), Vector2(160, 226), RED_PEN, 2.4, true)
-	scrawl(c, "stay on it!", Vector2(100, 282), 17.0, RED_PEN, 2.4)
+	scrawl(c, "stay on it!", Vector2(100, 282), 17.0, RED_PEN)
 	c.draw_polyline(PackedVector2Array([Vector2(90, 280), Vector2(70, 268), Vector2(66, 246)]), RED_PEN, 2.2, true)
 	_write(c, "Wind limit 45 km/h", Vector2(16, 308), 13, Color(PRINT, 0.8))
 
@@ -4821,7 +4821,7 @@ func _draw_postcard(c: Control, d: Vector2) -> void:
 	var pic := Rect2(5, 5, d.x - 10, 92)
 	c.draw_rect(pic, Color.BLACK)
 	Photos.paint(c, "earth", Rect2(pic.position + Vector2((pic.size.x - 138) * 0.5, 0), Vector2(138, 92)))
-	scrawl(c, "wish you were here", Vector2(14, 112), 12.0, PEN, 1.8)
+	scrawl(c, "wish you were here", Vector2(14, 112), 12.0, PEN)
 
 
 func _draw_spectrum(c: Control, d: Vector2) -> void:
@@ -4848,7 +4848,7 @@ func _draw_spectrum(c: Control, d: Vector2) -> void:
 	for i in 3:
 		_centred(c, ["1420.0", "1420.4", "1420.8"][i], box.end.y + 20, 60, 13, PRINT, box.position.x - 30 + i * box.size.x * 0.5)
 	_centred(c, "MHz", d.y - 8, d.x + 26, 14, PRINT)
-	scrawl(c, "14 dB!", Vector2(208, 66), 17.0, RED_PEN, 2.4)
+	scrawl(c, "14 dB!", Vector2(208, 66), 17.0, RED_PEN)
 	c.draw_line(Vector2(204, 62), Vector2(191, 64), RED_PEN, 2.2, true)
 
 
@@ -4869,7 +4869,7 @@ func _draw_strip(c: Control, d: Vector2) -> void:
 			up = maxf(up, exp(-pow((x - at) / 26.0, 2)))
 		pts.append(Vector2(x, 60 + sin(i * 2.3) * 1.6 + sin(i * 0.9) - up * 42))
 	c.draw_polyline(pts, Color("2a4f8f"), 2.0, true)
-	scrawl(c, "?", Vector2(350, 48), 26.0, RED_PEN, 2.8)
+	scrawl(c, "?", Vector2(350, 48), 26.0, RED_PEN)
 
 
 func _draw_people(c: Control, d: Vector2) -> void:
@@ -4878,65 +4878,44 @@ func _draw_people(c: Control, d: Vector2) -> void:
 	_write(c, "EMERGENCY", Vector2(8, 17), 13, PRINT)
 	for i in 3:
 		c.draw_line(Vector2(0, 42 + i * 20), Vector2(d.x, 42 + i * 20), Color("8fa6b4"), 1.0)
-		_write(c, ["Gate", "Power", "Dr. Moe"][i], Vector2(8, 38 + i * 20), 14, PEN)
-		_write(c, ["12", "31", "40"][i], Vector2(118, 38 + i * 20), 14, PEN)
+		scrawl(c, ["Gate", "Power", "Dr. Moe"][i], Vector2(8, 38 + i * 20), 11.0, PEN)
+		scrawl(c, ["12", "31", "40"][i], Vector2(118, 38 + i * 20), 11.0, PEN)
 
 
-## Letters as strokes of a pen, so that notes look written by hand. Each pair of digits
-## is a point, x (0-4) and y (0 top, 3 top of small letters, 7 baseline, 9 below it).
-## A point given twice makes a sharp corner, and "/" lifts the pen.
-const STROKES := {
-	"a": "43 13 05 17 36 43 43 47", "b": "00 07 07 04 23 45 27 06", "c": "43 23 05 27 46", "d": "44 13 05 17 36 40 40 47",
-	"e": "06 44 33 23 04 06 17 46", "f": "40 21 24 27/04 44", "g": "43 13 05 16 35 43 43 48 29 08", "h": "00 07 07 04 23 44 47",
-	"i": "04 07/01 01", "j": "24 27 19 08/21 21", "k": "00 07/33 05 05 37", "l": "00 06 17", "m": "03 07 07 04 13 24 27 27 24 33 44 47",
-	"n": "03 07 07 04 23 44 47", "o": "23 05 27 45 23", "p": "03 09/04 23 45 27 06", "r": "03 07 07 05 23 33", "s": "33 13 04 35 36 17 06",
-	"t": "10 15 27 37/03 33", "u": "03 05 17 36 43 43 47", "v": "03 27 27 43", "w": "03 17 17 24 24 37 37 43", "x": "03 37/33 07",
-	"y": "03 25 25/43 19", "z": "03 43 43 07 07 47",
-	"æ": "03 23 26 07 05 25/25 45 43 23 25 27 47", "ø": "23 05 27 45 23/43 07", "å": "43 13 05 17 36 43 43 47/20 31 22 11 20",
-	"B": "00 07/00 21 32 13 03/03 34 46 27 07", "L": "00 07 07 37", "M": "07 00 00 24 24 40 40 47", "N": "07 00 00 47 47 40", "O": "20 04 27 44 20",
-	"S": "41 20 01 13 34 46 27 06", "V": "00 27 27 40", "T": "00 40/20 27",
-	"0": "20 03 27 44 20", "1": "02 20 20 27", "2": "02 10 31 33 07 07 47", "3": "01 20 32 13 13 35 27 06", "4": "30 05 05 45/33 38",
-	"7": "00 40 40 17", "9": "42 20 02 24 42 42 37", "+": "14 44 44/22 26", "-": "14 44", "=": "03 43/05 45", "/": "08 40",
-	"?": "01 20 42 24 25/27 27", "!": "10 05/07 07", ",": "17 08", ".": "07 07", "(": "20 04 28", ")": "00 24 08", ":": "14 14/17 17",
-}
+## Real handwriting, traced from paper. The font has up to eight versions of each of these characters,
+## as they never come out quite the same twice: they are at U+E000 + 8 * its place in HAND, and on.
+const HANDWRITING: FontFile = preload("res://fonts/hand.ttf")
+const HAND := "ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅabcdefghijklmnopqrstuvwxyzæøå0123456789.,:;!?'\"-()/+=&%"
+const HAND_CAPITAL := 0.74  ## How high a capital is, of the size of the font.
 
 
-## Writes `s` by hand from `at` on the baseline; `h` is the height of a capital.
-## Only the first `count` letters, if that is given. Returns how wide it all is.
-static func scrawl(c: CanvasItem, s: String, at: Vector2, h: float, col: Color, w: float, count := 999) -> float:
+## Writes `s` by hand from `at` on the baseline; `h` is the height of a capital, and the line rises by
+## `slope` along the way. Only the first `count` letters, if that is given. Returns how wide it all is.
+static func scrawl(c: CanvasItem, s: String, at: Vector2, h: float, col: Color, count := 999, slope := 0.0) -> float:
 	s = TranslationServer.translate(s)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = s.hash()
-	var k := h / 7.0
+	var fs := roundi(h / HAND_CAPITAL)
 	var x := at.x
-	var n := 0
-	for ch in s:
-		n += 1
-		if not STROKES.has(ch):
-			x += k * 3.2
-			continue
-		var o := Vector2(x, at.y + rng.randf_range(-0.25, 0.25) * k)
-		var size := rng.randf_range(0.94, 1.06) * k
-		var widest := 0
-		for stroke in (STROKES[ch] as String).split("/" if ch != "/" else "|"):
-			var pts := PackedVector2Array()
-			for p in stroke.split(" "):
-				var q := Vector2(int(p[0]), int(p[1]) - 7)
-				widest = maxi(widest, int(p[0]))
-				pts.append(o + Vector2(q.x * 0.86 - q.y * 0.13, q.y) * size)  # leaning forward
-			var line := PackedVector2Array()
-			for i in pts.size() - 1:
-				for t in 5:
-					line.append(pts[i].cubic_interpolate(pts[i + 1], pts[maxi(i - 1, 0)], pts[mini(i + 2, pts.size() - 1)], t / 5.0))
-			line.append(pts[-1])
-			if n > count:
-				continue
-			if pts[0] != pts[-1] or pts.size() > 2:
-				c.draw_polyline(line, col, w, true)
-			for end in [line[0], line[-1]]:
-				c.draw_circle(end, w * 0.5, col, true, -1.0, true)
-		x += (widest * 0.86 + 1.7) * k
-	return x - at.x - 1.7 * k
+	var used := {}  # the version of each letter that was written last
+	for n in s.length():
+		var code := s.unicode_at(n)
+		var place := HAND.find(s[n])
+		if place >= 0:
+			var first := 0xE000 + place * 8
+			var versions := 1
+			while versions < 8 and HANDWRITING.has_char(first + versions):
+				versions += 1
+			var v := rng.randi_range(0, versions - 1)
+			if versions > 1 and used.get(place, -1) == v:
+				v = (v + 1) % versions
+			used[place] = v
+			code = first + v
+		var foot := at.y - slope * (x - at.x) + rng.randf_range(-0.025, 0.025) * h
+		if n < count:
+			HANDWRITING.draw_char(c.get_canvas_item(), Vector2(x, foot), code, fs, col)
+		x += HANDWRITING.get_char_size(code, fs).x
+	return x - at.x
 
 
 ## The prints on the right wall: the whiteboard, the star chart and the fire signs.
@@ -4978,7 +4957,7 @@ func _draw_chart_note(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), Color("e0cc5a"))
 	c.draw_rect(Rect2(0, 0, d.x, 26), Color(0, 0, 0, 0.05))
 	for i in 4:
-		scrawl(c, ["charts are in", "the archive", "catalogue has", "the numbers"][i], Vector2(24, 70 + i * 44), 24.0, PEN, 3.4)
+		scrawl(c, ["charts are in", "the archive", "catalogue has", "the numbers"][i], Vector2(24, 70 + i * 44), 24.0, PEN)
 
 
 ## Where a star falls on a map with the pole at `pole`, east to the left as in the sky.
@@ -5021,19 +5000,19 @@ func _draw_board(c: Control, d: Vector2) -> void:
 	for i in 7:
 		var y := 330.0 + i * 21
 		c.draw_polyline(PackedVector2Array([Vector2(480 + i * 23 % 37, y), Vector2(570, y - 9), Vector2(650, y - 3), Vector2(735 - i * 31 % 43, y - 13)]), Color(0.25, 0.32, 0.45, 0.03), 30.0, true)
-	scrawl(c, "feed B 21.4", Vector2(500, 372), 28.0, Color(blue, 0.07), 4.0)
-	scrawl(c, "ask site 2", Vector2(530, 430), 28.0, Color(black, 0.06), 4.0)
-	scrawl(c, "S/N = 14 dB ??", Vector2(42, 84), 44.0, blue, 5.0)
+	scrawl(c, "feed B 21.4", Vector2(500, 372), 28.0, Color(blue, 0.07))
+	scrawl(c, "ask site 2", Vector2(530, 430), 28.0, Color(black, 0.06))
+	scrawl(c, "S/N = 14 dB ??", Vector2(42, 84), 44.0, blue)
 	c.draw_polyline(PackedVector2Array([Vector2(44, 103), Vector2(180, 99), Vector2(352, 101)]), blue, 4.0, true)
-	scrawl(c, "dish 2 slow - oil it", Vector2(42, 150), 28.0, black, 3.6)
+	scrawl(c, "dish 2 slow - oil it", Vector2(42, 150), 28.0, black)
 	c.draw_polyline(PackedVector2Array([Vector2(462, 138), Vector2(472, 150), Vector2(494, 118)]), Color("2f6b45"), 4.5, true)
-	scrawl(c, "drift = 0", Vector2(42, 210), 34.0, red, 4.4)
-	scrawl(c, "10 min late", Vector2(470, 262), 32.0, blue, 4.6)
+	scrawl(c, "drift = 0", Vector2(42, 210), 34.0, red)
+	scrawl(c, "10 min late", Vector2(470, 262), 32.0, blue)
 	# How far the dish lags behind, against time.
 	c.draw_polyline(PackedVector2Array([Vector2(66, 262), Vector2(63, 350), Vector2(65, 446), Vector2(240, 443), Vector2(450, 447)]), blue, 4.0, true)
 	c.draw_polyline(PackedVector2Array([Vector2(438, 436), Vector2(452, 447), Vector2(437, 457)]), blue, 4.0, true)
 	c.draw_polyline(PackedVector2Array([Vector2(56, 276), Vector2(66, 260), Vector2(77, 275)]), blue, 4.0, true)
-	scrawl(c, "t", Vector2(462, 458), 26.0, blue, 3.6)
+	scrawl(c, "t", Vector2(462, 458), 26.0, blue)
 	var trace := PackedVector2Array([Vector2(70, 436)])
 	for i in 12:
 		trace.append(Vector2(96 + i * 28, 430 - pow(i / 11.0, 2.0) * 120 - (i * 5 % 3) * 3))

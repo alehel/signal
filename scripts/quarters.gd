@@ -504,7 +504,7 @@ func _draw_locker_sheet(c: Control) -> void:
 		c.draw_line(o + Vector2(42, 8), o + Vector2(42, 60), Color("8c2f2a"), 2.0)
 		c.draw_string(font, o + Vector2(0, 48), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 42, 36, Station.PRINT)
 		c.draw_line(o + Vector2(50, 52), o + Vector2(152, 52), Color("a5a28f"), 1.5)
-		Station.scrawl(c, ["Lind", "Okoro"][i], o + Vector2(56, 49), 29.0, Station.PEN, 3.2)
+		Station.scrawl(c, ["Lind", "Okoro"][i], o + Vector2(54, 48), 21.0, Station.PEN)
 	# From somebody's holiday, or a cereal box.
 	var night := Color("22344f")
 	var gold := Color("c39a4e")

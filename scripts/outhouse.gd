@@ -1014,7 +1014,7 @@ static func _draw_fuse_sheet(c: Control, st: Station) -> void:
 		if CIRCUITS[i][1]:
 			c.draw_string(font, Vector2(w - 90, y), "%d A" % CIRCUITS[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 60, 13, ink)
 		if i == BLOWN:
-			Station.scrawl(c, "again!", Vector2(262, y + 1), 15.0, Color("a8322a"), 2.0)
+			Station.scrawl(c, "again!", Vector2(262, y + 1), 15.0, Color("a8322a"))
 	# Their numbers.
 	for i in CIRCUITS.size():
 		var at := Vector2(430 + (i % 6) * FUSE_NUMBER.x, (i / 6) * FUSE_NUMBER.y)
@@ -1413,8 +1413,8 @@ static func _draw_tank_tag(c: Control, d: Vector2, st: Station) -> void:
 ## Somebody keeps track of when the element was changed.
 static func _draw_tank_note(c: Control, d: Vector2, _station: Station) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), Color("d5cda4"))
-	Station.scrawl(c, "new element", Vector2(14, 50), 20, Station.PEN, 2.6)
-	Station.scrawl(c, "12/91", Vector2(40, 96), 24, Station.PEN, 2.6)
+	Station.scrawl(c, "new element", Vector2(12, 50), 15.0, Station.PEN)
+	Station.scrawl(c, "12/91", Vector2(40, 94), 20.0, Station.PEN)
 
 
 ## A full plastic bag that lies flat, with its name on the top and on the end towards the door.

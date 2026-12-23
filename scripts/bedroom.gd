@@ -15,24 +15,6 @@ const CLOTH := Color("a3987c")       ## The runner.
 const RUNNER := Vector2i(1120, 1440)  ## Pixels in the sheet for one half of it: 112 x 144 stitches of 10.
 const MM := 1040.0 / 131.0           ## Pixels to a millimetre of the top of the radio, in two halves.
 const SPINES := [108.0, 64.0, 82.0]   ## How high the back of each book is in the sheet, in pixels.
-## The strokes of a pen for what is on the note: x and y of the points each goes through, where a letter
-## is 1 high and y is 0 on the line. A 1 with a flag and a 7 with a bar, as they are written in Norway.
-const PEN := {
-	"N": [[0.02, 0.0, 0.03, 0.50, 0.05, 0.98], [0.05, 0.96, 0.24, 0.48, 0.46, 0.02], [0.46, 0.02, 0.48, 0.55, 0.52, 1.04]],
-	"R": [[0.04, 0.98, 0.04, 0.50, 0.01, 0.0], [-0.04, 0.90, 0.20, 1.02, 0.42, 0.84, 0.30, 0.58, 0.05, 0.48], [0.14, 0.50, 0.30, 0.24, 0.52, -0.02]],
-	"K": [[0.04, 1.0, 0.03, 0.50, 0.02, 0.0], [0.48, 0.98, 0.26, 0.68, 0.05, 0.44], [0.14, 0.54, 0.30, 0.26, 0.54, 0.0]],
-	"P": [[0.05, 0.96, 0.04, 0.45, 0.01, -0.04], [-0.05, 0.88, 0.20, 1.03, 0.45, 0.82, 0.32, 0.54, 0.04, 0.44]],
-	"0": [[0.30, 0.96, 0.08, 0.80, 0.03, 0.40, 0.20, 0.02, 0.42, 0.24, 0.45, 0.68, 0.32, 0.94, 0.20, 0.95]],
-	"1": [[0.0, 0.66, 0.12, 0.80, 0.24, 1.0], [0.24, 1.0, 0.23, 0.50, 0.20, 0.0]],
-	"2": [[0.03, 0.76, 0.16, 0.97, 0.38, 0.88, 0.36, 0.58, 0.18, 0.26, 0.0, 0.03], [0.0, 0.03, 0.22, 0.05, 0.50, 0.02]],
-	"3": [[0.05, 0.88, 0.24, 1.0, 0.40, 0.80, 0.30, 0.60, 0.14, 0.53], [0.14, 0.53, 0.38, 0.48, 0.43, 0.22, 0.24, 0.0, 0.0, 0.10]],
-	"4": [[0.20, 1.0, 0.10, 0.66, 0.0, 0.36], [0.0, 0.36, 0.24, 0.34, 0.52, 0.37], [0.36, 0.66, 0.34, 0.30, 0.31, -0.06]],
-	"6": [[0.38, 0.99, 0.14, 0.72, 0.03, 0.30, 0.18, 0.0, 0.40, 0.14, 0.36, 0.42, 0.18, 0.46, 0.05, 0.28]],
-	"7": [[0.0, 0.92, 0.22, 0.96, 0.48, 0.95], [0.48, 0.95, 0.30, 0.52, 0.16, -0.03], [0.12, 0.48, 0.28, 0.50, 0.46, 0.50]],
-	"8": [[0.40, 0.84, 0.22, 0.99, 0.06, 0.80, 0.22, 0.54, 0.40, 0.26, 0.22, 0.0, 0.03, 0.20, 0.20, 0.50, 0.38, 0.74, 0.40, 0.88]],
-	"9": [[0.40, 0.78, 0.24, 0.98, 0.04, 0.80, 0.12, 0.54, 0.32, 0.56, 0.42, 0.80], [0.42, 0.82, 0.38, 0.40, 0.24, -0.04]],
-	",": [[0.09, 0.06, 0.07, -0.08, 0.0, -0.19]],
-}
 const BOOKS := [Color("4f5d38"), Color("70382f"), Color("2f465e")]
 
 var _q: Quarters
@@ -722,42 +704,10 @@ static func _draw_stations(c: Control) -> void:
 	# [name, where it begins, the number, where that begins], each line as straight as it happened to be
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
-	for line: Array in [["NRK P1", Vector2(50, 122), "91,2", 322], ["NRK P2", Vector2(43, 244), "87,6", 333], ["NRK P3", Vector2(54, 392), "102,6", 312], ["P4", Vector2(47, 518), "104,0", 319]]:
-		var slope := rng.randf_range(-0.055, -0.015)
-		_pen(c, line[0], line[1], 58.0, slope, rng)
-		_pen(c, line[2], Vector2(line[3], line[1].y + slope * (line[3] - line[1].x) + rng.randf_range(-5, 5)), 60.0, slope, rng)
-
-
-## Writes with a ballpoint pen from `at`, the left end of the line: every letter is drawn afresh from
-## the strokes in PEN, so that no two are the same.
-static func _pen(c: Control, s: String, at: Vector2, tall: float, slope: float, rng: RandomNumberGenerator) -> void:
-	var ink := Color("2a3a70")
-	var x := at.x
-	for letter in s:
-		if letter == " ":
-			x += tall * rng.randf_range(0.30, 0.42)
-			continue
-		var size := tall * rng.randf_range(0.90, 1.08)
-		var lean := rng.randf_range(0.10, 0.24)
-		var foot := at.y + slope * (x - at.x) + rng.randf_range(-2.5, 2.5)
-		var right := 0.0
-		for stroke: Array in PEN[letter]:
-			var points: Array[Vector2] = []
-			for k in stroke.size() / 2:
-				var q := Vector2(stroke[k * 2], stroke[k * 2 + 1]) + Vector2(rng.randf_range(-0.028, 0.028), rng.randf_range(-0.028, 0.028))
-				right = maxf(right, q.x)
-				points.append(Vector2(x + (q.x + q.y * lean) * size, foot - q.y * size))
-			# Round through the points. The pen presses hardest in the middle of a stroke.
-			var last := points[0]
-			var steps := (points.size() - 1) * 8
-			for i in steps + 1:
-				var k := mini(i / 8, points.size() - 2)
-				var to := points[k].cubic_interpolate(points[k + 1], points[maxi(k - 1, 0)], points[mini(k + 2, points.size() - 1)], (i - k * 8) / 8.0)
-				var wide := 3.4 + 1.5 * sin(PI * clampf(float(i) / steps, 0.08, 0.92))
-				c.draw_line(last, to, ink, wide, true)
-				c.draw_circle(to, wide * 0.5, ink, true, -1.0, true)
-				last = to
-		x += (right + rng.randf_range(0.14, 0.22)) * size
+	for line: Array in [["NRK P1", Vector2(50, 122), "91,2", 322], ["NRK P2", Vector2(43, 244), "87,6", 331], ["NRK P3", Vector2(54, 392), "102,6", 312], ["P4", Vector2(47, 518), "104,0", 317]]:
+		var slope := rng.randf_range(0.015, 0.055)
+		Station.scrawl(c, line[0], line[1], 48.0, Color("2a3a70"), 999, slope)
+		Station.scrawl(c, line[2], Vector2(line[3], line[1].y - slope * (line[3] - line[1].x) + rng.randf_range(-5, 5)), 48.0, Color("2a3a70"), 999, slope)
 
 
 ## One half of the runner, with its end to the left: eight-petalled stars between rows of teeth.

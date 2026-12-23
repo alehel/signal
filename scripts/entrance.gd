@@ -441,7 +441,7 @@ static func _draw_prints(c: Control, st: Station) -> void:
 		var y := 100 + i * 36
 		c.draw_rect(Rect2(left, y - 17, 17, 17), ink, false, 2.0)
 		st._write(c, ["Windows shut", "Coffee maker off", "Heaters down", "Lights off", "Door locked"][i], Vector2(left + 28, y), 20, ink)
-	Station.scrawl(c, "not the computer!", Vector2(left + 4, 292), 17.0, Station.RED_PEN, 2.4)
+	Station.scrawl(c, "not the computer!", Vector2(left + 4, 292), 13.5, Station.RED_PEN)
 
 
 ## A mat to wipe your feet on: coir in a frame of aluminium, worn where people stand.
