@@ -1,6 +1,6 @@
 # Signal
 
-You are a radio astronomer on the night shift, some time in the 1990s. The phone rings in the dark. You turn on the light, and answer: hobbyists on a bulletin board all hear the same thing, and you are the one with the big dish. You read what they know, work out where to look, and steer the dish until you have it. Something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
+You are a radio astronomer on the night shift, some time in the 1990s. You are up on the roof, looking at the stars, when the phone rings below. You go down and answer: hobbyists on a bulletin board all hear the same thing, and you are the one with the big dish. You read what they know, work out where to look, and steer the dish until you have it. Something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
 
@@ -55,7 +55,7 @@ To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or
 
 ## The menu
 
-The game opens on a menu on a black screen, as if you were already standing in the dark station. Starting turns on the light. A new player sees **Start**. Someone with a save sees **Continue** and **New game**, which wipes the save, so it has to be pressed twice. **Settings** is there as well, and on a computer **Quit**. The arrow keys and Enter work too.
+The game opens on a menu over the night sky. The words come first, on black, and the stars come out once the station has been built behind them. The sky is already the game: starting only fades the menu away. A new player sees **Start**. Someone with a save sees **Continue** and **New game**, which wipes the save, so it has to be pressed twice. **Settings** is there as well, and on a computer **Quit**. The arrow keys and Enter work too.
 
 During the game, Esc pauses it and brings the menu up on top, with **Continue**, **New game** (once there is something to wipe), **Settings** and **Quit**. In the intro it also has **Skip intro**. The game and its sound effects wait while it is open; the music goes on. There are no buttons for any of this on the monitor: what is on it belongs to the computer. In a browser, Esc first frees the mouse or leaves fullscreen, and a second press opens the menu.
 
@@ -86,11 +86,11 @@ To add a language, copy `locale/nb.po`, add the copy under Localization in the p
 
 Progress is saved at the start of each chapter. If you leave partway through, you come back to the start of the chapter you were in. Someone who has finished gets a short "welcome back" instead of the whole story.
 
-**New game** in the menu wipes the save and begins again from the dark. You have to press it twice so a stray tap can't undo your progress. At the very end, the "listen again" button does the same thing.
+**New game** in the menu wipes the save and begins again from the roof. You have to press it twice so a stray tap can't undo your progress. At the very end, the "listen again" button does the same thing.
 
 ## The intro
 
-A new game opens in the dark, with a phone ringing. The light comes on, and you are standing next to your bed in the station at night, seen through your own eyes. You can walk around, and the phone is still ringing, across the hall in the control room. You can't see it from the bed, but it gets louder as you come closer. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
+A new game goes on from the sky in the menu. After a moment you lower your head, and it turns out that you are standing on the roof of the station, seen through your own eyes. Then you can walk around, and a phone starts to ring, faintly, somewhere below. The way down is behind you, to the right: a doorway with a red light. The phone is in the control room, and gets louder and clearer as you come closer. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
 There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it, and another shows for a few seconds when you take the star goggles, and says which key puts them on. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light, a door (the front door too), a drawer, a star chart or the star goggles.
 
@@ -115,7 +115,9 @@ The game holds the mouse while you are in the room. Esc frees it for the menu. I
 
 **Skip intro**, in the menu that Esc opens, jumps to the monitor, where the game begins. The intro plays for new players and after starting over, not when you come back to a save.
 
-The room is 3D, and its shaders compile while it is dark, which takes a second or two the first time. The light waits for that.
+The station is 3D, and its shaders compile while the menu is still on black, which takes a second or two. The stars wait for that.
+
+Where you stand and look is `START`, `STARS` and `HORIZON` at the top of `scripts/intro.gd`. `HOLD_SEC`, `LOWER_SEC` and `FIRST_RING` there set the pace, and `ROOF_RING` how loud the phone is up there.
 
 The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says how close you must be to use something, and `USABLE` and `SWITCHES` in `scripts/station.gd` say where the things you can use are. `LIGHTS` there lists the lights; `_switched()` and `_shine()` tie a light source or a glowing material to one of them.
 
@@ -128,11 +130,11 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 | Entrance | The front door, on the side of the road. That one stays shut: click it, and you remember that you are still on duty (`ON_DUTY` in `scripts/intro.gd`). An empty coat rail, boots and a bench. |
 | Garage | Empty, with an oil stain where the car stands. The big door stays shut. |
 | Utility room | Behind the garage, under the top of the stairs: the fuse box, the tank for hot water, and bags of grit and salt. |
-| Bedroom | The bed, where the game begins. |
+| Bedroom | The bed, which you left unmade. |
 | Bathroom | Toilet, basin, shower and washing machine. |
 | Archive | Star charts: some on the walls, some rolled up in pigeonholes, and a cabinet with a drawer for each chart. Boxes of papers. |
 | Stairs | Eighteen steps up to the roof. |
-| Roof | Over the whole house, with the same outline. Nothing between you and the stars. |
+| Roof | Where the game begins. Over the whole house, with the same outline. Nothing between you and the stars. |
 
 The charts show the real stars from `scripts/stars.gd`. Together they cover the whole way round the sky, and they overlap.
 
@@ -205,7 +207,7 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/menu.gd` | The first screen: start, continue, new game, quit. Also the pause menu that Esc opens. |
 | `scripts/settings.gd` | The settings screen, and the file they are kept in. |
 | `locale/nb.po` | The Norwegian text. |
-| `scripts/intro.gd` | The opening: the dark and the light, walking around, the phone call, the first-person camera, and the handover to the game. |
+| `scripts/intro.gd` | The opening: the stars and the roof, walking around, the phone call, the first-person camera, and the handover to the game. |
 | `scripts/glass.gd` | The part of the window that is the monitor's screen. The game is laid out inside it. |
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |

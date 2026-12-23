@@ -16,12 +16,12 @@ extends Node
 ## a 1280×720 design size, which stretches to fill the window: the view is never smaller
 ## than that, but it can be wider or taller.
 ##
-## The menu (menu.gd) comes first, on black. A new game then opens with the intro
-## (intro.gd): the phone rings in the dark, the light comes on, and you are in the station.
+## The menu (menu.gd) comes first, over the night sky. For a new game it fades away, and the intro
+## (intro.gd) goes on from there: you are on the roof of the station, and the phone rings below.
 ## The player then sits at a radio telescope's monitor: an old CRT with the
 ## receiver's readout along the bottom. Progress is saved at the start of each
 ## chapter. Esc pauses the game and brings the menu back, with the settings, and a new
-## game, which wipes the save and goes back to the dark.
+## game, which wipes the save and goes back to the roof.
 
 signal touched(pos: Vector2)
 
@@ -40,7 +40,7 @@ var sheet: Sheet  ## The printouts and your notes on them.
 var again_button: CornerButton
 var transmission: Transmission
 var room: Room    ## The station, around the monitor. Not there in the menu.
-var intro: Intro  ## Only while the opening plays.
+var intro: Intro  ## Only while the opening plays. It is also the sky behind the menu.
 var settings: Settings
 var menu: Menu    ## The opening menu. Only while it is up, or giving way to the game.
 var pause: Menu   ## The menu that Esc brings up during the game. Only while it is up.
@@ -174,8 +174,8 @@ func _ready() -> void:
 		_start()
 
 
-## The menu, until something is chosen: "new" or "continue". For a new game its black
-## stays up until the intro takes over.
+## The menu, until something is chosen: "new" or "continue". The sky behind it is the start of
+## the intro, which a new game just goes on with.
 func _show_menu() -> String:
 	menu = Menu.new()
 	menu.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -183,15 +183,31 @@ func _show_menu() -> String:
 	menu.settings_asked.connect(_open_settings)
 	glass.add_child(menu)
 	glass.move_child(menu, again_button.get_index())
+	var picked: Array[String] = []
+	menu.chosen.connect(func(it: String): picked.append(it))
+	# Building the station stops everything for a few seconds, so the words come first.
+	await menu.shown
+	_open_intro()
+	menu.uncover()
 	if _autoplay:
 		_autoplay_menu()
-	var what: String = await menu.chosen
+	if picked.is_empty():
+		await menu.chosen
+	var what := picked[0]
 	if what == "new":
 		_forget()
-		await menu.hide_words(0.35)
+		intro.begin()
+		await menu.hide_words(1.2)
 	else:
-		await menu.hide_words(0.35)
+		menu.hide_words(Intro.LEAVE_SEC)
+		await intro.leave()
+		intro = null
+		sky.visible = true
+		receiver.visible = true
 		await _sit_down()
+	if menu:
+		menu.queue_free()
+		menu = null
 	return what
 
 
@@ -207,7 +223,8 @@ func _build_room() -> void:
 ## the monitor switches on in it.
 func _sit_down() -> void:
 	crt.power = 0.0
-	_build_room()
+	if not room:
+		_build_room()
 	if not menu:
 		glass.whole = false
 	await room.surround(true)
@@ -222,14 +239,17 @@ func _sit_down() -> void:
 
 
 func _autoplay_menu() -> void:
-	await get_tree().create_timer(2.5).timeout
+	while not room.is_ready():
+		await get_tree().process_frame
+	await get_tree().create_timer(Intro.STARS_SEC + 0.5).timeout
 	shot("00-menu")
 	await get_tree().create_timer(0.5).timeout
 	menu.press_first()
 
 
-## The opening, on top of the game's screen but under its monitor effect.
-func _play_intro() -> void:
+## Gets the opening ready, on top of the game's screen but under its monitor effect. It
+## only shows the stars until it is told to begin.
+func _open_intro() -> void:
 	sky.visible = false
 	receiver.visible = false
 	_build_room()
@@ -243,9 +263,13 @@ func _play_intro() -> void:
 	intro.autoplay = _autoplay
 	glass.add_child(intro)
 	glass.move_child(intro, crt.get_index())
-	if menu:
-		menu.queue_free()
-		menu = null
+
+
+## The opening, until the game begins on the monitor.
+func _play_intro() -> void:
+	if not intro:  # there was no menu
+		_open_intro()
+		intro.begin()
 	await intro.finished
 	intro = null
 	sheet.clickable = true
@@ -547,7 +571,7 @@ func _save(key: String, value: Variant) -> void:
 	cfg.save(SAVE_PATH)
 
 
-## Forgets everything and starts again from the dark.
+## Forgets everything and starts again from the roof.
 func restart() -> void:
 	_forget()
 	_past_menu = true

@@ -1,8 +1,8 @@
 class_name Intro
 extends Control
-## The opening. It is dark, and a phone starts to ring. The light comes on, and you
-## are standing in the bedroom of the station at night, free to walk around. The phone is
-## across the hall, in the control room. Answer it, and
+## The opening. First there are only stars, behind the menu (menu.gd). Once a game starts, you
+## lower your head, and it turns out that you are standing on the roof of the station, looking up. Then you are
+## free to walk around, and somewhere below you a phone starts to ring. It is in the control room. Answer it, and
 ## someone tells you what hobbyists are talking about. Use the computer, and you sit down
 ## at it, and look for the signal (see console.gd). You can get up again at any time: to
 ## fetch what the printer has printed, and to find the right star chart in the archive and hang
@@ -13,7 +13,7 @@ extends Control
 ## The one at the end of the hall leads to the stairs, and those to the roof, where you can look at the stars.
 ## On the table in the control room are goggles that show you the constellations there (see goggles.gd).
 ##
-## Phases: "dark" (the phone rings), "light" (the light comes on), "roam" (you walk
+## Phases: "menu" (the stars, until begin()), "gaze" (you lower your head), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
 ## as far as the cord lets you), "hang up" (you put the handset down), "roam" again, "sit", "console" (you are at the
 ## computer), "stand" (you get up), and at last "zoom" and "reveal". In "tidy", the
@@ -36,7 +36,11 @@ const LETTERS_PER_SEC := 38.0
 const GAME_BG := Color(0.0196, 0.051, 0.047)
 
 const EYES := 1.64             ## Height of your eyes when standing.
-const START := Vector2(-0.75, 9.4)  ## Where you start: just out of bed, facing the open door. You hear the phone, and it gets louder as you come closer. On the floor: x and z.
+const START := Vector2(11.0, 3.2)  ## Where you start, on the roof: x and z. The way down is behind you, to the right.
+const STARS := Vector2(-0.96, 0.92)  ## Where you look then, as yaw and pitch: at the Swan, where the signal is.
+const HORIZON := Vector2(-1.25, -0.04)  ## And where to when you lower your head.
+const WARM_AT := Vector2(-0.75, 9.4)  ## Where the shaders are compiled from: indoors, with the lamps in view, or the
+                               ## game would stop for a moment when you come down to them.
 const REACH := 1.25            ## How close, along the floor, something must be for you to use it.
 const STOPS := {               ## Where --autoplay stands to use things.
 	"phone": Vector2(-0.66, 0.82), "bed": Vector2(-1.0, 8.95), "computer": Vector2(0.62, 1.35), "printer": Vector2(-1.7, 0.75),
@@ -55,7 +59,13 @@ const STEP := 0.72             ## Metres between footsteps.
 const LOOK_SPEED := 0.0018     ## Radians per pixel that the mouse moves.
 const POINTER_LIT := Color("ff8126")  ## Stronger than Token.WARM, which is lost in the lamplight.
 const RING_EVERY := 4.0
-const DARK_SEC := 2.2          ## Until the light is switched on: long enough to hear one ring.
+const FIRST_RING := 1.5        ## Seconds from when you can walk until the phone rings.
+const ROOF_RING := 0.07        ## How loud it is upstairs, against RING downstairs. Distance takes more off both.
+const RING := 0.12
+const STARS_SEC := 2.5         ## For the stars to come out.
+const LEAVE_SEC := 0.35        ## For them to go again, when you continue a save.
+const HOLD_SEC := 2.0          ## How long you go on looking up once the game starts.
+const LOWER_SEC := 4.0         ## For your head to come down after that.
 const LIFT_SEC := 0.65         ## For the handset to get from the phone to your ear, or back.
 const TIDY_SEC := [1.3, 0.9]   ## For the pillows to get to their place, and then the quilt.
 const PHONE := Vector2(Station.CORD_JACK.x, Station.CORD_JACK.z)
@@ -78,7 +88,7 @@ var room: Room
 var sky: Starfield
 var autoplay := false
 
-var _phase := "dark"
+var _phase := "menu"
 var _t := 0.0          ## Seconds into the phase.
 var _clock := 0.0
 var _line := -1
@@ -86,14 +96,14 @@ var _letters := 0.0
 var _shot_done := {}
 ## What is left for --autoplay to try.
 var _chores := ["bed lamp", "bedroom light", "bedroom light", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "drawer 7", "in drawer 7", Charts.HOOK, "drawer 6", "in drawer 6", Charts.HOOK, "hall light",
-	"hall light", "ceiling light", "desk lamp", "ceiling light", "goggles", "entrance door", "entrance door", "entrance light", "entrance light", "front door",
+	"hall light", "stair door", "ceiling light", "desk lamp", "ceiling light", "goggles", "entrance door", "entrance door", "entrance light", "entrance light", "front door",
 	"garage door", "garage light", "utility door", "utility light"]
 
 var _at := START
 var _strolled := false     ## Whether --autoplay has been to the roof,
 var _strolling := false    ## and whether it is there now.
-var _yaw := 0.0            ## 0 faces the desk; positive is to the left.
-var _pitch := 0.0
+var _yaw := STARS.x        ## 0 faces the desk; positive is to the left.
+var _pitch := STARS.y
 var _gaze := Vector3.INF   ## Something --autoplay turns your head towards, or INF.
 var _goal := Vector2.INF   ## Where you are walking to by yourself, or INF.
 var _goal_up := false      ## Whether that is upstairs.
@@ -102,7 +112,10 @@ var _pace := 0.0           ## 0 standing, 1 walking.
 var _walked := 0.0         ## Metres, for the footsteps.
 var _from := Vector3.ZERO  ## Where your eyes were when you began to sit down.
 var _answered := false
-var _next_ring := 0.5
+var _next_ring := INF
+var _begun := false        ## Whether the player has started the game,
+var _leaving := false      ## or goes on with a save instead.
+var _dark := 1.0           ## How black the view is, 0 to 1.
 var _by_keys := false      ## Whether you look around with the arrow keys, and not the mouse.
 var _over := 0.0           ## How lit the pointer is: 1 on something you can use.
 
@@ -157,6 +170,8 @@ func _ready() -> void:
 	_station = room.station
 	_station.show_on_screen(_scan_view.get_texture())
 	_station.chair.rotation.y = deg_to_rad(-65)
+	_station.plan.is_up = true
+	_station.plan.doors["stair door"] = {"open": true, "part": 1.0}  # you came up that way
 	_camera = Camera3D.new()
 	_camera.near = 0.02
 	_camera.far = 500.0
@@ -189,10 +204,28 @@ func _ready() -> void:
 	_pointer.modulate.a = 0.0
 	_pointer.draw.connect(_draw_pointer)
 	add_child(_pointer)
-	_face(Vector3(-0.6, 1.2, 0.0), 1.0)
 	_place_camera()
-	# Right away, and not when the light comes on: a browser only allows it soon after a click.
+
+
+## The game starts: from looking at the stars to walking around.
+func begin() -> void:
+	_begun = true
+	# Right away, and not when you can look around: a browser only allows it soon after a click.
 	hold_mouse()
+
+
+## Goes black and away, for the game on the monitor, without the opening.
+func leave() -> void:
+	_leaving = true
+	while _dark < 1.0:
+		await get_tree().process_frame
+	_station.chair.rotation.y = 0.0
+	_station.aim_dish(Console.TARGET)
+	_station.goggles.remove_visor()
+	_station.leave_be()
+	_station = null
+	crt.visible = true
+	queue_free()
 
 
 func _word_hint() -> void:
@@ -285,6 +318,8 @@ static func _has_mouse() -> bool:
 ## The mouse: moving it looks around, a click uses or walks. If it is free, a click only
 ## takes it back. Also E, which uses what you point at, and the key for the goggles. Returns whether the event was for us.
 func handle(event: InputEvent) -> bool:
+	if not _begun:
+		return false
 	var button := event as InputEventMouseButton
 	if button and button.button_index == MOUSE_BUTTON_LEFT:
 		if button.pressed:
@@ -385,8 +420,6 @@ func _enter(phase: String) -> void:
 	_phase = phase
 	_t = 0.0
 	match phase:
-		"light":
-			_click_switch(true)
 		"pick up":
 			_answered = true  # no more ringing
 			_station.phone = "call"
@@ -462,7 +495,8 @@ func _process(delta: float) -> void:
 	if _station:
 		_station.room = _station.plan.follow(_at)
 		_station.outdoors = {"roof": 1.0, "stairs": smoothstep(5.95, Rooftop.EXIT, _at.x)}.get(_station.room, 0.0)
-		_shade.color.a = _darkness()
+		_dark = move_toward(_dark, float(_leaving or not _station.warm), delta / (LEAVE_SEC if _leaving else STARS_SEC))
+		_shade.color.a = _dark
 		if _phase != "talk":
 			_thought_left = maxf(0.0, _thought_left - delta) if _phase == "roam" else 0.0
 			_box.modulate.a = move_toward(_box.modulate.a, float(_thought_left > 0.0), delta * 4.0)
@@ -478,16 +512,21 @@ func _process(delta: float) -> void:
 			_hint_left -= delta
 		_goggles_hint.modulate.a = move_toward(_goggles_hint.modulate.a, float(hinted), delta * 3.0)
 	match _phase:
-		"dark":
-			_shot_at(1.0, "00a-intro-dark")
-			if _t >= DARK_SEC and _station.warm:
-				_enter("light")
-		"light":
-			if _t >= Station.STRIKE_SEC:
+		"menu":
+			if _begun and _dark == 0.0:
+				_enter("gaze")
+		"gaze":
+			var k := smoothstep(0.0, 1.0, (_t - HOLD_SEC) / LOWER_SEC)
+			_yaw = lerpf(STARS.x, HORIZON.x, k)
+			_pitch = lerpf(STARS.y, HORIZON.y, k)
+			_shot_at(HOLD_SEC - 0.2, "00a-intro-stars")
+			_shot_at(HOLD_SEC + LOWER_SEC * 0.55, "00a-intro-lowering")
+			if _t >= HOLD_SEC + LOWER_SEC:
+				_next_ring = _clock + FIRST_RING
 				_enter("roam")
 		"roam":
 			if not _answered:
-				_shot_at(2.6, "00a-intro-room")
+				_shot_at(2.6, "00a-intro-roof")
 			if autoplay and (_answered or _t > 3.0) and not _errand and not _strolling:
 				if _answered:
 					_play_on()
@@ -549,16 +588,6 @@ func _process(delta: float) -> void:
 		if _dimmed > 0.0:
 			_dimming.queue_redraw()
 	_layout()
-
-
-## How black the view is, 0 to 1.
-func _darkness() -> float:
-	match _phase:
-		"dark":
-			return 1.0
-		"light":
-			return 1.0 - Station.strike(_t)
-	return 0.0
 
 
 ## How far the handset is from the phone (0) to your ear (1).
@@ -729,13 +758,13 @@ func _tidy() -> void:
 		_enter("roam")
 
 
-## The phone rings until you answer it, louder the closer you are.
+## The phone rings until you answer it, louder the closer you are. Out on the roof it is muffled.
 func _ring() -> void:
 	if _answered or _clock < _next_ring:
 		return
 	_next_ring = _clock + RING_EVERY
 	_station.ring()
-	synth.ring((0.03 if _station.plan.is_up else 0.12) / maxf(1.0, _at.distance_to(PHONE) * 0.3))
+	synth.ring(lerpf(RING, ROOF_RING, _floor() / Rooftop.HEIGHT) / maxf(1.0, _at.distance_to(PHONE) * 0.3), _station.room == "roof")
 
 
 ## The modem needs the line, so a phone that you didn't answer goes quiet.
@@ -801,7 +830,7 @@ func _walk(delta: float) -> void:
 			if next == before or _goal_up == plan.is_up and _at.distance_to(_goal) < 0.02:
 				_goal = Vector2.INF  # there, or as near as it gets
 			elif _errand and _at.distance_to(_goal) > 1.5:
-				ahead = Vector3(next.x, EYES - 0.15, next.y)
+				ahead = Vector3(next.x, _eyes().y - 0.15, next.y)
 		elif _phase == "roam":
 			_at = _at.move_toward(_clear(_at), SPEED * delta)  # back from a drawer that opens
 		if ahead.is_finite():
@@ -1105,6 +1134,9 @@ func _place_camera() -> void:
 	var look := eye + _direction(_yaw, _pitch)
 	var sway := Vector3.ZERO
 	var calm := 1.0
+	if not _station.warm:
+		eye = Vector3(WARM_AT.x, EYES, WARM_AT.y)
+		look = eye + Vector3.FORWARD
 	match _phase:
 		"roam", "talk", "tidy", "pick up", "hang up":
 			sway.y = sin(_walked / STEP * TAU) * 0.008 * _pace

@@ -75,6 +75,7 @@ func _ready() -> void:
 	_queue(_tone_key(51.9, 2.5, "tri"), _spec_tone(51.9, 2.5, "tri"))
 	_queue(_tone_key(2093.0, 0.6, "sin"), _spec_tone(2093.0, 0.6, "sin"))
 	_queue("ring", _spec_ring())
+	_queue("ring far", _spec_ring("sin"))
 	if OS.has_feature("threads"):
 		_thread = Thread.new()
 		_thread.start(_render_all, Thread.PRIORITY_LOW)
@@ -206,9 +207,13 @@ func modem() -> void:
 	_play("carrier", _spec_carrier(), 0.05, 2.7)
 
 
-## A desk phone from the 1990s: one warbling ring.
-func ring(v := 0.12) -> void:
-	_play("ring", _spec_ring(), v, 0.0)
+## A desk phone from the 1990s: one warbling ring. `is_far` is how it sounds through a
+## floor, which takes the edge off it.
+func ring(v := 0.12, is_far := false) -> void:
+	if is_far:
+		_play("ring far", _spec_ring("sin"), v, 0.0)
+	else:
+		_play("ring", _spec_ring(), v, 0.0)
 
 
 func swell() -> void:
@@ -235,10 +240,10 @@ func _spec_swell() -> Dictionary:
 
 
 ## Two notes taking turns, fast.
-func _spec_ring() -> Dictionary:
+func _spec_ring(kind := "tri") -> Dictionary:
 	var parts := []
 	for i in 16:
-		parts.append([[1046.5, 1318.5][i % 2], "tri", 1.0, 0.004, 0.13, i * 0.065])
+		parts.append([[1046.5, 1318.5][i % 2], kind, 1.0, 0.004, 0.13, i * 0.065])
 	return {"length": 1.15, "scale": 0.6, "parts": parts}
 
 

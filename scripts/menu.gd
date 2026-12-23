@@ -1,13 +1,14 @@
 class_name Menu
 extends Control
-## The first screen: the title and what you can do, on black, as if you were already
-## standing in the dark room. Starting turns on its light (see intro.gd). Somebody with
-## a save can continue it, or start again from the beginning.
+## The first screen: the title and what you can do, over the night sky. That is already the
+## game: starting only takes the words away, and you are on the roof (see intro.gd). Somebody
+## with a save can continue it, or start again from the beginning.
 ##
 ## Esc brings it up during the game as well, as a pause: see `paused`.
 
 signal chosen(what: String)  ## "new", "continue" or "skip".
 signal settings_asked
+signal shown  ## The words have faded in.
 
 const UNPICKED := 0.5  ## How bright the lines are that aren't selected.
 const ARM_SEC := 3.0  ## How long "New game" waits to be pressed again.
@@ -19,7 +20,8 @@ var paused := false
 ## Whether the intro is playing, so that it can be skipped. Only when paused.
 var can_skip := false
 
-var _words: Control  ## Everything but the black.
+var _words: Control  ## Everything but the _ground.
+var _ground: ColorRect  ## What the words are on at first: black, or a dark sheet over the paused game.
 var _title: Label
 var _rows: VBoxContainer
 var _new: Button
@@ -32,11 +34,11 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP if paused else Control.MOUSE_FILTER_IGNORE
 	_before = get_viewport().gui_get_focus_owner()
-	var dark := ColorRect.new()
-	dark.color = Color(0, 0, 0, 0.85 if paused else 1.0)
-	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dark)
-	dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ground = ColorRect.new()
+	_ground.color = Color(0, 0, 0, 0.85 if paused else 1.0)
+	_ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_ground)
+	_ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_words = Control.new()
 	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_words.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -86,7 +88,14 @@ func _ready() -> void:
 		return
 
 	_words.modulate.a = 0.0
-	create_tween().tween_property(_words, "modulate:a", 1.0, 0.8).set_delay(0.2)
+	var fade := create_tween()
+	fade.tween_property(_words, "modulate:a", 1.0, 0.8).set_delay(0.2)
+	fade.tween_callback(shown.emit)
+
+
+## Shows what is behind the words, once there is something.
+func uncover() -> void:
+	_ground.visible = false
 
 
 ## Presses the first button, for --autoplay.
@@ -146,7 +155,7 @@ func _process(delta: float) -> void:
 	_layout()
 
 
-## Leaves only the black.
+## Leaves only what is behind it.
 func hide_words(sec: float) -> void:
 	var fade := create_tween()
 	fade.tween_property(_words, "modulate:a", 0.0, sec)
