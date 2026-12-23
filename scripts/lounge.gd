@@ -140,7 +140,7 @@ func _build_coffee(n: Node3D) -> void:
 	const W := 0.66
 	const D := 0.42
 	_build_cupboard(W, D, n)
-	var sheet := _st._drawn(COFFEE_SHEET, func(c: Control) -> void: _draw_coffee_sheet(c))  # as a lambda, which keeps this object until it is drawn
+	var sheet := _st._drawn(COFFEE_SHEET, _draw_coffee_sheet.bind(_st))  # static, as this object is gone by the time it is drawn
 	sheet.roughness = 0.5
 	_build_brewer(Vector3(0.165, TOP_AT, 0.165), sheet, n)
 
@@ -415,19 +415,26 @@ func _mug(at: Vector3, turn: float, c: Color, left: float, n: Node3D) -> void:
 	_grounded(Vector2(0.135, 0.135), at, n)
 
 
-## The ring that a mug left: darkest at its rim, and not quite closed. It takes the colour of the
-## worktop where it ends, so that it needs no transparency.
+## The ring that a mug left: a thin line of dried coffee, broken in two places and darkest in one.
+## It lies flat and is the same all the way across, or it would look like a dent.
 func _stain(at: Vector3, n: Node3D) -> void:
-	const STEPS := 40
+	const STEPS := 64
 	var verts := PackedVector3Array()
 	var colors := PackedColorArray()
+	# How wide it is from one step to the next, down to nothing at the gaps.
+	var wide := func(i: int) -> float:
+		var a := i % STEPS * TAU / STEPS
+		var gap := minf(absf(angle_difference(a, 0.9)) - 0.30, absf(angle_difference(a, 3.9)) - 0.12)
+		return clampf(gap * 8.0, 0.0, 1.0) * (0.0024 + 0.0006 * sin(a * 3.0 + 1.0))
 	for i in STEPS:
-		for lane in 3:
-			for c: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
-				var a := (i + c.x) % STEPS * TAU / STEPS
-				var r: float = 0.0325 + [-0.0048, -0.0010, 0.0008, 0.0022][lane + c.y] * (1.0 + 0.45 * sin(a * 2.0 + 2.6) + 0.2 * sin(a * 5.0))
-				verts.append(Vector3(cos(a) * r, 0, sin(a) * r))
-				colors.append(LAMINATE.lerp(Color("35200f"), [0.0, 0.45, 0.85, 0.0][lane + c.y] * clampf(0.62 + 0.45 * sin(a - 0.4), 0.0, 1.0)))
+		if wide.call(i) + wide.call(i + 1) == 0.0:
+			continue
+		var tone := Color("6b4a2c").lerp(Color("452a16"), exp(-pow(angle_difference(i * TAU / STEPS, 2.3) / 0.5, 2.0)))
+		for c: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
+			var a := (i + c.x) * TAU / STEPS
+			var r: float = 0.0325 + (c.y - 0.5) * wide.call(i + c.x)
+			verts.append(Vector3(cos(a) * r, 0, sin(a) * r))
+			colors.append(tone)
 	var normals := PackedVector3Array()
 	normals.resize(verts.size())
 	normals.fill(Vector3.UP)
@@ -566,15 +573,15 @@ const COFFEE_PRINTS := {
 }
 
 
-func _draw_coffee_sheet(c: Control) -> void:
+static func _draw_coffee_sheet(c: Control, st: Station) -> void:
 	for part: Array in [["tin", _draw_tin], ["filters", _draw_filters], ["sugar", _draw_sugar], ["badge", _draw_badge], ["scale", _draw_scale], ["brand", _draw_brand]]:
 		var r: Rect2 = COFFEE_PRINTS[part[0]]
 		c.draw_set_transform(r.position)
-		(part[1] as Callable).call(c, r.size)
+		(part[1] as Callable).call(c, r.size, st)
 	c.draw_set_transform(Vector2.ZERO)
 
 
-func _draw_tin(c: Control, d: Vector2) -> void:
+static func _draw_tin(c: Control, d: Vector2, st: Station) -> void:
 	var red := Color("8a2f26")
 	var gold := Color("c9a860")
 	var brown := Color("3a1c12")
@@ -596,11 +603,11 @@ func _draw_tin(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(mid - 54, 200, 108, 7), red)
 	for x in [-20, 0, 20]:
 		c.draw_polyline(PackedVector2Array([Vector2(mid + x, 142), Vector2(mid + x - 6, 132), Vector2(mid + x + 6, 118), Vector2(mid + x, 106)]), brown, 5.0, true)
-	_st._centred(c, "COFFEE", 270, d.x, 70, brown)
-	_st._centred(c, "FILTER GROUND  500 g", 306, d.x, 23, brown)
+	st._centred(c, "COFFEE", 270, d.x, 70, brown)
+	st._centred(c, "FILTER GROUND  500 g", 306, d.x, 23, brown)
 
 
-func _draw_filters(c: Control, d: Vector2) -> void:
+static func _draw_filters(c: Control, d: Vector2, st: Station) -> void:
 	var cream := Color("cfc3a0")
 	var orange := Color("b2622c")
 	var brown := Color("4b2c1a")
@@ -613,23 +620,23 @@ func _draw_filters(c: Control, d: Vector2) -> void:
 	c.draw_colored_polygon(PackedVector2Array([Vector2(208, 206), Vector2(238, 190), Vector2(288, 184), Vector2(338, 190), Vector2(366, 206), Vector2(318, 314), Vector2(258, 314)]), Color("9a7448"))
 	c.draw_polyline(PackedVector2Array([Vector2(208, 206), Vector2(238, 218), Vector2(288, 223), Vector2(338, 218), Vector2(366, 206)]), brown, 3.0, true)
 	c.draw_line(Vector2(268, 302), Vector2(310, 302), brown, 3.0)
-	_st._write(c, "COFFEE FILTERS", Vector2(18, 44), 33, brown)
-	_st._write(c, "Unbleached", Vector2(18, 72), 22, brown)
-	_st._write(c, "1 x 4", Vector2(18, 276), 34, brown)
-	_st._write(c, "40 pcs", Vector2(18, 312), 28, brown)
+	st._write(c, "COFFEE FILTERS", Vector2(18, 44), 33, brown)
+	st._write(c, "Unbleached", Vector2(18, 72), 22, brown)
+	st._write(c, "1 x 4", Vector2(18, 276), 34, brown)
+	st._write(c, "40 pcs", Vector2(18, 312), 28, brown)
 
 
-func _draw_sugar(c: Control, d: Vector2) -> void:
+static func _draw_sugar(c: Control, d: Vector2, st: Station) -> void:
 	var blue := Color("33567c")
 	var white := Color("d6d3c6")
 	c.draw_rect(Rect2(Vector2.ZERO, d), blue)
 	c.draw_rect(Rect2(10, 10, d.x - 20, d.y - 20), white, false, 5.0)
-	_st._centred(c, "SUGAR", 84, d.x, 62, white)
-	_st._centred(c, "IN LUMPS  500 g", 126, d.x, 28, white)
+	st._centred(c, "SUGAR", 84, d.x, 62, white)
+	st._centred(c, "IN LUMPS  500 g", 126, d.x, 28, white)
 
 
 ## The moon over the mast, for those who are up at night.
-func _draw_badge(c: Control, d: Vector2) -> void:
+static func _draw_badge(c: Control, d: Vector2, st: Station) -> void:
 	var blue := Color("2c4560")
 	var pale := Color("d6cfae")
 	c.draw_rect(Rect2(Vector2.ZERO, d), blue)
@@ -637,12 +644,12 @@ func _draw_badge(c: Control, d: Vector2) -> void:
 	c.draw_circle(Vector2(102, 57), 30, blue, true, -1.0, true)
 	for s: Vector2 in [Vector2(118, 46), Vector2(134, 74), Vector2(44, 48), Vector2(104, 78)]:
 		c.draw_circle(s, 3.5, pale, true, -1.0, true)
-	_st._centred(c, "NIGHT SHIFT", 126, d.x, 22, pale)
+	st._centred(c, "NIGHT SHIFT", 126, d.x, 22, pale)
 	c.draw_arc(d * 0.5, 82, 0, TAU, 48, pale, 4.0, true)
 
 
 ## Cups on the tank, from its foot to its rim.
-func _draw_scale(c: Control, d: Vector2) -> void:
+static func _draw_scale(c: Control, d: Vector2, st: Station) -> void:
 	var white := Color("d4d1c4")
 	c.draw_rect(Rect2(Vector2.ZERO, d), Color("26282b"))
 	for i in 9:
@@ -650,10 +657,10 @@ func _draw_scale(c: Control, d: Vector2) -> void:
 		var whole := i % 2 == 0
 		c.draw_rect(Rect2(8, y - 2.5, 26 if whole else 15, 5), white)
 		if whole:
-			_st._centred(c, str(2 + i), y + 9, 36, 25, white, 37)
+			st._centred(c, str(2 + i), y + 9, 36, 25, white, 37)
 
 
-func _draw_brand(c: Control, d: Vector2) -> void:
+static func _draw_brand(c: Control, d: Vector2, _station: Station) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), Color("26282b"))
 	c.draw_rect(Rect2(14, 16, 8, 33), Color("b2622c"))
 	c.draw_string(c.get_theme_default_font(), Vector2(34, 48), "NORTRAKT", HORIZONTAL_ALIGNMENT_LEFT, -1, 42, Color("d4d1c4"))
