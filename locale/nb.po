@@ -77,6 +77,9 @@ msgstr "Papirene dine (hold inne Shift)"
 msgid "Press %s to wear the star goggles"
 msgstr "Trykk %s for å ta på stjernebrillene"
 
+msgid "By Aleksander Helgaker"
+msgstr "Av Aleksander Helgaker"
+
 msgid "Listen again"
 msgstr "Hør igjen"
 

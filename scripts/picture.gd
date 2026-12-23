@@ -271,6 +271,8 @@ func still_state(scene: String) -> Variant:
 			for i in 6:
 				gone += int(_is_gone(i))
 			return gone
+		"earth":
+			return _city.filter(_is_dark).size()
 	return null
 
 
@@ -484,6 +486,11 @@ func _draw_path_live(brush: Brush) -> void:
 		brush.arc(p, 14.0 + ph * 6.0, 0.0, TAU, 40, Color(Token.WARM, tg * (1.0 - ph * 0.6)), 1.4)
 
 
+## Whether "them" have passed a city of your world.
+func _is_dark(city: Vector2) -> bool:
+	return 200.0 + city.x * 90.0 < _front_x()
+
+
 ## Your world: oceans, land, cloud, city lights on the night side, a moon.
 func _draw_earth(brush: Brush) -> void:
 	var c := Vector2(200, 165)
@@ -509,7 +516,7 @@ func _draw_earth(brush: Brush) -> void:
 	_fill(brush, _night(c, r, light), Color(0.0, 0.02, 0.06, 0.66))
 	for p in _city:
 		var q := c + p * r
-		if (q - (c + light)).length() < r * 1.06:
+		if (q - (c + light)).length() < r * 1.06 or _is_dark(p):
 			continue
 		brush.circle(q, 2.4, Color(Starfield.WARM, 0.15))
 		brush.circle(q, 0.9, Color(Starfield.WARM, 0.9))

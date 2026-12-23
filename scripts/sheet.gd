@@ -55,7 +55,7 @@ var _written := {}     ## Glyph -> letters of its note that are written.
 var _revised := {}
 var _held := false     ## The key or the button is down.
 var _shown := 0.0      ## Seconds left of raising a new page by itself.
-var _known := false    ## You have held it up yourself.
+var is_known := false  ## You have held it up yourself, or don't need to any more.
 var _hint: Label       ## Says how to raise it, until you have done it.
 var _raise := 0.0      ## 0 lowered, 1 raised.
 var _nudge := 0.0      ## Lifts the corner for a moment when something new is on it.
@@ -193,8 +193,8 @@ func _process(delta: float) -> void:
 	_shown = maxf(0.0, _shown - delta)
 	if _held:
 		_shown = 0.0
-		_known = true
-	_hint.modulate.a = move_toward(_hint.modulate.a, 0.0 if _known else 1.0, delta * 3.0)
+		is_known = true
+	_hint.modulate.a = move_toward(_hint.modulate.a, 0.0 if is_known else 1.0, delta * 3.0)
 	_raise = lerpf(_raise, 1.0 if is_open else 0.0, minf(1.0, delta * 9.0))
 	_nudge = move_toward(_nudge, 0.0, delta * 0.45)
 	var view := get_viewport_rect().size

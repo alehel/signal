@@ -695,9 +695,9 @@ func _search() -> void:
 
 ## 11. The ending. It shows you your own world, with them at the edge of the
 ## picture. You do the sum yourself; it tells you that answer is not settled
-## yet. Then the carrier drops, and you are alone at your desk, knowing.
+## yet. But it is: they cross the picture while the signal still calls, and the answer
+## fills itself in. Then the carrier drops, and all you can do is go up and look (see nightfall.gd).
 func _final(returning := false) -> void:
-	main.save_done(true)
 	await clear_line()
 	_picture_light()
 	synth.drone_level(0.8)
@@ -726,30 +726,52 @@ func _final(returning := false) -> void:
 		sky.pulse = 1.2
 		synth.drone_level(1.0, 0.6)
 		await sleep(2.4)
-		var slot: Token = stage.tokens[5]
-		slot.reset_slot()
+		stage.tokens[5].reset_slot()
 		synth.glyph("q")
 		await sleep(1.6)
 		stage.drop_last()
-	stage.tokens[5].set_reach(true)
+	var slot: Token = stage.tokens[5]
+	slot.set_reach(true)
 	sky.set_mode("calling", 1.5)
 	main.shot("14-final")
-	await sleep(8.0)
+	await sleep(6.0)
+	# Too late. They don't wait for the answer.
+	sky.set_mode("")
+	sky.tg = 0.25
+	sky.tw = 0.0
+	synth.drone_level(0.7)
+	synth.rumble()
+	crt.glitch(0.7)
+	stage.shake()
+	picture.tween_param("front", 1.25, 7.0)
+	await sleep(2.6)
+	main.shot("14-too-late")
+	synth.rumble()
+	await sleep(3.0)
+	slot.set_glyph("n0")
+	slot.tint(Token.THREAT)
+	synth.glyph("n0")
+	await sleep(2.0)
+	append({"g": "yes", "gap": true})
+	main.shot("14-zero")
+	await sleep(3.0)
 	# The carrier drops. The monitor goes dark.
 	receiver.status = "lost"
 	crt.glitch(1.0)
-	sky.set_mode("")
 	await sleep(2.6)
 	synth.switch_off()
 	crt.switch_off()
 	await sleep(2.4)
-	main.show_again()
 	main.shot("15-off")
 	if autoplay:
-		await sleep(2.5)
 		main.sheet.open_sheet()
 		await sleep(1.0)
 		main.shot("16-notes")
+	await main.watch_end()
+	main.show_again()
+	if autoplay:
+		await sleep(2.5)
+		main.shot("19-over")
 
 
 ## Someone who has been here before is recognised.

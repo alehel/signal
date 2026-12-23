@@ -2,7 +2,7 @@
 
 You are a radio astronomer on the night shift, some time in the 1990s. You are up on the roof, looking at the stars, when the phone rings below. You go down and answer: hobbyists on a bulletin board all hear the same thing, and you are the one with the big dish. You read what they know, work out where to look, and steer the dish until you have it. Something on your monitor is glowing. There are no instructions. Tap it, and it starts teaching you its language: first counting, then sums, then true and false, then "I" and "you".
 
-When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
+When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". You are too late: they are already there. The carrier drops, the monitor switches off, and from the roof you watch the world end.
 
 Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code, except for the handwriting, which is a font made from real handwriting, and the photos on the walls: those are real too, and `photos/CREDITS.md` says whose they are.
 
@@ -63,7 +63,7 @@ To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or
 
 The game opens on a menu over the night sky. The words come first, on black, and the stars come out once the station has been built behind them. The sky is already the game: starting only fades the menu away. A new player sees **Start**. Someone with a save sees **Continue** and **New game**, which wipes the save, so it has to be pressed twice. **Settings** is there as well, and on a computer **Quit**. The arrow keys and Enter work too.
 
-During the game, Esc pauses it and brings the menu up on top, with **Continue**, **New game** (once there is something to wipe), **Settings** and **Quit**. In the intro it also has **Skip intro**, but not while the dish has no power or a star is missing. The game and its sound effects wait while it is open; the music goes on. There are no buttons for any of this on the monitor: what is on it belongs to the computer. In a browser, Esc first frees the mouse or leaves fullscreen, and a second press opens the menu.
+During the game, Esc pauses it and brings the menu up on top, with **Continue**, **New game** (once there is something to wipe), **Settings** and **Quit**. In the intro it also has **Skip intro**, but not while the dish has no power or a star is missing, nor at the end. The game and its sound effects wait while it is open; the music goes on. There are no buttons for any of this on the monitor: what is on it belongs to the computer. In a browser, Esc first frees the mouse or leaves fullscreen, and a second press opens the menu.
 
 ## Settings
 
@@ -92,7 +92,7 @@ To add a language, copy `locale/nb.po`, add the copy under Localization in the p
 
 ## Saving and starting over
 
-Progress is saved at the start of each chapter. If you leave partway through, you come back to the start of the chapter you were in. Once you have restored the power at the dish, that is saved too. Someone who has finished gets a short "welcome back" instead of the whole story.
+Progress is saved at the start of each chapter. If you leave partway through, you come back to the start of the chapter you were in. Once you have restored the power at the dish, that is saved too. Someone who has finished gets a short "welcome back" instead of the whole story. It only counts as finished when the world has ended.
 
 **New game** in the menu wipes the save and begins again from the roof. You have to press it twice so a stray tap can't undo your progress. At the very end, the "listen again" button does the same thing.
 
@@ -200,7 +200,7 @@ What the printer has printed stays with you, with a corner of it always in view.
 | 5 | home | The first picture: its world. "home". |
 | 6 | them | The swarm crosses the picture and the world's lights go out. home + them = 0. |
 | 7 | path | Star after star going dark, and the beacon calling ahead. It asks which star was the last; see below. Your sun is at the end. |
-| 8 | final | Your world. You do the sum; it answers "no", not yet. Carrier lost, screen off. |
+| 8 | final | Your world. You do the sum; it answers "no", not yet. Then the swarm crosses your world too, and the answer is "yes". Carrier lost, screen off. You get up, and the world ends; see below. |
 
 ## The dish without power
 
@@ -236,6 +236,36 @@ Having sent it is saved, but the game goes on from the start of the chapter, as 
 | When it happens | `_search()` in `scripts/transmission.gd` |
 | How the goggles fail | `ERROR`, `DRAW_SEC`, `FAIL_SEC` and `REACHED` in `scripts/goggles.gd` |
 
+## The end
+
+When the monitor has gone dark, you lean back from it and get up. The computer no longer does anything, but you can walk around the house as before, for as long as you like. Nothing tells you to go up to the roof.
+
+Up there a hole has opened in the sky, where Altair was: dark, with a ragged edge and red teeth, as in the signal's pictures. It grows slowly until you come out on the roof, and then faster and faster. From then on it is about forty seconds until the end. It puts out the stars, the moon with its light and the houses in the valley.
+
+A little ahead of it, the land is torn up. The ground breaks into plates that heave and tilt, with glowing cracks between them. Fire erupts on the plain and in the mountains: each one shoots up into the sky before it settles down. Trees burn and fall, and clods of earth are pulled up to the hole.
+
+Twice, an eruption close to the house knocks you off your feet. You lie on your side with ringing ears, nearly pass out, and get up again. The second time you get up facing the telescopes, wherever you looked before, just as they begin to fall, and you can't look away until all three are down. If you have gone back inside by then, you don't see them.
+
+Then the house goes. The lamps go out, the roof cracks and tilts, the ground opens under it, and it all falls into the pit, slab by slab, with you on it. The house that breaks is a copy of the outside, cut into slabs beforehand, so that nothing has to be made at that moment. It ends with a crash. After a few seconds of black and silence, the title fades in, and then who made the game. After that you can listen again.
+
+Through the star goggles, the figures that the dark has reached turn red: STAR NOT FOUND.
+
+| To change | Look in |
+| --- | --- |
+| How fast it goes | `START`, `WAITING`, `CREEP`, `SWEEP_SEC` and `HASTE` in `scripts/nightfall.gd` |
+| When you are knocked over, and when the telescopes and the house fall | `BLASTS_AT`, `DISHES_AT`, `HOUSE_AT` and `SINK_SEC` in `scripts/nightfall.gd` |
+| How you fall and get up, and how long you have to watch the telescopes | `DOWN_SEC`, `LOW`, `THROWN` and `WATCH_SEC`, and `_stagger()`, in `scripts/intro.gd` |
+| How the house breaks | `SLAB`, `HOLD_SEC`, `FIRST_SEC` and `FALL` in `scripts/wreck.gd`, and `PIT`, `PIT_SEC` and `PIT_FIRES` in `scripts/ruin.gd` |
+| How high the fire reaches, and how high it shoots up at first | `TALL`, `FAR_TALL` and `JET` in `scripts/ruin.gd` |
+| Where the two eruptions are, and how the telescopes fall | `BLASTS`, `FALL_SEC`, `FALL_EVERY` and `FALL_ORDER` in `scripts/ruin.gd` |
+| How long the black lasts, and when the title comes | `OVER_SEC`, `TITLE_AT`, `BY_AT` and `TITLE_SEC` in `scripts/intro.gd` |
+| How far the fire is ahead of the dark | `AHEAD` in `scripts/nightfall.gd` |
+| How the ground is torn, and how many eruptions and clods there are | `PLATE`, `LIFT`, `TILT`, `FIRES`, `FAR_FIRES`, `SPARKS` and `CLODS` in `scripts/ruin.gd` |
+| How much the view shakes | `SHAKE` in `scripts/intro.gd` |
+| What you hear | `_sound()`, `RUMBLE_EVERY` and `RUMBLE` in `scripts/nightfall.gd`, and `boom()`, `crash()`, `howl()`, `roar()`, `groan()` and `ringing()` in `scripts/synth.gd` |
+| How the dark looks | `DOME` and `RAGGED` in `scripts/night_sky.gd`, and the end of `LAND` in `scripts/skyline.gd` |
+| What the signal says before it | `_final()` in `scripts/transmission.gd` |
+
 ## How it's put together
 
 | File | Role |
@@ -267,6 +297,9 @@ Having sent it is saved, but the game goes on from the start of the chapter, as 
 | `scripts/floor_plan.gd` | Where the rooms, doors and furniture are, where you can walk, and what a wall hides. |
 | `scripts/charts.gd` | The star charts: where each one is, the one you carry, the drawers, and how they are drawn. |
 | `scripts/goggles.gd` | The star goggles, and the constellations they show on the sky. |
+| `scripts/nightfall.gd` | The end of the world: how the dark spreads, and what goes with it. |
+| `scripts/ruin.gd` | What it does to the land: the torn ground, the fire, and what falls and flies. |
+| `scripts/wreck.gd` | How the house breaks and falls at the end. |
 | `scripts/night_sky.gd` | The sky outside: the stars, the planets, the moon and the Milky Way, and where they are. |
 | `scripts/wilds.gd` | The land close by: the heath, the road, the woods, and the shadows on them. |
 | `scripts/grounds.gd` | The way to the big dish: the steps, the river, the fences, and the gate with its lock. |

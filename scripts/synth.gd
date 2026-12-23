@@ -40,6 +40,11 @@ func _ready() -> void:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	if AudioServer.get_bus_effect_count(0) == 0:
+		# At the end of the world, more goes off at once than there is room for.
+		var limiter := AudioEffectHardLimiter.new()
+		limiter.ceiling_db = -1.0
+		AudioServer.add_bus_effect(0, limiter)
 	for i in 24:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -76,6 +81,13 @@ func _ready() -> void:
 	_queue(_tone_key(2093.0, 0.6, "sin"), _spec_tone(2093.0, 0.6, "sin"))
 	_queue("ring", _spec_ring())
 	_queue("ring far", _spec_ring("sin"))
+	for i in 4:
+		_queue("boom%d" % i, _spec_boom(i))
+	_queue("roar", _spec_roar())
+	_queue("crash", _spec_crash())
+	_queue("howl", _spec_howl())
+	_queue("ears", _spec_ears())
+	_queue("groan", _spec_groan())
 	if OS.has_feature("threads"):
 		_thread = Thread.new()
 		_thread.start(_render_all, Thread.PRIORITY_LOW)
@@ -171,9 +183,44 @@ func chirp(i: int) -> void:
 
 
 ## Them: a low, beating growl.
-func rumble() -> void:
-	tone(49.0, 2.5, "tri", 0.2)
-	tone(51.9, 2.5, "tri", 0.2)
+func rumble(v := 0.2) -> void:
+	tone(49.0, 2.5, "tri", v)
+	tone(51.9, 2.5, "tri", v)
+
+
+## The ground bursts open. `which` is 0 to 3, and each sounds a bit different.
+func boom(v: float, which: int) -> void:
+	_play("boom%d" % which, _spec_boom(which), v, 0.0)
+
+
+## Fire everywhere. It swells and dies away, so call it again every 2 s or so to make it go on.
+func roar(v: float) -> void:
+	_play("roar", _spec_roar(), v, 0.0)
+
+
+## Something enormous comes down.
+## Everything else gives way to it for a moment, so that it hits harder.
+func crash(v: float) -> void:
+	for p in _players:
+		if p.playing and p.bus == "Effects":
+			p.volume_db -= 12.0
+	_d_lin *= 0.15
+	_play("crash", _spec_crash(), v, 0.0)
+
+
+## "Them". It is felt more than heard, and no two of its notes go together.
+func howl(v: float) -> void:
+	_play("howl", _spec_howl(), v, 0.0)
+
+
+## What is left in your ears after a blast.
+func ringing(v: float) -> void:
+	_play("ears", _spec_ears(), v, 0.0)
+
+
+## Steel that gives way.
+func groan(v: float) -> void:
+	_play("groan", _spec_groan(), v, 0.0)
 
 
 ## The thin whine of a tube switching off.
@@ -260,6 +307,46 @@ func _spec_print() -> Dictionary:
 	return {"length": 0.38, "scale": 0.7, "parts": parts}
 
 
+## The first two are close by, and the others far away: no crack, and it rolls in over the mountains.
+func _spec_boom(which: int) -> Dictionary:
+	if which > 1:
+		return {"length": 5.0, "scale": 0.8, "drive": 2.0, "parts": [[[41.0, 36.0][which - 2], "drop", 0.6, 0.05, 1.8],
+			[900.0, "blast", 0.8, 0.10, 3.4], [500.0, "blast", 0.6, 0.5, 3.8, 0.7 + which * 0.1]]}
+	return {"length": 4.6, "scale": 0.85, "drive": 3.0, "parts": [[[52.0, 45.0][which], "drop", 1.0, 0.002, 1.3], [0.0, "noise", 0.7, 0.0005, 0.06],
+		[5000.0, "blast", 1.0, 0.002, 2.8], [1200.0, "blast", 0.5, 0.25, 3.6, 0.6 + which * 0.2]]}
+
+
+func _spec_roar() -> Dictionary:
+	return {"length": 5.6, "scale": 0.9, "parts": [[0.0, "deep noise", 0.8, 1.8, 5.6]]}
+
+
+func _spec_crash() -> Dictionary:
+	var parts := [[0.0, "noise", 1.0, 0.0005, 0.09], [44.0, "drop", 1.3, 0.001, 2.0], [7000.0, "blast", 1.4, 0.001, 4.0],
+		[38.0, "drop", 0.9, 0.002, 1.8, 0.17], [3000.0, "blast", 0.7, 0.004, 2.5, 0.17],  # it goes off twice
+		[1100.0, "blast", 0.45, 0.5, 5.0, 0.8]]  # and comes back from the mountains
+	for i in 7:  # and what falls after it
+		parts.append([2600.0 - i * 250.0, "blast", 0.55 - i * 0.05, 0.003, 0.5, [0.55, 0.83, 1.02, 1.4, 1.75, 2.3, 2.9][i]])
+	return {"length": 6.0, "scale": 0.9, "drive": 2.4, "parts": parts}
+
+
+func _spec_howl() -> Dictionary:
+	var parts := []
+	for i in 7:
+		parts.append([[41.2, 43.9, 61.7, 65.9, 87.3, 92.6, 130.0][i], "tri", [0.30, 0.30, 0.22, 0.22, 0.14, 0.14, 0.07][i], 1.1 + i * 0.12, 5.4 - i * 0.2])
+	return {"length": 5.5, "scale": 0.7, "parts": parts}
+
+
+func _spec_ears() -> Dictionary:
+	return {"length": 5.0, "scale": 0.7, "parts": [[3140.0, "sin", 0.6, 0.02, 5.0], [3155.0, "sin", 0.4, 0.02, 4.0]]}
+
+
+func _spec_groan() -> Dictionary:
+	var parts := [[0.0, "deep noise", 0.4, 0.8, 5.0]]
+	for i in 7:
+		parts.append([[61.0, 97.5, 88.0, 73.4, 116.0, 66.5, 55.0][i], "tri", 0.30, 0.25, 1.1, i * 0.62 + (i % 3) * 0.11])
+	return {"length": 5.6, "scale": 0.9, "parts": parts}
+
+
 func _spec_carrier() -> Dictionary:
 	return {"length": 1.7, "scale": 0.7, "parts": [[1200.0, "sin", 0.5, 0.02, 1.0], [2400.0, "sin", 0.4, 0.02, 1.2, 0.3],
 		[1800.0, "tri", 0.3, 0.02, 1.1, 0.5], [0.0, "noise", 0.6, 0.05, 1.2, 0.5]]}
@@ -322,12 +409,19 @@ func _render_some(job: Dictionary, count: int) -> bool:
 	var stop := mini(n, start + count)
 	var mix := PackedFloat32Array()
 	mix.resize(stop - start)
-	for p: Array in spec.parts:
+	var drive: float = spec.get("drive", 0.0)  # bends the tops of the waves, so that it sounds louder than it is
+	for which: int in spec.parts.size():
+		var p: Array = spec.parts[which]
+		if p[1] in ["drop", "blast"]:
+			_render_blast(job, which, start, stop, mix)
+			continue
 		var f: float = p[0]
 		var is_sin: bool = p[1] == "sin"
-		var noise: RandomNumberGenerator = RandomNumberGenerator.new() if p[1] == "noise" else null
+		var noise: RandomNumberGenerator = RandomNumberGenerator.new() if p[1] in ["noise", "deep noise"] else null
 		if noise:
 			noise.seed = start + 1
+		var is_deep: bool = p[1] == "deep noise"  # with little left of the high notes
+		var deep: float = job.get("deep", 0.0)    # goes on from where the last piece ended
 		var amp: float = p[2]
 		var att: float = p[3]
 		var dur: float = p[4]
@@ -340,14 +434,22 @@ func _render_some(job: Dictionary, count: int) -> bool:
 				e *= t / att
 			elif dur > 0.0:
 				e *= exp(LN_FLOOR * (t - att) / (dur - att))
+			if is_deep:
+				deep = deep * 0.965 + noise.randf_range(-1.0, 1.0) * 0.16
+				mix[i - start] += e * deep
+				continue
 			if noise:
 				mix[i - start] += e * noise.randf_range(-1.0, 1.0)
 				continue
 			var ph := fposmod(t * f, 1.0)
 			mix[i - start] += e * (sin(ph * TAU) if is_sin else 4.0 * absf(ph - floorf(ph + 0.5)) - 1.0)
+		if is_deep:
+			job.deep = deep
 	var chunk := PackedByteArray()
 	chunk.resize(mix.size() * 2)
 	for i in mix.size():
+		if drive:
+			mix[i] = tanh(mix[i] * drive)
 		chunk.encode_s16(i * 2, int(clampf(mix[i] * sc, -1.0, 1.0) * 32767.0))
 	job.data.append_array(chunk)
 	job.i = stop
@@ -366,6 +468,38 @@ func _render_some(job: Dictionary, count: int) -> bool:
 	_streams[job.key] = {"s": s, "scale": sc}
 	_lock.unlock()
 	return true
+
+
+## The two kinds of part that explosions are made of. "drop" is a thump, that falls from five times its pitch.
+## "blast" is noise that starts out with all below its pitch in it, gets duller, and crackles all the while.
+func _render_blast(job: Dictionary, which: int, start: int, stop: int, mix: PackedFloat32Array) -> void:
+	var p: Array = job.spec.parts[which]
+	var from := int(p[5] * RATE) if p.size() > 5 else 0
+	var end := mini(stop, from + ceili(p[4] * RATE))
+	var state: Array = job.get_or_add("blast%d" % which, [0.0, 1.0, 1.0])  # goes on from where the last piece ended
+	var level: float = state[0]
+	var crackle: float = state[1]
+	var towards: float = state[2]
+	var noise := RandomNumberGenerator.new()
+	noise.seed = start * 31 + which
+	var k := 0.0
+	for i in range(maxi(start, from), end):
+		var t := float(i - from) / RATE
+		var e: float = p[2] * (t / p[3] if t < p[3] else exp(LN_FLOOR * 0.6 * (t - p[3]) / (p[4] - p[3])))
+		e *= minf(1.0, float(from + int(p[4] * RATE) - i) / 1500.0)
+		if p[1] == "drop":
+			mix[i - start] += e * sin(TAU * p[0] * (t + 4.0 / 16.0 * (1.0 - exp(-16.0 * t))))
+			continue
+		if k == 0.0 or i % 64 == 0:
+			k = 1.0 - exp(-TAU * (160.0 + p[0] * exp(-3.5 * t)) / RATE)
+			if noise.randf() < 0.09:
+				towards = noise.randf_range(0.25, 1.7)
+		crackle += (towards - crackle) * 0.004
+		level += (noise.randf_range(-1.0, 1.0) - level) * k
+		mix[i - start] += e * crackle * level * 0.8 / sqrt(k)
+	state[0] = level
+	state[1] = crackle
+	state[2] = towards
 
 
 ## The finished sound. If it isn't ready yet, renders it here and now.

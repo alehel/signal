@@ -17,6 +17,11 @@ uniform float high;
 uniform float tall;
 uniform float eye;
 uniform float facing;
+uniform vec3 nest;           // The dark at the end, as in night_sky.gd,
+uniform float eaten = -1.0;
+uniform float light = 1.0;   // what it has left of the light,
+uniform float burnt = -1.0;  // how far the fire has come, which goes ahead of it,
+uniform float heat = 0.0;    // and how much of that is left.
 varying vec3 way;
 void vertex() {
 	way = VERTEX;
@@ -143,10 +148,28 @@ void fragment() {
 	c = mix(c, vec3(0.120, 0.235, 0.315), 0.22 + 0.62 * haze);
 	water = mix(water, vec3(0.120, 0.235, 0.315), 0.10 + 0.5 * haze);
 	c = mix(c, water, smoothstep(0.35, 0.65, kind.b));
+	if (eaten > 0.0) {
+		float from = degrees(acos(clamp(dot(normalize(way), nest), -1.0, 1.0)));
+		c *= light * (1.0 - 0.96 * smoothstep(-9.0, 5.0, eaten - from + (noise(q0 * 0.6) - 0.5) * 8.0));
+		float gone = burnt - from + (noise(q0 * 1.1 + 5.0) - 0.5) * 9.0;
+		if (gone > 0.0 && heat > 0.0) {
+			// Cracks that glow, and woods on fire, here and there.
+			float bent = noise(q0 * 0.8 + 40.0) * 1.2;
+			float where = smoothstep(0.40, 0.70, noise(q0 * vec2(0.23, 0.55) + 11.0) * 0.7 + noise(q0 * vec2(0.9, 1.6) + 7.0) * 0.3);
+			float line = abs(noise(q0 * vec2(0.55, 0.8) + bent) - 0.5);
+			float crack = (smoothstep(0.022, 0.0, line) + 0.30 * smoothstep(0.12, 0.0, line)) * where;
+			float flame = where * smoothstep(0.50, 0.80, noise(q0 * vec2(3.0, 4.0) + 2.0) * 0.5 + noise(q0 * vec2(8.0, 6.0) - vec2(0.0, TIME * 0.9)) * 0.5);
+			c += (vec3(0.90, 0.27, 0.05) * crack + vec3(1.0, 0.45, 0.10) * flame + vec3(0.17, 0.030, 0.008) * where) * smoothstep(0.0, 9.0, gone) * heat * (1.0 - 0.75 * smoothstep(0.35, 0.65, kind.b));
+		}
+	}
 	ALBEDO = OUTPUT_IS_SRGB ? c : pow(max(c, 0.0), vec3(2.2));
 }"
 
 var _sky: NightSky
+var _land: ShaderMaterial
+var _roads: StandardMaterial3D
+var _houses: MultiMesh
+var _lit: Array[Vector2] = []  ## The houses that still have light: how far the dark has to come, and which it is. The nearest is last.
 var _tops := PackedFloat32Array()  ## How high the land comes, in degrees, all the way round from north.
 
 
@@ -164,6 +187,7 @@ func _ready() -> void:
 	shader.code = LAND.replace("SNOW", "%.1f" % SNOW_LINE)
 	var m := ShaderMaterial.new()
 	m.shader = shader
+	_land = m
 	m.render_priority = -4  # before the stars, which it hides, and the trees in wilds.gd
 	m.set_shader_parameter("picture", ImageTexture.create_from_image(image))
 	m.set_shader_parameter("dice", _dice())
@@ -216,7 +240,42 @@ func _process(_delta: float) -> void:
 
 ## Whether a direction leads to the sky, and not to the land.
 func is_clear(way: Vector3) -> bool:
-	return NightSky.height(way) > _tops[int(NightSky.compass(way) / 360.0 * _tops.size()) % _tops.size()]
+	return NightSky.height(way) > top(way)
+
+
+## How high the land comes in a direction, in degrees.
+func top(way: Vector3) -> float:
+	return _tops[int(NightSky.compass(way) / 360.0 * _tops.size()) % _tops.size()]
+
+
+## The end: the fire has come `front` degrees, and `heat` is how much of it is left; see ruin.gd.
+func burn(front: float, heat: float) -> void:
+	_land.set_shader_parameter("burnt", front)
+	_land.set_shader_parameter("heat", heat)
+
+
+## The end: the dark has spread `front` degrees from `nest`, and only `light` is left of the moonlight.
+## Returns how many houses it has put out now.
+func eat(nest: Vector3, front: float, light: float) -> int:
+	if _lit.is_empty():
+		for i in _houses.instance_count:
+			_lit.append(Vector2(rad_to_deg(_houses.get_instance_transform(i).origin.angle_to(nest)), i))
+		_lit.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x > b.x)
+		_lit.push_front(Vector2(INF, -1))  # so that it is never empty again
+	_land.set_shader_parameter("nest", nest)
+	_land.set_shader_parameter("eaten", front)
+	_land.set_shader_parameter("light", light)
+	_roads.albedo_color.a = light * _thin(front)
+	var gone := 0
+	while _lit[-1].x < front:
+		_houses.set_instance_color(int(_lit.pop_back().y), Color(0, 0, 0, 0))
+		gone += 1
+	return gone
+
+
+## How much is left of what the dark doesn't reach bit by bit: the roads, and the clouds.
+static func _thin(front: float) -> float:
+	return 1.0 - smoothstep(14.0, 42.0, front)
 
 
 ## A direction in the room as one on the map: east, north and up.
@@ -285,6 +344,7 @@ func _lay_roads() -> void:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.render_priority = -3
+	_roads = m
 	var roads := MeshInstance3D.new()
 	roads.mesh = st.commit()
 	roads.material_override = m
@@ -326,6 +386,7 @@ func _light_houses() -> void:
 		var wide := deg_to_rad(clampf(330.0 / far, 0.13, 0.30)) * RADIUS
 		mm.set_instance_transform(i, Transform3D(NightSky._facing(way).scaled(Vector3.ONE * wide), way * (RADIUS - 6.0)))
 		mm.set_instance_color(i, Color("ffb45e").lerp(Color("ffe2b0"), tint.randf()) * Color(1, 1, 1, clampf(1.15 - far / 9000.0, 0.35, 0.95)))
+	_houses = mm
 	var lights := MultiMeshInstance3D.new()
 	lights.multimesh = mm
 	add_child(lights)

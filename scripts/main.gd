@@ -259,8 +259,9 @@ func _open_intro() -> void:
 	_make_intro()
 
 
-func _make_intro(outage := false, asked := false) -> void:
+func _make_intro(outage := false, asked := false, ending := false) -> void:
 	intro = Intro.new()
+	intro.ending = ending
 	intro.outage = outage
 	intro.asked = asked
 	intro.room = room
@@ -305,6 +306,17 @@ func name_star() -> void:
 	sheet.clickable = true
 	named = true
 	_save("named", true)
+
+
+## It is too late: the player gets up from the dead monitor, and sees the world end from the roof. The
+## intro stays, as the black behind the button that starts again.
+func watch_end() -> void:
+	sheet.close_sheet()
+	sheet.clickable = false
+	sheet.is_known = true  # no help on the screen now
+	_make_intro(false, false, true)
+	await intro.finished
+	save_done(true)
 
 
 ## The power is back. From here on, a save goes on with the message.

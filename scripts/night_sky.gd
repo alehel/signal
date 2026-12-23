@@ -16,6 +16,7 @@ const WHEN := {"year": 1994, "month": 10, "day": 14, "hour": 21, "minute": 7, "s
 const RADIUS := 400.0     ## Beyond the mountains, and nearer than the camera's limit.
 const FAINTEST := 6.0     ## The faintest stars you can see with the moon up. Without it, some 6.5.
 const EXTINCTION := 0.22  ## Magnitudes that the air takes from a star overhead. Low down it takes many times that.
+const RAGGED := 7.0       ## How uneven the edge of the dark is, in degrees.
 const MILKY_WAY := 0.35   ## How much of the Milky Way the moonlight leaves.
 
 const EARTH_KM := 6378.14
@@ -74,6 +75,8 @@ uniform vec3 moon;
 uniform float moonlight;
 uniform float milky;
 uniform mat3 to_galaxy;
+uniform vec3 nest;            // where the dark comes from,
+uniform float eaten = -1.0;   // and how far it reaches from there, in degrees; see eat()
 varying vec3 way;
 void vertex() {
 	way = VERTEX;
@@ -98,23 +101,45 @@ float bump(float l, float b, float at_l, float at_b, float wide, float high) {
 void fragment() {
 	vec3 d = normalize(way);
 	float up = degrees(asin(clamp(d.y, -1.0, 1.0)));
-	// Colours as they are on the screen; see the last line.
-	vec3 c = mix(vec3(0.176, 0.333, 0.388), vec3(0.137, 0.275, 0.353), smoothstep(-2.0, 2.5, up));
-	c = mix(c, vec3(0.070, 0.165, 0.262), smoothstep(2.0, 8.0, up));
-	c = mix(c, vec3(0.040, 0.095, 0.178), smoothstep(6.0, 18.0, up));
-	c = mix(c, vec3(0.028, 0.060, 0.125), smoothstep(14.0, 50.0, up));
-	vec3 g = to_galaxy * d;
-	float b = degrees(asin(clamp(g.z, -1.0, 1.0)));
-	float l = degrees(atan(g.y, g.x));
-	float band = (0.42 + 0.30 * cos(radians(l))) * exp(-pow(abs(b) / 7.5, 1.4));
-	band += 0.55 * bump(l, b, 2.0, -4.0, 14.0, 6.0) + 0.45 * bump(l, b, 27.0, -3.0, 6.0, 3.5) + 0.40 * bump(l, b, 74.0, 1.0, 14.0, 5.0)
-		+ 0.12 * bump(l, b, 112.0, -1.0, 14.0, 5.0) + 0.35 * bump(l, b, 288.0, -1.0, 16.0, 4.0);
-	float rift = max(bump(l, b, 28.0, 4.0, 26.0, 3.2), max(bump(l, b, 62.0, 2.2, 16.0, 2.2), 0.8 * bump(l, b, 82.0, 0.5, 6.0, 2.5)));
-	float cloudy = noise(g * 9.0) * 0.5 + noise(g * 21.0) * 0.3 + noise(g * 47.0) * 0.2;
-	band *= (0.45 + 1.1 * cloudy) * (1.0 - 0.75 * rift);
-	c += vec3(0.30, 0.33, 0.38) * band * milky * smoothstep(1.0, 22.0, up);
-	float off = degrees(acos(clamp(dot(d, moon), -1.0, 1.0)));
-	c += vec3(0.55, 0.74, 0.90) * moonlight * (0.30 * exp(-off / 0.9) + 0.13 * exp(-off / 4.0) + 0.07 * exp(-off / 16.0));
+	vec3 c = vec3(0.0);
+	// How far inside the dark this is, in degrees, before its edge is made ragged.
+	float deep = eaten > 0.0 ? eaten - degrees(acos(clamp(dot(d, nest), -1.0, 1.0))) : -1000.0;
+	if (deep < RAGGED + 1.0) {  // further in, none of the sky is left to draw
+		// Colours as they are on the screen; see the last line.
+		c = mix(vec3(0.176, 0.333, 0.388), vec3(0.137, 0.275, 0.353), smoothstep(-2.0, 2.5, up));
+		c = mix(c, vec3(0.070, 0.165, 0.262), smoothstep(2.0, 8.0, up));
+		c = mix(c, vec3(0.040, 0.095, 0.178), smoothstep(6.0, 18.0, up));
+		c = mix(c, vec3(0.028, 0.060, 0.125), smoothstep(14.0, 50.0, up));
+		vec3 g = to_galaxy * d;
+		float b = degrees(asin(clamp(g.z, -1.0, 1.0)));
+		float l = degrees(atan(g.y, g.x));
+		float band = (0.42 + 0.30 * cos(radians(l))) * exp(-pow(abs(b) / 7.5, 1.4));
+		band += 0.55 * bump(l, b, 2.0, -4.0, 14.0, 6.0) + 0.45 * bump(l, b, 27.0, -3.0, 6.0, 3.5) + 0.40 * bump(l, b, 74.0, 1.0, 14.0, 5.0)
+			+ 0.12 * bump(l, b, 112.0, -1.0, 14.0, 5.0) + 0.35 * bump(l, b, 288.0, -1.0, 16.0, 4.0);
+		float rift = max(bump(l, b, 28.0, 4.0, 26.0, 3.2), max(bump(l, b, 62.0, 2.2, 16.0, 2.2), 0.8 * bump(l, b, 82.0, 0.5, 6.0, 2.5)));
+		float cloudy = noise(g * 9.0) * 0.5 + noise(g * 21.0) * 0.3 + noise(g * 47.0) * 0.2;
+		band *= (0.45 + 1.1 * cloudy) * (1.0 - 0.75 * rift);
+		c += vec3(0.30, 0.33, 0.38) * band * milky * smoothstep(1.0, 22.0, up);
+		float off = degrees(acos(clamp(dot(d, moon), -1.0, 1.0)));
+		c += vec3(0.55, 0.74, 0.90) * moonlight * (0.30 * exp(-off / 0.9) + 0.13 * exp(-off / 4.0) + 0.07 * exp(-off / 16.0));
+	}
+	if (deep > -RAGGED - 3.0) {
+		// A tide of dark with a ragged edge, full of red teeth: as in the signal's pictures (picture.gd).
+		float inside = deep;
+		if (deep < 30.0) {  // the noise is slow, and further in it makes no difference
+			// Bent first, or the noise would show that it is made of squares.
+			vec3 bent = d + 0.16 * vec3(noise(d * 5.0 + 3.0), noise(d.yzx * 5.0 + 11.0), noise(d.zxy * 5.0 + 19.0));
+			inside += (noise(bent * 7.0 + TIME * 0.06) - 0.5) * RAGGED * 1.4 + (noise(bent * 23.0 - TIME * 0.10) - 0.5) * RAGGED * 0.6;
+		}
+		c = mix(c, vec3(0.010, 0.004, 0.006), smoothstep(-0.8, 1.0, inside));
+		vec3 p = d * 85.0;
+		float who = hash(floor(p) + 3.0);
+		vec3 off_by = (fract(who * vec3(37.0, 91.0, 153.0)) - 0.5) * 0.5;
+		float tooth = smoothstep(0.24, 0.08, length(fract(p) - 0.5 - off_by)) * step(0.72, who);
+		float near = smoothstep(0.0, 0.8, inside) * (0.95 * exp(-max(inside, 0.0) / 3.5) + 0.05);
+		c += vec3(1.0, 0.30, 0.25) * tooth * near * (0.65 + 0.35 * sin(TIME * 2.0 + who * 90.0));
+		c += vec3(0.34, 0.07, 0.06) * exp(-inside * inside / 1.1) * 0.55;
+	}
 	c += (hash(vec3(FRAGCOORD.xy, 1.0)) - 0.5) / 200.0;  // or the gradient shows steps
 	ALBEDO = OUTPUT_IS_SRGB ? c : pow(max(c, 0.0), vec3(2.2));
 }"
@@ -139,6 +164,8 @@ var sun: Vector3
 var planets := {}
 
 var _dome: ShaderMaterial
+var _moon_face: StandardMaterial3D
+var _doomed: Array[Vector2] = []  ## The stars that the dark hasn't reached: how far it has to come, and which it is. The nearest is last.
 var _shown: MultiMesh
 var _ways := PackedVector3Array()  ## Where each star in it is.
 var _stars: StandardMaterial3D
@@ -299,17 +326,21 @@ func _build_dome() -> void:
 	ball.radial_segments = 48
 	ball.rings = 24
 	var shader := Shader.new()
-	shader.code = DOME
+	shader.code = DOME.replace("RAGGED", "%.1f" % RAGGED)
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	# The axes of the galaxy for 2000: towards its centre, the way it turns, and its north pole.
 	var galaxy := Basis(Vector3(-0.0548756, -0.8734371, -0.4838350), Vector3(0.4941094, -0.4448296, 0.7469822), Vector3(-0.8676661, -0.1980764, 0.4559838))
 	m.set_shader_parameter("to_galaxy", (_star_way * galaxy).transposed())
 	m.set_shader_parameter("moon", moon)
-	m.set_shader_parameter("moonlight", moon_lit * smoothstep(-1.0, 6.0, height(moon)))
+	m.set_shader_parameter("moonlight", _moonlight())
 	m.set_shader_parameter("milky", MILKY_WAY)
 	_dome = m
 	_show(ball, m)
+
+
+func _moonlight() -> float:
+	return moon_lit * smoothstep(-1.0, 6.0, height(moon))
 
 
 func _show(mesh: Mesh, m: Material) -> void:
@@ -365,6 +396,29 @@ func lose(way: Vector3) -> int:
 	return gone
 
 
+## The end: the dark has spread `front` degrees from `nest`, and puts out all that it reaches.
+## Returns how much of the moon is left, 0 to 1.
+func eat(nest: Vector3, front: float) -> float:
+	if _doomed.is_empty():
+		# The edge is ragged, so some go out a little before it is there.
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 11
+		for i in _ways.size():
+			_doomed.append(Vector2(rad_to_deg(_ways[i].angle_to(nest)) - dice.randf_range(0.2, 0.9) * RAGGED, i))
+		_doomed.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x > b.x)
+		_doomed.push_front(Vector2(INF, -1))  # so that it is never empty again
+	while _doomed[-1].x < front:
+		_shown.set_instance_color(int(_doomed.pop_back().y), Color(0, 0, 0, 0))
+	# The moon turns red first.
+	var gap := rad_to_deg(moon.angle_to(nest)) - front
+	var left := smoothstep(0.0, RAGGED * 0.6, gap)
+	_moon_face.albedo_color = Color(Color("8a2418").lerp(Color.WHITE, smoothstep(RAGGED * 0.4, RAGGED * 2.2, gap)), left)
+	_dome.set_shader_parameter("nest", nest)
+	_dome.set_shader_parameter("eaten", front)
+	_dome.set_shader_parameter("moonlight", _moonlight() * smoothstep(0.0, RAGGED * 2.2, gap))
+	return left
+
+
 ## Brighter stars are drawn both larger and clearer. The air dims and the moon outshines them.
 func _add_star(way: Vector3, magnitude: float, color: float, spots: Array[Transform3D], colors: PackedColorArray) -> void:
 	var up := height(way)
@@ -403,7 +457,8 @@ static func _star_color(b_v: float) -> Color:
 
 
 ## Hangs up the moon, with its face as drawn by draw_moon(). It is as wide as it really is.
-func hang_moon(face: Material) -> void:
+func hang_moon(face: StandardMaterial3D) -> void:
+	_moon_face = face
 	var disc := QuadMesh.new()
 	disc.size = Vector2.ONE * 2.0 * RADIUS * tan(deg_to_rad(moon_width * 0.5)) / 0.94
 	var it := MeshInstance3D.new()

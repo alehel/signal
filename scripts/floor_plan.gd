@@ -268,16 +268,21 @@ func clear(p: Vector2, up := is_up) -> Vector2:
 ## Notices when you go up or down the stairs. Returns the room you are in.
 func follow(you: Vector2) -> String:
 	if is_up:
-		is_up = not (STAIRWELL.has_point(you) and you.x < TURN)
+		is_up = not (_is_under_house(you) and you.x < TURN)
 	else:
 		is_up = (ROOMS.stairs as Rect2).has_point(you) and you.x > TURN
 	return where(you, is_up)
 
 
+## Whether a place upstairs is on the stairs. The lowest steps have the roof over them, where you can walk too.
+static func _is_under_house(p: Vector2) -> bool:
+	return STAIRWELL.has_point(p) and p.x > Rooftop.HOUSE.position.x
+
+
 ## The room that a place is in, or "roof".
 static func where(p: Vector2, up: bool) -> String:
 	if up:
-		return "stairs" if STAIRWELL.has_point(p) else "roof"
+		return "stairs" if _is_under_house(p) else "roof"
 	return room_at(p)
 
 

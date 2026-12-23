@@ -66,6 +66,7 @@ void fragment() {
 }"
 
 var held := false
+var front := 0.0       ## How far the dark has spread at the end, in degrees from where the missing star was.
 var worn := false      ## Whether they are on, or on their way there.
 var aimed := ""        ## The figure you look at, or "".
 
@@ -174,7 +175,12 @@ func _build_figure(figure: String, lines: Array, soft: Texture2D) -> void:
 	it.material_override = m
 	it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sky.add_child(it)
-	_figures[figure] = {"lines": pairs, "mat": m, "bright": 0.0, "node": it}
+	var nest := _st.sky.place(Charts.STARS[Console.MISSING][0], Charts.STARS[Console.MISSING][1])
+	var near := INF
+	for pair in pairs:
+		near = minf(near, rad_to_deg(minf(pair[0].angle_to(nest), pair[1].angle_to(nest))))
+	# The figure of that star itself has its own way to fail; see lose().
+	_figures[figure] = {"lines": pairs, "mat": m, "bright": 0.0, "node": it, "near": near if near > 0.2 else INF}
 
 
 ## The lines, up to a number of them: 2.5 is two and a half.
@@ -223,6 +229,11 @@ func lose(way: Vector3) -> void:
 			_path = others
 			_path.append(last)
 			return
+
+
+## Whether the dark has reached any star of a figure; see nightfall.gd.
+func is_lost(figure: String) -> bool:
+	return _figures[figure].near < front
 
 
 func nodes() -> Array[Node3D]:
@@ -315,7 +326,7 @@ func _light_up(delta: float, view: Basis) -> void:
 	for figure: String in _figures:
 		var f: Dictionary = _figures[figure]
 		f.bright = move_toward(f.bright, float(figure == aimed), delta * 5.0)
-		(f.mat as StandardMaterial3D).albedo_color = Color(LINE.lerp(AIMED, f.bright), lerpf(FAINT, 1.0, f.bright) * _on)
+		(f.mat as StandardMaterial3D).albedo_color = Color(FAILED if is_lost(figure) else LINE.lerp(AIMED, f.bright), lerpf(FAINT, 1.0, f.bright) * _on)
 	var failed := false
 	if _broken:
 		_try = fmod(_try + delta, DRAW_SEC + FAIL_SEC + RETRY_SEC)
@@ -331,7 +342,7 @@ func _light_up(delta: float, view: Basis) -> void:
 	if _named != aimed and clear <= 0.0:
 		_named = aimed
 	if _named:
-		var is_error := failed and _named == _broken
+		var is_error := failed and _named == _broken or is_lost(_named)
 		_name.text = ERROR if is_error else _named
 		_name.modulate = FAILED if is_error else AIMED
 	_name.modulate.a = move_toward(clear, float(_named != "" and _named == aimed), delta * 6.0)

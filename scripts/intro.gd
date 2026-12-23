@@ -23,6 +23,9 @@ extends Control
 ## Near the end it happens once more, when the signal has `asked` which star is gone. That star has then
 ## gone from the sky, and you send its name from the computer (see Console.ask()).
 ##
+## And once more at the `ending`: the monitor has gone dark, and you can't do anything at the computer. When
+## you go up to the roof, you see the world end (see nightfall.gd). After that comes "over", which is black.
+##
 ## Phases: "menu" (the stars, until begin()), "gaze" (you lower your head), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
 ## as far as the cord lets you), "hang up" (you put the handset down), "roam" again, "sit", "console" (you are at the
@@ -97,6 +100,17 @@ const ZOOM_SEC := 3.2
 const REVEAL_SEC := 1.6
 const COVER_SEC := 0.8
 const COARSE := 0.65
+## At the end you are knocked over: how long until you are back on your feet, how high your eyes are
+## while you lie there, and how far the blast throws you.
+const DOWN_SEC := 5.6
+const LOW := 0.24
+const THROWN := 1.4
+const WATCH_SEC := 5.0     ## The second time, you can't look away from the telescopes until this long after they begin to fall: when the last one is down.
+const SHAKE := 0.010           ## How far the ground shakes your head at the end, in radians.
+const OVER_SEC := 11.0         ## How long it is black at the end, before you can start again.
+const TITLE_AT := 3.0          ## Until then there is nothing at all. Then the title fades in,
+const BY_AT := 5.5             ## and then who made it,
+const TITLE_SEC := 2.5         ## each in this many seconds.
 
 var main: Main
 var synth: Synth
@@ -105,6 +119,7 @@ var room: Room
 var sky: Starfield
 var autoplay := false
 var asked := false     ## Or whether the signal has asked which star is gone (see Console.ask()).
+var ending := false    ## Or whether the message is over, and the world ends.
 var outage := false    ## Whether this is not the opening, but the dish without power.
 
 var _phase := "menu"
@@ -142,6 +157,12 @@ var _over := 0.0           ## How lit the pointer is: 1 on something you can use
 var _old_msaa: Viewport.MSAA
 var _coarser := 1.0        ## Less than 1 on a computer that can't keep up.
 
+var _nightfall: Nightfall  ## Only at the ending.
+var _down := -1.0          ## Seconds since you were knocked over then, or less than 0 when you are on your feet.
+var _falls := 0            ## How many times that has happened,
+var _side := 1.0           ## and which side you landed on.
+var _push := Vector2.ZERO  ## Where the blast throws you.
+var _close := 0.0          ## How intently you look at something far away, 0 to 1.
 var _station: Station
 var _camera: Camera3D
 var _scan_view: SubViewport
@@ -149,6 +170,8 @@ var _console: Console
 var _rescuing := false     ## Whether --autoplay is on its way to the dish, or to look for the star.
 var _printing := -1.0      ## Seconds since the printer started, or -1. INF once you have the page.
 var _shade: ColorRect
+var _title: Label  ## At the very end, and who made it.
+var _by: Label
 var _dimming: Control      ## Darkens the room, but not the monitor, while you lean in.
 var _prepared := false     ## The still of the room is being drawn; see room.gd.
 var _dimmed := 0.0         ## How far that is, 0 to 1.
@@ -199,6 +222,9 @@ func _ready() -> void:
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_shade)
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if ending:
+		_title = _end_line("Signal", 72, 14, -50.0)
+		_by = _end_line("By Aleksander Helgaker", 24, 3, 28.0)
 
 	_build_dialog()
 	# What is printed on that key depends on the keyboard.
@@ -219,10 +245,10 @@ func _ready() -> void:
 		_begun = true
 		_answered = true
 		_dark = 0.0
-		_shade.color = Color(GAME_BG, 0.0)
+		_shade.color = Color(Color.BLACK if ending else GAME_BG, 0.0)
 		if outage:
 			_console.lose()
-		else:
+		elif asked:
 			_console.ask()
 		_enter("cover")
 		return
@@ -265,6 +291,9 @@ func _leave_screen() -> void:
 		_station.power.restored.connect(_on_power_restored)
 	else:
 		_station.lose_star(Console.MISSING)
+	if ending:
+		_nightfall = Nightfall.new(_station, synth)
+		_nightfall.blasted.connect(_knock_over)
 	main.stage.clear_now()
 	main.picture.visible = false
 	_at = _station.plan.clear(STOPS.computer, false)
@@ -277,7 +306,7 @@ func _leave_screen() -> void:
 
 ## Whether you have come back to the room from the middle of the game.
 func is_back() -> bool:
-	return outage or asked
+	return outage or asked or ending
 
 
 ## The game starts: from looking at the stars to walking around.
@@ -323,6 +352,8 @@ func has_room() -> bool:
 ## Makes the room cheaper to draw; see quality.gd.
 func lighten(level: int) -> void:
 	_station.lighten()
+	if _nightfall:
+		_nightfall.ruin.lighten()
 	get_viewport().msaa_3d = Viewport.MSAA_2X
 	if level > 1:
 		_coarser = COARSE
@@ -376,7 +407,7 @@ func _build_dialog() -> void:
 ## Takes the mouse for looking around, while there is a room to look at. In a browser
 ## this can be refused; then the next click tries again.
 func hold_mouse() -> void:
-	if _station and not autoplay:
+	if _station and not autoplay and _phase != "over":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -391,7 +422,7 @@ static func _has_mouse() -> bool:
 ## The mouse: moving it looks around, a click uses or walks. If it is free, a click only
 ## takes it back. Also E, which uses what you point at, and the key for the goggles. Returns whether the event was for us.
 func handle(event: InputEvent) -> bool:
-	if not _begun:
+	if not _begun or _phase == "over":
 		return false
 	var button := event as InputEventMouseButton
 	if button and button.button_index == MOUSE_BUTTON_LEFT:
@@ -409,11 +440,11 @@ func handle(event: InputEvent) -> bool:
 	var motion := event as InputEventMouseMotion
 	if motion:
 		# On the way to use something, your head turns towards it by itself.
-		if _has_mouse() and (_can_walk() or _phase == "console") and not _errand:
+		if _has_mouse() and (_can_walk() or _phase == "console" or _is_sinking()) and not _errand:
 			_by_keys = false
 			_turn(-motion.screen_relative.x * LOOK_SPEED, -motion.screen_relative.y * LOOK_SPEED)
 		return true
-	if _phase == "roam" and event.is_action_pressed("goggles"):
+	if _phase == "roam" and _can_walk() and event.is_action_pressed("goggles"):
 		_wear_goggles()
 		return true
 	if _phase == "look" and event.is_action_pressed("ui_cancel"):
@@ -431,7 +462,7 @@ func handle(event: InputEvent) -> bool:
 func _click() -> void:
 	if _phase in ["talk", "console"]:
 		tap()
-	elif _phase == "roam":
+	elif _can_walk():
 		var thing := _target()
 		if thing:
 			_use(thing)
@@ -505,7 +536,7 @@ func _enter(phase: String) -> void:
 	if _photo and phase != "look":
 		_photo.close()
 		_photo = null
-	main.sheet.visible = phase != "look"  # or a corner of it would lie over the photo
+	main.sheet.visible = not phase in ["look", "over"]  # or a corner of it would lie over the photo
 	match phase:
 		"pick up":
 			_answered = true  # no more ringing
@@ -536,6 +567,8 @@ func _enter(phase: String) -> void:
 					_rescue()
 				else:
 					_seek()
+		"over":
+			_station.goggles.worn = false
 		"stand":
 			_console.release()
 			_console.keys = Vector2.ZERO
@@ -591,7 +624,7 @@ func _process(delta: float) -> void:
 	if _station:
 		_station.room = _station.plan.follow(_at)
 		_station.outdoors = {"roof": 1.0, "stairs": smoothstep(5.95, Rooftop.EXIT, _at.x), "outside": smoothstep(FloorPlan.FRONT + 0.3, -3.0, _at.y)}.get(_station.room, 0.0)
-		_dark = move_toward(_dark, float(_leaving or not _station.warm), delta / (LEAVE_SEC if _leaving else STARS_SEC))
+		_dark = move_toward(_dark, float(_leaving or not _station.warm or _phase == "over"), delta / (LEAVE_SEC if _leaving else STARS_SEC))
 		_shade.color.a = _dark
 		if _phase != "talk":
 			_thought_left = maxf(0.0, _thought_left - delta) if _phase == "roam" else 0.0
@@ -600,8 +633,21 @@ func _process(delta: float) -> void:
 		_feed(delta)
 		_console.seated = _phase == "console"
 		_station.beat = _console.beat() * _console.strength() if _console.is_on() else 0.0
-		_station.aim_dish(_console.aim)
+		_station.aim_dish(_console.aim if not ending else Console.TARGET)
 		_walk(delta)
+		if _nightfall:
+			_nightfall.run(delta, _station.room, _at)
+			_get_up(delta)
+			# The papers in your hand get dark with the rest, but not where there are lamps.
+			var lit := Color.BLACK
+			if not _station.is_dead or _station.outdoors > 0.0:
+				lit = (Color.BLACK if _station.is_dead else Color.WHITE).lerp(Color.BLACK.lerp(Color.WHITE, _station.daylight).lerp(Color("c8794e"), _station.blaze * 0.7), _station.outdoors)
+			main.sheet.modulate = main.sheet.modulate.lerp(lit, minf(1.0, delta * 4.0))
+			_shade.color.a = maxf(_dark, _faint())
+			if _nightfall.is_over and _phase != "over":
+				_enter("over")
+				_dark = 1.0
+				_shade.color.a = 1.0
 		_station.grounds.swing(delta)
 		_show_pointer(delta)
 		var hinted := _station.goggles.held and _hint_left > 0.0 and _phase == "roam"
@@ -646,7 +692,9 @@ func _process(delta: float) -> void:
 			_lean(1.0 - minf(1.0, _t / ZOOM_SEC))
 			_shot_at(ZOOM_SEC * 0.5, "04b-lean-back")
 			if _t >= ZOOM_SEC:
-				_enter("console")
+				_enter("stand" if ending else "console")
+				if ending and autoplay:
+					_watch()
 		"tidy":
 			_tidy()
 		"look":
@@ -692,6 +740,16 @@ func _process(delta: float) -> void:
 			elif k >= 1.0:
 				_prepared = true
 				room.prepare()
+		"over":
+			_title.modulate.a = smoothstep(TITLE_AT, TITLE_AT + TITLE_SEC, _t)
+			_by.modulate.a = smoothstep(BY_AT, BY_AT + TITLE_SEC, _t)
+			if _t >= OVER_SEC and _dark == 1.0:
+				# This stays, as the black behind the button that starts the game again.
+				_free_mouse()
+				get_window().disable_3d = true
+				set_process(false)
+				finished.emit()
+				return
 		"reveal":
 			_shade.color.a = 1.0 - smoothstep(0.0, REVEAL_SEC, _t)
 			if _t >= REVEAL_SEC:
@@ -1057,6 +1115,36 @@ func _seek() -> void:
 	_shot_once("13d-yes")
 
 
+## What --autoplay does at the end: goes up to the roof, and watches.
+func _watch() -> void:
+	var plan := _station.plan
+	while _phase != "roam":
+		await _pause(0.1)
+	assert(not "computer" in _things())
+	await _pause(1.0)
+	_shot_once("17-dark-room")
+	for door: String in ["control door", "stair door"]:
+		if not plan.doors[door].open:
+			_visit(door)
+		while not plan.is_passable(door):
+			await _pause(0.1)
+	assert(not _nightfall.has_begun())
+	_goal = Vector2(9.0, 3.5)
+	_goal_up = true
+	while _goal.is_finite():
+		await _pause(0.05)
+	assert(plan.is_up and _nightfall.has_begun())
+	var ahead := _eyes() + _nightfall.nest() * 50.0
+	# [seconds, where to look until then (or nowhere, when it isn't up to you), the name of a picture]
+	for step: Array in [[4.5, _eyes() + _station.sky.moon * 50.0, "18-moon"], [8.8, ahead, "18-spreading"], [11.0, null, "18-down"], [19.0, ahead, "18-torn"],
+			[24.6, Vector3(-30.0, 8.0, -18.0), "18-north"], [27.0, null, "18-down-again"], [32.6, null, "18-dishes"], [35.9, null, "18-cracks"], [37.6, null, "18-pit"]]:
+		if step[1] != null:
+			_gaze = step[1]
+		while _nightfall.clock() < step[0]:
+			await _pause(0.05)
+		_shot_once(step[2])
+
+
 func _type(text: String) -> void:
 	for letter in text:
 		var key := InputEventKey.new()
@@ -1135,8 +1223,109 @@ func _on_glass() -> Vector2:
 
 # --- walking ---
 
+## A line in the middle of the black at the end, `down` from the middle, that you don't see yet.
+func _end_line(text: String, font_size: int, spacing: int, down: float) -> Label:
+	var line := Label.new()
+	line.text = text
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var spaced := FontVariation.new()
+	spaced.base_font = get_theme_default_font()
+	spaced.spacing_glyph = spacing
+	line.add_theme_font_override("font", spaced)
+	line.add_theme_font_size_override("font_size", font_size)
+	line.add_theme_color_override("font_color", Token.INK)
+	line.modulate.a = 0.0
+	add_child(line)
+	line.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	line.offset_left = spacing  # the last letter has a space after it too
+	line.offset_right = 0.0
+	line.offset_top = down - 50.0
+	line.offset_bottom = down + 50.0
+	return line
+
+
+## A blast at `from` knocks you off your feet, and whatever you held out of your hands.
+func _knock_over(from: Vector3) -> void:
+	_falls += 1
+	if _phase == "look":
+		_enter("roam")
+	if _phase != "roam":
+		return
+	_down = 0.0
+	_side = -1.0 if _falls % 2 else 1.0
+	_push = (_at - Vector2(from.x, from.z)).normalized() * THROWN
+	_goal = Vector2.INF
+	_gaze = Vector3.INF
+	_errand = ""
+	_station.goggles.worn = false
+	main.sheet.close_sheet()
+	main.sheet.hide()
+	synth.ringing(0.10)
+	synth.tone(41.0, 0.35, "tri", 0.4, 0.45)  # you hit the floor
+
+
+## Lets you slide where the blast threw you, and get back on your feet.
+func _get_up(delta: float) -> void:
+	_close = move_toward(_close, float(_is_watching()), delta * (2.0 if _is_sinking() else 0.5))
+	if _down >= 0.0:
+		_at = _clear(_at + _push * delta * 2.0 * (1.0 - smoothstep(0.0, 1.0, _down)))
+		_down += delta
+		if _down >= DOWN_SEC:
+			_down = -1.0
+	# The second time you come up facing the telescopes, wherever you looked before.
+	if _is_watching() or _is_last_fall() and _down > 2.0:
+		_face(_station.dishes[0].position + Vector3(5.0, 8.0, 0.0), 1.0 - exp(-4.0 * delta))
+
+
+func _is_last_fall() -> bool:
+	return _falls == Nightfall.BLASTS_AT.size() and _station.room in ["roof", "outside"]
+
+
+## Whether the telescopes fall right now, before your eyes.
+func _is_watching() -> bool:
+	if not _nightfall or not _is_last_fall() or _phase != "roam":
+		return false
+	var since := _nightfall.clock() - Nightfall.DISHES_AT
+	return since > -0.6 and since < WATCH_SEC
+
+
+## How dark it is before your eyes, 0 to 1: you nearly pass out.
+func _faint() -> float:
+	if _down < 0.0:
+		return 0.0
+	return 0.94 * smoothstep(0.30, 0.55, _down) * (1.0 - smoothstep(0.8, 1.9, _down)) + 0.6 * smoothstep(2.0, 2.3, _down) * (1.0 - smoothstep(2.3, 2.8, _down))
+
+
+func _is_sinking() -> bool:
+	return _nightfall != null and _nightfall.sinking() >= 0.0
+
+
+## The end of the world throws your head about: moves the camera after everything else has.
+func _stagger() -> void:
+	if _down >= 0.0:
+		var fall := pow(minf(1.0, _down / 0.5), 2.0)
+		var kneel := smoothstep(2.7, 3.7, _down)
+		var stand := smoothstep(4.1, DOWN_SEC, _down)
+		var bounce := 0.10 * sin(clampf((_down - 0.5) / 0.3, 0.0, 1.0) * PI)
+		_camera.position.y -= (EYES - LOW) * fall * lerpf(1.0, 0.5, kneel) * (1.0 - stand) - bounce
+		_camera.rotation.z += _side * (1.15 * fall * (1.0 - kneel) + 0.22 * kneel * (1.0 - stand))
+		_camera.rotation.y += _side * 0.45 * fall * (1.0 - kneel)
+		_camera.rotation.x = lerpf(_camera.rotation.x, 0.30, fall * (1.0 - kneel)) - 0.45 * kneel * (1.0 - stand)
+	if _is_sinking():
+		var t := maxf(0.0, _nightfall.sinking() - Wreck.HOLD_SEC)
+		var strain := smoothstep(0.0, Wreck.HOLD_SEC, _nightfall.sinking())
+		_camera.position.y -= 0.12 * strain + Wreck.fallen(_nightfall.sinking())
+		_camera.rotation.z += 0.10 * strain + 0.32 * t
+		_camera.rotation.x = lerpf(_camera.rotation.x - 0.25 * strain, 0.12, smoothstep(0.0, 0.8, t))  # you see the walls of the pit go by
+	var much := _nightfall.ruin.shake * SHAKE
+	_camera.rotation += Vector3(sin(_clock * 47.0) + sin(_clock * 31.0 + 1.0), 0.7 * sin(_clock * 39.0 + 2.0), 0.6 * sin(_clock * 28.0)) * much
+	_camera.position.y += sin(_clock * 53.0) * much
+
+
 func _can_walk() -> bool:
-	return _phase in ["roam", "talk"]
+	return _phase in ["roam", "talk"] and _down < 0.0 and not _is_watching() and not _is_sinking()
 
 
 func _walk(delta: float) -> void:
@@ -1301,7 +1490,7 @@ static func _direction(yaw: float, pitch: float) -> Vector3:
 func _things() -> Array:
 	if _phase != "roam" or _station.plan.is_up:
 		return []
-	var things := ["computer"] if _answered else ["phone", "computer"]
+	var things := [] if ending else ["computer"] if _answered else ["phone", "computer"]
 	if outage:
 		things += _station.grounds.things() + _station.power.things()
 	if _station.bed_made < 2:
@@ -1579,6 +1768,9 @@ func _place_camera() -> void:
 	sway += Vector3(sin(_clock * 0.6) * 0.0012, sin(_clock * 1.3) * 0.001, 0.0) * calm
 	_camera.look_at_from_position(eye, look)
 	_camera.position += sway
+	if _nightfall:
+		_camera.fov = lerpf(_camera.fov, 33.0, smoothstep(0.0, 1.0, _close))
+		_stagger()
 	_station.hold_handset(_camera.transform, _lifted())
 	_station.charts.carry(_camera.transform, _phase in ["roam", "talk", "tidy", "pick up", "hang up"] and not _station.goggles.worn)
 

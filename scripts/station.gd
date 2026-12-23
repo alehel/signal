@@ -44,6 +44,9 @@ const SWITCHES := {
 	"archive light": [Vector3(3.46, 1.2, 7.25), 0.0], "entrance light": [Vector3(5.0, 1.2, 5.85), PI],
 	"garage light": [Vector3(5.8, 1.2, 2.32), PI * 0.5], "utility light": [Vector3(11.26, 1.2, 5.95), 0.0]}
 const STRIKE_SEC := 1.2    ## From the click of the switch to a steady ceiling light.
+const REST_COLOR := Color("8fb0d8")
+const REST := 0.42         ## How bright the light from the rest of the sky is,
+const HAZE := Color("23465a")  ## and the colour of the haze in it.
 const NIGHT_AMBIENT := 0.07  ## What is left of the light from everywhere when all of them are off.
 
 ## Where the bed stands on the floor: x and z.
@@ -372,6 +375,7 @@ var phone := "ringing":
 ## How strongly the signal beats right now, 0 to 1. The meters on the rack follow it.
 var beat := 0.0
 
+var dishes: Array[Node3D] = []  ## The towers of all three. The first is the big one.
 var _dish: Node3D       ## The tower of the big dish, which turns, and
 var _dish_head: Node3D  ## the part that tips.
 var _printout: Node3D   ## The page that comes out of the printer.
@@ -414,6 +418,14 @@ var entrance: Entrance
 var wilds := Wilds.new(self)  ## The ground close by, and what grows on it.
 var skyline := Skyline.new(sky)  ## The land against it.
 var _moon: DirectionalLight3D
+var _rest: DirectionalLight3D  ## The light of the rest of the sky.
+var _clouds: StandardMaterial3D
+## How much of the light outside is left, 0 to 1. It only goes at the end; see nightfall.gd.
+var daylight := 1.0
+var _seen_daylight := 1.0
+var blaze := 0.0               ## And how much light there is from the fires then; see ruin.gd.
+var _seen_blaze := 0.0
+var is_dead := false           ## Whether the station has lost its power for good.
 var _needles: Array[Node3D] = []
 var _second_hand: Node3D
 var _parts: Array[Part] = []
@@ -474,7 +486,7 @@ func _ready() -> void:
 	_merge()
 	for part in get_children():
 		if part is Node3D and not part is Part and not part is Light3D and part != _cord and not part in charts.nodes() + goggles.nodes() + grounds.nodes() + power.nodes() and not part in _rooms.values():
-			var is_land: bool = part == sky or part is Skyline or part == _dish or part is GeometryInstance3D and part.layers == OUTSIDE
+			var is_land: bool = part == sky or part is Skyline or part in dishes or part is GeometryInstance3D and part.layers == OUTSIDE
 			(_land if is_land else _control).append(part)
 	_land.append_array(grounds.nodes() + power.nodes())
 	charts.settle()
@@ -495,6 +507,8 @@ func lighten() -> void:
 ## Turns one of LIGHTS on or off. Returns whether it is on now.
 func flip(light: String) -> bool:
 	var l: Dictionary = _lights[light]
+	if is_dead:
+		return false
 	l.on = not l.on
 	l.flipped = _t
 	if _rockers.has(light):
@@ -576,17 +590,23 @@ func _dim(delta: float) -> void:
 			g.mat.albedo_color = (g.off as Color).lerp(g.on, level)
 	# The light from everywhere is that of the room you are in.
 	var own: Array = ROOM_LIGHTS.get(room, [])
-	var lit: float = _lights[own[0]].level if own else 1.0 - outdoors  # the lamps on the stairs are always on
+	var lit: float = _lights[own[0]].level if own else 0.0 if is_dead else 1.0 - outdoors  # the lamps on the stairs are always on
 	if own.size() > 1:
 		lit = lit * 0.75 + _lights[own[1]].level * 0.25
 	if outdoors != _seen_outdoors:
 		_seen_outdoors = outdoors
 		sky.adapt(outdoors)
-	if lit != _lit:
+	if lit != _lit or daylight != _seen_daylight or blaze != _seen_blaze:
+		_seen_daylight = daylight
+		_seen_blaze = blaze
 		_lit = move_toward(_lit, lit, delta * 4.0) if warm else lit
-		_env.ambient_light_energy = lerpf(NIGHT_AMBIENT, 0.2, _lit)
+		_env.ambient_light_energy = lerpf(NIGHT_AMBIENT * lerpf(0.12, 1.0, daylight), 0.2, _lit)
 		# The landscape gets that light too. More moon makes up for it, as if your eyes adapt.
-		_moon.light_energy = lerpf(1.2, 0.95, _lit)
+		_moon.light_energy = lerpf(1.2, 0.95, _lit) * daylight
+		_rest.light_energy = REST * daylight + 0.75 * blaze
+		_rest.light_color = REST_COLOR.lerp(Ruin.FIRE, minf(1.0, blaze * 1.5))
+		_env.fog_light_color = Color.BLACK.lerp(HAZE, daylight).lerp(Color("5e1c08"), blaze * 0.8)
+		grounds.water.set_shader_parameter("light", daylight)
 	if not changed:
 		return
 	var tube: float = _lights["ceiling light"].level
@@ -715,6 +735,31 @@ func lose_star(star: String) -> void:
 	goggles.lose(way)
 
 
+## Puts more outside, that you see from the same places as the rest of the land.
+func add_land(part: Node3D) -> void:
+	add_child(part)
+	_land.append(part)
+
+
+## The end: the clouds go as the dark has spread `front` degrees; see nightfall.gd.
+func fade_clouds(front: float) -> void:
+	_clouds.albedo_color.a = Skyline._thin(front)
+
+
+## The power goes, and doesn't come back: every lamp in the house and at the dish.
+func black_out() -> void:
+	is_dead = true
+	for light: String in LIGHTS:
+		_lights[light].on = false
+	for lamp: Light3D in find_children("*", "Light3D", true, false):
+		lamp.light_energy = 0.0
+	for part: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		var m := part.material_override as StandardMaterial3D
+		if m and m.emission_enabled:
+			m.emission_energy_multiplier = 0.0
+	_exit.albedo_color = Color.BLACK
+
+
 func set_glass_fade(v: float) -> void:
 	_glass.set_shader_parameter("fade", v)
 
@@ -728,8 +773,8 @@ func _process(delta: float) -> void:
 	var lit := fmod(_t, 0.9) < 0.45 if phone == "call" else phone == "ringing" and _t - _rang < 1.1 and fmod(_t - _rang, 0.18) < 0.11
 	_phone_mat.emission_energy_multiplier = 1.4 if lit else 0.1
 	for led in _leds:
-		var is_dead: bool = led.has("needs_power") and not power.is_on
-		led.mat.emission_energy_multiplier = 0.0 if is_dead else 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
+		var is_off: bool = is_dead or led.has("needs_power") and not power.is_on
+		led.mat.emission_energy_multiplier = 0.0 if is_off else 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
 	# The meters jump with the signal.
 	var level := maxf(0.15, beat)
 	for i in _needles.size():
@@ -1313,8 +1358,9 @@ func _build_outside() -> void:
 	# The moon is on the far side of everything you see, so what faces you gets its light from the
 	# rest of the sky.
 	var rest := DirectionalLight3D.new()
-	rest.light_color = Color("8fb0d8")
-	rest.light_energy = 0.42
+	rest.light_color = REST_COLOR
+	rest.light_energy = REST
+	_rest = rest
 	rest.light_cull_mask = OUTSIDE | Quarters.ROOF
 	rest.basis = Basis.looking_at(Vector3(0.45, -0.75, -0.6))
 	add_child(rest)
@@ -1331,6 +1377,7 @@ func _build_sky() -> void:
 
 	# Thin clouds, made of blurred spots.
 	var soft := _flat(Color.WHITE)
+	_clouds = soft
 	soft.albedo_texture = Shapes.radial(Color.WHITE, Color(1, 1, 1, 0), 0.4)
 	soft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var dust := RandomNumberGenerator.new()
@@ -1409,6 +1456,7 @@ func _build_dish(at: Vector2, r: float, fine: bool) -> void:
 	# Everything below is for a dish of radius 1.
 	var tower := Node3D.new()
 	add_child(tower)
+	dishes.append(tower)
 	tower.position = _on_ground(at, -0.05)
 	tower.scale = Vector3.ONE * r
 	_mesh(Shapes.lathe([[0.46, -0.1], [0.46, 0.05], [0.43, 0.07], [0.0, 0.07]], segs), dark, Vector3.ZERO, tower)
@@ -1465,7 +1513,9 @@ func _build_dish(at: Vector2, r: float, fine: bool) -> void:
 	_cylinder(0.075, 0.12, Vector3(0, 0.98, 0), white, head, -1.0, 14)
 	_mesh(Shapes.lathe([[0.0, 0.86], [0.05, 0.86], [0.1, 0.92]], 14), grey, Vector3.ZERO, head)
 	_mesh(Shapes.lathe([[0.05, 0.16], [0.09, 0.2], [0.06, 0.36], [0.0, 0.36]], 14), grey, Vector3.ZERO, head)
-	if fine:
+	if not fine:
+		_moving.append(tower)
+	else:
 		_dish = tower
 		_dish_head = head
 		_moving.append_array([tower, head])
@@ -4300,7 +4350,7 @@ func _build_lights() -> void:
 	env.ambient_light_energy = 0.2
 	# Haze over the far landscape; far too thin to show indoors.
 	env.fog_enabled = true
-	env.fog_light_color = Color("23465a")
+	env.fog_light_color = HAZE
 	env.fog_density = 0.0045
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
@@ -5694,7 +5744,7 @@ func _merge() -> void:
 		# A lamp redraws all its shadows whenever something that casts one moves.
 		# The needles never stop, and their shadows are too small to see.
 		# The chair turns as you sit down, and its shadow is hardly in view.
-		if not key[0] in [self, _handset, _rest_cord, _dish, _dish_head] + _rooms.values() + _leaves.values() + charts.drawers():
+		if not key[0] in [self, _handset, _rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers():
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		key[0].add_child(joined)
 	for part in _parts:

@@ -36,6 +36,7 @@ const WATER := "shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform vec3 moon;
+uniform float light = 1.0;
 varying vec3 at;
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -57,7 +58,7 @@ void fragment() {
 	color += vec3(0.62, 0.74, 0.86) * glint * 0.8;
 	float foam = smoothstep(0.62, 0.80, c.g * 0.5 + b.r * 0.5 + (a.b - 0.5) * 0.7) * (0.35 + 0.65 * middle);
 	color = mix(color, vec3(0.16, 0.22, 0.27), foam * 0.55);
-	ALBEDO = color;
+	ALBEDO = color * light;
 }"
 
 const CELLS := 260         ## The land around the station, in metres.
@@ -65,6 +66,7 @@ static var _channel := PackedFloat32Array()  ## For each of those: how far it is
 static var _surface := PackedFloat32Array()  ## and how high the water is there.
 
 var gate_open := false
+var water: ShaderMaterial
 var dials := [0, 0, 0, 0]
 
 var _st: Station
@@ -322,6 +324,7 @@ func _build_water() -> void:
 	m.shader = shader
 	m.set_shader_parameter("grain", _st.wilds.grain)
 	m.set_shader_parameter("moon", _st.sky.moon)
+	water = m
 	_st._mesh(arrays, m)
 	# Stones along the edge of it, and some in the middle.
 	var dice := RandomNumberGenerator.new()
