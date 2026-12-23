@@ -217,6 +217,24 @@ msgstr "KAFFE"
 msgid "10 A  LIGHTS   16 A  SOCKETS\n16 A  HOT WATER   25 A  DISH"
 msgstr "10 A  LYS   16 A  STIKK\n16 A  BEREDER   25 A  PARABOL"
 
+msgid "STOP\nTAP\nTANK"
+msgstr "STENGE-\nKRAN\nBEREDER"
+
+msgid "WATER HEATER  200 L"
+msgstr "BEREDER  200 L"
+
+msgid "HEATING"
+msgstr "VARMER"
+
+msgid "SWITCH OFF THE POWER"
+msgstr "SLÅ AV STRØMMEN"
+
+msgid "BEFORE YOU OPEN THIS"
+msgstr "FØR DU ÅPNER"
+
+msgid "new element"
+msgstr "nytt element"
+
 msgid "FORMS"
 msgstr "SKJEMAER"
 
