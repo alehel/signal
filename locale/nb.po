@@ -307,6 +307,9 @@ msgstr "MENTOL"
 msgid "SHAMPOO"
 msgstr "SJAMPO"
 
+msgid "NIGHT OWL"
+msgstr "NATTUGLE"
+
 # --- The names beside the phone, its display, and the emergency list ---
 
 msgid "Control"
