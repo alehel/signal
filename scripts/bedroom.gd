@@ -288,7 +288,6 @@ func _build_suitcase(parent: Node3D) -> void:
 			wool, q[0], parent).rotation = Vector3(-PI * 0.5, 0, q[1])
 
 
-## A chest of drawers, with a radio on it and a mirror over it.
 ## A chest of drawers, with a radio on it and a mirror over it. It stands a little out from the wall,
 ## as the skirting makes it, so the cable of the radio can go down behind.
 func _build_drawers() -> void:

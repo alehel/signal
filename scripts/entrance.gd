@@ -349,15 +349,19 @@ func _build_push_bar(n: Node3D) -> void:
 	_st._mesh(Shapes.loft([[0.007, 0.031, 0.0025, 0.024], [0.010, 0.034, 0.0035, 0.022], [0.012, 0.034, 0.0045, 0.012], [0.010, 0.022, 0.004, 0.006]], true, true), steel, Vector3.ZERO, turn)
 
 
-## The closer: a cylinder of oil with a spring, whose arm holds on to the frame.
-## The door opens away from it, so the arm lies folded along the door while that is shut.
+## The closer: a cylinder of oil with a spring. The door opens away from it, so it can't hold on to the
+## frame from the door: the arm would run into the head of the frame. It sits on the casing instead,
+## and its arm goes under the head to a shoe that slides in a rail on the door. With the hinges on
+## the left, the shoe moves from 37 cm to 8 cm from them as the door opens to a right angle.
 func _build_closer(n: Node3D) -> void:
 	var grey := _st._mat(Color("83898a"), 0.5)
 	var steel := _q._steel
 	var dark := _st._mat(Color("17191a"))
+	const ARM := 0.230
+	const ARM_Y := 2.004  # Between the top of the rail and the head of the frame.
 	var c := Node3D.new()
 	n.add_child(c)
-	c.position = Vector3(-0.215, 1.930, FACE)
+	c.position = Vector3(-0.220, 2.086, 0.080)
 	_st._box(Vector3(0.262, 0.056, 0.005), Vector3(0, 0, 0.0025), grey, c, 0.0015)
 	# The body, with a cap screwed on at each end.
 	_st._mesh(Shapes.loft([[0.206, 0.040, 0.010, 0.050], [0.212, 0.046, 0.013, 0.047], [0.216, 0.050, 0.014, 0.038], [0.216, 0.050, 0.010, 0.004]], true, false), grey, Vector3.ZERO, c)
@@ -369,30 +373,29 @@ func _build_closer(n: Node3D) -> void:
 	for x in [0.058, 0.080]:
 		_countersunk(Vector3(x, -0.004, 0.0503), c)
 	_st._mesh(Shapes.sheet(Vector2(0.066, 0.016), _st._portion(Rect2(4, 200, 132, 32), PRINTS), _st._level, 1), _prints(), Vector3(-0.045, 0, 0.0508), c)
-	# The spindle, and the two halves of the arm with a joint between them.
-	var spindle := Vector3(0.0, 0.0, 0.027)
-	_st._mesh(Shapes.turned([[0.0140, 0.024], [0.0140, 0.032], [0.0090, 0.033], [0.0090, 0.046], [0.0, 0.046]], 16), steel, spindle, c)
-	var up := 0.039
-	var elbow := Vector3(0.235, up, 0.082)
-	var out := Vector3(elbow.x - spindle.x, 0, elbow.z - spindle.z)
-	var half := Node3D.new()
-	c.add_child(half)
-	half.position = spindle + Vector3(0, up, 0)
-	half.rotation.y = atan2(out.x, out.z)
-	_st._mesh(Shapes.loft([[0.018, 0.007, 0.003, out.length() + 0.010], [0.020, 0.008, 0.003, out.length()], [0.026, 0.009, 0.003, 0.012], [0.024, 0.009, 0.003, -0.014]]), steel, Vector3.ZERO, half)
-	var shoe := Vector3(0.062, 0.146, 0.064)
-	_st._mesh(Shapes.turned([[0.0, -0.007], [0.0075, -0.007], [0.0075, 0.018], [0.0055, 0.020], [0.0, 0.020]], 12), steel, elbow, c)
-	var from := elbow + Vector3(0, 0.012, 0)
-	_st._rod(from, shoe, 0.0055, steel, c)
-	_st._rod(from.lerp(shoe, 0.04), from.lerp(shoe, 0.46), 0.0085, steel, c)
-	_st._rod(from.lerp(shoe, 0.46), from.lerp(shoe, 0.50), 0.0100, dark, c)
-	# The shoe is screwed to the casing over the door.
-	_st._box(Vector3(0.074, 0.034, 0.005), Vector3(shoe.x, shoe.y, 0.0425), steel, c, 0.0015)
-	for y in [-0.0105, 0.0105]:
-		_st._box(Vector3(0.022, 0.004, 0.026), Vector3(shoe.x, shoe.y + y, 0.055), steel, c, 0.001)
-	_st._mesh(Shapes.turned([[0.0, -0.016], [0.0060, -0.016], [0.0060, 0.016], [0.0, 0.016]], 10), steel, shoe, c)
-	for s in [-1.0, 1.0]:
-		_countersunk(Vector3(shoe.x + s * 0.026, shoe.y, 0.0452), c)
+	# The spindle, which reaches down past the frame, and the arm on the end of it.
+	var spindle := Vector3(-0.268, ARM_Y, 0.107)
+	_st._mesh(Shapes.turned([[0.0, -0.009], [0.0060, -0.009], [0.0070, -0.007], [0.0070, -0.004], [0.0085, -0.004], [0.0085, 0.036], [0.0140, 0.037], [0.0140, 0.058]], 16), steel, spindle, n)
+	var rail := FACE + 0.012
+	var shoe := Vector3(spindle.x + sqrt(ARM * ARM - pow(spindle.z - rail, 2.0)), ARM_Y, rail)
+	var arm := Node3D.new()
+	n.add_child(arm)
+	arm.position = spindle
+	arm.rotation.y = atan2(shoe.x - spindle.x, shoe.z - spindle.z)
+	_st._mesh(Shapes.loft([[0.014, 0.007, 0.003, ARM + 0.009], [0.018, 0.008, 0.003, ARM + 0.004], [0.018, 0.008, 0.003, ARM - 0.010], [0.026, 0.009, 0.003, 0.012], [0.024, 0.009, 0.003, -0.014]]), steel, Vector3.ZERO, arm)
+	_st._mesh(Shapes.turned([[0.0050, -0.012], [0.0050, 0.004], [0.0065, 0.004], [0.0060, 0.0065], [0.0, 0.0070]], 12), steel, shoe, n)
+	# The rail: a channel with a slot along its top, a cap on each end, and the shoe in it.
+	const LEFT := -0.375
+	const RIGHT := -0.015
+	var middle := (LEFT + RIGHT) * 0.5
+	var long := RIGHT - LEFT
+	var y := ARM_Y - 0.018
+	_st._box(Vector3(long, 0.018, 0.0085), Vector3(middle, y, FACE + 0.0040), grey, n, 0.001)
+	_st._box(Vector3(long, 0.018, 0.0060), Vector3(middle, y, FACE + 0.0190), grey, n, 0.001)
+	_st._box(Vector3(long, 0.012, 0.0085), Vector3(middle, y - 0.003, rail), dark, n, 0.0)
+	_st._box(Vector3(0.034, 0.005, 0.0070), Vector3(shoe.x, y + 0.0045, rail), steel, n, 0.001)
+	for x: float in [LEFT, RIGHT]:
+		_st._box(Vector3(0.008, 0.020, 0.0235), Vector3(x, y, FACE + 0.0115), dark, n, 0.0015)
 
 
 ## A sign, and a list for whoever goes home last.
