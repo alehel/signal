@@ -474,9 +474,9 @@ func _build_radio(at: Vector3, n: Node3D) -> void:
 		for i in 2:
 			_st._quad(Vector2(LONG * 0.5, r.size.y), Vector3((i - 0.5) * LONG * 0.5, TOP + part[1], r.get_center().y), _print, rd).rotation.x = -PI * 0.5
 			_cut_to(Rect2(0, part[2 + i], 1040, r.size.y * MM * 1000.0))
-	# What it is tuned to.
+	# What it is tuned to: NRK P3, on 102,6. It tells which channel opens the gate (Grounds.CODE).
 	_st._box(Vector3(0.0022, 0.0004, 0.0036), Vector3(-0.0040, TOP + 0.0012, 0.0010), _st._mat(Color("b03a24"), 0.5), rd, 0.0)
-	_st._box(Vector3(0.0014, 0.0004, 0.0200), Vector3(0.0120, TOP + 0.0012, 0.0180), _st._mat(Color("7c2c1e"), 0.5), rd, 0.0)
+	_st._box(Vector3(0.0014, 0.0004, 0.0200), Vector3(0.0181, TOP + 0.0012, 0.0180), _st._mat(Color("7c2c1e"), 0.5), rd, 0.0)
 
 	# [x, z, where it points, if it has a mark]
 	for k: Array in [[-0.1130, 0.0135, -1.6], [-0.0930, -0.0185, -1.3], [-0.0730, -0.0185, -1.1], [0.0800, -0.0185, INF], [0.1110, -0.0185, INF]]:
@@ -693,7 +693,7 @@ static func _draw_print(c: Control) -> void:
 
 ## The note with the stations: what NRK and P4 sent on in Tromsø, some ten kilometres away. P2 is from
 ## NRK's own list of February 1995. The others are from lists of 2001 to 2003, the oldest that were
-## found, by NRK, P4 and Norkring, who ran the transmitters. Names and numbers, so nothing to translate.
+## found, by NRK, P4 and Norkring, who ran the transmitters. That of P3 opens the gate (Grounds.CODE). Names and numbers, so nothing to translate.
 static func _draw_stations(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("d6cfb8"))
 	for i in range(1, 28):  # squares of 4 mm

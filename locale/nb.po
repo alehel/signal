@@ -460,6 +460,98 @@ msgstr "SJAMPO"
 msgid "with birch leaf"
 msgstr "med bjørkeblad"
 
+# --- The gate to the dishes, and the power cabinet of the big one ---
+
+msgid "DISHES 1, 2 AND 3"
+msgstr "PARABOL 1, 2 OG 3"
+
+msgid "They move without warning"
+msgstr "Beveger seg uten varsel"
+
+msgid "Keep the gate shut"
+msgstr "Hold porten lukket"
+
+msgid "FUSES"
+msgstr "SIKRINGER"
+
+msgid "Cooler"
+msgstr "Kjøling"
+
+msgid "compressor"
+msgstr "kompressor"
+
+msgid "fan"
+msgstr "vifte"
+
+msgid "Receiver"
+msgstr "Mottaker"
+
+msgid "amplifier"
+msgstr "forsterker"
+
+msgid "clock"
+msgstr "klokke"
+
+msgid "heater"
+msgstr "varme"
+
+msgid "Drives"
+msgstr "Motorer"
+
+msgid "turning"
+msgstr "dreie"
+
+msgid "tipping"
+msgstr "vippe"
+
+msgid "Add up what hangs on each. Take the"
+msgstr "Legg sammen det som er på hver. Bruk"
+
+msgid "smallest fuse that can carry all of it."
+msgstr "den minste sikringen som tåler alt."
+
+msgid "STARTING UP"
+msgstr "OPPSTART"
+
+msgid "Nothing works before the main switch."
+msgstr "Ingenting virker før hovedbryteren."
+
+msgid "Cool the receiver before you"
+msgstr "Kjøl ned mottakeren før du"
+
+msgid "switch it on."
+msgstr "slår den på."
+
+msgid "Do not let go of the brake before"
+msgstr "Slipp ikke bremsen før"
+
+msgid "the receiver is running."
+msgstr "mottakeren er i gang."
+
+msgid "Never drive with the brake on."
+msgstr "Kjør aldri motorene med bremsen på."
+
+msgid "MAIN"
+msgstr "HOVED"
+
+msgid "COOLER"
+msgstr "KJØLING"
+
+msgid "RECEIVER"
+msgstr "MOTTAKER"
+
+msgid "BRAKE OFF"
+msgstr "SLIPP BREMS"
+
+msgid "DRIVES"
+msgstr "MOTORER"
+
+msgid "SPARE FUSES"
+msgstr "RESERVESIKRINGER"
+
+msgid "DISH 2"
+msgstr "PARABOL 2"
+
 # --- The names beside the phone, its display, and the emergency list ---
 
 msgid "Control"
@@ -624,6 +716,9 @@ msgstr "avdrift = 0"
 
 msgid "10 min late"
 msgstr "10 min sen"
+
+msgid "trips if you get it wrong!"
+msgstr "slår ut hvis du gjør feil!"
 
 # --- What you read about the photos on the walls ---
 

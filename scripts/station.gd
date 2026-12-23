@@ -29,7 +29,6 @@ const USABLE := {
 	"desk lamp": [AABB(Vector3(-0.86, 1.15, -0.30), Vector3(0.22, 0.18, 0.23)), AABB(Vector3(-1.06, 0.74, -0.44), Vector3(0.20, 0.38, 0.18))],
 	"bed lamp": [AABB(Vector3(-1.59, 0.56, 10.57), Vector3(0.23, 0.33, 0.23))],
 	"printer": [AABB(Vector3(-2.12, 1.12, -0.56), Vector3(0.58, 0.40, 0.46))],
-	"front door": [AABB(Vector3(3.76, 0.0, -0.80), Vector3(0.88, 2.04, 0.08))],
 }
 ## The lights. The first one of each room is on the ceiling and has a switch by the door.
 const ROOM_LIGHTS := {
@@ -171,6 +170,7 @@ const DISH := 11.5       ## The radius of its dish.
 const DISHES: Array[Vector2] = [Vector2(-12.7, -111), Vector2(-54, -98)]  ## The two small ones,
 const SMALL: Array[float] = [7.5, 6.5]  ## and their radii.
 const CAR_AT := Vector2(-20.0, -91.0)
+const CAR_TURN := 0.62
 const EYES := 1.64  ## As in intro.gd: from this height the outside is drawn as it really looks.
 const SCALE := 0.4  ## The land is drawn this small, so that all of the valley fits in the window. What stands on it is at full size.
 const TREES: Array[Vector2] = [Vector2(-39, -64), Vector2(-46, -76), Vector2(-49, -70), Vector2(22, -52), Vector2(27, -61)]  ## Birches that were left standing in the clearing, clear of the dishes and the fjord.
@@ -408,6 +408,9 @@ var _layer := 1            ## and its render layer.
 var _heights := Marshalls.base64_to_raw(Valley.GROUND)
 var _woods := Marshalls.base64_to_raw(Valley.WOODS)
 var sky := NightSky.new()  ## What is up there, and where.
+var grounds := Grounds.new(self)  ## The way to the big dish,
+var power := Power.new(self)      ## and where that gets its power.
+var entrance: Entrance
 var wilds := Wilds.new(self)  ## The ground close by, and what grows on it.
 var skyline := Skyline.new(sky)  ## The land against it.
 var _moon: DirectionalLight3D
@@ -447,6 +450,7 @@ func _ready() -> void:
 	_blob = _flat(Color.WHITE)
 	_blob.albedo_texture = Shapes.radial(Color(0, 0, 0, 0.62), Color(0, 0, 0, 0))
 	_blob.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	Grounds.dig(land_at)
 	_build_room()
 	enter_room("roof", Quarters.ROOF)  # the land behind the station goes with it
 	enter_room("", 1)
@@ -469,9 +473,10 @@ func _ready() -> void:
 	_build_lights()
 	_merge()
 	for part in get_children():
-		if part is Node3D and not part is Part and not part is Light3D and part != _cord and not part in charts.nodes() + goggles.nodes() and not part in _rooms.values():
+		if part is Node3D and not part is Part and not part is Light3D and part != _cord and not part in charts.nodes() + goggles.nodes() + grounds.nodes() + power.nodes() and not part in _rooms.values():
 			var is_land: bool = part == sky or part is Skyline or part == _dish or part is GeometryInstance3D and part.layers == OUTSIDE
 			(_land if is_land else _control).append(part)
+	_land.append_array(grounds.nodes() + power.nodes())
 	charts.settle()
 	_settle_papers()
 	_warm_up()
@@ -511,6 +516,8 @@ func swing_doors(delta: float, you: Vector2) -> Array[String]:
 		var turn: float = FloorPlan.facing(door) + d.hinge * d.way * plan.angle(door)
 		if _leaves[door].rotation.y != turn:  # or its lamps would draw their shadows again
 			_leaves[door].rotation.y = turn
+			if door == "front door":
+				entrance.move_closer(plan.angle(door))
 	return shut
 
 
@@ -534,7 +541,7 @@ func _show_rooms() -> void:
 			_rooms[r].visible = r in seen
 	_rooms.roof.visible = "roof" in seen
 	for part in _land:
-		part.visible = "control" in seen or "roof" in seen
+		part.visible = "control" in seen or "roof" in seen or "outside" in seen
 	for part in _control:
 		part.visible = "control" in seen
 
@@ -713,7 +720,8 @@ func _process(delta: float) -> void:
 	var lit := fmod(_t, 0.9) < 0.45 if phone == "call" else phone == "ringing" and _t - _rang < 1.1 and fmod(_t - _rang, 0.18) < 0.11
 	_phone_mat.emission_energy_multiplier = 1.4 if lit else 0.1
 	for led in _leds:
-		led.mat.emission_energy_multiplier = 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
+		var is_dead: bool = led.has("needs_power") and not power.is_on
+		led.mat.emission_energy_multiplier = 0.0 if is_dead else 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
 	# The meters jump with the signal.
 	var level := maxf(0.15, beat)
 	for i in _needles.size():
@@ -1223,6 +1231,11 @@ func _field(x: float, z: float) -> float:
 
 ## The same for where a place really is.
 func height_at(at: Vector2) -> float:
+	return Grounds.carve(at, land_at(at))
+
+
+## And without the river.
+func land_at(at: Vector2) -> float:
 	# The house stands on a low rise, so that you step out of the door and not off a cliff.
 	var gap := INF
 	for wing in Rooftop.WINGS:
@@ -1275,7 +1288,9 @@ func _build_outside() -> void:
 	_build_dish(DISH_AT, DISH, true)
 	for i in DISHES.size():
 		_build_dish(DISHES[i], SMALL[i], false)
-	_build_yard()
+	_build_car(CAR_AT, CAR_TURN)
+	grounds.build()
+	power.build()
 	for i in range(first, _parts.size()):
 		_parts[i].layers = OUTSIDE
 
@@ -1449,7 +1464,7 @@ func _build_dish(at: Vector2, r: float, fine: bool) -> void:
 		# The red lamp that warns aircraft, on top of the receiver. It blinks slowly.
 		var red := _glow(RED)
 		_ball(0.028, Vector3(0, 1.07, 0), red, head, 10)
-		_leds.append({"mat": red, "rate": 1.6, "phase": 0.0})
+		_leds.append({"mat": red, "rate": 1.6, "phase": 0.0, "needs_power": true})
 		# A door and a small light window in the tower, and a railing round the platform.
 		for d in [[0.07, 0.23, 0.13, 0.235], [0.05, 0.05, 0.47, 0.19]]:
 			var side := Vector3(-0.42, 0, 0.9).normalized()
@@ -1459,24 +1474,6 @@ func _build_dish(at: Vector2, r: float, fine: bool) -> void:
 			var q := Vector3(cos((i + 1) * TAU / 12) * 0.25, 0.76, sin((i + 1) * TAU / 12) * 0.25)
 			_rod(p, Vector3(p.x, 0.76, p.z), 0.006, white, tower)
 			_rod(Vector3(p.x, 0.76, p.z), q, 0.006, white, tower)
-
-
-## What stands around the big dish: a car, and a fence along the road.
-func _build_yard() -> void:
-	_build_car(CAR_AT, 0.62)
-	var wood := _mat(Color("8b8574"))
-	var last := Vector3.ZERO
-	for i in 42:
-		var k := i / 41.0
-		var post := _on_ground(_road(k) + Vector2(-1.5, 0.4))
-		if k > 0.5 and _from_road_out(Vector2(post.x, post.z)) < 1.1:
-			last = Vector3.INF  # an opening, where the road goes on
-			continue
-		_box(Vector3(0.09, 0.95, 0.09), post + Vector3(0, 0.3, 0), wood, null, 0.0)
-		if i > 0 and last.is_finite():
-			for y in [0.35, 0.62]:
-				_rod(last + Vector3(0, y, 0), post + Vector3(0, y, 0), 0.022, wood)
-		last = post
 
 
 ## Somebody's estate car. `turn` 0 has its nose towards you.
@@ -1512,13 +1509,13 @@ func _build_car(at: Vector2, turn: float) -> void:
 
 
 ## The gravel road, from the field in front of the window to the dish: k runs from 0 to 1.
-func _road(k: float) -> Vector2:
+static func _road(k: float) -> Vector2:
 	return Vector2(6, -24).bezier_interpolate(Vector2(2, -44), Vector2(-34, -44), DISH_AT + Vector2(3, 9), k)
 
 
 ## Halfway to the dish another road branches off, to the coast: this far on it leaves the plain. It
 ## goes on from the same place in ROADS in tools/make_valley.py.
-func _road_out(k: float) -> Vector2:
+static func _road_out(k: float) -> Vector2:
 	return _road(0.5).bezier_interpolate(Vector2(-29, -61), Vector2(-66, -84), Vector2(-92, -118), k)
 
 

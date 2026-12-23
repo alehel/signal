@@ -25,6 +25,8 @@ const LEARNS := {
 	"you": ["q", "me", "you"], "home": ["home"], "them": ["them"],
 }
 
+const OUTAGE_AT := "you"  ## Before this one, the dish loses its power, once.
+
 var main: Main
 var sky: Starfield
 var picture: Picture
@@ -58,6 +60,8 @@ func run(start: int, returning: bool) -> void:
 			main.learn(known, true)
 		for i in range(start, CHAPTERS.size()):
 			main.save_chapter(i)
+			if CHAPTERS[i] == OUTAGE_AT and not main.powered:
+				await _outage()
 			await Callable(self, "_" + CHAPTERS[i]).call()
 			if i == main.until:
 				break
@@ -321,6 +325,44 @@ func _zero() -> void:
 		await sleep(1.8)
 	await ask([_n(2), {"g": "plus"}, _n(0), {"g": "eq"}, {"slot": true}], N6, "n2")
 	main.learn(["n0"])
+
+
+## Between 4 and 5: it begins to say something new, and the dish loses its power. The player walks
+## there to restore it (see intro.gd), and then it starts again.
+func _outage() -> void:
+	await clear_line()
+	sky.ty = 0.34
+	sky.tr = 0.13
+	sky.tg = 1.05
+	await sleep(1.8)
+	await show_line([{"g": "me"}])
+	await sleep(1.6)
+	stage.tokens[0].ping()
+	synth.glyph("me")
+	await sleep(0.5)
+	crt.glitch(1.0)
+	stage.shake()
+	synth.tone(98.0, 0.6, "tri", 0.14)
+	await sleep(0.45)
+	crt.glitch(1.0)
+	synth.switch_off()
+	stage.clear_now()
+	sky.set_mode("")
+	sky.tr = 0.0
+	sky.tg = 0.0
+	sky.r = 0.0
+	receiver.status = "no power"
+	synth.hiss(0.02)
+	await sleep(0.7)
+	main.shot("04-signal-lost")
+	await sleep(3.6)
+	await main.restore_power()
+	sky.set_mode("")
+	sky.ty = 0.24
+	sky.tr = 0.075
+	sky.tg = 0.85
+	synth.drone_level(1.0)
+	await sleep(1.5)
 
 
 ## 5–7. I, alone, and you.

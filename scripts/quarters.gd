@@ -19,7 +19,7 @@ const GARAGE := 1024
 const UTILITY := 2048
 const LOW := 2.2     ## The ceiling of the utility room, under the stairs.
 const LAYERS := {"control": 1, "hall": HALL, "bedroom": BEDROOM, "bathroom": BATHROOM, "archive": ARCHIVE, "stairs": STAIRS, "roof": ROOF,
-	"entrance": ENTRANCE, "garage": GARAGE, "utility": UTILITY}
+	"entrance": ENTRANCE, "garage": GARAGE, "utility": UTILITY, "outside": ROOF}
 
 const TRIM := Color("6b6250")
 const PLATE := Vector2(0.88, 2.035)  ## A door, a little smaller than its doorway.
@@ -62,7 +62,8 @@ func build() -> void:
 	_st.enter_room("archive", ARCHIVE)
 	_build_archive()
 	_st.enter_room("entrance", ENTRANCE)
-	Entrance.new(self).build()
+	_st.entrance = Entrance.new(self)
+	_st.entrance.build()
 	_st.enter_room("garage", GARAGE)
 	var outhouse := Outhouse.new(self)
 	outhouse.build_garage()
@@ -106,7 +107,7 @@ func _wall_of(r: Rect2, side: int, height: float, wall: Material, skirted := tru
 	var gap := FloorPlan.DOORWAY
 	# The middles of the doorways in it, from left to right.
 	var doors := []
-	for d: Dictionary in FloorPlan.DOORS.values() + [FloorPlan.FRONT_DOOR]:
+	for d: Dictionary in FloorPlan.DOORS.values():
 		var to_it := Vector2(d.x, d.z) - at
 		if d.has("turned") == (side % 2 == 1) and absf(to_it.dot(out)) < FloorPlan.WALL and absf(to_it.dot(out.orthogonal())) < length * 0.5:
 			doors.append(to_it.dot(-out.orthogonal()))
@@ -138,6 +139,8 @@ func _build_doors() -> void:
 	var names := {"control door": "CONTROL ROOM", "bedroom door": "ON CALL", "bathroom door": "WC", "archive door": "ARCHIVE", "stair door": "STAIRS",
 		"entrance door": "ENTRANCE", "garage door": "GARAGE", "utility door": "UTILITY"}
 	for door: String in FloorPlan.DOORS:
+		if door == "front door":
+			continue  # that is another kind; see entrance.gd
 		var d: Dictionary = FloorPlan.DOORS[door]
 		var layers: int = LAYERS[FloorPlan.sides(door)[0]] | LAYERS[d.room]
 		_st.enter_room(door, layers)

@@ -227,7 +227,10 @@ func _build_roof() -> void:
 		_facet(n, cap.call(a, turned, -0.04, 0.03), cap.call(b, turning, -0.04, 0.03), cap.call(b, turning, far, 0.03), cap.call(a, turned, far, 0.03), Vector3.UP, zinc)
 		for side: Array in [[-0.04, -1.0], [far, 1.0]]:
 			_facet(n, cap.call(a, turned, side[0], -0.005), cap.call(b, turning, side[0], -0.005), cap.call(b, turning, side[0], 0.03), cap.call(a, turned, side[0], 0.03), Vector3(inward.x, 0, inward.y) * side[1], zinc)
-		_facet(n, Vector3(a.x, -3.0, a.y), Vector3(b.x, -3.0, b.y), Vector3(b.x, HEIGHT, b.y), Vector3(a.x, HEIGHT, a.y), Vector3(-inward.x, 0, -inward.y), render)
+		if i == 0:
+			_build_front(n, render)
+		else:
+			_facet(n, Vector3(a.x, -3.0, a.y), Vector3(b.x, -3.0, b.y), Vector3(b.x, HEIGHT, b.y), Vector3(a.x, HEIGHT, a.y), Vector3(-inward.x, 0, -inward.y), render)
 
 	# The stairhouse: a wedge that rises with the stairs.
 	n = _from_door()
@@ -290,6 +293,51 @@ func _build_roof() -> void:
 
 
 ## A flat piece with these four corners, in order, seen from the side that `out` points to.
+## The wall towards the road, with a hole for the front door. The window of the control room and the
+## big door of the garage are only made to look at.
+func _build_front(n: Node3D, render: Material) -> void:
+	var z := EDGE[0].y
+	var left := EDGE[0].x
+	var right := EDGE[1].x
+	var d: Dictionary = FloorPlan.DOORS["front door"]
+	var gap := FloorPlan.DOORWAY
+	for r: Array in [[left, d.x - gap.x * 0.5, -3.0, HEIGHT], [d.x + gap.x * 0.5, right, -3.0, HEIGHT],
+			[d.x - gap.x * 0.5, d.x + gap.x * 0.5, gap.y, HEIGHT], [d.x - gap.x * 0.5, d.x + gap.x * 0.5, -3.0, 0.0]]:
+		_facet(n, Vector3(r[0], r[2], z), Vector3(r[1], r[2], z), Vector3(r[1], r[3], z), Vector3(r[0], r[3], z), Vector3.FORWARD, render)
+	var f := _st._on_wall(Vector3(0, 0, z), PI)  # so x is the other way round here
+	var frame := _st._mat(Color("c9c6b6"), 0.6)
+	var zinc := _st._mat(Color("8d979c"), 0.85)
+	var warm := _st._flat(Color("8c8459"))
+	var dim := _st._flat(Color("5f5b41"))
+	for s in [-1.0, 1.0]:
+		_st._quad(Vector2(1.14, 0.92), Vector3(s * 0.6, 1.83, 0.004), warm, f)
+		_st._quad(Vector2(1.14, 0.16), Vector3(s * 0.6, 2.21, 0.005), dim, f)  # the blind, pulled up
+		_st._box(Vector3(0.06, 1.02, 0.03), Vector3(s * 1.2, 1.83, 0.015), frame, f, 0.004)
+	_st._box(Vector3(0.05, 0.92, 0.03), Vector3(0, 1.83, 0.015), frame, f, 0.004)
+	_st._box(Vector3(2.46, 0.06, 0.03), Vector3(0, 2.32, 0.015), frame, f, 0.004)
+	_st._box(Vector3(2.56, 0.03, 0.12), Vector3(0, 1.345, 0.05), zinc, f, 0.004)
+	# The big door, with a ramp up to it.
+	var big := -(FloorPlan.ROOMS.garage as Rect2).get_center().x
+	var paint := _st._mat(Color("8b9a94"), 0.5)
+	for i in 4:
+		_st._box(Vector3(3.4, 0.535, 0.03), Vector3(big, 0.275 + i * 0.55, 0.015), paint, f, 0.006)
+	for s in [-1.0, 1.0]:
+		_st._box(Vector3(0.09, 2.29, 0.05), Vector3(big + s * 1.745, 1.145, 0.025), frame, f, 0.004)
+	_st._box(Vector3(3.58, 0.09, 0.05), Vector3(big, 2.245, 0.025), frame, f, 0.004)
+	var ramp := _st._box(Vector3(3.6, 0.3, 1.8), Vector3(big, -0.33, 0.80), _st._mat(Color("8b8c86")), f, 0.01)
+	ramp.rotation.x = 0.2
+	# A trim around the door, a small roof over it, a lamp, and the name of the place.
+	for s in [-1.0, 1.0]:
+		_st._box(Vector3(0.07, gap.y + 0.07, 0.025), Vector3(-d.x + s * (gap.x + 0.07) * 0.5, (gap.y + 0.07) * 0.5, 0.0125), frame, f, 0.004)
+	_st._box(Vector3(gap.x, 0.07, 0.025), Vector3(-d.x, gap.y + 0.035, 0.0125), frame, f, 0.004)
+	_st._box(Vector3(1.7, 0.06, 0.95), Vector3(-d.x, 2.62, 0.475), zinc, f, 0.008)
+	var glow := _st._glow(Color("ffe2b0"))
+	_st._box(Vector3(0.24, 0.10, 0.09), Vector3(-d.x, 2.34, 0.045), glow, f, 0.012)
+	var lamp := _st._omni(Vector3(d.x, 2.25, z - 0.45), Color("ffe2b0"), 0.8, 5.0)
+	lamp.light_cull_mask = Station.OUTSIDE | Quarters.ROOF
+	lamp.light_specular = 0.2
+
+
 func _facet(parent: Node3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3, m: Material) -> void:
 	var normal := (c - a).cross(b - a).normalized()
 	var verts := PackedVector3Array([a, b, c, a, c, d])

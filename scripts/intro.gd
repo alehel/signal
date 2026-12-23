@@ -14,6 +14,12 @@ extends Control
 ## A click on a photo on a wall shows it up close (see photo_view.gd).
 ## On the table in the control room are goggles that show you the constellations there (see goggles.gd).
 ##
+## Later on, the dish loses its power, and all this happens again as an `outage`: you lean back from the
+## monitor, and have to leave the station by the front door, which you don't do before that. The way
+## to the dish is in grounds.gd, and what you do there in power.gd. When you sit down at the computer
+## after that, you lean into the screen again, and the message goes on. That starts with "cover" (the game's
+## screen goes blank) and "lean back".
+##
 ## Phases: "menu" (the stars, until begin()), "gaze" (you lower your head), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
 ## as far as the cord lets you), "hang up" (you put the handset down), "roam" again, "sit", "console" (you are at the
@@ -58,6 +64,8 @@ const CABINET_REACH := 2.1     ## The hooks behind the cabinet, and its top, are
 const PHOTO_REACH := 2.2       ## You don't have to touch a photo to look at it.
 const HIGHEST := 1.5           ## How far up you can look, in radians: almost straight up.
 const SPEED := 1.5             ## Metres per second.
+const STRIDE := 1.8            ## How much faster that is outside, where it is a long way,
+const LONG_STEP := 1.4         ## and how much longer the steps are.
 const TURN_SPEED := 1.7        ## Radians per second, with the arrow keys.
 const STEP := 0.72             ## Metres between footsteps.
 const LOOK_SPEED := 0.0018     ## Radians per pixel that the mouse moves.
@@ -84,6 +92,8 @@ const HINT_SEC := 5.0          ## How long the line about the goggles shows.
 const AWAY := 0.75             ## How far you must look away from the monitor for a click to mean you get up, in radians.
 const ZOOM_SEC := 3.2
 const REVEAL_SEC := 1.6
+const COVER_SEC := 0.8
+const COARSE := 0.65
 
 var main: Main
 var synth: Synth
@@ -91,6 +101,7 @@ var crt: Crt
 var room: Room
 var sky: Starfield
 var autoplay := false
+var outage := false    ## Whether this is not the opening, but the dish without power.
 
 var _phase := "menu"
 var _t := 0.0          ## Seconds into the phase.
@@ -113,7 +124,8 @@ var _goal := Vector2.INF   ## Where you are walking to by yourself, or INF.
 var _goal_up := false      ## Whether that is upstairs.
 var _errand := ""          ## What --autoplay will use when it gets there.
 var _pace := 0.0           ## 0 standing, 1 walking.
-var _walked := 0.0         ## Metres, for the footsteps.
+var _walked := 0.0         ## Steps.
+var _uncovered := 0        ## Frames since the room itself is being drawn again, during "cover".
 var _from := Vector3.ZERO  ## Where your eyes were when you began to sit down.
 var _answered := false
 var _next_ring := INF
@@ -130,6 +142,7 @@ var _station: Station
 var _camera: Camera3D
 var _scan_view: SubViewport
 var _console: Console
+var _rescuing := false     ## Whether --autoplay is on its way to the dish.
 var _printing := -1.0      ## Seconds since the printer started, or -1. INF once you have the page.
 var _shade: ColorRect
 var _dimming: Control      ## Darkens the room, but not the monitor, while you lean in.
@@ -151,10 +164,6 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_old_msaa = get_viewport().msaa_3d
-	get_viewport().msaa_3d = Viewport.MSAA_4X
-	rescale()
-	crt.visible = false
-
 	_scan_view = SubViewport.new()
 	_scan_view.size = Vector2i(Console.SIZE) * 2
 	_scan_view.disable_3d = true
@@ -172,22 +181,15 @@ func _ready() -> void:
 	_console.locked.connect(_enter.bind("zoom"))
 	_scan_view.add_child(_console)
 
-	_station = room.station
-	_station.show_on_screen(_scan_view.get_texture())
-	_station.chair.rotation.y = deg_to_rad(-65)
-	_station.plan.is_up = true
-	_station.plan.doors["stair door"] = {"open": true, "part": 1.0}  # you came up that way
 	_camera = Camera3D.new()
 	_camera.near = 0.02
 	_camera.far = 500.0
 	add_child(_camera)
-	_camera.make_current()
 
 	_dimming = Control.new()
 	_dimming.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dimming.draw.connect(_draw_dimming)
 	add_child(_dimming)
-	_station.goggles.add_visor(self)
 	_shade = ColorRect.new()
 	_shade.color = Color.BLACK
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -209,7 +211,56 @@ func _ready() -> void:
 	_pointer.modulate.a = 0.0
 	_pointer.draw.connect(_draw_pointer)
 	add_child(_pointer)
+	if outage:
+		_begun = true
+		_answered = true
+		_dark = 0.0
+		_shade.color = Color(GAME_BG, 0.0)
+		_console.lose()
+		_enter("cover")
+		return
+	_take_room()
+	_station.chair.rotation.y = deg_to_rad(-65)
+	_station.plan.is_up = true
+	_station.plan.doors["stair door"] = {"open": true, "part": 1.0}  # you came up that way
 	_place_camera()
+
+
+## From here on, you are in the room, and not at the game's screen.
+func _take_room() -> void:
+	# As simple as it was before, if it had to be.
+	get_viewport().msaa_3d = Viewport.MSAA_2X if Quality.room_level else Viewport.MSAA_4X
+	_coarser = COARSE if Quality.room_level > 1 else 1.0
+	rescale()
+	crt.visible = false
+	_station = room.station
+	_station.show_on_screen(_scan_view.get_texture())
+	_station.goggles.add_visor(self)
+	move_child(_station.goggles._visor, _dimming.get_index() + 1)
+	_camera.make_current()
+
+
+## The same, from the middle of the game: the screen has gone blank, and the room takes its place
+## with your eyes where they were.
+func _leave_screen() -> void:
+	_take_room()
+	room.visible = false
+	room.light = 0.0
+	main.glass.whole = true
+	sky.visible = false
+	main.receiver.visible = false
+	_shade.color = Color(0, 0, 0, 0)
+	_station.phone = "idle"
+	_station.chair.rotation.y = 0.0
+	_station.plan.is_up = false
+	_station.power.fail()
+	_station.power.restored.connect(_on_power_restored)
+	_at = _station.plan.clear(STOPS.computer, false)
+	var to := _angles(SEAT, Station.SCREEN_AT + GLANCE)
+	_yaw = to.x
+	_pitch = to.y
+	hold_mouse()
+	_enter("lean back")
 
 
 ## The game starts: from looking at the stars to walking around.
@@ -257,7 +308,7 @@ func lighten(level: int) -> void:
 	_station.lighten()
 	get_viewport().msaa_3d = Viewport.MSAA_2X
 	if level > 1:
-		_coarser = 0.65
+		_coarser = COARSE
 		rescale()
 
 
@@ -462,12 +513,18 @@ func _enter(phase: String) -> void:
 			_yaw = to.x
 			_pitch = to.y
 			_console.wake()
+			if outage and not _console.powered:
+				if autoplay and not _rescuing:
+					_rescuing = true
+					_rescue()
 		"stand":
 			_console.release()
 			_console.keys = Vector2.ZERO
 			_from = _eyes()
 			synth.tone(98.0, 0.12, "tri", 0.08)
 		"reveal":
+			if outage:
+				_station.power.restored.disconnect(_on_power_restored)
 			_pointer.visible = false
 			_goggles_hint.visible = false
 			# The monitor is now nearly as high as the window. The room around it becomes a
@@ -513,7 +570,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if _station:
 		_station.room = _station.plan.follow(_at)
-		_station.outdoors = {"roof": 1.0, "stairs": smoothstep(5.95, Rooftop.EXIT, _at.x)}.get(_station.room, 0.0)
+		_station.outdoors = {"roof": 1.0, "stairs": smoothstep(5.95, Rooftop.EXIT, _at.x), "outside": smoothstep(FloorPlan.FRONT + 0.3, -3.0, _at.y)}.get(_station.room, 0.0)
 		_dark = move_toward(_dark, float(_leaving or not _station.warm), delta / (LEAVE_SEC if _leaving else STARS_SEC))
 		_shade.color.a = _dark
 		if _phase != "talk":
@@ -525,6 +582,7 @@ func _process(delta: float) -> void:
 		_station.beat = _console.beat() * _console.strength() if _console.is_on() else 0.0
 		_station.aim_dish(_console.aim)
 		_walk(delta)
+		_station.grounds.swing(delta)
 		_show_pointer(delta)
 		var hinted := _station.goggles.held and _hint_left > 0.0 and _phase == "roam"
 		if hinted:
@@ -546,11 +604,29 @@ func _process(delta: float) -> void:
 		"roam":
 			if not _answered:
 				_shot_at(2.6, "00a-intro-roof")
-			if autoplay and (_answered or _t > 3.0) and not _errand and not _strolling:
+			if autoplay and not outage and (_answered or _t > 3.0) and not _errand and not _strolling:
 				if _answered:
 					_play_on()
 				else:
 					_visit("phone")
+		"cover":
+			_shade.color.a = smoothstep(0.0, COVER_SEC, _t)
+			if _t > COVER_SEC:
+				# Behind the still, the room takes a few frames to be there again.
+				if _uncovered == 0:
+					room.wake()
+					room.station.room = "control"
+					Room.face_glass(_camera, get_viewport_rect().size)
+					_camera.make_current()
+				_uncovered += 1
+				if _uncovered > 4:
+					synth.hiss(0.0)
+					_leave_screen()
+		"lean back":
+			_lean(1.0 - minf(1.0, _t / ZOOM_SEC))
+			_shot_at(ZOOM_SEC * 0.5, "04b-lean-back")
+			if _t >= ZOOM_SEC:
+				_enter("console")
 		"tidy":
 			_tidy()
 		"look":
@@ -588,9 +664,7 @@ func _process(delta: float) -> void:
 				_enter("roam")
 		"zoom":
 			var k := minf(1.0, _t / ZOOM_SEC)
-			_dimmed = smoothstep(0.0, 0.85, k)
-			_console.modulate.a = 1.0 - smoothstep(0.6, 0.95, k)
-			_station.set_glass_fade(smoothstep(0.7, 1.0, k))
+			_lean(k)
 			_shot_at(ZOOM_SEC * 0.5, "00d-intro-zoom")
 			_shot_at(ZOOM_SEC * 0.98, "00d-intro-close")
 			if _prepared:
@@ -608,9 +682,16 @@ func _process(delta: float) -> void:
 	if _station:
 		_place_camera()
 		_station.goggles.carry(delta, _camera.transform, _phase in ["roam", "tidy"])
-		if _dimmed > 0.0:
-			_dimming.queue_redraw()
+		_station.power.run(delta, _camera.transform)
+		_dimming.queue_redraw()
 	_layout()
+
+
+## What changes as you lean into the screen, from 0 to 1, or back.
+func _lean(k: float) -> void:
+	_dimmed = smoothstep(0.0, 0.85, k)
+	_console.modulate.a = 1.0 - smoothstep(0.6, 0.95, k)
+	_station.set_glass_fade(smoothstep(0.7, 1.0, k))
 
 
 ## How far the handset is from the phone (0) to your ear (1).
@@ -744,6 +825,159 @@ func _work() -> void:
 	_shot_once("00c-computer-locked")
 
 
+## What --autoplay looks at on its way to a place: always just as far ahead, or its head would go down
+## to the floor every time it gets near a corner. INF once it is there.
+func _along(next: Vector2) -> Vector3:
+	var way := next - _at
+	if way.length() < 0.5:
+		return Vector3.INF
+	way = way.normalized() * 4.0
+	return _eyes() + Vector3(way.x, -0.3, way.y)
+
+
+## Walks to a place outside, or as near as it gets, and looks at something.
+func _go(to: Vector2, look: Vector3, shot_name := "") -> void:
+	_goal = _station.plan.clear(to, false)
+	_goal_up = false
+	while _goal.is_finite():
+		if _at.distance_to(_goal) > 3.0:
+			var next := _station.plan.way(_at, _goal)
+			_gaze = _along(next)
+		await _pause(0.05)
+	_gaze = look
+	while _gaze.is_finite():
+		await _pause(0.05)
+	if shot_name:
+		await _pause(0.4)
+		_shot_once(shot_name)
+
+
+## Points at something from where --autoplay stands, and uses it.
+func _do(thing: String) -> void:
+	assert(thing in _things(), "%s from %s" % [thing, _at])
+	_gaze = _middle(thing)
+	while _gaze.is_finite():
+		await _pause(0.05)
+	var to := _angles(_eyes(), _middle(thing))
+	_yaw = to.x
+	_pitch = to.y
+	await _pause(0.1)
+	assert(_thing_pointed_at() == thing, "%s instead of %s" % [_thing_pointed_at(), thing])
+	_use(thing)
+	await _pause(0.2)
+
+
+## Points at a place on the computer's screen, and clicks.
+func _click_glass(r: Rect2) -> void:
+	var at := (r.get_center() / Console.SIZE - Vector2(0.5, 0.5)) * Vector2(1, -1) * Station.SCREEN_SIZE
+	var to := _angles(_camera.position, Station.SCREEN_AT + Vector3(at.x, at.y, 0.0))
+	_yaw = to.x
+	_pitch = to.y
+	tap()
+	await _pause(0.1)
+
+
+## What --autoplay does when the dish has lost its power. It gets most things wrong first.
+func _rescue() -> void:
+	var plan := _station.plan
+	var grounds := _station.grounds
+	var power := _station.power
+	await _pause(2.0)
+	_shot_once("04c-no-power")
+	await _click_glass(Console.LOST_TABS.mail)
+	for i in [2, 1, 0]:
+		await _click_glass(Console._mail_at(i))
+		assert(_console.tab == "mail" and _console._mail == i)
+	await _pause(0.3)
+	_shot_once("04c-mail")
+	await _pause(0.1)
+	# Up, down again to read the other page, and up.
+	_enter("stand")
+	while _phase != "roam":
+		await _pause(0.1)
+	assert("computer" in _things())
+	_use("computer")
+	while _phase != "console":
+		await _pause(0.1)
+	await _click_glass(Console.LOST_TABS.status)
+	assert(_console.tab == "status")
+	_enter("stand")
+	while _phase != "roam":
+		await _pause(0.1)
+	for door: String in ["control door", "bedroom door", "entrance door", "front door"]:
+		if not plan.doors[door].open:
+			_visit(door)
+		while not plan.is_passable(door):
+			await _pause(0.1)
+		if door == "bedroom door":
+			await _go(Vector2(-0.55, 9.44), Vector3(0.02, 0.86, 9.62), "04c-radio-note")
+			assert(_station.room == "bedroom")
+	await _go(Vector2(4.15, -1.5), Vector3(3.0, -1.0, -20.0), "04d-door")
+	assert(_station.room == "outside")
+	await _go(Vector2(5.0, -9.0), Vector3(4.0, 0.8, 0.0), "04d-station")
+	# A click on the ground.
+	await _go(Vector2(5.0, -9.0), Vector3(5.5, -1.6, -18.0))
+	await _pause(0.1)
+	_head_for_spot()
+	assert(_goal.distance_to(Vector2(5.5, -18.0)) < 2.0, "a click leads to %s" % _goal)
+	# Not across the fence, nor the river, nor through either gate.
+	var area := Grounds.outline()
+	for beyond: Vector2 in [Vector2(-12.0, -20.0), Vector2(30.0, -30.0), Vector2(-42.0, -66.0), Vector2(2.0, -70.0)]:
+		_goal = beyond
+		while _goal.is_finite():
+			await _pause(0.05)
+		assert(Geometry2D.is_point_in_polygon(_at, area) and _at.y > Grounds.gate_posts()[1].y and _at.distance_to(beyond) > 3.0, "%s towards %s" % [_at, beyond])
+	await _go(Vector2(-8.0, -46.0), Vector3(3.0, -4.0, -48.0), "04e-river")
+	await _go(Vector2(-23.0, -58.5), Vector3(-34.0, -2.8, -63.0), "04e-farm-gate")
+	_goal = Power.AT + Vector2(0, 0.9)
+	while _goal.is_finite():
+		await _pause(0.05)
+	assert(_at.y > Grounds.gate_posts()[1].y - 0.5, "through the gate at %s" % _at)
+	await _go(grounds.stop(), _middle("wheel 1"), "04f-gate")
+	await _do("gate bolt")
+	assert(not grounds.gate_open)
+	for i in 4:
+		for turn in Grounds.CODE[i]:
+			await _do("wheel %d" % i)
+	_shot_once("04f-gate-code")
+	await _do("gate bolt")
+	assert(grounds.gate_open)
+	while not plan.is_gate_open:
+		await _pause(0.1)
+	_shot_once("04f-gate-open")
+	await _go(Power.AT + Vector2(0, 0.95), _middle("cabinet doors"), "04g-cabinet")
+	await _do("cabinet doors")
+	await _pause(1.2)
+	await _do("lever MAIN")  # with no fuses in it
+	assert(power.up.is_empty())
+	await _pause(0.3)
+	_shot_once("04g-no-fuses")
+	for wrong: Array in [["spare 3", "socket 0"], ["spare 0", "socket 1"], ["spare 2", "socket 2"]]:
+		await _do(wrong[0])
+		_shot_once("04g-in-hand")
+		await _pause(0.1)
+		await _do(wrong[1])
+	await _do("lever MAIN")  # one of them is too big
+	assert(power.up.is_empty() and power._wrong == [0])
+	await _do("socket 0")
+	await _do("spare 3")
+	assert(power.held == Power.IN_TRAY and power.places[3] == Power.IN_TRAY)
+	await _do("spare 1")
+	await _do("socket 0")
+	await _do("lever MAIN")
+	await _do("socket 0")  # not with the power on
+	assert(power.held == Power.IN_TRAY)
+	await _do("lever RECEIVER")  # before the cooler
+	assert(power.up.is_empty() and not power.is_on)
+	for lever: String in Power.ORDER:
+		await _do("lever " + lever)
+	assert(power.is_on and _console.powered)
+	await _pause(0.5)
+	_shot_once("04h-power")
+	await _go(Vector2(-27.0, -82.0), Vector3(Station.DISH_AT.x, 5.0, Station.DISH_AT.y), "04h-dish")
+	_visit("computer")
+
+
 func _type(text: String) -> void:
 	for letter in text:
 		var key := InputEventKey.new()
@@ -830,7 +1064,8 @@ func _walk(delta: float) -> void:
 	var before := _at
 	var plan := _station.plan
 	var rise := _floor()
-	var speed := SPEED * (0.75 if rise > 0.0 and rise < Rooftop.HEIGHT else 1.0)
+	var is_out := _station.room == "outside"
+	var speed := SPEED * (STRIDE if is_out else 0.75 if rise > 0.0 and rise < Rooftop.HEIGHT else 1.0)
 	for door in _station.swing_doors(delta, _at):
 		synth.tone(92.5, 0.10, "tri", 0.14)
 		synth.tone(740.0, 0.03, "tri", 0.05, 0.02)
@@ -853,7 +1088,7 @@ func _walk(delta: float) -> void:
 			if next == before or _goal_up == plan.is_up and _at.distance_to(_goal) < 0.02:
 				_goal = Vector2.INF  # there, or as near as it gets
 			elif _errand and _at.distance_to(_goal) > 1.5:
-				ahead = Vector3(next.x, _eyes().y - 0.15, next.y)
+				ahead = _along(next)
 		elif _phase == "roam":
 			_at = _at.move_toward(_clear(_at), SPEED * delta)  # back from a drawer that opens
 		if ahead.is_finite():
@@ -867,9 +1102,12 @@ func _walk(delta: float) -> void:
 			_use(thing)
 	var moved := _at.distance_to(before)
 	_pace = move_toward(_pace, minf(1.0, moved / maxf(delta * SPEED, 0.0001)), delta * 5.0)
-	if floorf((_walked + moved) / STEP) > floorf(_walked / STEP):
-		synth.tone(62.0 if int(_walked / STEP) % 2 else 55.0, 0.12, "tri", 0.16)
-	_walked += moved
+	var steps := moved / (STEP * (LONG_STEP if is_out else 1.0))
+	if floorf(_walked + steps) > floorf(_walked):
+		synth.tone(62.0 if int(_walked) % 2 else 55.0, 0.12, "tri", 0.16)
+		if is_out:
+			synth.tone(70.0 if int(_walked) % 2 else 80.0, 0.09, "noise", 0.035)  # gravel
+	_walked += steps
 
 
 ## Which way the keys say to walk, on the floor. Left and right arrow turn you instead.
@@ -889,11 +1127,11 @@ func _steer(delta: float) -> Vector2:
 
 ## Height of the floor where you stand.
 func _floor() -> float:
-	return _floor_at(_station.room, _at.x)
+	return _floor_at(_station.room, _at)
 
 
-static func _floor_at(room_: String, x: float) -> float:
-	return Rooftop.HEIGHT if room_ == "roof" else Rooftop.climb(x) if room_ == "stairs" else 0.0
+func _floor_at(room_: String, at: Vector2) -> float:
+	return Rooftop.HEIGHT if room_ == "roof" else _station.grounds.floor_at(at) if room_ == "outside" else Rooftop.climb(at.x) if room_ == "stairs" else 0.0
 
 
 ## Where your eyes are when you stand.
@@ -936,7 +1174,7 @@ func _head_for_spot() -> void:
 					place = FloorPlan.room_at(at)
 		if hit and ray.y >= 0.0:
 			return
-		if hit or p.y <= _floor_at(place, at.x):
+		if hit or p.y <= _floor_at(place, at):
 			_goal_up = place == "roof" or place == "stairs" and at.x > FloorPlan.TURN
 			_goal = _station.plan.clear(Vector2(last.x, last.z) if hit else at, _goal_up)
 			return
@@ -984,7 +1222,9 @@ static func _direction(yaw: float, pitch: float) -> Vector3:
 func _things() -> Array:
 	if _phase != "roam" or _station.plan.is_up:
 		return []
-	var things := ["computer", "front door"] if _answered else ["phone", "computer", "front door"]
+	var things := ["computer"] if _answered else ["phone", "computer"]
+	if outage:
+		things += _station.grounds.things() + _station.power.things()
 	if _station.bed_made < 2:
 		things.append("bed")
 	if _printing > PRINT_SEC and is_finite(_printing):
@@ -1004,6 +1244,10 @@ func _boxes(thing: String) -> Array:
 		return [Station.switch_box(thing)]
 	if _station.charts.has(thing):
 		return [_station.charts.box(thing)]
+	if _station.grounds.has(thing):
+		return [_station.grounds.box(thing)]
+	if _station.power.has(thing):
+		return [_station.power.box(thing)]
 	if thing == "goggles":
 		return [_station.goggles.box()]
 	if _station.photos.has(thing):
@@ -1034,6 +1278,15 @@ func _use(thing: String) -> void:
 	if thing in Station.LIGHTS:
 		_flip(thing)
 		return
+	if thing == "front door" and not outage:
+		_think(ON_DUTY)
+		return
+	if _station.grounds.has(thing):
+		_use_lock(thing)
+		return
+	if _station.power.has(thing):
+		_use_power(thing)
+		return
 	if FloorPlan.DOORS.has(thing):
 		# The latch. It clicks again when the door falls shut.
 		if _station.use_door(thing):
@@ -1048,9 +1301,6 @@ func _use(thing: String) -> void:
 		else:
 			synth.tone(1661.2, 0.03, "tri", 0.05)  # paper, and the wooden rail
 			synth.tone(415.3, 0.04, "tri", 0.08, 0.08)
-		return
-	if thing == "front door":
-		_think(ON_DUTY)
 		return
 	if thing == "goggles":
 		_station.goggles.take()
@@ -1072,6 +1322,47 @@ func _use(thing: String) -> void:
 		_enter("look")
 		return
 	_enter({"phone": "pick up", "bed": "tidy", "computer": "sit"}[thing])
+
+
+## The lock of the gate to the dishes.
+func _use_lock(thing: String) -> void:
+	if _station.grounds.use(thing):
+		synth.good()
+		synth.tone(146.8, 0.12, "tri", 0.14)
+	elif thing == "gate bolt":
+		synth.tone(98.0, 0.10, "tri", 0.12)
+		synth.tone(92.5, 0.10, "tri", 0.10, 0.12)
+	else:
+		synth.tone(1174.7, 0.025, "tri", 0.08)
+
+
+## The cabinet at the dish: its doors, the fuses and the levers.
+func _use_power(thing: String) -> void:
+	match _station.power.use(thing):
+		"doors":
+			synth.tone(196.0, 0.08, "tri", 0.10)
+			synth.tone(92.5, 0.12, "tri", 0.10, 0.5)
+		"take":
+			synth.tone(987.8, 0.04, "tri", 0.06)
+		"put":
+			synth.tone(783.99, 0.04, "tri", 0.06)
+			synth.tone(587.3, 0.05, "tri", 0.07, 0.10)
+		"stuck":
+			synth.tone(130.8, 0.06, "tri", 0.08)
+		"lever":
+			synth.tone(164.8, 0.08, "tri", 0.16)
+			synth.tone(659.3, 0.10, "sin", 0.05, 0.08)
+		"trip":
+			synth.tone(110.0, 0.08, "tri", 0.18)
+			synth.bad()
+		"on":
+			synth.tone(164.8, 0.08, "tri", 0.16)
+			synth.good()
+
+
+func _on_power_restored() -> void:
+	_console.powered = true
+	main.on_power_restored()
 
 
 ## Puts the goggles on or takes them off, if you have them.
@@ -1112,7 +1403,8 @@ func _thing_pointed_at() -> String:
 	for thing in _things():
 		for box: AABB in _boxes(thing):
 			# Easier to hit from further away.
-			var wider := 0.0 if _station.charts.is_exact(thing) else 0.012 * from.distance_to(box.get_center())
+			var is_exact := _station.charts.is_exact(thing) or _station.grounds.has(thing) or _station.power.has(thing)
+			var wider := 0.0 if is_exact else 0.012 * from.distance_to(box.get_center())
 			var hit: Variant = box.grow(wider).intersects_ray(from, ray)
 			if hit != null and from.distance_to(hit) < least:
 				least = from.distance_to(hit)
@@ -1172,7 +1464,7 @@ func _place_camera() -> void:
 		look = eye + Vector3.FORWARD
 	match _phase:
 		"roam", "talk", "tidy", "pick up", "hang up":
-			sway.y = sin(_walked / STEP * TAU) * 0.008 * _pace
+			sway.y = sin(_walked * TAU) * 0.008 * _pace
 		"sit":
 			var down := smoothstep(0.1, 1.9, _t)
 			var turned := smoothstep(0.0, 1.7, _t)
@@ -1196,6 +1488,12 @@ func _place_camera() -> void:
 			var to := _angles(eye, screen + GLANCE * (1.0 - k))
 			var turned := smoothstep(0.0, 0.35, _t / ZOOM_SEC)
 			look = eye + _direction(lerp_angle(_yaw, to.x, turned), lerpf(_pitch, to.y, turned))
+			calm = 1.0 - k
+		"lean back":
+			var k := 1.0 - smoothstep(0.0, 1.0, _t / ZOOM_SEC)
+			eye = SEAT.lerp(screen + Vector3(0, 0, Room.distance(view)), k)
+			_camera.fov = lerpf(50.0, Room.LENS, k)
+			look = screen + GLANCE * (1.0 - k)
 			calm = 1.0 - k
 	# Steps and breathing move your head but don't turn it. Aiming from the swayed
 	# position would tilt the view, and swing everything far outside the window.

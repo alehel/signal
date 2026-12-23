@@ -35,9 +35,9 @@ const DOORS := {
 	"entrance door": {"room": "entrance", "x": 3.65, "z": 5.3, "hinge": -1, "way": 1, "far": 88.0, "turned": true},
 	"garage door": {"room": "garage", "from": "entrance", "x": 5.75, "z": 3.0, "hinge": -1, "way": 1, "far": 172.0, "turned": true},
 	"utility door": {"room": "utility", "from": "garage", "x": 10.6, "z": 5.9, "hinge": -1, "way": -1, "far": 172.0},
+	"front door": {"room": "outside", "from": "entrance", "x": 4.2, "z": -0.8, "hinge": -1, "way": -1, "far": 88.0},
 }
-## The front door, on the side of the road. It stays shut, so it is not one of DOORS.
-const FRONT_DOOR := {"x": 4.2, "z": -0.8}
+const FRONT := -0.8        ## Beyond this z you are "outside". Where you can walk there is in grounds.gd.
 const DOORWAY := Vector2(0.9, 2.05)
 const PIVOT := 0.035       ## How far the hinges stand out from the wall.
 const SWING_SEC := 0.9
@@ -74,6 +74,13 @@ var is_drawer_out := false:
 	set(v):
 		if v != is_drawer_out:
 			is_drawer_out = v
+			_bake()
+
+## Whether the gate to the dishes is open.
+var is_gate_open := false:
+	set(v):
+		if v != is_gate_open:
+			is_gate_open = v
 			_bake()
 
 ## Whether you are upstairs. The roof lies over the rooms, so it has a plan of its own. Both have
@@ -214,6 +221,9 @@ func _bake() -> void:
 	for i in 24:
 		chair.append((CHAIR + Vector2.from_angle(i * TAU / 24.0) * (CHAIR_ROOM - BODY)) * CM)
 	around.add_obstruction_outline(chair)
+	around.add_traversable_outline(_in_cm(Grounds.outline()))
+	for block in Grounds.blocks(is_gate_open):
+		around.add_obstruction_outline(_in_cm(block))
 	_lay(_region, around)
 
 
@@ -232,6 +242,13 @@ static func _lay(region: RID, around: NavigationMeshSourceGeometryData2D) -> voi
 	mesh.agent_radius = BODY * CM
 	NavigationServer2D.bake_from_source_geometry_data(mesh, around)
 	NavigationServer2D.region_set_navigation_polygon(region, mesh)
+
+
+static func _in_cm(points: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in points:
+		out.append(p * CM)
+	return out
 
 
 static func _outline(r: Rect2) -> PackedVector2Array:
@@ -279,12 +296,12 @@ func way(from: Vector2, to: Vector2, up := is_up) -> Vector2:
 
 # --- looking ---
 
-## The room that a place is in. A doorway counts as the hall.
+## The room that a place is in, or "outside". A doorway counts as the hall.
 static func room_at(p: Vector2) -> String:
 	for room: String in ROOMS:
 		if (ROOMS[room] as Rect2).has_point(p):
 			return room
-	return "entrance" if NOOK.has_point(p) else "hall"
+	return "outside" if p.y < FRONT else "entrance" if NOOK.has_point(p) else "hall"
 
 
 ## The last place you can see from `from`, in the direction of `to`: that itself, or where a wall
@@ -301,6 +318,8 @@ func sight(from: Vector2, to: Vector2) -> Vector2:
 
 
 func is_open(p: Vector2) -> bool:
+	if p.y < FRONT - WALL * 0.5:
+		return true
 	for room: Rect2 in ROOMS.values() + [NOOK]:
 		if room.has_point(p):
 			return true
@@ -316,11 +335,20 @@ static func sides(door: String) -> Array:
 
 
 ## The rooms that can be in view from `room`: all that you can get to through open doors. The roof
-## only shows from the hall, the entrance and the stairs.
+## only shows from the hall, the entrance and the stairs, and from outside. From there you see no
+## further than the rooms next to the entrance. The windows are only painted on, on that side.
 func in_view(room: String) -> Array[String]:
 	if room == "roof":
 		return in_view("stairs")
 	var seen: Array[String] = [room]
+	if room == "outside":
+		seen.append("roof")
+		if doors["front door"].part > 0.0:
+			seen.append("entrance")
+			for door in ["entrance door", "garage door"]:
+				if doors[door].part > 0.0:
+					seen.append("hall" if door == "entrance door" else "garage")
+		return seen
 	for next in seen:  # it grows on the way
 		for door: String in DOORS:
 			var both := sides(door)

@@ -6,6 +6,8 @@ extends RefCounted
 
 var _q: Quarters
 var _st: Station
+var _arm: Node3D          ## Of the closer,
+var _shoe: Node3D         ## and what slides along the door at the end of it.
 
 
 func _init(quarters: Quarters) -> void:
@@ -178,10 +180,15 @@ func _lace_ends(side: float) -> Array:
 # --- the front door ---
 
 const LEAF := Rect2(-0.418, 0.026, 0.836, 1.992)  ## The door in its frame, seen from inside. Its middle is that of the doorway.
+const HINGE := Vector3(-0.418, 0, -0.022)  ## What it turns around, from the middle of the doorway.
 const FACE := 0.040      ## How far its surface is from the middle of the wall.
 const PANE := Rect2(-0.13, 1.17, 0.26, 0.64)
 const BOARDS := Rect2(-0.30, 0.33, 0.60, 0.57)
 const BAR_Y := 1.04
+const ARM := 0.230       ## Of the closer: how long it is,
+const ARM_Y := 2.004     ## between the top of the rail and the head of the frame.
+const SPINDLE := Vector3(-0.268, ARM_Y, 0.107)  ## what it turns around,
+const RAIL := FACE + 0.012  ## and how far out the rail on the door is.
 const PRINTS := Vector2i(640, 344)  ## The sheet for what hangs beside it, at 1600 pixels per metre.
 const NOTICE := Rect2(4, 4, 384, 176)
 const LIST := Rect2(396, 4, 240, 336)
@@ -191,12 +198,11 @@ const LIST := Rect2(396, 4, 240, 336)
 ## It opens outwards, so its hinges are on the other side.
 func _build_front_door() -> void:
 	var gap := FloorPlan.DOORWAY
-	var d := FloorPlan.FRONT_DOOR
+	var d: Dictionary = FloorPlan.DOORS["front door"]
+	_st.enter_room("front door", Quarters.ENTRANCE | Quarters.ROOF)
 	var n := _st._on_wall(Vector3(d.x, 0, d.z), 0.0)
 	var rubber := _st._mat(Color("17191a"))
 	_st._box(Vector3(gap.x, 0.05, FloorPlan.WALL), Vector3(0, -0.025, 0), _st._mat(Color("4d4a42"), 0.6), n, 0.0)
-	# What you see in the gaps around the door.
-	_st._box(Vector3(gap.x, gap.y, 0.02), Vector3(0, gap.y * 0.5, -0.02), rubber, n, 0.0)
 	# The frame, with a step in it for the seal. It goes on below the floor, so that only three sides show.
 	const UNDER := 0.1
 	var inside := Vector2(gap.x - 0.048, gap.y - 0.024 + UNDER)
@@ -204,9 +210,22 @@ func _build_front_door() -> void:
 	_st._frame(inside, middle, PackedVector2Array([Vector2(-0.01, 0.0), Vector2(0.045, 0.0), Vector2(0.047, 0.002), Vector2(0.047, 0.009),
 		Vector2(0.056, 0.0105), Vector2(0.058, 0.0125), Vector2(0.058, 0.025)]), _q._trim, n)
 	_st._frame(inside, middle, PackedVector2Array([Vector2(0.0, -0.005), Vector2(0.037, -0.005), Vector2(0.041, -0.0035), Vector2(0.042, -0.0015), Vector2(0.041, 0.0)]), rubber, n)
-	_build_leaf(n)
-	_build_push_bar(n)
-	_build_closer(n)
+	# The outer half of the doorway.
+	for s in [-1.0, 1.0]:
+		_st._box(Vector3(0.026, gap.y, 0.048), Vector3(s * (gap.x * 0.5 - 0.012), gap.y * 0.5, -0.032), _q._trim, n, 0.0)
+	_st._box(Vector3(gap.x, 0.026, 0.048), Vector3(0, gap.y - 0.012, -0.032), _q._trim, n, 0.0)
+	# The door hangs on the outer corner of its edge. What is on it is built as seen from the doorway.
+	var hung := _st.add_door("front door")
+	hung.position = Vector3(d.x, 0, d.z) + HINGE
+	var leaf := Node3D.new()
+	hung.add_child(leaf)
+	leaf.position = -HINGE
+	# What you see in the gaps around it.
+	_st._box(Vector3(gap.x - 0.05, gap.y - 0.03, 0.014), Vector3(0, gap.y * 0.5 - 0.006, -0.010), rubber, leaf, 0.0)
+	_build_leaf(leaf)
+	_build_outer_face(leaf)
+	_build_push_bar(leaf, n)
+	_build_closer(n, leaf)
 	# The threshold: a ramp of aluminium, with grooves to stand on.
 	var tread := PackedVector2Array([Vector2(0.112, 0.0), Vector2(0.112, 0.003)])
 	for z: float in [0.094, 0.083, 0.072, 0.061]:
@@ -214,6 +233,7 @@ func _build_front_door() -> void:
 		tread.append_array([Vector2(z + 0.0045, minf(top - 0.002, 0.018)), Vector2(z + 0.003, minf(top, 0.018) - 0.0035), Vector2(z - 0.001, minf(top, 0.018) - 0.0035), Vector2(z - 0.002, minf(top + 0.001, 0.018))])
 	tread.append_array([Vector2(0.050, 0.018), Vector2(-0.050, 0.018), Vector2(-0.050, 0.0)])
 	_st._mesh(Shapes.moulding(tread, gap.x - 0.002), _q._steel, Vector3.ZERO, n)
+	_st.enter_room("entrance", Quarters.ENTRANCE)
 	_st._exit_sign(_st._on_wall(Vector3(d.x, 0, FloorPlan.ROOMS.entrance.position.y), 0.0))
 	_build_notices(_st._on_wall(Vector3(d.x + 0.675, 0, FloorPlan.ROOMS.entrance.position.y), 0.0))
 	_build_door_mat(_st._on_wall(Vector3(d.x, 0, d.z + 0.45), 0.0))
@@ -291,6 +311,30 @@ func _build_leaf(n: Node3D) -> void:
 		_countersunk(Vector3(x, 0.048, FACE + 0.0092), n)
 
 
+## The side towards the road: the pane, with the light of the entrance in it, a handle and a sign.
+func _build_outer_face(n: Node3D) -> void:
+	var o := Node3D.new()
+	n.add_child(o)
+	o.position.z = -0.022
+	o.rotation.y = PI
+	var dark := _st._mat(Color("17191a"))
+	var paint := _st._mat(Color("59686b"), 0.5)
+	var upper := PANE.get_center()
+	var lit := _st._flat(Color("5d6a55"))
+	_st._quad(PANE.size, Vector3(upper.x, upper.y, 0.002), lit, o)
+	for i in 8:
+		_st._quad(Vector2(0.002, PANE.size.y), Vector3((i - 3.5) * 0.026, upper.y, 0.003), dark, o)
+	for i in 23:
+		_st._quad(Vector2(PANE.size.x, 0.002), Vector3(upper.x, upper.y + (i - 11) * 0.026, 0.003), dark, o)
+	_st._frame(PANE.size, Vector3(upper.x, upper.y, 0), PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.012, 0.001), Vector2(0.014, 0.006), Vector2(0.012, 0.018), Vector2(0.0, 0.020)]), paint, o)
+	_st._box(Vector3(0.79, 0.19, 0.003), Vector3(0, 0.172, 0.0015), _q._steel, o, 0.001)
+	# Seen from here, the hinges are on the right.
+	_st._box(Vector3(0.050, 0.24, 0.005), Vector3(-0.352, BAR_Y + 0.02, 0.0025), _q._steel, o, 0.002)
+	_st._mesh(Shapes.tube([Vector3(-0.352, BAR_Y - 0.06, 0.004), Vector3(-0.352, BAR_Y - 0.05, 0.045), Vector3(-0.352, BAR_Y + 0.09, 0.045), Vector3(-0.352, BAR_Y + 0.10, 0.004)], 0.009, 5, 8), _q._steel, Vector3.ZERO, o)
+	for y in [0.25, 1.02, 1.80]:
+		_st._cylinder(0.009, 0.10, Vector3(0.418, y, 0.004), _q._steel, o, -1.0, 10)
+
+
 func _between(left: float, right: float, low: float, high: float) -> Rect2:
 	return Rect2(left, low, right - left, high - low)
 
@@ -306,7 +350,7 @@ func _countersunk(at: Vector3, parent: Node3D) -> void:
 
 ## A bar across the door, between the case of the latch and one like it on the other side, and the
 ## lock above it. Push the bar down, and the latch lets go.
-func _build_push_bar(n: Node3D) -> void:
+func _build_push_bar(n: Node3D, frame: Node3D) -> void:
 	var steel := _q._steel
 	var grey := _st._mat(Color("83898a"), 0.5)
 	var dark := _st._mat(Color("17191a"))
@@ -330,9 +374,9 @@ func _build_push_bar(n: Node3D) -> void:
 	bar.rotation.z = PI * 0.5
 	# The latch goes into a keeper on the frame.
 	_st._box(Vector3(0.066, 0.022, 0.014), Vector3(X + 0.046, BAR_Y + 0.028, FACE + 0.016), steel, n, 0.002)
-	_st._mesh(Shapes.loft([[0.018, 0.072, 0.003, 0.036], [0.022, 0.076, 0.004, 0.032], [0.022, 0.076, 0.004, 0.0]], true, false), grey, Vector3(0.4375, BAR_Y + 0.028, 0.047), n)
+	_st._mesh(Shapes.loft([[0.018, 0.072, 0.003, 0.036], [0.022, 0.076, 0.004, 0.032], [0.022, 0.076, 0.004, 0.0]], true, false), grey, Vector3(0.4375, BAR_Y + 0.028, 0.047), frame)
 	for y in [-0.027, 0.027]:
-		_countersunk(Vector3(0.4375, BAR_Y + 0.028 + y, 0.0832), n)
+		_countersunk(Vector3(0.4375, BAR_Y + 0.028 + y, 0.0832), frame)
 
 	# The lock: a plate, the cylinder, and a piece to turn.
 	var lock := Node3D.new()
@@ -353,12 +397,10 @@ func _build_push_bar(n: Node3D) -> void:
 ## frame from the door: the arm would run into the head of the frame. It sits on the casing instead,
 ## and its arm goes under the head to a shoe that slides in a rail on the door. With the hinges on
 ## the left, the shoe moves from 37 cm to 8 cm from them as the door opens to a right angle.
-func _build_closer(n: Node3D) -> void:
+func _build_closer(n: Node3D, leaf: Node3D) -> void:
 	var grey := _st._mat(Color("83898a"), 0.5)
 	var steel := _q._steel
 	var dark := _st._mat(Color("17191a"))
-	const ARM := 0.230
-	const ARM_Y := 2.004  # Between the top of the rail and the head of the frame.
 	var c := Node3D.new()
 	n.add_child(c)
 	c.position = Vector3(-0.220, 2.086, 0.080)
@@ -374,28 +416,41 @@ func _build_closer(n: Node3D) -> void:
 		_countersunk(Vector3(x, -0.004, 0.0503), c)
 	_st._mesh(Shapes.sheet(Vector2(0.066, 0.016), _st._portion(Rect2(4, 200, 132, 32), PRINTS), _st._level, 1), _prints(), Vector3(-0.045, 0, 0.0508), c)
 	# The spindle, which reaches down past the frame, and the arm on the end of it.
-	var spindle := Vector3(-0.268, ARM_Y, 0.107)
+	var spindle := SPINDLE
 	_st._mesh(Shapes.turned([[0.0, -0.009], [0.0060, -0.009], [0.0070, -0.007], [0.0070, -0.004], [0.0085, -0.004], [0.0085, 0.036], [0.0140, 0.037], [0.0140, 0.058]], 16), steel, spindle, n)
-	var rail := FACE + 0.012
-	var shoe := Vector3(spindle.x + sqrt(ARM * ARM - pow(spindle.z - rail, 2.0)), ARM_Y, rail)
+	var rail := RAIL
 	var arm := Node3D.new()
 	n.add_child(arm)
 	arm.position = spindle
-	arm.rotation.y = atan2(shoe.x - spindle.x, shoe.z - spindle.z)
+	_arm = arm
+	_shoe = Node3D.new()
+	leaf.add_child(_shoe)
+	_shoe.position = Vector3(0, ARM_Y, rail)
+	_st._moving.append_array([_arm, _shoe])
 	_st._mesh(Shapes.loft([[0.014, 0.007, 0.003, ARM + 0.009], [0.018, 0.008, 0.003, ARM + 0.004], [0.018, 0.008, 0.003, ARM - 0.010], [0.026, 0.009, 0.003, 0.012], [0.024, 0.009, 0.003, -0.014]]), steel, Vector3.ZERO, arm)
-	_st._mesh(Shapes.turned([[0.0050, -0.012], [0.0050, 0.004], [0.0065, 0.004], [0.0060, 0.0065], [0.0, 0.0070]], 12), steel, shoe, n)
+	_st._mesh(Shapes.turned([[0.0050, -0.012], [0.0050, 0.004], [0.0065, 0.004], [0.0060, 0.0065], [0.0, 0.0070]], 12), steel, Vector3.ZERO, _shoe)
 	# The rail: a channel with a slot along its top, a cap on each end, and the shoe in it.
 	const LEFT := -0.375
 	const RIGHT := -0.015
 	var middle := (LEFT + RIGHT) * 0.5
 	var long := RIGHT - LEFT
 	var y := ARM_Y - 0.018
-	_st._box(Vector3(long, 0.018, 0.0085), Vector3(middle, y, FACE + 0.0040), grey, n, 0.001)
-	_st._box(Vector3(long, 0.018, 0.0060), Vector3(middle, y, FACE + 0.0190), grey, n, 0.001)
-	_st._box(Vector3(long, 0.012, 0.0085), Vector3(middle, y - 0.003, rail), dark, n, 0.0)
-	_st._box(Vector3(0.034, 0.005, 0.0070), Vector3(shoe.x, y + 0.0045, rail), steel, n, 0.001)
+	_st._box(Vector3(long, 0.018, 0.0085), Vector3(middle, y, FACE + 0.0040), grey, leaf, 0.001)
+	_st._box(Vector3(long, 0.018, 0.0060), Vector3(middle, y, FACE + 0.0190), grey, leaf, 0.001)
+	_st._box(Vector3(long, 0.012, 0.0085), Vector3(middle, y - 0.003, rail), dark, leaf, 0.0)
+	_st._box(Vector3(0.034, 0.005, 0.0070), Vector3(0, y + 0.0045 - ARM_Y, 0), steel, _shoe, 0.001)
 	for x: float in [LEFT, RIGHT]:
-		_st._box(Vector3(0.008, 0.020, 0.0235), Vector3(x, y, FACE + 0.0115), dark, n, 0.0015)
+		_st._box(Vector3(0.008, 0.020, 0.0235), Vector3(x, y, FACE + 0.0115), dark, leaf, 0.0015)
+	move_closer(0.0)
+
+
+## Puts the arm of the closer where it is with the door that many radians open.
+func move_closer(open: float) -> void:
+	var from := Basis(Vector3.UP, -open) * (SPINDLE - HINGE)  # as seen from the door
+	var out := from.z - (RAIL - HINGE.z)
+	var along := sqrt(maxf(ARM * ARM - out * out, 0.0))
+	_shoe.position.x = from.x + along + HINGE.x
+	_arm.rotation.y = atan2(along, -out) + open
 
 
 ## A sign, and a list for whoever goes home last.

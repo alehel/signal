@@ -7,7 +7,7 @@ extends Control
 const FREQ := "1420.4058 MHZ"
 const BEARING := "RA 19H 22M 41S   DEC +27° 03′"
 
-## "scanning", "locked", "image", "lost".
+## "scanning", "locked", "image", "lost", or "no power", when the dish has none.
 var status := "scanning"
 ## How much of an incoming picture has arrived, 0..1.
 var image_progress := 0.0
@@ -34,14 +34,14 @@ func _process(delta: float) -> void:
 			target = 14.0
 		"image":
 			target = 22.0
-		"lost":
+		"lost", "no power":
 			target = 0.0
 	_snr += (target + sin(_t * 1.7) * 0.4 - _snr) * minf(1.0, delta * 1.5)
 	position = Vector2.ZERO
 	size = get_parent_area_size()
 	modulate.a = 1.0 - keys.modulate.a if keys and keys.visible else 1.0
 	_read()
-	var now := [_left, _right, _lamp, size]
+	var now := [_left, _right, _lamp, size, _is_word_lit()]
 	if now != _shown:
 		_shown = now
 		queue_redraw()
@@ -64,12 +64,24 @@ func _read() -> void:
 		"lost":
 			text = "CARRIER LOST"
 			lamp = Token.THREAT if fmod(_t, 1.0) < 0.5 else Color(Token.THREAT, 0.2)
+		"no power":
+			text = "NO ANSWER FROM DISH 2"
+			lamp = Token.THREAT if fmod(_t, 1.0) < 0.5 else Color(Token.THREAT, 0.2)
 	_left = text
 	_lamp = lamp
 	_right = BEARING + "      SNR %4.1f DB" % maxf(_snr, 0.0)
 
 
+## Whether the big words over the screen show, which blink.
+func _is_word_lit() -> bool:
+	return status == "no power" and fmod(_t, 1.4) < 1.0
+
+
 func _draw() -> void:
+	if _is_word_lit():
+		const WORDS := "SIGNAL LOST"
+		var dot := size.y / 90.0
+		DotFont.write(self, WORDS, Vector2((size.x - DotFont.width(WORDS, dot) + dot) * 0.5, size.y * 0.42), dot, Token.THREAT)
 	var font := get_theme_default_font()
 	var fs := 12
 	var y := size.y - 18.0

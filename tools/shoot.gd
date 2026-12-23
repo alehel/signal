@@ -9,6 +9,7 @@ extends SceneTree
 ##                   the lens in degrees, and the room you stand in. Can be given many times.
 ##   --off=a,b       Lights that are off, by their names in Station.LIGHTS. All are on otherwise.
 ##   --size=1600x1000
+##   --lang=nb       Everything in Norwegian.
 ##
 ## It draws in a view of its own, with the smoothing and the shadows of the game.
 
@@ -54,6 +55,14 @@ const VIEWS := {
 	"rolls": [Vector3(3.9, 1.5, 8.7), Vector3(2.3, 0.75, 9.15), 55.0, "archive"],
 	"chart-cabinet": [Vector3(4.3, 1.6, 8.5), Vector3(3.55, 0.75, 10.0), 55.0, "archive"],
 	"stairs": [Vector3(4.0, 1.64, 6.5), Vector3(8.0, 2.2, 6.55), 65.0, "stairs"],
+	"steps": [Vector3(6.5, 1.3, -7.5), Vector3(3.4, 1.2, -0.8), 65.0, "outside"],
+	"road": [Vector3(4.2, 1.6, -2.2), Vector3(4.0, -1.0, -24.0), 65.0, "outside"],
+	"river": [Vector3(7.5, 0.4, -20.5), Vector3(5.0, -3.4, -44.0), 65.0, "outside"],
+	"farm-gate": [Vector3(-16.5, -1.7, -48.5), Vector3(-26.0, -3.0, -58.5), 65.0, "outside"],
+	"gate": [Vector3(-27.4, -2.4, -72.5), Vector3(-28.0, -3.2, -78.0), 60.0, "outside"],
+	"gate-lock": [Vector3(-26.3, -2.72, -76.9), Vector3(-26.25, -3.05, -78.2), 45.0, "outside"],
+	"power-shut": [Vector3(-24.6, -3.0, -87.5), Vector3(-25.0, -3.6, -91.6), 55.0, "outside"],
+	"power": [Vector3(-25.0, -3.05, -90.45), Vector3(-25.0, -3.35, -91.7), 62.0, "outside"],
 }
 
 
@@ -66,6 +75,7 @@ func _run() -> void:
 	var size := Vector2i(1600, 1000)
 	var only: PackedStringArray = []
 	var off: PackedStringArray = []
+	var lang := "en"
 	var views := {}
 	for a in OS.get_cmdline_user_args():
 		var value := a.get_slice("=", 1)
@@ -73,6 +83,8 @@ func _run() -> void:
 			out = value
 		elif a.begins_with("--only="):
 			only = value.split(",")
+		elif a.begins_with("--lang="):
+			lang = value
 		elif a.begins_with("--off="):
 			off = value.split(",")
 		elif a.begins_with("--size="):
@@ -85,7 +97,7 @@ func _run() -> void:
 			if only.is_empty() or v in only:
 				views[v] = VIEWS[v]
 	DirAccess.make_dir_recursive_absolute(out)
-	TranslationServer.set_locale("en")
+	TranslationServer.set_locale(lang)
 
 	var view := SubViewport.new()
 	view.size = size
@@ -110,6 +122,11 @@ func _run() -> void:
 			station.flip(light)
 	for v: String in views:
 		station.room = views[v][3]
+		station.outdoors = float(station.room in ["roof", "outside"])
+		if v == "power":
+			station.power.is_open = true
+			station.power._part = 1.0
+			station.power.run(0.0, Transform3D())
 		camera.fov = views[v][2]
 		camera.look_at_from_position(views[v][0], views[v][1])
 		# Until the lights are steady, and the light from everywhere is that of this room.

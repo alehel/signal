@@ -14,7 +14,7 @@ const SETTLE := 1.0       ## Seconds to leave out after a change or a pause.
 static var room_lines := 0
 
 var main: Main
-var _room_level := 0
+static var room_level := 0
 var _last := 0
 var _wait := SETTLE
 var _sum := 0.0
@@ -29,6 +29,10 @@ static func room_scale(view: Viewport) -> float:
 	var most := float(room_lines) if room_lines else 1440.0
 	var k := most / maxf(1.0, minf(px.x, px.y))
 	return k if k < 0.9 else 1.0  # just under full size only blurs
+
+
+func _ready() -> void:
+	room_level = 0
 
 
 func _process(_delta: float) -> void:
@@ -63,9 +67,9 @@ func _restart_count() -> void:
 
 func _step_down() -> void:
 	if main.intro and main.intro.has_room():
-		if _room_level < 2:
-			_room_level += 1
-			main.intro.lighten(_room_level)
+		if room_level < 2:
+			room_level += 1
+			main.intro.lighten(room_level)
 			_restart_count()
 	elif not main.crt.is_light:
 		main.crt.lighten()

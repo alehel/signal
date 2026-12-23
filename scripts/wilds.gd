@@ -14,7 +14,7 @@ extends RefCounted
 const NEAR := 3.0          ## The ground begins under the house,
 const FAR := Station.FIELD_FAR  ## and ends here.
 const MAP := 120.0         ## The maps reach this far to every side.
-const RINGS := 60
+const RINGS := 110         ## Close enough together for the banks of the river.
 const FRONT := 1.29        ## What is further than this to either side, in radians, can't be seen from the window.
 const COLUMNS := Vector2i(150, 190)  ## Of the ground in front, and of the rest.
 const LOD := 38.0          ## Trees closer than this have branches. The rest are pictures.
@@ -24,6 +24,7 @@ const THINNED := 0.39      ## Bigger trees stand further apart: this share is le
 const SCRUB := 3600        ## The same for the bushes between them,
 const TUFTS := 30000       ## and for the grass and heather,
 const TUFTS_FAR := 66.0    ## which goes on as far as this. Further out it would be thinner than a pixel.
+const REAR_SEEN := 62.0    ## The grass behind the station isn't drawn from further away than this: the middle of a group of it.
 const SECTORS := 10        ## Whatever grows is in this many groups, so that only those in view are drawn.
 const ROAD := 0.75         ## Half the width of the road.
 const VERGE := 1.5         ## The map of the road tells how far you are from its edge, up to this.
@@ -124,6 +125,7 @@ void vertex() {
 		VERTEX = vec3(0.0);
 	}
 	UV.x += INSTANCE_CUSTOM.z;
+	//TURN
 	COLOR.rgb *= mix(1.0, textureLod(shade, MODEL_MATRIX[3].xz / (2.0 * REACH) + 0.5, 1.0).g * 2.0, in_shade);
 	float wind = sin(TIME * 0.9 + INSTANCE_CUSTOM.y * 6.3) + 0.5 * sin(TIME * 2.3 + INSTANCE_CUSTOM.y * 17.0);
 	VERTEX.x += wind * sway * VERTEX.y * VERTEX.y;
@@ -138,6 +140,13 @@ void fragment() {
 const PICTURE := "vec4 c = texture(tex, UV);
 	ALPHA = min(1.0, c.a * 1.25);
 	ALBEDO *= pow(c.rgb / max(c.a, 0.04), vec3(2.2));"
+
+## It turns around its stem, to face you wherever you walk.
+const TURN := "vec3 you = inverse(mat3(MODEL_MATRIX)) * (CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
+	vec2 ahead = normalize(you.xz);
+	VERTEX.xz = vec2(VERTEX.x * ahead.y + VERTEX.z * ahead.x, VERTEX.z * ahead.y - VERTEX.x * ahead.x);"
+
+var grain: ImageTexture    ## Three kinds of noise that repeat, also for the river.
 
 var _st: Station
 var _rng := RandomNumberGenerator.new()
@@ -165,6 +174,7 @@ func _init(station: Station) -> void:
 
 
 func build() -> void:
+	grain = _grain()
 	_solid = _plant_material(false)
 	_mark_bare()
 	_place_trees()
@@ -239,6 +249,14 @@ func _mark_bare() -> void:
 		blot.call(Station.DISHES[i], Vector2.ONE * Station.SMALL[i] * 0.5)
 	for wing in Rooftop.WINGS:
 		blot.call(wing.get_center(), wing.size * 0.5 + Vector2.ONE * HOUSE_GAP)
+	var steps := Grounds.LANDING.grow_side(SIDE_TOP, Grounds.STEP + 0.4)
+	blot.call(steps.get_center(), steps.size * 0.5)
+	blot.call(Power.AT, Vector2(1.0, 1.0))
+	# The river, up to where its bank is dry.
+	var river := Grounds.course()
+	for i in river.size() - 1:
+		for k in 4:
+			blot.call(river[i].lerp(river[i + 1], k / 4.0), Vector2.ONE * 2.7)
 
 
 ## Trees where woods grow, apart from the clearing: birch, which has dropped its leaves by now,
@@ -295,7 +313,7 @@ func _build_ground() -> void:
 	shader.code = GROUND.replace("//NIGHT", NIGHT).replace("MAP", "%.1f" % MAP).replace("VERGE", "%.2f" % VERGE)
 	var m := ShaderMaterial.new()
 	m.shader = shader
-	m.set_shader_parameter("grain", _grain())
+	m.set_shader_parameter("grain", grain)
 	m.set_shader_parameter("patches", _patches())
 	_st.draw_into(m, "trail", Vector2i(1024, 1024), _draw_trail)
 	_st.draw_into(m, "litter", Vector2i(512, 512), _draw_litter)
@@ -310,7 +328,7 @@ func _land(from: float, to: float, columns: int) -> Array:
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
 	for j in RINGS + 1:
-		var far := NEAR * pow(FAR / NEAR, float(j) / RINGS)
+		var far := 0.8 if j == 0 else NEAR * pow(FAR / NEAR, float(j - 1) / (RINGS - 1))  # up to the walls
 		for i in columns + 1:
 			var way := lerpf(from, to, float(i) / columns)
 			var at := Vector2(sin(way), -cos(way)) * far
@@ -512,7 +530,7 @@ class Sprout:
 
 func _plant_material(is_picture: bool) -> ShaderMaterial:
 	var shader := Shader.new()
-	shader.code = PLANT.replace("//NIGHT", NIGHT).replace("REACH", "%.1f" % MAP).replace("/*MORE*/", ", depth_draw_never, shadows_disabled" if is_picture else "").replace("//PICTURE", PICTURE if is_picture else "")
+	shader.code = PLANT.replace("//NIGHT", NIGHT).replace("REACH", "%.1f" % MAP).replace("/*MORE*/", ", depth_draw_never, shadows_disabled" if is_picture else "").replace("//PICTURE", PICTURE if is_picture else "").replace("//TURN", TURN if is_picture else "")
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	return m
@@ -520,7 +538,7 @@ func _plant_material(is_picture: bool) -> ShaderMaterial:
 
 ## Copies of a mesh. Each is [transform, colour, kind, wind, and how far to move the picture].
 ## They are divided by direction, and stay in order.
-func _scatter(mesh: Mesh, spots: Array, m: Material) -> Array[MultiMesh]:
+func _scatter(mesh: Mesh, spots: Array, m: Material, until := 0.0) -> Array[MultiMesh]:
 	var front := roundi(SECTORS * FRONT * 2.0 / TAU)  # as many groups as fit in front of you
 	var groups := []
 	for i in SECTORS:
@@ -550,6 +568,8 @@ func _scatter(mesh: Mesh, spots: Array, m: Material) -> Array[MultiMesh]:
 		all.material_override = m
 		all.layers = Station.OUTSIDE
 		all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if k >= front:
+			all.visibility_range_end = until
 		var parent: Node3D = _st if k < front else _st._rooms.roof
 		parent.add_child(all)
 		made.append(mm)
@@ -825,7 +845,7 @@ func _grow_tufts() -> void:
 			tone = tone.lerp(Color("5f5a48"), 0.7)
 		var wide := size * _rng.randf_range(0.9, 1.5)
 		spots[is_heather].append([Transform3D(Basis(Vector3.UP, _rng.randf() * TAU) * Basis.from_scale(Vector3(wide, size, wide)), _foot(at, -0.01)), tone, 0, _rng.randf(), 0])
-	_tufts = _scatter(grass.commit(), spots[false], breeze) + _scatter(heather.commit(), spots[true], breeze)
+	_tufts = _scatter(grass.commit(), spots[false], breeze, REAR_SEEN) + _scatter(heather.commit(), spots[true], breeze, REAR_SEEN)
 
 
 # --- the pictures of trees ---

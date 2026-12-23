@@ -20,7 +20,8 @@ extends Node
 ## (intro.gd) goes on from there: you are on the roof of the station, and the phone rings below.
 ## The player then sits at a radio telescope's monitor: an old CRT with the
 ## receiver's readout along the bottom. Progress is saved at the start of each
-## chapter. Esc pauses the game and brings the menu back, with the settings, and a new
+## chapter. In the middle of it, the dish loses its power, and the player walks out there to put it
+## right. Esc pauses the game and brings the menu back, with the settings, and a new
 ## game, which wipes the save and goes back to the roof.
 
 signal touched(pos: Vector2)
@@ -50,6 +51,7 @@ static var _past_menu := false
 static var _fitted := false  ## The window is only set up once, not when the scene loads again.
 
 static var _refit := false  ## The window must be sized when it comes back from fullscreen.
+var powered := false  ## Whether the outage at the dish is over; see Transmission.OUTAGE_AT.
 var _started := false
 var _autoplay := false
 var _force_returning := false
@@ -253,7 +255,12 @@ func _open_intro() -> void:
 	sky.visible = false
 	receiver.visible = false
 	_build_room()
+	_make_intro()
+
+
+func _make_intro(outage := false) -> void:
 	intro = Intro.new()
+	intro.outage = outage
 	intro.room = room
 	intro.process_mode = Node.PROCESS_MODE_PAUSABLE
 	intro.main = self
@@ -274,6 +281,22 @@ func _play_intro() -> void:
 	intro = null
 	sheet.clickable = true
 	_save("tuned", true)
+
+
+## The dish has no power: the player gets up from the monitor, puts that right, and comes back.
+func restore_power() -> void:
+	sheet.close_sheet()
+	sheet.clickable = false
+	_make_intro(true)
+	await intro.finished
+	intro = null
+	sheet.clickable = true
+
+
+## The power is back. From here on, a save goes on with the message.
+func on_power_restored() -> void:
+	powered = true
+	_save("powered", true)
 
 
 ## Godot has already switched to or from fullscreen when this runs (see
@@ -427,7 +450,7 @@ func _refit_window() -> void:
 func _pause() -> void:
 	pause = Menu.new()
 	pause.paused = true
-	pause.can_skip = intro != null and intro.has_room()
+	pause.can_skip = intro != null and intro.has_room() and not intro.outage
 	pause.has_save = _started or has_progress()
 	pause.settings_asked.connect(_open_settings)
 	pause.chosen.connect(_on_pause_chosen)
@@ -513,6 +536,8 @@ func _start() -> void:
 	receiver.status = "locked"
 	sheet.clickable = true
 	sheet.give_thread()
+	if not _autoplay:
+		powered = _force_chapter < 0 and _load().get_value("progress", "powered", false)
 	transmission.run(saved_chapter(), is_done())
 
 

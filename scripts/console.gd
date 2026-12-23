@@ -37,6 +37,14 @@ const SETUP := [
 	"             takes off     reads",
 	"             1350.4 MHz    70.0 MHz",
 ]
+## The mail, the newest first: from, when, about what, and the message. The first one is about the
+## code of the gate to the dishes (Grounds.CODE). The radio in the bedroom is on that channel.
+const MAIL := [
+	["Vance", "13 OCT", "NEW GATE CODE", ["I changed the code to the radio channel you're",
+		"always listening to. Maybe you'll remember this", "one."]],
+	["Moe", "12 OCT", "DISH 2 IS SLOW", ["Dish 2 is slow again. Could whoever is out there", "next please oil it?"]],
+	["Okoro", "10 OCT", "COFFEE", ["We are out of coffee. Again. I bought the last", "three bags, so I know it isn't my turn."]],
+]
 const BOOT := ["HELION MERIDIAN  BIOS 3.02", "", "640K BASE  15360K EXTENDED  OK", "DISK C:  OK", "PRINTER  OK", "MODEM  OK", "DISH 2  OK", "RECEIVER  OK", "", "NO CARRIER"]
 const BOOT_STEP := 0.32
 const DIAL_SEC := 4.6
@@ -46,9 +54,13 @@ const NUDGE := 0.5               ## Degrees that one click or one press of a key
 const LOCK_SEC := 2.0
 const LOCKED_SEC := 4.2          ## To hear it once you have it.
 
+const DRIFT := Vector2(1.1, -15.0)  ## How far the dish drifts off when its power fails, as hours and degrees.
+const RETURN_SPEED := 4.0        ## Degrees per second, on its way back.
+
 const INK := Token.INK
 const DIM := Color("6f9a8f")
-const TABS := {"board": Rect2(24, 16, 120, 34), "catalogue": Rect2(152, 16, 156, 34), "receiver": Rect2(316, 16, 156, 34)}
+const TABS := {"board": Rect2(24, 16, 120, 34), "catalogue": Rect2(152, 16, 156, 34), "receiver": Rect2(316, 16, 156, 34), "mail": Rect2(480, 16, 136, 34)}
+const LOST_TABS := {"status": Rect2(24, 16, 136, 34), "mail": Rect2(168, 16, 136, 34)}  ## When the dish has no power.
 const PRINT := Rect2(24, 428, 250, 36)
 const NAME := Rect2(24, 90, 197, 20)  ## The first name in the catalogue. They go down, in COLUMNS.
 const COLUMNS := 3
@@ -58,12 +70,13 @@ const STEER := {"up": Rect2(500, 84, 48, 44), "down": Rect2(500, 188, 48, 44), "
 const WAYS := {"up": Vector2.DOWN, "down": Vector2.UP, "left": Vector2.RIGHT, "right": Vector2.LEFT}  ## On (right ascension, declination). East is to the left, as on the chart.
 
 var synth: Synth
-## "off", "boot", "dial", "on", "locked" or "done".
+## "off", "boot", "dial", "on", "locked" or "done". Or "lost", when the dish has no power.
 var state := "off"
 var tab := "board"
 var aim := START
 var freq := 13000
 var printed := false
+var powered := true       ## Whether the dish has power.
 var seated := false       ## Whether you sit at it. It only locks on to the signal while you do.
 var hover := Vector2.INF  ## The place on the screen that is pointed at, or INF.
 var keys := Vector2.ZERO  ## Which arrow keys are held down: right and up are positive.
@@ -74,6 +87,7 @@ var _said := 0            ## Lines of the start-up shown so far.
 var _digit := 0           ## The next one to type.
 var _search := ""         ## What is typed in the catalogue,
 var _star := ""           ## and the star it shows.
+var _mail := 0            ## The message that is open.
 var _held := ""           ## The steering button that is held down.
 var _speed := 0.0
 var _lock := 0.0
@@ -97,6 +111,16 @@ func wake() -> void:
 ## Straight to where everything works.
 func finish_dialling() -> void:
 	_go("on")
+
+
+## The dish loses its power, in the middle of the message.
+func lose() -> void:
+	powered = false
+	aim = TARGET + DRIFT
+	freq = FREQ
+	printed = true
+	tab = "status"
+	_go("lost")
 
 
 func is_on() -> bool:
@@ -147,11 +171,19 @@ func _go(to: String) -> void:
 
 ## What is under a point on the screen: the name of a button, or "".
 func button_at(at: Vector2) -> String:
-	if state != "on" or not at.is_finite():
+	if not state in ["on", "lost"] or not at.is_finite():
 		return ""
-	for t: String in TABS:
-		if TABS[t].has_point(at):
+	var tabs := _tabs()
+	for t: String in tabs:
+		if tabs[t].has_point(at):
 			return t if t != tab else ""
+	if tab == "mail":
+		for i in MAIL.size():
+			if _mail_at(i).has_point(at) and i != _mail:
+				return "mail%d" % i
+		return ""
+	if tab == "status":
+		return ""
 	if tab == "board":
 		return "print" if PRINT.has_point(at) and not printed else ""
 	if tab == "catalogue":
@@ -168,6 +200,15 @@ func button_at(at: Vector2) -> String:
 			if _digit_button(i, up == 1).has_point(at):
 				return "digit%d%s" % [i, "+" if up else "-"]
 	return ""
+
+
+func _tabs() -> Dictionary:
+	return LOST_TABS if state == "lost" else TABS
+
+
+## The line of a message in the list.
+static func _mail_at(i: int) -> Rect2:
+	return Rect2(24, 66 + i * 32, 592, 28)
 
 
 ## The stars whose names start with what is typed.
@@ -198,8 +239,10 @@ func press(at: Vector2) -> void:
 		_nudge(WAYS[b])
 		return
 	synth.tone(1318.5, 0.03, "tri", 0.05)
-	if b in TABS:
+	if b in _tabs():
 		tab = b
+	elif b.begins_with("mail"):
+		_mail = int(b[4])
 	elif b in Charts.STARS:
 		_star = b
 	elif b == "print":
@@ -218,7 +261,7 @@ func release() -> void:
 ## A key of the keyboard. Returns whether it did something. The arrows only steer a little
 ## here; `keys` goes on for as long as they are held down. In the catalogue, every letter is typed.
 func type(key: InputEventKey) -> bool:
-	if state != "on" or not key.pressed:
+	if not state in ["on", "lost"] or not key.pressed:
 		return false
 	if tab == "catalogue" and _type_name(key):
 		return true
@@ -232,7 +275,10 @@ func type(key: InputEventKey) -> bool:
 		_nudge(WAYS[ways[c]])
 		return true
 	if c == KEY_TAB:
-		tab = TABS.keys()[(TABS.keys().find(tab) + 1) % TABS.size()]
+		var tabs := _tabs().keys()
+		tab = tabs[(tabs.find(tab) + 1) % tabs.size()]
+	elif tab == "mail" and c in [KEY_UP, KEY_DOWN]:
+		_mail = posmod(_mail + (1 if c == KEY_DOWN else -1), MAIL.size())
 	elif c == KEY_P and tab == "board" and not printed:
 		_print()
 	elif tab == "receiver" and c >= KEY_0 and c <= KEY_9:
@@ -300,6 +346,16 @@ func _process(delta: float) -> void:
 		"dial":
 			if _t > DIAL_SEC:
 				_go("on")
+		"lost":
+			# Once it has power, the dish turns back, and then waits for you.
+			if powered and off_target() > 0.05:
+				if fmod(_clock, 0.12) < delta:
+					synth.tone(82.4, 0.12, "tri", 0.05)
+				aim.x = move_toward(aim.x, TARGET.x, RETURN_SPEED * delta / 15.0)
+				aim.y = move_toward(aim.y, TARGET.y, RETURN_SPEED * delta)
+			elif powered and seated and _t > 1.0:
+				tab = "receiver"
+				_go("locked")
 		"on":
 			_steer(delta)
 			var still := keys == Vector2.ZERO and _held == ""
@@ -381,15 +437,47 @@ func _draw() -> void:
 			if _t > DIAL_SEC - 1.0:
 				_write("CONNECT 2400", Vector2(28, 54), 2.0, Token.WARM)
 			return
-	for t: String in TABS:
-		_button(TABS[t], t, t == tab)
-		_write(t.to_upper(), TABS[t].position + Vector2((TABS[t].size.x - DotFont.width(t, 2.0) + 2) * 0.5, 10), 2.0, INK if t == tab else DIM)
+	var tabs := _tabs()
+	for t: String in tabs:
+		_button(tabs[t], t, t == tab)
+		_write(t.to_upper(), tabs[t].position + Vector2((tabs[t].size.x - DotFont.width(t, 2.0) + 2) * 0.5, 10), 2.0, INK if t == tab else DIM)
 	if tab == "board":
 		_draw_board()
 	elif tab == "catalogue":
 		_draw_catalogue()
+	elif tab == "mail":
+		_draw_mail()
+	elif tab == "status":
+		_draw_lost()
 	else:
 		_draw_receiver()
+
+
+func _draw_mail() -> void:
+	for i in MAIL.size():
+		var r := _mail_at(i)
+		var over := hover.is_finite() and r.has_point(hover)
+		if over or i == _mail:
+			draw_rect(r, Color(INK, 0.22 if over else 0.12))
+		var color := INK if over or i == _mail else DIM
+		_write(MAIL[i][0], r.position + Vector2(8, 7), 2.0, color)
+		_write(MAIL[i][1], r.position + Vector2(100, 7), 2.0, color)
+		_write(MAIL[i][2], r.position + Vector2(200, 7), 2.0, color)
+	draw_line(Vector2(24, 172), Vector2(616, 172), Color(INK, 0.4), 1.5)
+	_write(MAIL[_mail][2], Vector2(24, 190), 2.0, Token.WARM)
+	_write("FROM %s" % MAIL[_mail][0], Vector2(24, 214), 2.0, DIM)
+	for i in MAIL[_mail][3].size():
+		_write(MAIL[_mail][3][i], Vector2(24, 252 + i * 24))
+
+
+func _draw_lost() -> void:
+	var word := "DISH 2 IS BACK" if powered else "SIGNAL LOST"
+	var color := Token.WARM if powered else Token.THREAT
+	if powered or fmod(_clock, 1.4) < 1.0:
+		_write(word, Vector2((SIZE.x - DotFont.width(word, 6.0) + 6) * 0.5, 180), 6.0, color)
+	if not powered:
+		var why := "DISH 2: NO POWER"
+		_write(why, Vector2((SIZE.x - DotFont.width(why, 3.0) + 3) * 0.5, 262), 3.0, color)
 
 
 func _draw_board() -> void:

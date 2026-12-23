@@ -63,7 +63,7 @@ To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or
 
 The game opens on a menu over the night sky. The words come first, on black, and the stars come out once the station has been built behind them. The sky is already the game: starting only fades the menu away. A new player sees **Start**. Someone with a save sees **Continue** and **New game**, which wipes the save, so it has to be pressed twice. **Settings** is there as well, and on a computer **Quit**. The arrow keys and Enter work too.
 
-During the game, Esc pauses it and brings the menu up on top, with **Continue**, **New game** (once there is something to wipe), **Settings** and **Quit**. In the intro it also has **Skip intro**. The game and its sound effects wait while it is open; the music goes on. There are no buttons for any of this on the monitor: what is on it belongs to the computer. In a browser, Esc first frees the mouse or leaves fullscreen, and a second press opens the menu.
+During the game, Esc pauses it and brings the menu up on top, with **Continue**, **New game** (once there is something to wipe), **Settings** and **Quit**. In the intro it also has **Skip intro**, but not while the dish has no power. The game and its sound effects wait while it is open; the music goes on. There are no buttons for any of this on the monitor: what is on it belongs to the computer. In a browser, Esc first frees the mouse or leaves fullscreen, and a second press opens the menu.
 
 ## Settings
 
@@ -92,7 +92,7 @@ To add a language, copy `locale/nb.po`, add the copy under Localization in the p
 
 ## Saving and starting over
 
-Progress is saved at the start of each chapter. If you leave partway through, you come back to the start of the chapter you were in. Someone who has finished gets a short "welcome back" instead of the whole story.
+Progress is saved at the start of each chapter. If you leave partway through, you come back to the start of the chapter you were in. Once you have restored the power at the dish, that is saved too. Someone who has finished gets a short "welcome back" instead of the whole story.
 
 **New game** in the menu wipes the save and begins again from the roof. You have to press it twice so a stray tap can't undo your progress. At the very end, the "listen again" button does the same thing.
 
@@ -116,7 +116,7 @@ The door at the end of the hall leads to the stairs, and those go up to the roof
 | --- | --- | --- |
 | Walk | Point at the floor and click | W A S D, or the up and down arrows |
 | Look around | Move it | Left and right arrows, Page Up and Page Down |
-| Use the phone, computer, printer, bed, lights, doors, drawers, star charts or star goggles | Point at it and click | Face it and press Space, Enter or E |
+| Use the phone, computer, printer, bed, lights, doors, drawers, star charts, star goggles, or the lock, fuses and levers outside | Point at it and click | Face it and press Space, Enter or E |
 | Put on the star goggles, or take them off | | G |
 
 The game holds the mouse while you are in the room. Esc frees it for the menu. In a browser, you may need to click the room before you can look around, at first and after the menu.
@@ -135,12 +135,13 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 | --- | --- |
 | Control room | The desk, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee machine, a bookcase, and a table with some rolls and the star goggles on it. |
 | Hall | In the middle of the house, with doors to the control room, the bedroom, the bathroom, the archive, the entrance and the stairs. A bench and lockers. |
-| Entrance | The front door, on the side of the road. That one stays shut: click it, and you remember that you are still on duty (`ON_DUTY` in `scripts/intro.gd`). An empty coat rail, boots and a bench. |
+| Entrance | The front door, on the side of the road. It stays shut until the dish loses its power: click it before that, and you remember that you are still on duty (`ON_DUTY` in `scripts/intro.gd`). An empty coat rail, boots and a bench. |
 | Garage | Empty, with an oil stain and tyre marks where the car stands. The big door stays shut. The timer for the engine heater is on the wall beside it. |
 | Utility room | Behind the garage, under the top of the stairs: the fuse box, the tank for hot water, and bags of grit and salt. |
 | Bedroom | The bed, which you left unmade. |
 | Bathroom | Toilet, basin, shower and washing machine. |
 | Archive | Star charts: some on the walls, some rolled up in pigeonholes, and a cabinet with a drawer for each chart. Boxes of papers. |
+| Outside | The road to the dishes, between a river and a fence. You only get there when the dish has lost its power. |
 | Stairs | Eighteen steps up to the roof. |
 | Roof | Where the game begins. Over the whole house, with the same outline. Nothing between you and the stars. |
 
@@ -195,11 +196,31 @@ What the printer has printed stays with you, with a corner of it always in view.
 | 1 | adding | Sums, with the dots pouring into the answer. |
 | 2 | truth | True and false sums. |
 | 3 | zero | Dots taken away until none are left. |
-| 4 | you | It says "I"; it is alone (I + nothing = 1); your tap becomes "you". |
+| 4 | you | First the dish loses its power; see below. Then it says "I"; it is alone (I + nothing = 1); your tap becomes "you". |
 | 5 | home | The first picture: its world. "home". |
 | 6 | them | The swarm crosses the picture and the world's lights go out. home + them = 0. |
 | 7 | path | Star after star going dark, the beacon calling ahead, and your sun at the end. |
 | 8 | final | Your world. You do the sum; it answers "no", not yet. Carrier lost, screen off. |
+
+## The dish without power
+
+At the start of chapter 4, the signal begins to say something new, and is cut off: SIGNAL LOST. The dish has no power. You lean back from the monitor, and have to go out there yourself, on foot. Get up from the computer, and leave by the front door, which now opens. You walk faster outside than inside.
+
+The road leads to the big dish. On the right a river keeps you from the mountains, and on the left there is a fence, with a gate across the road to the coast that is always shut. Another fence goes round the dishes. There are three things to solve:
+
+1. **The gate** to the dishes has a lock with four wheels. Nothing there says where to find the code. Under **Mail** on the computer, Vance writes that it is now the radio channel you are always listening to. The radio in the bedroom is tuned to it, and the note beside it has the names and numbers: NRK P3 on 102,6, so the code is 1026. Click a wheel to turn it, and the red handle to try the code.
+2. **The fuses** in the cabinet at the foot of the dish have blown, all three. One card says what hangs on each. Add that up, and take the smallest spare fuse that can carry it: 16 A, 10 A and 20 A. The 25 A one is left over. Click a fuse to take it, and a socket to put it in.
+3. **The levers** have to go up in the right order, which follows from the rules on the other card: main, cooler, receiver, brake off, drives. If one is wrong, all of them drop. The main lever also drops if a fuse is missing or wrong, and red lamps show which ones for a moment.
+
+Then the dish turns back to the signal. Sit down at the computer again, and the message goes on.
+
+| To change | Look in |
+| --- | --- |
+| When it happens | `OUTAGE_AT` in `scripts/transmission.gd` |
+| The river, the fences and the gates | `COURSE`, `fence()` and `ring()` in `scripts/grounds.gd`. Where you can walk follows from them, in `outline()` and `blocks()` |
+| The code | `CODE` in `scripts/grounds.gd`. The e-mail is in `MAIL` in `scripts/console.gd`, and the note by the radio in `scripts/bedroom.gd` |
+| What hangs on each fuse, and the spares | `LOADS` and `SPARES` in `scripts/power.gd` |
+| The order of the levers | `ORDER` in `scripts/power.gd`. The rules on the card are in `_draw_sheet()` there |
 
 ## How it's put together
 
@@ -234,6 +255,8 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/goggles.gd` | The star goggles, and the constellations they show on the sky. |
 | `scripts/night_sky.gd` | The sky outside: the stars, the planets, the moon and the Milky Way, and where they are. |
 | `scripts/wilds.gd` | The land close by: the heath, the road, the woods, and the shadows on them. |
+| `scripts/grounds.gd` | The way to the big dish: the steps, the river, the fences, and the gate with its lock. |
+| `scripts/power.gd` | The power cabinet at the dish, with the fuses and the levers. |
 | `scripts/skyline.gd` | The fjord, the mountains and the lights beyond the plain. |
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |
 | `scripts/stars.gd` | The stars, from Wikidata. Made by `tools/make_stars.py`; don't edit it by hand. |
@@ -257,7 +280,7 @@ The station is the Ravnmoen Radio Observatory (R.R.O.), on a plain above a fjord
 python3 tools/make_valley.py map.png
 ```
 
-The sky is the real one for that far north and east, on 14 October 1994 at 22:07, the time on the clock. The sky and the far landscape go all the way round, though the window only shows a piece of them. The ground and the woods behind the station only show from the roof, so they are hidden everywhere else.
+The sky is the real one for that far north and east, on 14 October 1994 at 22:07, the time on the clock. The sky and the far landscape go all the way round, though the window only shows a piece of them. The ground and the woods behind the station only show from the roof and from outside, so they are hidden everywhere else.
 
 The land close by is in `scripts/wilds.gd`. The trees, bushes, grass and stones are modelled, and the trees further away than `LOD` are pictures of birches and simpler spruces. `TREES`, `SCRUB` and `TUFTS` there say how much grows. The shadows are drawn once on a map of the ground, as neither the moon nor the trees move, so a real shadow light isn't needed. The land is drawn at two fifths of its real size, so that the whole valley fits in the window, but the trees and the dishes on it are full size, to match the house.
 

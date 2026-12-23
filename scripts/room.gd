@@ -116,6 +116,14 @@ func surround(from_black := false) -> void:
 		light = DIM
 
 
+## The room itself again, instead of the still: you get up from the monitor.
+func wake() -> void:
+	_live = 0.0
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	station.process_mode = Node.PROCESS_MODE_INHERIT
+	get_window().disable_3d = false
+
+
 ## Fits the still to the window and the settings.
 func refresh() -> void:
 	if _live == 0.0 and not visible:
