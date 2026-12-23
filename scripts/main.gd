@@ -52,6 +52,7 @@ static var _fitted := false  ## The window is only set up once, not when the sce
 
 static var _refit := false  ## The window must be sized when it comes back from fullscreen.
 var powered := false  ## Whether the outage at the dish is over; see Transmission.OUTAGE_AT.
+var named := false    ## Whether you have told the signal which star has gone; see Transmission._search().
 var _started := false
 var _autoplay := false
 var _force_returning := false
@@ -258,9 +259,10 @@ func _open_intro() -> void:
 	_make_intro()
 
 
-func _make_intro(outage := false) -> void:
+func _make_intro(outage := false, asked := false) -> void:
 	intro = Intro.new()
 	intro.outage = outage
+	intro.asked = asked
 	intro.room = room
 	intro.process_mode = Node.PROCESS_MODE_PAUSABLE
 	intro.main = self
@@ -291,6 +293,18 @@ func restore_power() -> void:
 	await intro.finished
 	intro = null
 	sheet.clickable = true
+
+
+## The signal asks which star has gone: the player gets up from the monitor, finds out, and comes back.
+func name_star() -> void:
+	sheet.close_sheet()
+	sheet.clickable = false
+	_make_intro(false, true)
+	await intro.finished
+	intro = null
+	sheet.clickable = true
+	named = true
+	_save("named", true)
 
 
 ## The power is back. From here on, a save goes on with the message.
@@ -450,7 +464,7 @@ func _refit_window() -> void:
 func _pause() -> void:
 	pause = Menu.new()
 	pause.paused = true
-	pause.can_skip = intro != null and intro.has_room() and not intro.outage
+	pause.can_skip = intro != null and intro.has_room() and not intro.is_back()
 	pause.has_save = _started or has_progress()
 	pause.settings_asked.connect(_open_settings)
 	pause.chosen.connect(_on_pause_chosen)
@@ -538,6 +552,7 @@ func _start() -> void:
 	sheet.give_thread()
 	if not _autoplay:
 		powered = _force_chapter < 0 and _load().get_value("progress", "powered", false)
+		named = _force_chapter < 0 and _load().get_value("progress", "named", false)
 	transmission.run(saved_chapter(), is_done())
 
 

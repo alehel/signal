@@ -707,6 +707,14 @@ func leave_be() -> void:
 	show_on_screen(null)
 
 
+## A star goes out, for the goggles too.
+func lose_star(star: String) -> void:
+	var way := sky.place(Charts.STARS[star][0], Charts.STARS[star][1])
+	var gone := sky.lose(way)
+	assert(gone > 0, "%s wasn't there" % star)
+	goggles.lose(way)
+
+
 func set_glass_fade(v: float) -> void:
 	_glass.set_shader_parameter("fade", v)
 

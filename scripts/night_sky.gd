@@ -139,6 +139,8 @@ var sun: Vector3
 var planets := {}
 
 var _dome: ShaderMaterial
+var _shown: MultiMesh
+var _ways := PackedVector3Array()  ## Where each star in it is.
 var _stars: StandardMaterial3D
 var _century: float
 var _to_room: Basis   ## From the equator and equinox of the date to the room.
@@ -346,9 +348,21 @@ func _build_stars() -> void:
 	for i in spots.size():
 		mm.set_instance_transform(i, spots[i])
 		mm.set_instance_color(i, colors[i])
+		_ways.append(spots[i].origin / RADIUS)
+	_shown = mm
 	var stars := MultiMeshInstance3D.new()
 	stars.multimesh = mm
 	add_child(stars)
+
+
+## Puts out the star at `way`, and any that are too close to it to tell apart. Returns how many.
+func lose(way: Vector3) -> int:
+	var gone := 0
+	for i in _ways.size():
+		if _ways[i].angle_to(way) < deg_to_rad(0.1):
+			_shown.set_instance_color(i, Color(0, 0, 0, 0))
+			gone += 1
+	return gone
 
 
 ## Brighter stars are drawn both larger and clearer. The air dims and the moon outshines them.

@@ -20,6 +20,9 @@ extends Control
 ## after that, you lean into the screen again, and the message goes on. That starts with "cover" (the game's
 ## screen goes blank) and "lean back".
 ##
+## Near the end it happens once more, when the signal has `asked` which star is gone. That star has then
+## gone from the sky, and you send its name from the computer (see Console.ask()).
+##
 ## Phases: "menu" (the stars, until begin()), "gaze" (you lower your head), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
 ## as far as the cord lets you), "hang up" (you put the handset down), "roam" again, "sit", "console" (you are at the
@@ -101,6 +104,7 @@ var crt: Crt
 var room: Room
 var sky: Starfield
 var autoplay := false
+var asked := false     ## Or whether the signal has asked which star is gone (see Console.ask()).
 var outage := false    ## Whether this is not the opening, but the dish without power.
 
 var _phase := "menu"
@@ -142,7 +146,7 @@ var _station: Station
 var _camera: Camera3D
 var _scan_view: SubViewport
 var _console: Console
-var _rescuing := false     ## Whether --autoplay is on its way to the dish.
+var _rescuing := false     ## Whether --autoplay is on its way to the dish, or to look for the star.
 var _printing := -1.0      ## Seconds since the printer started, or -1. INF once you have the page.
 var _shade: ColorRect
 var _dimming: Control      ## Darkens the room, but not the monitor, while you lean in.
@@ -211,12 +215,15 @@ func _ready() -> void:
 	_pointer.modulate.a = 0.0
 	_pointer.draw.connect(_draw_pointer)
 	add_child(_pointer)
-	if outage:
+	if is_back():
 		_begun = true
 		_answered = true
 		_dark = 0.0
 		_shade.color = Color(GAME_BG, 0.0)
-		_console.lose()
+		if outage:
+			_console.lose()
+		else:
+			_console.ask()
 		_enter("cover")
 		return
 	_take_room()
@@ -253,14 +260,24 @@ func _leave_screen() -> void:
 	_station.phone = "idle"
 	_station.chair.rotation.y = 0.0
 	_station.plan.is_up = false
-	_station.power.fail()
-	_station.power.restored.connect(_on_power_restored)
+	if outage:
+		_station.power.fail()
+		_station.power.restored.connect(_on_power_restored)
+	else:
+		_station.lose_star(Console.MISSING)
+	main.stage.clear_now()
+	main.picture.visible = false
 	_at = _station.plan.clear(STOPS.computer, false)
 	var to := _angles(SEAT, Station.SCREEN_AT + GLANCE)
 	_yaw = to.x
 	_pitch = to.y
 	hold_mouse()
 	_enter("lean back")
+
+
+## Whether you have come back to the room from the middle of the game.
+func is_back() -> bool:
+	return outage or asked
 
 
 ## The game starts: from looking at the stars to walking around.
@@ -513,10 +530,12 @@ func _enter(phase: String) -> void:
 			_yaw = to.x
 			_pitch = to.y
 			_console.wake()
-			if outage and not _console.powered:
-				if autoplay and not _rescuing:
-					_rescuing = true
+			if autoplay and not _rescuing and (outage and not _console.powered or asked):
+				_rescuing = true
+				if outage:
 					_rescue()
+				else:
+					_seek()
 		"stand":
 			_console.release()
 			_console.keys = Vector2.ZERO
@@ -551,6 +570,7 @@ func _enter(phase: String) -> void:
 			_free_mouse()
 			sky.visible = true
 			main.receiver.visible = true
+			main.picture.visible = asked
 			sky.r = 0.0
 			sky.glow = 0.0
 			sky.set_mode("hint", 1.5)
@@ -604,7 +624,7 @@ func _process(delta: float) -> void:
 		"roam":
 			if not _answered:
 				_shot_at(2.6, "00a-intro-roof")
-			if autoplay and not outage and (_answered or _t > 3.0) and not _errand and not _strolling:
+			if autoplay and not is_back() and (_answered or _t > 3.0) and not _errand and not _strolling:
 				if _answered:
 					_play_on()
 				else:
@@ -976,6 +996,65 @@ func _rescue() -> void:
 	_shot_once("04h-power")
 	await _go(Vector2(-27.0, -82.0), Vector3(Station.DISH_AT.x, 5.0, Station.DISH_AT.y), "04h-dish")
 	_visit("computer")
+
+
+## What --autoplay does when the signal asks for a star: sends a wrong one, looks for the right one from
+## the roof, and sends that.
+func _seek() -> void:
+	var plan := _station.plan
+	await _pause(1.5)
+	_shot_once("13b-asked")
+	await _click_glass(Console.ASK_TABS.catalogue)
+	assert(_console.button_at(Console.SEND.get_center()) == "")
+	await _type("vega\n")
+	await _pause(0.2)
+	_shot_once("13b-catalogue")
+	await _click_glass(Console.SEND)
+	assert(_console.state == "sent")
+	await _pause(Console.SENT_SEC + 1.2)
+	_shot_once("13b-no")
+	while _console.state != "ask":
+		await _pause(0.1)
+	_enter("stand")
+	while _phase != "roam":
+		await _pause(0.1)
+	if not _station.goggles.held:
+		_visit("goggles")
+		while not _station.goggles.held:
+			await _pause(0.1)
+	for door: String in ["control door", "stair door"]:
+		if not plan.doors[door].open:
+			_visit(door)
+		while not plan.is_passable(door):
+			await _pause(0.1)
+	var star := _station.sky.place(Charts.STARS[Console.MISSING][0], Charts.STARS[Console.MISSING][1])
+	assert(_station.skyline.is_clear(star))
+	_goal = Vector2(3.0, 2.0)
+	_goal_up = true
+	while _goal.is_finite():
+		await _pause(0.05)
+	assert(plan.is_up)
+	_gaze = _eyes() + star * 50.0
+	while _gaze.is_finite():
+		await _pause(0.05)
+	await _pause(0.5)
+	_shot_once("13c-sky")
+	_wear_goggles()
+	await _pause(Goggles.WEAR_SEC + Goggles.FADE_SEC + 0.6)
+	_shot_once("13c-drawing")
+	assert(_station.goggles.aimed == _station.goggles._broken and _station.goggles.aimed)
+	await _pause(1.6)
+	_shot_once("13c-error")
+	_wear_goggles()
+	await _pause(1.0)
+	_visit("computer")
+	while _phase != "console":
+		await _pause(0.1)
+	await _type(Console.MISSING + "\n")
+	await _type("\n")
+	assert(_console.state == "sent")
+	await _pause(Console.SENT_SEC + 1.2)
+	_shot_once("13d-yes")
 
 
 func _type(text: String) -> void:

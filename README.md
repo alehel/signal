@@ -63,7 +63,7 @@ To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or
 
 The game opens on a menu over the night sky. The words come first, on black, and the stars come out once the station has been built behind them. The sky is already the game: starting only fades the menu away. A new player sees **Start**. Someone with a save sees **Continue** and **New game**, which wipes the save, so it has to be pressed twice. **Settings** is there as well, and on a computer **Quit**. The arrow keys and Enter work too.
 
-During the game, Esc pauses it and brings the menu up on top, with **Continue**, **New game** (once there is something to wipe), **Settings** and **Quit**. In the intro it also has **Skip intro**, but not while the dish has no power. The game and its sound effects wait while it is open; the music goes on. There are no buttons for any of this on the monitor: what is on it belongs to the computer. In a browser, Esc first frees the mouse or leaves fullscreen, and a second press opens the menu.
+During the game, Esc pauses it and brings the menu up on top, with **Continue**, **New game** (once there is something to wipe), **Settings** and **Quit**. In the intro it also has **Skip intro**, but not while the dish has no power or a star is missing. The game and its sound effects wait while it is open; the music goes on. There are no buttons for any of this on the monitor: what is on it belongs to the computer. In a browser, Esc first frees the mouse or leaves fullscreen, and a second press opens the menu.
 
 ## Settings
 
@@ -199,7 +199,7 @@ What the printer has printed stays with you, with a corner of it always in view.
 | 4 | you | First the dish loses its power; see below. Then it says "I"; it is alone (I + nothing = 1); your tap becomes "you". |
 | 5 | home | The first picture: its world. "home". |
 | 6 | them | The swarm crosses the picture and the world's lights go out. home + them = 0. |
-| 7 | path | Star after star going dark, the beacon calling ahead, and your sun at the end. |
+| 7 | path | Star after star going dark, and the beacon calling ahead. It asks which star was the last; see below. Your sun is at the end. |
 | 8 | final | Your world. You do the sum; it answers "no", not yet. Carrier lost, screen off. |
 
 ## The dish without power
@@ -221,6 +221,20 @@ Then the dish turns back to the signal. Sit down at the computer again, and the 
 | The code | `CODE` in `scripts/grounds.gd`. The e-mail is in `MAIL` in `scripts/console.gd`, and the note by the radio in `scripts/bedroom.gd` |
 | What hangs on each fuse, and the spares | `LOADS` and `SPARES` in `scripts/power.gd` |
 | The order of the levers | `ORDER` in `scripts/power.gd`. The rules on the card are in `_draw_sheet()` there |
+
+## The missing star
+
+In chapter 7, the star next to yours goes dark, and the signal shows the glyph for what you don't know. You lean back from the monitor. The computer shows the chain with a gap in it, and **Send** under **Catalogue** sends the name of a star. The signal answers yes or no, in its own glyphs, and you can try as often as you like.
+
+The star is Altair, and it is really gone from the sky. Through the star goggles on the roof, the Eagle is drawn only part of the way, and then they report STAR NOT FOUND and try again. They don't say which star it is: its name is on the star charts. Nothing in the game tells you to go up there.
+
+Having sent it is saved, but the game goes on from the start of the chapter, as always.
+
+| To change | Look in |
+| --- | --- |
+| Which star it is | `MISSING` in `scripts/console.gd`. It must be up, clear of the mountains, and part of a figure in the goggles |
+| When it happens | `_search()` in `scripts/transmission.gd` |
+| How the goggles fail | `ERROR`, `DRAW_SEC`, `FAIL_SEC` and `REACHED` in `scripts/goggles.gd` |
 
 ## How it's put together
 

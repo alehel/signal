@@ -649,6 +649,9 @@ func _path() -> void:
 		stage.tokens[4].ping()
 		synth.glyph("n0")
 		await sleep(1.0)
+	# Which one was the last?
+	if not main.named:
+		await _search()
 	# Who is next?
 	await clear_line()
 	await sleep(0.8)
@@ -665,6 +668,28 @@ func _path() -> void:
 		synth.glyph("home")
 		await sleep(1.2)
 	picture.focus = ""
+	await sleep(1.0)
+
+
+## In the middle of 10: the star next to yours has gone dark, and the signal asks which one that was. The
+## player looks for it in the sky (see intro.gd), and sends its name.
+func _search() -> void:
+	await clear_line()
+	await sleep(0.8)
+	picture.focus = "last"
+	await show_line([{"g": "q"}])
+	for i in 2:
+		await sleep(1.5)
+		stage.tokens[0].ping()
+		synth.glyph("q")
+	await sleep(1.6)
+	main.shot("13-asked")
+	synth.drone_level(0.0)
+	await main.name_star()
+	picture.focus = ""
+	sky.set_mode("")
+	_picture_light()
+	synth.drone_level(0.7)
 	await sleep(1.0)
 
 

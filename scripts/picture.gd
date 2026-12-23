@@ -173,6 +173,8 @@ func _point(at: String) -> Vector2:
 	match at:
 		"beacon":
 			return _path_pos(0) + Vector2(0, -12) if _new.scene == "path" else Vector2(86, 72)
+		"last":
+			return _path_pos(4)
 		"sun":
 			return _path_pos(5)
 		"world":
@@ -434,7 +436,7 @@ func _is_gone(i: int) -> bool:
 	return _path_pos(i).x < _front_x() - 6.0
 
 
-func _path_pos(i: int) -> Vector2:
+static func _path_pos(i: int) -> Vector2:
 	return Vector2(44.0 + i * 62.0, 168.0 + sin(i * 1.1) * 34.0 - i * 6.0)
 
 

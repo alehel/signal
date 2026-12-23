@@ -3,7 +3,8 @@ extends RefCounted
 ## The star goggles, which know the constellations. They lie on the table in the control room until
 ## you take them. Then they are out of sight, and a key puts them on and takes them off (the action
 ## "goggles" in the Input Map). Through them, the figures light up between the stars, and the one
-## you look at gets its name.
+## you look at gets its name. When a star has gone, they can't finish its figure: they begin to draw it,
+## stop short, report an error, and try again.
 
 const PLACE := Vector3(1.86, Station.TOP, 4.08)  ## Where they lie, on the table in the control room.
 const TURN := PI + 0.3
@@ -25,6 +26,13 @@ const GAP := 0.65          ## Between a line and its star, in degrees.
 const NEAR := 9.0          ## This close to a figure, in degrees, you look at it.
 const NAME_AT := 20.0      ## How far away the name is, in metres. Further out it would fade in the haze.
 const NAME_HIGH := 0.028   ## How high it is, per metre of that.
+
+const ERROR := "STAR NOT FOUND"
+const FAILED := Color("ff6a4d")
+const DRAW_SEC := 1.8      ## To draw a figure that has lost a star, as far as it goes,
+const FAIL_SEC := 2.2      ## to report the error,
+const RETRY_SEC := 0.6     ## and until the next try.
+const REACHED := 0.55      ## How much there is of the line to the lost star.
 
 ## Figures that don't fit on any of the charts, as in Charts.FIGURES but without a place for the name.
 const FIGURES := {
@@ -72,6 +80,9 @@ var _name: Label3D
 var _named := ""
 var _figures := {}     ## Each has its `lines`, as pairs of directions; its `mat`; and how `bright` it is, 0 to 1.
 var _on := 0.0         ## How far the figures have faded in.
+var _broken := ""      ## The figure that has lost a star, or "".
+var _path: Array[PackedVector3Array] = []  ## Its lines as they are drawn. The last goes to the lost star.
+var _try := 0.0        ## Seconds into this try.
 
 
 func _init(station: Station) -> void:
@@ -149,37 +160,69 @@ func _turned(profile: Array, at: Vector3, m: Material, way: float) -> void:
 ## Its lines, as soft strips that each cover a piece of the sky.
 func _build_figure(figure: String, lines: Array, soft: Texture2D) -> void:
 	var pairs: Array[PackedVector3Array] = []
-	var verts := PackedVector3Array()
-	var uvs := PackedVector2Array()
 	for line: Array in lines:
 		for i in range(2, line.size(), 2):
 			var a := _st.sky.place(line[i - 2], line[i - 1])
 			var b := _st.sky.place(line[i], line[i + 1])
 			pairs.append(PackedVector3Array([a, b]))
-			var part := minf(deg_to_rad(GAP) / a.angle_to(b), 0.3)
-			var from := a.slerp(b, part)
-			var to := a.slerp(b, 1.0 - part)
-			var side := a.cross(b).normalized() * deg_to_rad(WIDE) * 0.5
-			var corners := [from - side, from + side, to + side, to - side]
-			for k: int in [0, 1, 2, 0, 2, 3]:
-				verts.append(corners[k] * (NightSky.RADIUS - 2.0))
-				uvs.append(Vector2(0.5, 1.0 if k in [1, 2] else 0.0))
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var m := _st._flat(LINE)
 	m.albedo_texture = soft
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var it := MeshInstance3D.new()
-	it.mesh = mesh
+	it.mesh = _strips(pairs, pairs.size())
 	it.material_override = m
 	it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sky.add_child(it)
-	_figures[figure] = {"lines": pairs, "mat": m, "bright": 0.0}
+	_figures[figure] = {"lines": pairs, "mat": m, "bright": 0.0, "node": it}
+
+
+## The lines, up to a number of them: 2.5 is two and a half.
+func _strips(pairs: Array[PackedVector3Array], count: float) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	for i in ceili(count):
+		var a := pairs[i][0]
+		var b := pairs[i][1]
+		var part := minf(deg_to_rad(GAP) / a.angle_to(b), 0.3)
+		var from := a.slerp(b, part)
+		var to := a.slerp(b, lerpf(part, 1.0 - part, minf(1.0, count - i)))
+		var side := a.cross(b).normalized() * deg_to_rad(WIDE) * 0.5
+		var corners := [from - side, from + side, to + side, to - side]
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			verts.append(corners[k] * (NightSky.RADIUS - 2.0))
+			uvs.append(Vector2(0.5, 1.0 if k in [1, 2] else 0.0))
+	var mesh := ArrayMesh.new()
+	if verts:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## The star at `way` is gone. Its figure is drawn from the far ends, and then towards where it was.
+func lose(way: Vector3) -> void:
+	for figure: String in _figures:
+		var others: Array[PackedVector3Array] = []
+		var broken: Array[PackedVector3Array] = []
+		for pair: PackedVector3Array in _figures[figure].lines:
+			var at := 0 if pair[0].angle_to(way) < 0.002 else 1 if pair[1].angle_to(way) < 0.002 else -1
+			if at < 0:
+				others.push_front(PackedVector3Array([pair[1], pair[0]]))
+			else:
+				broken.append(PackedVector3Array([pair[1 - at], pair[at]]))
+		if broken:
+			# Of the lines to it, the one that goes on from the others.
+			var last := broken[0]
+			for line in broken:
+				if others.any(func(o: PackedVector3Array) -> bool: return line[0] in o):
+					last = line
+			_broken = figure
+			_path = others
+			_path.append(last)
+			return
 
 
 func nodes() -> Array[Node3D]:
@@ -250,6 +293,8 @@ func carry(delta: float, eyes: Transform3D, free: bool) -> void:
 	aimed = _find_aimed(-eyes.basis.z) if _on > 0.0 and worn else ""
 	if _on > 0.0:
 		_light_up(delta, eyes.basis)
+	else:
+		_try = 0.0
 
 
 ## The figure nearest to the middle of your view, or "".
@@ -271,11 +316,24 @@ func _light_up(delta: float, view: Basis) -> void:
 		var f: Dictionary = _figures[figure]
 		f.bright = move_toward(f.bright, float(figure == aimed), delta * 5.0)
 		(f.mat as StandardMaterial3D).albedo_color = Color(LINE.lerp(AIMED, f.bright), lerpf(FAINT, 1.0, f.bright) * _on)
+	var failed := false
+	if _broken:
+		_try = fmod(_try + delta, DRAW_SEC + FAIL_SEC + RETRY_SEC)
+		failed = _try > DRAW_SEC and _try < DRAW_SEC + FAIL_SEC
+		var f: Dictionary = _figures[_broken]
+		var far := _path.size() - 1.0 + REACHED
+		(f.node as MeshInstance3D).mesh = _strips(_path, minf(1.0, _try / DRAW_SEC) * far if _try < DRAW_SEC + FAIL_SEC else 0.0)
+		if failed:
+			var blink := 1.0 if fmod(_try - DRAW_SEC, 0.4) < 0.25 or _try > DRAW_SEC + 1.2 else 0.3
+			(f.mat as StandardMaterial3D).albedo_color = Color(FAILED, lerpf(FAINT, 1.0, f.bright) * _on * blink)
 	# The old name goes before the new one comes.
 	var clear := _name.modulate.a
 	if _named != aimed and clear <= 0.0:
 		_named = aimed
-		_name.text = aimed
+	if _named:
+		var is_error := failed and _named == _broken
+		_name.text = ERROR if is_error else _named
+		_name.modulate = FAILED if is_error else AIMED
 	_name.modulate.a = move_toward(clear, float(_named != "" and _named == aimed), delta * 6.0)
 	if _named:
 		_name.transform = Transform3D(view, _name_place(view) * NAME_AT)

@@ -55,22 +55,29 @@ const LOCK_SEC := 2.0
 const LOCKED_SEC := 4.2          ## To hear it once you have it.
 
 const DRIFT := Vector2(1.1, -15.0)  ## How far the dish drifts off when its power fails, as hours and degrees.
+const MISSING := "Altair"      ## The star that has gone out, which the signal asks for. It is one of those in Charts.STARS.
+const SENT_SEC := 1.8          ## Until it answers,
+const ANSWER_SEC := 2.6        ## and how long that shows.
+
 const RETURN_SPEED := 4.0        ## Degrees per second, on its way back.
 
 const INK := Token.INK
 const DIM := Color("6f9a8f")
 const TABS := {"board": Rect2(24, 16, 120, 34), "catalogue": Rect2(152, 16, 156, 34), "receiver": Rect2(316, 16, 156, 34), "mail": Rect2(480, 16, 136, 34)}
 const LOST_TABS := {"status": Rect2(24, 16, 136, 34), "mail": Rect2(168, 16, 136, 34)}  ## When the dish has no power.
+const ASK_TABS := {"signal": Rect2(24, 16, 136, 34), "catalogue": Rect2(168, 16, 156, 34), "mail": Rect2(332, 16, 136, 34)}  ## When the signal asks for a star.
 const PRINT := Rect2(24, 428, 250, 36)
 const NAME := Rect2(24, 90, 197, 20)  ## The first name in the catalogue. They go down, in COLUMNS.
 const COLUMNS := 3
+const SEND := Rect2(496, 428, 120, 36)
 const DIGIT := Rect2(34, 114, 44, 60)
 const GRAPH := Rect2(24, 262, 592, 150)
 const STEER := {"up": Rect2(500, 84, 48, 44), "down": Rect2(500, 188, 48, 44), "left": Rect2(442, 136, 48, 44), "right": Rect2(558, 136, 48, 44)}
 const WAYS := {"up": Vector2.DOWN, "down": Vector2.UP, "left": Vector2.RIGHT, "right": Vector2.LEFT}  ## On (right ascension, declination). East is to the left, as on the chart.
 
 var synth: Synth
-## "off", "boot", "dial", "on", "locked" or "done". Or "lost", when the dish has no power.
+## "off", "boot", "dial", "on", "locked" or "done". Or "lost", when the dish has no power. Or "ask", when
+## the signal wants to know which star has gone, and "sent" until it has answered.
 var state := "off"
 var tab := "board"
 var aim := START
@@ -123,6 +130,15 @@ func lose() -> void:
 	_go("lost")
 
 
+## The signal asks which star has gone.
+func ask() -> void:
+	aim = TARGET
+	freq = FREQ
+	printed = true
+	tab = "signal"
+	_go("ask")
+
+
 func is_on() -> bool:
 	return state in ["on", "locked", "done"]
 
@@ -171,7 +187,7 @@ func _go(to: String) -> void:
 
 ## What is under a point on the screen: the name of a button, or "".
 func button_at(at: Vector2) -> String:
-	if not state in ["on", "lost"] or not at.is_finite():
+	if not state in ["on", "lost", "ask"] or not at.is_finite():
 		return ""
 	var tabs := _tabs()
 	for t: String in tabs:
@@ -182,11 +198,13 @@ func button_at(at: Vector2) -> String:
 			if _mail_at(i).has_point(at) and i != _mail:
 				return "mail%d" % i
 		return ""
-	if tab == "status":
+	if tab in ["status", "signal"]:
 		return ""
 	if tab == "board":
 		return "print" if PRINT.has_point(at) and not printed else ""
 	if tab == "catalogue":
+		if _can_send() and SEND.has_point(at):
+			return "send"
 		var found := _found()
 		for i in found.size():
 			if _name_at(i).has_point(at):
@@ -203,7 +221,11 @@ func button_at(at: Vector2) -> String:
 
 
 func _tabs() -> Dictionary:
-	return LOST_TABS if state == "lost" else TABS
+	return LOST_TABS if state == "lost" else TABS if is_on() else ASK_TABS
+
+
+func _can_send() -> bool:
+	return state == "ask" and _star != ""
 
 
 ## The line of a message in the list.
@@ -245,6 +267,8 @@ func press(at: Vector2) -> void:
 		_mail = int(b[4])
 	elif b in Charts.STARS:
 		_star = b
+	elif b == "send":
+		_go("sent")
 	elif b == "print":
 		_print()
 	else:
@@ -261,7 +285,7 @@ func release() -> void:
 ## A key of the keyboard. Returns whether it did something. The arrows only steer a little
 ## here; `keys` goes on for as long as they are held down. In the catalogue, every letter is typed.
 func type(key: InputEventKey) -> bool:
-	if not state in ["on", "lost"] or not key.pressed:
+	if not state in ["on", "lost", "ask"] or not key.pressed:
 		return false
 	if tab == "catalogue" and _type_name(key):
 		return true
@@ -297,6 +321,9 @@ func type(key: InputEventKey) -> bool:
 ## Enter shows the first name, and so does typing until there is only one left.
 func _type_name(key: InputEventKey) -> bool:
 	var letter := char(key.unicode).to_upper() if key.unicode else ""
+	if _search == "" and _can_send() and key.is_action_pressed("ui_text_submit"):
+		_go("sent")
+		return true
 	if key.keycode == KEY_BACKSPACE:
 		_search = _search.left(-1)
 	elif letter.length() == 1 and letter >= "A" and letter <= "Z":
@@ -356,6 +383,15 @@ func _process(delta: float) -> void:
 			elif powered and seated and _t > 1.0:
 				tab = "receiver"
 				_go("locked")
+		"sent":
+			if _t >= SENT_SEC and _t - delta < SENT_SEC:
+				synth.glyph(_answer())
+			if _t > SENT_SEC + ANSWER_SEC:
+				if _star == MISSING:
+					state = "done"
+					locked.emit()
+				else:
+					_go("ask")
 		"on":
 			_steer(delta)
 			var still := keys == Vector2.ZERO and _held == ""
@@ -437,6 +473,9 @@ func _draw() -> void:
 			if _t > DIAL_SEC - 1.0:
 				_write("CONNECT 2400", Vector2(28, 54), 2.0, Token.WARM)
 			return
+	if state == "sent" or state == "done" and _star == MISSING and tab == "catalogue":
+		_draw_sent()
+		return
 	var tabs := _tabs()
 	for t: String in tabs:
 		_button(tabs[t], t, t == tab)
@@ -449,6 +488,8 @@ func _draw() -> void:
 		_draw_mail()
 	elif tab == "status":
 		_draw_lost()
+	elif tab == "signal":
+		_draw_asked()
 	else:
 		_draw_receiver()
 
@@ -478,6 +519,42 @@ func _draw_lost() -> void:
 	if not powered:
 		var why := "DISH 2: NO POWER"
 		_write(why, Vector2((SIZE.x - DotFont.width(why, 3.0) + 3) * 0.5, 262), 3.0, color)
+
+
+func _answer() -> String:
+	return "yes" if _star == MISSING else "no"
+
+
+## The chain of stars, with one of them gone, and the glyph for what you don't know.
+func _draw_asked() -> void:
+	for i in 6:
+		var p := (Picture._path_pos(i) - Vector2(200, 0)) * 1.55 + Vector2(320, 100)
+		if i < 5:
+			var next := (Picture._path_pos(i + 1) - Vector2(200, 0)) * 1.55 + Vector2(320, 100)
+			for k in range(1, 9):
+				draw_circle(p.lerp(next, k / 9.0), 1.4, Color(INK, 0.35))
+		match i:
+			4:
+				var ring := fmod(_clock, 1.8) / 1.8
+				draw_circle(p, 5.0, Color(Token.THREAT, 0.35))
+				draw_arc(p, 14.0 + 12.0 * ring, 0.0, TAU, 48, Color(INK, 1.0 - ring), 2.0, true)
+				Glyphs.draw(self, "q", p - Vector2(40, 124), 80.0, 1.0, INK)
+			5:
+				draw_circle(p, 7.0, Token.WARM)
+			_:
+				draw_circle(p, 5.0, Color(Token.THREAT, 0.35))
+
+
+## The star you sent, and then what the signal says to that.
+func _draw_sent() -> void:
+	var word := _star.to_upper()
+	_write(word, Vector2((SIZE.x - DotFont.width(word, 4.0) + 4) * 0.5, 110), 4.0, Token.WARM)
+	if _t < SENT_SEC and state == "sent":
+		var dots := ".".repeat(1 + int(_t * 3.0) % 3)
+		_write("SENDING" + dots, Vector2((SIZE.x - DotFont.width("SENDING...", 2.0)) * 0.5, 240), 2.0, DIM)
+	else:
+		var k := 1.0 if state == "done" else clampf((_t - SENT_SEC) / 0.7, 0.0, 1.0)
+		Glyphs.draw(self, _answer(), Vector2(SIZE.x * 0.5 - 90, 190), 180.0, k, INK)
 
 
 func _draw_board() -> void:
@@ -512,6 +589,9 @@ func _draw_catalogue() -> void:
 		_write(_star.to_upper(), Vector2(24, 394), 2.0, Token.WARM)
 		_write("IN " + Charts.STARS[_star][2], Vector2(24, 418), 2.0, DIM)
 		_write("ON CHART  " + "  ".join(Charts.with_star(_star)), Vector2(24, 442))
+	if _can_send():
+		_button(SEND, "send")
+		_write("SEND", SEND.position + Vector2((SEND.size.x - DotFont.width("SEND", 2.0) + 2) * 0.5, 11))
 
 
 func _draw_receiver() -> void:
