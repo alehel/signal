@@ -271,6 +271,18 @@ msgstr "SATURN SOM SIGD"
 msgid "THE BLUE MARBLE"
 msgstr "DEN BLÅ KLINKEKULA"
 
+msgid "TOOTHPASTE WITH FLUORIDE"
+msgstr "TANNKREM MED FLUOR"
+
+msgid "SHAVING FOAM"
+msgstr "BARBERSKUM"
+
+msgid "MENTHOL"
+msgstr "MENTOL"
+
+msgid "SHAMPOO"
+msgstr "SJAMPO"
+
 # --- The names beside the phone, its display, and the emergency list ---
 
 msgid "Control"
