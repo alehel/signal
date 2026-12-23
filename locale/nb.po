@@ -214,8 +214,95 @@ msgstr "GRUS"
 msgid "COFFEE"
 msgstr "KAFFE"
 
-msgid "10 A  LIGHTS   16 A  SOCKETS\n16 A  HOT WATER   25 A  DISH"
-msgstr "10 A  LYS   16 A  STIKK\n16 A  BEREDER   25 A  PARABOL"
+msgid "FUSE BOX"
+msgstr "SIKRINGSSKAP"
+
+msgid "Not in use"
+msgstr "Ikke i bruk"
+
+msgid "Hall, lights"
+msgstr "Gang, lys"
+
+msgid "Control room, lights"
+msgstr "Kontrollrom, lys"
+
+msgid "Control room, sockets"
+msgstr "Kontrollrom, stikk"
+
+msgid "Desk and computer"
+msgstr "Pult og datamaskin"
+
+msgid "Receivers"
+msgstr "Mottakere"
+
+msgid "Bedroom"
+msgstr "Soverom"
+
+msgid "Bathroom"
+msgstr "Bad"
+
+msgid "Archive"
+msgstr "Arkiv"
+
+msgid "Entrance and stairs"
+msgstr "Inngang og trapp"
+
+msgid "Garage and utility room"
+msgstr "Garasje og teknisk rom"
+
+msgid "Lights outside"
+msgstr "Utelys"
+
+msgid "Hot water"
+msgstr "Varmtvann"
+
+msgid "Radiators, control room"
+msgstr "Ovner, kontrollrom"
+
+msgid "Radiators, hall"
+msgstr "Ovner, gang"
+
+msgid "Radiators, bedroom"
+msgstr "Ovner, soverom"
+
+msgid "Washing machine"
+msgstr "Vaskemaskin"
+
+msgid "Engine heater, garage"
+msgstr "Motorvarmer, garasje"
+
+msgid "Dish 1, motors"
+msgstr "Parabol 1, motorer"
+
+msgid "Dish 1, heating"
+msgstr "Parabol 1, varme"
+
+msgid "Dish 2, motors"
+msgstr "Parabol 2, motorer"
+
+msgid "Dish 2, heating"
+msgstr "Parabol 2, varme"
+
+msgid "Fire alarm"
+msgstr "Brannalarm"
+
+msgid "Roof, sockets"
+msgstr "Tak, stikk"
+
+msgid "Weather mast"
+msgstr "Værmast"
+
+msgid "again!"
+msgstr "igjen!"
+
+msgid "MAIN FUSES  63 A"
+msgstr "HOVEDSIKRINGER  63 A"
+
+msgid "Main switch off"
+msgstr "Slå av hovedbryteren"
+
+msgid "before you change a fuse"
+msgstr "før du skifter sikring"
 
 msgid "FORMS"
 msgstr "SKJEMAER"
