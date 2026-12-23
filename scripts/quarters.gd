@@ -1,7 +1,8 @@
 class_name Quarters
 extends RefCounted
-## The rooms around the control room: a hall, a bedroom, a bathroom, the archive, where
-## the star charts and the papers are kept, the entrance, the garage and the utility room. Where the rooms are is in floor_plan.gd.
+## The rooms around the control room, and what they have in common: walls, doors and lamps. The hall and
+## the archive, where the star charts and the papers are kept, are here too. The others are in bedroom.gd,
+## bathroom.gd, entrance.gd and outhouse.gd. Where the rooms are is in floor_plan.gd.
 ##
 ## Built from the same pieces as the control room, so all of these use the station's own
 ## functions. Each room has a render layer, so that its lamps don't shine through the walls.
@@ -55,17 +56,18 @@ func build() -> void:
 	_st.enter_room("hall", HALL)
 	_build_hall()
 	_st.enter_room("bedroom", BEDROOM)
-	_build_bedroom()
+	Bedroom.new(self).build()
 	_st.enter_room("bathroom", BATHROOM)
-	_build_bathroom()
+	Bathroom.new(self).build()
 	_st.enter_room("archive", ARCHIVE)
 	_build_archive()
 	_st.enter_room("entrance", ENTRANCE)
-	_build_entrance()
+	Entrance.new(self).build()
 	_st.enter_room("garage", GARAGE)
-	_build_garage()
+	var outhouse := Outhouse.new(self)
+	outhouse.build_garage()
 	_st.enter_room("utility", UTILITY)
-	_build_utility()
+	outhouse.build_utility()
 	_st.enter_room("", 1)
 	_build_table()
 
@@ -203,7 +205,17 @@ func _build_hall() -> void:
 	# The way out is through here.
 	_st._exit_sign(_st._on_wall(Vector3(r.end.x, 0, FloorPlan.DOORS["entrance door"].z), -PI * 0.5))
 
-	# Two lockers at the far end.
+	_build_lockers()
+	_build_bench(Vector3(1.5, 0, r.position.y), 0.0)
+	var black := _st._mat(Color("26282b"), 0.4)
+	Photos.hang(_st, "mars", 0.42, black, _st._on_wall(Vector3(0.98, 1.60, r.position.y), 0.0))
+	Photos.hang(_st, "earthrise", 0.42, black, _st._on_wall(Vector3(1.50, 1.60, r.position.y), 0.0))
+	Photos.hang(_st, "saturn", 0.42, black, _st._on_wall(Vector3(2.02, 1.60, r.position.y), 0.0))
+
+
+## Two lockers at the far end of the hall.
+func _build_lockers() -> void:
+	var r: Rect2 = FloorPlan.ROOMS.hall
 	var paint := _st._mat(Color("6f7f78"), 0.45)
 	var dark := _st._mat(Color("2a302e"))
 	var n := _st._on_wall(Vector3(r.position.x, 0, r.get_center().y), PI * 0.5)
@@ -218,12 +230,6 @@ func _build_hall() -> void:
 		_st._box(Vector3(0.07, 0.03, 0.002), Vector3(x, 1.50, 0.433), _st._mat(Station.PAPER), n, 0.0)
 	_st._box(Vector3(1.0, 0.08, 0.38), Vector3(0, 0.04, 0.20), dark, n, 0.0)
 	_st._shadow(Vector2(0.60, 1.20), Vector3(r.position.x + 0.24, 0.003 - Station.TOP, r.get_center().y))
-
-	_build_bench(Vector3(1.5, 0, r.position.y), 0.0)
-	var black := _st._mat(Color("26282b"), 0.4)
-	Photos.hang(_st, "mars", 0.42, black, _st._on_wall(Vector3(0.98, 1.60, r.position.y), 0.0))
-	Photos.hang(_st, "earthrise", 0.42, black, _st._on_wall(Vector3(1.50, 1.60, r.position.y), 0.0))
-	Photos.hang(_st, "saturn", 0.42, black, _st._on_wall(Vector3(2.02, 1.60, r.position.y), 0.0))
 
 
 ## A bench to sit on while you tie your boots.
@@ -240,146 +246,6 @@ func _build_bench(at: Vector3, turn: float) -> void:
 	_st._shadow(Vector2(1.44, 0.52) if turn == 0.0 else Vector2(0.52, 1.44), under)
 
 
-# --- the entrance ---
-
-func _build_entrance() -> void:
-	var r: Rect2 = FloorPlan.ROOMS.entrance
-	var wall := _st._grained(Color("aeb09a"), "plaster", 5.0)
-	var nook := FloorPlan.NOOK
-	for part in [r, nook]:
-		_slabs(part, _st._grained(Color("6d7168"), "speck", 2.2))
-	# Six walls, since it goes round the corner of the hall.
-	_wall_of(r, 0, HEIGHT, wall)
-	_wall_of(r, 1, HEIGHT, wall)
-	_wall_of(Rect2(r.position, Vector2(nook.position.x - r.position.x, r.size.y)), 2, HEIGHT, wall, true, -1)
-	_wall_of(nook, 1, HEIGHT, wall, true, 1)
-	_wall_of(nook, 2, HEIGHT, wall)
-	_wall_of(r.merge(nook), 3, HEIGHT, wall)
-	_batten("entrance light", Vector2(r.get_center().x, 2.4), 1.24, false, 0.66, 5.5)
-	_st._build_switch("entrance light")
-	_build_front_door()
-	_build_bench(Vector3(r.position.x, 0, 3.0), PI * 0.5)
-
-	# An empty coat rail by the front door, with boots under it on a mat.
-	var rail := _st._on_wall(Vector3(r.position.x, 0, 1.0), PI * 0.5)
-	_st._box(Vector3(1.0, 0.09, 0.02), Vector3(0, 1.72, 0.01), _wood[0], rail, 0.004)
-	for i in 5:
-		var x := (i - 2) * 0.21
-		_st._mesh(Shapes.tube([Vector3(x, 1.73, 0.015), Vector3(x, 1.725, 0.06), Vector3(x, 1.75, 0.085)], 0.006, 4, 7), _steel, Vector3.ZERO, rail)
-	_st._box(Vector3(0.95, 0.012, 0.32), Vector3(0, 0.006, 0.19), _st._mat(Color("2b2c2b")), rail, 0.004)
-	for pair: Array in [[-0.30, Color("38432f")], [0.18, Color("4a3524")]]:
-		for s in [-0.055, 0.055]:
-			var leather := _st._mat(pair[1], 0.5)
-			_st._mesh(Shapes.lathe([[0.044, 0.0], [0.046, 0.02], [0.042, 0.10], [0.050, 0.27], [0.044, 0.272], [0.036, 0.12], [0.0, 0.10]], 18), leather, Vector3(pair[0] + s, 0.012, 0.13), rail)
-			_st._mesh(Shapes.loft([[0.062, 0.034, 0.016, 0.10, -0.020], [0.088, 0.062, 0.030, 0.06, -0.006], [0.092, 0.080, 0.036, 0.0, 0.003], [0.086, 0.080, 0.036, -0.06, 0.003]], true, true, true),
-				leather, Vector3(pair[0] + s, 0.050, 0.20), rail)
-
-
-## The way out. It is shut. Like the other doors, but with a bar to push.
-func _build_front_door() -> void:
-	var gap := FloorPlan.DOORWAY
-	var d := FloorPlan.FRONT_DOOR
-	var n := _st._on_wall(Vector3(d.x, 0, d.z), 0.0)
-	for s in [-1.0, 1.0]:
-		_st._box(Vector3(0.022, gap.y, FloorPlan.WALL + 0.02), Vector3(s * (gap.x * 0.5 - 0.010), gap.y * 0.5, 0), _trim, n, 0.0)
-	_st._box(Vector3(gap.x, 0.022, FloorPlan.WALL + 0.02), Vector3(0, gap.y - 0.010, 0), _trim, n, 0.0)
-	_st._box(Vector3(gap.x, 0.05, FloorPlan.WALL), Vector3(0, -0.025, 0), _st._mat(Color("4d4a42"), 0.6), n, 0.0)
-	_st._box(Vector3(PLATE.x, PLATE.y, THICK), Vector3(0, PLATE.y * 0.5, 0), _st._mat(Color("59686b"), 0.5), n, 0.002)
-	var face := Node3D.new()
-	n.add_child(face)
-	face.position.z = THICK * 0.5 - 0.014
-	_st._door_face(face, 0.0)
-	for s in [-1.0, 1.0]:
-		_st._box(Vector3(0.03, 0.09, 0.05), Vector3(s * 0.34, 1.04, THICK * 0.5 + 0.025), _steel, n, 0.004)
-	_st._rod(Vector3(-0.34, 1.04, 0.07), Vector3(0.34, 1.04, 0.07), 0.013, _st._mat(Color("a8322a"), 0.4), n)
-	_st._exit_sign(_st._on_wall(Vector3(d.x, 0, FloorPlan.ROOMS.entrance.position.y), 0.0))
-	# A mat to wipe your feet on.
-	_st._box(Vector3(0.90, 0.014, 0.55), Vector3(0, 0.007, 0.45), _st._grained(Color("4a4438"), "carpet", 5.0), n, 0.004)
-
-
-# --- the bedroom ---
-
-func _build_bedroom() -> void:
-	var r: Rect2 = FloorPlan.ROOMS.bedroom
-	_shell("bedroom", _st._grained(Color("b5ab90"), "plaster", 5.0), _st._grained(Color("5d5a50"), "carpet", 3.4))
-	_batten("bedroom light", Vector2(-0.9, 8.85), 1.24, false, 0.70, 5.0)
-	_st._build_switch("bedroom light")
-	_st._build_bed()
-	_st._build_night_stand()
-	Photos.hang(_st, "orion", 0.52, _wood[1], _st._on_wall(Vector3(r.position.x, 1.62, 9.70), PI * 0.5))
-	# What the lamp by the bed throws back off the walls. Without it, the pillows lose
-	# their colour as they are turned away from the lamp.
-	var bounce := _st._omni(Vector3(-1.4, 1.3, 8.6), Color("ffbe80"), 0.36, 2.8)
-	bounce.omni_attenuation = 0.5
-	bounce.light_specular = 0.0
-	_st._switched("bed lamp", bounce)
-
-	# A wardrobe at the foot of the bed, with one door not quite shut.
-	var n := _st._on_wall(Vector3(r.position.x, 0, 7.80), PI * 0.5)
-	var dark := _st._mat(Color("38281c"), 0.6)
-	var brass := _st._mat(Color("a98a4a"), 0.3)
-	_st._box(Vector3(0.96, 0.07, 0.50), Vector3(0, 0.035, 0.26), dark, n, 0.0)
-	_st._box(Vector3(1.0, 1.86, 0.54), Vector3(0, 1.0, 0.27), _wood[1], n, 0.004)
-	_st._box(Vector3(1.04, 0.03, 0.58), Vector3(0, 1.945, 0.285), _wood[1], n, 0.006)
-	_st._box(Vector3(0.95, 1.80, 0.004), Vector3(0, 1.0, 0.541), dark, n, 0.0)
-	for s in [-1.0, 1.0]:
-		var leaf := Node3D.new()
-		n.add_child(leaf)
-		leaf.position = Vector3(s * 0.485, 1.0, 0.545)
-		leaf.rotation.y = 0.06 if s > 0.0 else 0.0
-		_st._box(Vector3(0.478, 1.80, 0.018), Vector3(-s * 0.240, 0, 0.009), _wood[1], leaf, 0.003)
-		_st._box(Vector3(0.36, 1.62, 0.005), Vector3(-s * 0.240, 0, 0.0195), _wood[1], leaf, 0.002)
-		_st._ball(0.014, Vector3(-s * 0.450, 0, 0.032), brass, leaf, 12)
-	_st._shadow(Vector2(0.72, 1.16), Vector3(r.position.x + 0.30, 0.003 - Station.TOP, 7.80))
-
-	# A chest of drawers, with a radio on it and a mirror over it.
-	n = _st._on_wall(Vector3(r.end.x, 0, 9.575), -PI * 0.5)
-	_st._box(Vector3(0.86, 0.07, 0.36), Vector3(0, 0.035, 0.19), dark, n, 0.0)
-	_st._box(Vector3(0.90, 0.72, 0.38), Vector3(0, 0.43, 0.19), _wood[2], n, 0.004)
-	_st._box(Vector3(0.95, 0.024, 0.42), Vector3(0, 0.802, 0.21), _wood[2], n, 0.006)
-	for i in 4:
-		var y := 0.17 + i * 0.176
-		_st._box(Vector3(0.865, 0.172, 0.003), Vector3(0, y, 0.3805), dark, n, 0.0)
-		_st._box(Vector3(0.850, 0.162, 0.016), Vector3(0, y, 0.388), _wood[2], n, 0.004)
-		for x in [-0.25, 0.25]:
-			_st._ball(0.012, Vector3(x, y, 0.405), brass, n, 12)
-	_st._box(Vector3(0.30, 0.17, 0.085), Vector3(-0.22, 0.90, 0.17), _st._mat(Color("4a2f22"), 0.5), n, 0.012)
-	_st._box(Vector3(0.16, 0.13, 0.002), Vector3(-0.27, 0.90, 0.2130), _st._mat(Color("b59f72")), n, 0.0)
-	for i in 9:
-		_st._box(Vector3(0.155, 0.004, 0.003), Vector3(-0.27, 0.846 + i * 0.0135, 0.2140), dark, n, 0.0)
-	for y in [0.87, 0.93]:
-		_st._cylinder(0.016, 0.014, Vector3(-0.125, y, 0.218), brass, n, -1.0, 16).rotation.x = PI * 0.5
-	_st._rod(Vector3(-0.10, 0.98, 0.15), Vector3(0.02, 1.28, 0.13), 0.002, _steel, n)
-	var y := 0.814
-	for b: Array in [[Color("5b6b3c"), 0.030, 0.1], [Color("7a3d33"), 0.024, -0.12], [Color("38506b"), 0.036, 0.04]]:
-		y = _st._book(b[0], Vector3(0.20, b[1], 0.145), Vector3(0.24, y, 0.20), b[2], n)
-	_mirror(Vector2(0.50, 0.70), Vector3(0, 1.52, 0), n, _wood[2])
-	_st._shadow(Vector2(0.56, 1.06), Vector3(r.end.x - 0.22, 0.003 - Station.TOP, 9.575))
-
-	# The curtains are drawn: at this hour there is nothing to see but the dark.
-	n = _st._on_wall(Vector3(-0.62, 0, r.end.y), PI)
-	_st._rod(Vector3(-0.78, 2.12, 0.07), Vector3(0.78, 2.12, 0.07), 0.011, brass, n)
-	# They overlap a little in the middle.
-	for s in [-1.0, 1.0]:
-		_st._ball(0.020, Vector3(s * 0.79, 2.12, 0.07), brass, n, 12)
-		_st._rod(Vector3(s * 0.72, 2.12, 0.0), Vector3(s * 0.72, 2.12, 0.07), 0.007, brass, n)
-		_curtain(0.74, 1.28, Vector3(s * 0.352, 1.46, 0.07), 7.0, _st._grained(Color("6d4038"), "speck", 4.0), n)
-	_st._mesh(Shapes.moulding(PackedVector2Array([Vector2(0, -0.03), Vector2(0.06, -0.03), Vector2(0.066, -0.015), Vector2(0.06, 0.0), Vector2(0, 0.0)]), 1.46), _trim, Vector3(0, 0.80, 0), n)
-
-
-## Cloth that hangs in folds.
-func _curtain(wide: float, tall: float, at: Vector3, folds: float, m: Material, parent: Node3D) -> void:
-	var wave := PackedVector2Array()
-	var count := int(folds * 10.0)
-	for i in count + 1:
-		var k := float(i) / count
-		wave.append(Vector2(0.024 * sin(k * folds * TAU) + 0.008 * sin(k * folds * 2.3 + 1.0), (k - 0.5) * wide))
-	# Down one side and up the other, so that it can be seen from both.
-	for i in range(count, -1, -1):
-		wave.append(wave[i] - Vector2(0.004, 0.0))
-	_st._mesh(Shapes.moulding(wave, tall), m, at, parent).rotation.z = PI * 0.5
-
-
 ## A framed mirror. It shows no reflection, only a sheen like that of the window.
 func _mirror(dims: Vector2, at: Vector3, parent: Node3D, frame: Material) -> void:
 	_st._mesh(Shapes.halo(dims + Vector2(0.03, 0.03), 0.03, 0.7), _st._blob, at + Vector3(0, -0.01, 0.0012), parent)
@@ -390,265 +256,6 @@ func _mirror(dims: Vector2, at: Vector3, parent: Node3D, frame: Material) -> voi
 	for v: Vector3 in glass.arrays[Mesh.ARRAY_VERTEX]:
 		sheen.append(Color("66736f").lerp(Color("a9b4ae"), 0.5 + 0.5 * (v.x / dims.x + v.y / dims.y)))
 	glass.arrays[Mesh.ARRAY_COLOR] = sheen
-
-
-# --- the bathroom ---
-
-func _build_bathroom() -> void:
-	var r: Rect2 = FloorPlan.ROOMS.bathroom
-	var tiles := _st._grained(Color("c9cfc6"), "tiles", 1.0)
-	tiles.roughness = 0.35
-	tiles.uv1_scale = Vector3.ONE / 1.2
-	var slabs := _st._grained(Color("6f8a88"), "tiles", 1.0)
-	slabs.roughness = 0.45
-	slabs.uv1_scale = Vector3.ONE / 0.8
-	_shell("bathroom", tiles, slabs, false)
-	_batten("bathroom light", Vector2(r.get_center().x, 8.9), 0.64, true, 0.62, 4.0)
-	_st._build_switch("bathroom light")
-	var china := _st._mat(Color("dfe0d8"), 0.2)
-	var chrome := _st._mat(Color("a4a6a6"), 0.2)
-	var white := _st._mat(Color("d5d3c6"), 0.4)
-
-	# The toilet.
-	var n := _st._on_wall(Vector3(0.75, 0, r.end.y), PI)
-	var oval := func(profile: Array, at: Vector3, m: Material) -> void:
-		_st._mesh(Shapes.turned(profile, 36), m, at, n).scale = Vector3(1.0, 1.0, 1.28)
-	oval.call([[0.115, 0.0], [0.110, 0.03], [0.092, 0.12], [0.098, 0.20], [0.140, 0.30], [0.172, 0.365], [0.176, 0.39], [0.168, 0.40], [0.0, 0.40]], Vector3(0, 0, 0.43), china)
-	oval.call([[0.180, 0.0], [0.184, 0.008], [0.182, 0.018], [0.0, 0.021]], Vector3(0, 0.402, 0.43), white)
-	oval.call([[0.182, 0.0], [0.185, 0.008], [0.178, 0.020], [0.10, 0.026], [0.0, 0.027]], Vector3(0, 0.425, 0.43), white)
-	_st._box(Vector3(0.20, 0.40, 0.26), Vector3(0, 0.20, 0.15), china, n, 0.03)
-	_st._box(Vector3(0.38, 0.34, 0.17), Vector3(0, 0.60, 0.095), china, n, 0.022)
-	_st._box(Vector3(0.40, 0.035, 0.19), Vector3(0, 0.785, 0.10), china, n, 0.010)
-	_st._cylinder(0.022, 0.010, Vector3(0, 0.806, 0.10), chrome, n, -1.0, 20)
-	_st._shadow(Vector2(0.54, 0.88), Vector3(0.75, 0.003 - Station.TOP, r.end.y - 0.40))
-
-	# The paper, on the wall beside it.
-	var holder := _st._on_wall(Vector3(r.position.x, 0.72, 10.15), PI * 0.5)
-	_st._rod(Vector3(-0.07, 0.03, 0.0), Vector3(-0.07, 0.03, 0.062), 0.005, chrome, holder)
-	_st._rod(Vector3(-0.07, 0.03, 0.060), Vector3(0.065, 0.03, 0.060), 0.005, chrome, holder)
-	_st._cylinder(0.050, 0.10, Vector3(0, 0.0, 0.060), _st._mat(Color("e4e2d8")), holder, -1.0, 24).rotation.z = PI * 0.5
-	_st._box(Vector3(0.10, 0.12, 0.001), Vector3(0, -0.06, 0.110), _st._mat(Color("e4e2d8")), holder, 0.0)
-
-	# The basin, its tap, and a mirror with a shelf under it.
-	n = _st._on_wall(Vector3(r.end.x, 0, 8.325), -PI * 0.5)
-	_st._mesh(Shapes.turned([[0.075, 0.0], [0.066, 0.05], [0.060, 0.40], [0.085, 0.70]], 28), china, Vector3(0, 0, 0.17), n)
-	var bowl := _st._mesh(Shapes.turned([[0.07, 0.68], [0.15, 0.72], [0.225, 0.80], [0.243, 0.845], [0.240, 0.855], [0.226, 0.855], [0.205, 0.82], [0.13, 0.755], [0.02, 0.745], [0.0, 0.745]], 40), china, Vector3(0, 0, 0.215), n)
-	bowl.scale.z = 0.84
-	_st._box(Vector3(0.40, 0.06, 0.09), Vector3(0, 0.825, 0.045), china, n, 0.014)
-	_st._cylinder(0.018, 0.002, Vector3(0, 0.748, 0.215), chrome, n, -1.0, 18)
-	_st._cylinder(0.020, 0.07, Vector3(0, 0.888, 0.055), chrome, n, 0.017, 18)
-	_st._mesh(Shapes.tube([Vector3(0, 0.905, 0.055), Vector3(0, 0.930, 0.09), Vector3(0, 0.928, 0.15), Vector3(0, 0.905, 0.165)], 0.010, 5, 10), chrome, Vector3.ZERO, n)
-	_st._rod(Vector3(0, 0.925, 0.05), Vector3(0, 0.960, 0.012), 0.006, chrome, n)
-	_st._box(Vector3(0.075, 0.022, 0.05), Vector3(0.16, 0.866, 0.05), _st._mat(Color("b9c7a4"), 0.4), n, 0.008)
-	_mirror(Vector2(0.44, 0.58), Vector3(0, 1.56, 0), n, chrome)
-	_st._box(Vector3(0.46, 0.012, 0.11), Vector3(0, 1.18, 0.06), white, n, 0.003)
-	_st._mesh(Shapes.lathe([[0.032, 0.0], [0.035, 0.09], [0.032, 0.09], [0.030, 0.008], [0.0, 0.008]], 20), _st._mat(Color("4f7a74"), 0.3), Vector3(-0.14, 1.186, 0.06), n)
-	for brush: Array in [[Color("b8463a"), 0.35], [Color("3a6a9a"), -0.25]]:
-		_st._rod(Vector3(-0.14, 1.20, 0.06), Vector3(-0.14 + brush[1] * 0.12, 1.36, 0.052), 0.004, _st._mat(brush[0], 0.4), n)
-	_st._mesh(Shapes.lathe([[0.022, 0.0], [0.024, 0.09], [0.012, 0.105], [0.012, 0.125], [0.0, 0.126]], 18), _st._mat(Color("3e5f46"), 0.3), Vector3(0.13, 1.186, 0.055), n)
-
-	# A towel on a rail next to it.
-	var rail := _st._on_wall(Vector3(r.end.x, 0, 7.72), -PI * 0.5)
-	_st._rod(Vector3(-0.24, 1.20, 0.06), Vector3(0.24, 1.20, 0.06), 0.008, chrome, rail)
-	for s in [-1.0, 1.0]:
-		_st._rod(Vector3(s * 0.235, 1.20, 0.0), Vector3(s * 0.235, 1.20, 0.06), 0.007, chrome, rail)
-	var towel := PackedVector2Array([Vector2(0.074, -0.56), Vector2(0.076, -0.05), Vector2(0.072, 0.006), Vector2(0.060, 0.014), Vector2(0.048, 0.006), Vector2(0.044, -0.42)])
-	_st._mesh(Shapes.moulding(towel, 0.34), _st._grained(Color("b7764f"), "carpet", 5.0), Vector3(0, 1.20, 0), rail)
-
-	# The shower, in the corner behind a curtain that is pulled half aside.
-	var tray := Vector3(1.675, 0, 10.425)
-	_st._box(Vector3(0.85, 0.10, 0.85), tray + Vector3(0, 0.05, 0), china, null, 0.012)
-	_st._box(Vector3(0.75, 0.002, 0.75), tray + Vector3(0, 0.1005, 0), _st._mat(Color("b9bbb2"), 0.3), null, 0.0)
-	_st._cylinder(0.035, 0.003, tray + Vector3(0, 0.103, 0), chrome, null, -1.0, 20)
-	var post := Vector3(1.25, 2.02, 10.00)
-	_st._rod(post, Vector3(r.end.x, 2.02, 10.00), 0.010, chrome)
-	_st._rod(post, Vector3(1.25, 2.02, r.end.y), 0.010, chrome)
-	_st._ball(0.014, post, chrome, null, 10)
-	var cloth := _st._mat(Color("a9bdb4"), 0.5)
-	_curtain(0.44, 1.84, Vector3(1.88, 1.09, 10.00), 8.0, cloth, _st._here)
-	var side := Node3D.new()
-	_st._here.add_child(side)
-	side.position = Vector3(1.25, 1.09, 10.425)
-	side.rotation.y = -PI * 0.5
-	_curtain(0.83, 1.84, Vector3.ZERO, 9.0, cloth, side)
-	n = _st._on_wall(Vector3(1.72, 0, r.end.y), PI)
-	_st._rod(Vector3(0, 1.12, 0.035), Vector3(0, 1.95, 0.035), 0.008, chrome, n)
-	_st._rod(Vector3(0, 1.94, 0.035), Vector3(0, 1.97, 0.14), 0.008, chrome, n)
-	_st._mesh(Shapes.lathe([[0.012, 0.0], [0.020, 0.012], [0.050, 0.030], [0.050, 0.040], [0.0, 0.040]], 24), chrome, Vector3(0, 1.98, 0.15), n).rotation.x = PI * 0.78
-	_st._cylinder(0.022, 0.24, Vector3(0, 1.10, 0.045), chrome, n, -1.0, 18).rotation.z = PI * 0.5
-	for s in [-1.0, 1.0]:
-		_st._cylinder(0.026, 0.04, Vector3(s * 0.135, 1.10, 0.045), white, n, -1.0, 18).rotation.z = PI * 0.5
-	_st._box(Vector3(0.62, 0.014, 0.42), Vector3(1.05, 0.007, 9.70), _st._grained(Color("b7a68a"), "carpet", 5.0), null, 0.005)
-
-
-	# A washing machine, with a round door and a basket on top.
-	n = _st._on_wall(Vector3(r.position.x, 0, 8.57), PI * 0.5)
-	_st._box(Vector3(0.595, 0.84, 0.58), Vector3(0, 0.43, 0.30), white, n, 0.010)
-	_st._box(Vector3(0.56, 0.09, 0.004), Vector3(0, 0.785, 0.591), _st._mat(Color("b9bbb2"), 0.4), n, 0.001)
-	_st._box(Vector3(0.17, 0.055, 0.006), Vector3(-0.18, 0.785, 0.594), white, n, 0.002)
-	for x in [0.10, 0.20]:
-		_st._cylinder(0.024, 0.020, Vector3(x, 0.785, 0.602), chrome, n, -1.0, 18).rotation.x = PI * 0.5
-	_st._mesh(Shapes.lathe([[0.175, 0.0], [0.172, 0.018], [0.140, 0.024], [0.132, 0.010], [0.0, 0.016]], 32), chrome, Vector3(0, 0.45, 0.590), n).rotation.x = PI * 0.5
-	_st._mesh(Shapes.lathe([[0.130, 0.0], [0.09, 0.012], [0.0, 0.016]], 28), _st._mat(Color("20282c"), 0.15), Vector3(0, 0.45, 0.602), n).rotation.x = PI * 0.5
-	_st._shadow(Vector2(0.76, 0.76), Vector3(r.position.x + 0.31, 0.003 - Station.TOP, 8.57))
-
-
-# --- the garage ---
-
-## It is empty, but for what the car left on the floor. The big door, on the side of the road, is shut.
-func _build_garage() -> void:
-	var r: Rect2 = FloorPlan.ROOMS.garage
-	_shell("garage", _st._grained(Color("a5a598"), "plaster", 3.0), _st._grained(Color("77776f"), "speck", 1.6), false)
-	_batten("garage light", r.get_center(), 1.54, true, 0.95, 8.0)
-	_st._build_switch("garage light")
-	_st._exit_sign(_st._on_wall(Vector3(r.position.x, 0, FloorPlan.DOORS["garage door"].z), PI * 0.5))
-
-	# The door: ribbed sections that roll up under the ceiling on two rails.
-	const WIDE := 3.4
-	const TALL := 2.2
-	var at := r.get_center().x
-	var n := _st._on_wall(Vector3(at, 0, r.position.y), 0.0)
-	var sheet := _st._mat(Color("a9aea6"), 0.5)
-	var seam := _st._mat(Color("4a4f4c"), 0.7)
-	_st._box(Vector3(WIDE, TALL, 0.02), Vector3(0, TALL * 0.5, 0.01), seam, n, 0.0)
-	for i in 4:
-		var y := (i + 0.5) * TALL / 4.0
-		_st._box(Vector3(WIDE - 0.02, TALL / 4.0 - 0.014, 0.03), Vector3(0, y, 0.025), sheet, n, 0.004)
-		for k in 3:
-			_st._box(Vector3(WIDE - 0.10, 0.012, 0.006), Vector3(0, y + (k - 1) * 0.14, 0.041), sheet, n, 0.002)
-	_st._box(Vector3(WIDE, 0.035, 0.05), Vector3(0, 0.0175, 0.03), _st._mat(Station.BLACK, 0.8), n, 0.004)
-	_st._box(Vector3(0.24, 0.03, 0.03), Vector3(0, 0.62, 0.065), _steel, n, 0.006)
-	for s in [-1.0, 1.0]:
-		var x: float = s * (WIDE * 0.5 + 0.035)
-		_st._box(Vector3(0.07, TALL + 0.05, 0.07), Vector3(x, (TALL + 0.05) * 0.5, 0.035), _steel, n, 0.004)
-		_st._mesh(Shapes.tube([Vector3(x, TALL - 0.05, 0.09), Vector3(x, TALL + 0.06, 0.12), Vector3(x, TALL + 0.12, 0.24), Vector3(x, TALL + 0.12, 2.3)], 0.018, 4, 8), _steel, Vector3.ZERO, n)
-		_st._rod(Vector3(x, TALL + 0.12, 2.28), Vector3(x, HEIGHT, 2.28), 0.008, _steel, n)
-	_st._box(Vector3(WIDE + 0.14, 0.09, 0.07), Vector3(0, TALL + 0.045, 0.035), _steel, n, 0.004)
-
-	# Where the car stands: a stain of oil, and a drain.
-	for spot: Array in [[Vector2(-0.10, 2.3), Vector2(0.75, 0.55)], [Vector2(0.22, 2.75), Vector2(0.36, 0.30)], [Vector2(-0.30, 3.05), Vector2(0.22, 0.20)]]:
-		_st._shadow(spot[1], Vector3(at + spot[0].x, 0.003 - Station.TOP, r.position.y + spot[0].y))
-	_st._box(Vector3(0.30, 0.006, 0.30), Vector3(at, 0.003, r.position.y + 4.0), _steel, null, 0.002)
-	for i in 7:
-		_st._box(Vector3(0.24, 0.002, 0.016), Vector3(at, 0.0065, r.position.y + 3.895 + i * 0.035), seam, null, 0.0)
-
-
-# --- the utility room ---
-
-## Under the top of the stairs, behind the garage: the fuse box, the tank for hot water, and what
-## goes on the ice outside.
-func _build_utility() -> void:
-	var r: Rect2 = FloorPlan.ROOMS.utility
-	_shell("utility", _st._grained(Color("b0ae9c"), "plaster", 4.0), _st._grained(Color("77776f"), "speck", 1.6), false, LOW)
-	_batten("utility light", Vector2(10.5, r.get_center().y), 0.64, true, 0.55, 4.0, LOW)
-	_st._build_switch("utility light")
-	_build_fuse_box(Vector3(10.6, 1.50, r.end.y))
-	_build_tank(Vector3(12.04, 0, 6.79))
-	# Bags of grit and of salt, on two piles.
-	for i in 4:
-		_bag("GRIT", "25 KG", Color("9a8b6c"), Color("4a3f2c"), Vector3(8.75, i * 0.115, 6.79 + 0.015 * sin(i * 2.3)), 0.03 * sin(i * 1.7))
-	for i in 3:
-		_bag("SALT", "25 KG", Color("d3d5d0"), Color("2f5f94"), Vector3(9.23, i * 0.115, 6.79 + 0.015 * sin(i * 1.9 + 1.0)), 0.04 * sin(i * 2.9 + 0.6))
-	_st._shadow(Vector2(1.14, 0.86), Vector3(8.99, 0.003 - Station.TOP, 6.79))
-
-
-## A steel cabinet with its door open: the main switch, two rows of fuses, the meter, and a list of what is on them.
-func _build_fuse_box(at: Vector3) -> void:
-	var n := _st._on_wall(at, PI)
-	var paint := _st._mat(Color("a7aaa2"), 0.5)
-	var inside := _st._mat(Color("c9c8bc"), 0.6)
-	var black := _st._mat(Station.BLACK, 0.5)
-	const W := 0.56
-	const H := 0.76
-	const D := 0.12
-	_st._box(Vector3(W, H, 0.01), Vector3(0, 0, 0.005), paint, n, 0.0)
-	for s in [-1.0, 1.0]:
-		_st._box(Vector3(0.012, H, D), Vector3(s * (W - 0.012) * 0.5, 0, D * 0.5), paint, n, 0.002)
-		_st._box(Vector3(W, 0.012, D), Vector3(0, s * (H - 0.012) * 0.5, D * 0.5), paint, n, 0.002)
-	_st._box(Vector3(W - 0.03, H - 0.03, 0.01), Vector3(0, 0, 0.055), inside, n, 0.0)
-	# The meter, with its numbers and the disc that turns.
-	_st._box(Vector3(0.17, 0.19, 0.045), Vector3(-0.15, 0.24, 0.078), black, n, 0.008)
-	_st._box(Vector3(0.13, 0.034, 0.002), Vector3(-0.15, 0.285, 0.1015), _st._mat(Station.PAPER), n, 0.0)
-	_st._text("48213 kWh", Vector3(-0.15, 0.285, 0.1030), 0.020, Color("22262a"), n)
-	_st._box(Vector3(0.11, 0.010, 0.002), Vector3(-0.15, 0.225, 0.1015), _steel, n, 0.0)
-	# The main switch.
-	_st._box(Vector3(0.12, 0.13, 0.03), Vector3(0.10, 0.25, 0.072), black, n, 0.004)
-	_st._box(Vector3(0.032, 0.060, 0.026), Vector3(0.10, 0.262, 0.094), _st._mat(Color("a8322a"), 0.4), n, 0.004)
-	# The fuses, one of them blown.
-	for row in 2:
-		var y := 0.04 - row * 0.20
-		_st._box(Vector3(0.50, 0.012, 0.006), Vector3(0, y, 0.063), _steel, n, 0.0)
-		for i in 9:
-			var x := (i - 4) * 0.053
-			var is_down := row == 1 and i == 6
-			_st._box(Vector3(0.049, 0.095, 0.036), Vector3(x, y, 0.078), _st._mat(Color("dedcd0"), 0.4), n, 0.002)
-			_st._box(Vector3(0.018, 0.030, 0.020), Vector3(x, y + (-0.012 if is_down else 0.010), 0.102), black, n, 0.002)
-			_st._box(Vector3(0.036, 0.014, 0.001), Vector3(x, y - 0.066, 0.0605), _st._mat(Station.PAPER), n, 0.0)
-	_st._box(Vector3(0.44, 0.070, 0.001), Vector3(0, -0.31, 0.0605), _st._mat(Station.PAPER), n, 0.0)
-	_st._text("10 A  LIGHTS   16 A  SOCKETS\n16 A  HOT WATER   25 A  DISH", Vector3(0, -0.31, 0.0625), 0.021, Color("2b2d2f"), n)
-	# Its door, open against the wall.
-	var leaf := Node3D.new()
-	n.add_child(leaf)
-	leaf.position = Vector3(-W * 0.5, 0, D)
-	leaf.rotation.y = -deg_to_rad(158.0)
-	_st._box(Vector3(W, H, 0.012), Vector3(W * 0.5, 0, 0.006), paint, leaf, 0.002)
-	# The cables go up through the ceiling.
-	for i in 5:
-		var x := (i - 2) * 0.05
-		_st._rod(Vector3(x, H * 0.5, 0.03), Vector3(x, LOW - at.y, 0.03), 0.009, _st._mat(Color("c4c2b4"), 0.6), n)
-
-
-## The tank for hot water, which stands in the corner on three feet: 200 litres.
-func _build_tank(at: Vector3) -> void:
-	var n := _st._on_wall(at, PI)
-	var white := _st._mat(Color("d9d9d0"), 0.35)
-	var copper := _st._mat(Color("b06a42"), 0.3)
-	var brass := _st._mat(Color("a98a4a"), 0.3)
-	_st._mesh(Shapes.lathe([[0.0, 0.10], [0.275, 0.10], [0.290, 0.115], [0.290, 1.48], [0.275, 1.52], [0.16, 1.55], [0.0, 1.555]], 40), white, Vector3.ZERO, n)
-	for y in [0.13, 1.47]:
-		_st._mesh(Shapes.lathe([[0.290, y - 0.012], [0.294, y - 0.008], [0.294, y + 0.008], [0.290, y + 0.012]], 40), _steel, Vector3.ZERO, n)
-	for i in 3:
-		var a := i * TAU / 3.0 + 0.5
-		_st._cylinder(0.018, 0.11, Vector3(cos(a) * 0.22, 0.055, sin(a) * 0.22), _st._mat(Station.BLACK, 0.6), n)
-	# What it says, and the cover of the thermostat. They face you as you come in.
-	var front := Node3D.new()
-	n.add_child(front)
-	front.rotation.y = PI * 0.28
-	_st._box(Vector3(0.15, 0.21, 0.05), Vector3(0, 0.40, 0.285), _st._mat(Color("3a3f42"), 0.5), front, 0.008)
-	_st._cylinder(0.022, 0.014, Vector3(0, 0.44, 0.315), white, front, -1.0, 18).rotation.x = PI * 0.5
-	_st._ball(0.006, Vector3(0, 0.35, 0.311), _st._glow(Color("ff5a3c")), front, 8)
-	_st._box(Vector3(0.18, 0.11, 0.006), Vector3(0, 1.18, 0.2895), _st._mat(Color("35566b"), 0.5), front, 0.001)
-	_st._text("200 L", Vector3(0, 1.195, 0.2935), 0.046, Color("e4e2d8"), front)
-	_st._text("75 C  1.95 kW", Vector3(0, 1.150, 0.2935), 0.020, Color("e4e2d8"), front)
-	# Hot out and cold in, with a valve that lets go of the pressure.
-	for x in [-0.09, 0.09]:
-		_st._rod(Vector3(x, 1.52, 0), Vector3(x, LOW, 0), 0.011, copper, n)
-		_st._cylinder(0.018, 0.035, Vector3(x, 1.575, 0), brass, n, -1.0, 12)
-	_st._cylinder(0.022, 0.05, Vector3(0.09, 1.72, 0), brass, n, -1.0, 14)
-	_st._cylinder(0.020, 0.03, Vector3(0.09, 1.72, 0.036), _st._mat(Color("a8322a"), 0.4), n, -1.0, 14).rotation.x = PI * 0.5
-	_st._shadow(Vector2(0.76, 0.76), Vector3(at.x, 0.003 - Station.TOP, at.z))
-
-
-## A full plastic bag that lies flat, with its name on the top and on the end towards the door.
-func _bag(what: String, weight: String, c: Color, ink: Color, at: Vector3, turn: float) -> void:
-	var n := Node3D.new()
-	_st._here.add_child(n)
-	n.position = at
-	n.rotation.y = turn
-	var sag := func(v: Vector3) -> Vector3:
-		var edge := smoothstep(0.20, 0.31, absf(v.y))
-		return Vector3(v.x * (1.0 - 0.05 * edge), v.y, 0.055 + (v.z - 0.055) * (1.0 - 0.55 * edge) + 0.003 * sin(v.x * 31.0 + v.y * 23.0) * float(v.z > 0.08))
-	_st._mesh(Shapes.cushion(Vector2(0.44, 0.62), 0.06, [[0.10, 0.118], [0.05, 0.116], [0.02, 0.104], [0.004, 0.082], [0.0, 0.058], [0.006, 0.030], [0.03, 0.006], [0.06, 0.0]], sag),
-		_st._mat(c, 0.55), Vector3.ZERO, n).rotation.x = -PI * 0.5
-	var top := Node3D.new()
-	n.add_child(top)
-	top.position.y = 0.1225
-	top.rotation = Vector3(-PI * 0.5, PI, 0)
-	_st._text(what, Vector3(0, 0.05, 0), 0.13, ink, top)
-	_st._text(weight, Vector3(0, -0.06, 0), 0.055, ink, top)
-	# The seam that closes it.
-	for s in [-1.0, 1.0]:
-		_st._box(Vector3(0.38, 0.010, 0.022), Vector3(0, 0.055, s * 0.312), _st._mat(ink, 0.6), n, 0.002)
 
 
 # --- the archive ---

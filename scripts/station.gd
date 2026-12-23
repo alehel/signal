@@ -941,9 +941,10 @@ func _build_carpet() -> void:
 	naps[0].uv1_scale.x = 2.0
 	naps[1].uv1_scale.z = 2.0
 	var tile := Shapes.tile(Vector2(0.4975, 0.4975), 0.002)
+	var cut := Shapes.tile(Vector2(0.3975, 0.4975), 0.002)  # or it would show in the entrance, on the other side of the wall
 	for i in 11:
 		for j in 11:
-			_mesh(tile, naps[(i + j) % 2], Vector3(-2.5 + i * 0.5, 0, -0.5 + j * 0.5))
+			_mesh(tile if i < 10 else cut, naps[(i + j) % 2], Vector3(-2.5 + i * 0.5 - (0.0 if i < 10 else 0.05), 0, -0.5 + j * 0.5))
 
 
 ## A suspended ceiling: mineral-fibre tiles that hang a little below a metal grid.

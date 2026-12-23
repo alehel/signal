@@ -33,6 +33,12 @@ A full smoke test takes a few seconds, as `--fixed-fps` doesn't wait for real ti
 godot --headless --fixed-fps 30 --path . -- --autoplay
 ```
 
+To see how something in the station looks, before and after a change, take pictures of it. The places to take them from are `VIEWS` in `tools/shoot.gd`:
+
+```sh
+godot --path . --windowed --resolution 64x64 --fixed-fps 10 --disable-vsync --script tools/shoot.gd -- --out=shots --only=washer,basin
+```
+
 ## Window and controls
 
 The layout has a 1280×720 design size and stretches to fill the window. The game itself is played on the monitor's 4:3 screen, which is nearly as high as the window, with a little of the bezel above and below (`FILL` in `scripts/glass.gd` says how much). On a wider window you see the monitor's bezel and speakers beside it, and on a very wide one the wall behind. On a window narrower than 4:3 the screen is nearly as wide as the window instead. On desktop the game starts in fullscreen, unless you turned that off in the settings; the window is then three quarters of the screen. In the browser it starts in the page, because browsers only allow fullscreen after a key press or a click.
@@ -140,7 +146,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 
 The charts show the real stars from `scripts/stars.gd`. Together they cover the whole way round the sky, and they overlap.
 
-`scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The roof lies over the rooms, so it has a navigation map of its own, and halfway up the stairs you go from one to the other. The outline of the roof is `EDGE` in `scripts/rooftop.gd`: change it when you move the outer walls. The rooms themselves are built in `scripts/quarters.gd`, the back of the control room in `scripts/lounge.gd`, and the stairs and the roof in `scripts/rooftop.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
+`scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The roof lies over the rooms, so it has a navigation map of its own, and halfway up the stairs you go from one to the other. The outline of the roof is `EDGE` in `scripts/rooftop.gd`: change it when you move the outer walls. The rooms themselves are built in `scripts/quarters.gd` and a file for each of the bigger ones, the back of the control room in `scripts/lounge.gd`, and the stairs and the roof in `scripts/rooftop.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
 
 ### The star charts
 
@@ -213,7 +219,11 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/glass.gd` | The part of the window that is the monitor's screen. The game is laid out inside it. |
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
-| `scripts/quarters.gd` | The rooms around the control room: the hall, the bedroom, the bathroom, the archive with its star charts, the entrance, the garage and the utility room. |
+| `scripts/quarters.gd` | The rooms around the control room: their walls, doors and lamps, the hall, and the archive with its star charts. |
+| `scripts/bedroom.gd` | The bedroom: the wardrobe, the chest of drawers with the radio, and the curtains. The bed is in `station.gd`. |
+| `scripts/bathroom.gd` | The bathroom: the toilet, the basin, the shower and the washing machine. |
+| `scripts/entrance.gd` | The entrance: the front door, the coat rail and the boots. |
+| `scripts/outhouse.gd` | The garage, and the utility room with the fuse box and the tank for hot water. |
 | `scripts/lounge.gd` | The back of the control room: the sofa, the coffee and the books. |
 | `scripts/photos.gd` | The photos on the walls, how they are framed, what there is to read about them, and their credits. |
 | `scripts/photo_view.gd` | A photo up close: click on one on a wall, and it fills the screen, with a few words about it. |
