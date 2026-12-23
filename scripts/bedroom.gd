@@ -344,6 +344,7 @@ func _build_drawers() -> void:
 	_build_runner(Vector3(-0.215, 0.814, 0.222), n)
 	_build_radio(Vector3(-0.215, 0.8165, 0.212), n)
 	_build_books(Vector3(0.245, 0.8142, 0.215), n)
+	_build_stations(Vector3(0.074, 0.8142, 0.292), n)
 	_q._mirror(Vector2(0.50, 0.70), Vector3(0, 1.52, 0), n, _q._wood[2])
 	_st._shadow(Vector2(0.56, 1.06), Vector3(r.end.x - 0.22, 0.003 - Station.TOP, 9.575))
 
@@ -551,6 +552,20 @@ func _ribbed_knob(at: Vector3, aim: float, black: Material, parent: Node3D) -> v
 		_st._box(Vector3(0.0014, 0.0010, 0.0046), at + Vector3(sin(aim) * 0.0046, 0.0130, -cos(aim) * 0.0046), black, parent, 0.0).rotation.y = -aim
 
 
+## Where the stations are on FM, on a sheet from a squared pad that has been folded once.
+func _build_stations(at: Vector3, n: Node3D) -> void:
+	const SIZE := Vector2(0.084, 0.108)
+	var note := Node3D.new()
+	n.add_child(note)
+	note.position = at
+	note.rotation.y = 0.13
+	_st._quad(SIZE + Vector2(0.014, 0.014), Vector3(0, 0.0004, 0), _st._blob, note).rotation.x = -PI * 0.5
+	# It rises a little to the fold across the middle, and at the corner furthest away.
+	var lift := func(x: float, y: float) -> float:
+		return 0.0009 + 0.0022 * exp(-absf(y - 0.04) * 5.0) + 0.0045 * pow(maxf(0.0, (x + y) * 0.5 - 0.35) / 0.65, 2.0)
+	_st._mesh(Shapes.sheet(SIZE, Rect2(0, 0, 1, 1), lift, 14), _st._drawn(Vector2i(504, 648), _draw_stations), Vector3.ZERO, note).rotation.x = -PI * 0.5
+
+
 ## Three books in a pile.
 func _build_books(at: Vector3, n: Node3D) -> void:
 	_st._quad(Vector2(0.27, 0.21), at + Vector3(0, 0.0010, 0), _st._blob, n).rotation.x = -PI * 0.5
@@ -674,6 +689,38 @@ static func _draw_print(c: Control) -> void:
 	for i in 420:  # single leaves that stand out a little, or lie a little deeper
 		var from := Vector2(rng.randf_range(-100, 600), 1005.0 + rng.randi_range(0, 232))
 		c.draw_line(from, Vector2(minf(from.x + rng.randf_range(60, 320), 644), from.y), Color(0.96, 0.90, 0.74, 0.30) if i % 2 else Color(0.28, 0.20, 0.10, 0.26), 1.0)
+
+
+## The note with the stations: what NRK and P4 sent on in Tromsø, some ten kilometres away. P2 is from
+## NRK's own list of February 1995. The others are from lists of 2001 to 2003, the oldest that were
+## found, by NRK, P4 and Norkring, who ran the transmitters. Names and numbers, so nothing to translate.
+static func _draw_stations(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("d6cfb8"))
+	for i in range(1, 28):  # squares of 4 mm
+		c.draw_line(Vector2(i * 24, 0), Vector2(i * 24, 648), Color(0.36, 0.46, 0.56, 0.26), 1.5)
+		c.draw_line(Vector2(0, i * 24), Vector2(504, i * 24), Color(0.36, 0.46, 0.56, 0.26), 1.5)
+	c.draw_rect(Rect2(0, 306, 504, 5), Color(0.25, 0.20, 0.12, 0.20))
+	c.draw_rect(Rect2(0, 311, 504, 4), Color(1.0, 0.97, 0.88, 0.35))
+	var hand := FontVariation.new()
+	hand.base_font = c.get_theme_default_font()
+	hand.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.20, 1), Vector2.ZERO)
+	c.set_meta("hand", hand)
+	var ink := Color("27345a")
+	# One letter at a time, as nobody writes in a perfectly straight line.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 912
+	var write := func(s: String, x: float, y: float, fs: int) -> void:
+		for i in s.length():
+			c.draw_set_transform(Vector2(x, y + rng.randf_range(-2.5, 2.5)), rng.randf_range(-0.05, 0.05))
+			c.draw_string(hand, Vector2.ZERO, s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs + rng.randi_range(-1, 1), ink)
+			x += hand.get_string_size(s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		c.draw_set_transform(Vector2.ZERO)
+	write.call("FM", 48, 82, 58)
+	c.draw_polyline(PackedVector2Array([Vector2(44, 97), Vector2(90, 100), Vector2(140, 95)]), ink, 4.0, true)
+	for i in 4:
+		var y: float = [178.0, 278.0, 390.0, 490.0][i]  # clear of the fold
+		write.call(["NRK P1", "NRK P2", "Petre (P3)", "P4"][i], 48, y, 46)
+		write.call(["91,2", "87,6", "102,6", "104,0"][i], [354, 354, 328, 328][i], y, 52)
 
 
 ## One half of the runner, with its end to the left: eight-petalled stars between rows of teeth.
