@@ -448,11 +448,17 @@ msgstr "BARBERSKUM"
 msgid "MENTHOL"
 msgstr "MENTOL"
 
-msgid "SHAMPOO"
-msgstr "SJAMPO"
+msgid "HAIR TONIC"
+msgstr "HÅRVANN"
 
 msgid "NIGHT OWL"
 msgstr "NATTUGLE"
+
+msgid "SHAMPOO"
+msgstr "SJAMPO"
+
+msgid "with birch leaf"
+msgstr "med bjørkeblad"
 
 # --- The names beside the phone, its display, and the emergency list ---
 

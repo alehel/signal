@@ -434,16 +434,3 @@ func _hang_curtain(s: float, m: Material, parent: Node3D) -> void:
 			ring.append(Vector3(0.0015 * sin(k * TAU / 12.0), cos(k * TAU / 12.0) * 0.0185, sin(k * TAU / 12.0) * 0.0185))
 		_st._mesh(Shapes.tube(ring, 0.0022, 1, 6), brass, Vector3(at.x, ROD.x - 0.0055, ROD.y), parent).rotation.y = 0.25 * sin(i * 2.3 + s)
 		_st._rod(Vector3(at.x, ROD.x - 0.024, ROD.y), Vector3(at.x, TOP - 0.020, at.y - 0.004), 0.0018, brass, parent)
-
-
-## Cloth that hangs in folds.
-static func curtain(wide: float, tall: float, at: Vector3, folds: float, m: Material, parent: Node3D, st: Station) -> void:
-	var wave := PackedVector2Array()
-	var count := int(folds * 10.0)
-	for i in count + 1:
-		var k := float(i) / count
-		wave.append(Vector2(0.024 * sin(k * folds * TAU) + 0.008 * sin(k * folds * 2.3 + 1.0), (k - 0.5) * wide))
-	# Down one side and up the other, so that it can be seen from both.
-	for i in range(count, -1, -1):
-		wave.append(wave[i] - Vector2(0.004, 0.0))
-	st._mesh(Shapes.moulding(wave, tall), m, at, parent).rotation.z = PI * 0.5
