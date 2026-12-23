@@ -10,8 +10,9 @@ const D := 0.53
 const PANELS: Array[Vector2] = [Vector2(0.445, 0.800), Vector2(0.876, 1.722)]  ## Where the panels in it begin and end.
 const ROD := Vector2(2.12, 0.085)  ## The curtain rod: how high, and how far from the wall.
 const ROD_R := 0.011
-const PRINT := Vector2i(1060, 1240)  ## Pixels in the sheet for the radio, the books and the runner.
-const CLOTH := Color("a3987c")       ## The runner, and what is behind the slats of the radio.
+const PRINT := Vector2i(1060, 1772)  ## Pixels in the sheet for the radio, the books and the runner.
+const CLOTH := Color("a3987c")       ## The runner.
+const MM := 1040.0 / 131.0           ## Pixels to a millimetre of the top of the radio, in two halves.
 const BOOKS := [Color("4f5d38"), Color("70382f"), Color("2f465e")]
 
 var _q: Quarters
@@ -379,99 +380,138 @@ func _build_runner(at: Vector3, n: Node3D) -> void:
 			_st._box(Vector3(0.020, 0.0018, 0.0046), at + Vector3(s * (d.x * 0.5 + 0.009), 0.0010, (i - 13) * 0.0100), cloth, n, 0.0).rotation.y = 0.14 * sin(i * 2.3 + s)
 
 
-## The radio: a table set of about 1970, in rosewood, with a Norwegian name.
+## The radio: a Tandberg Portable 43, as it was made in Oslo in the seventies. A case of teak with slats
+## in front, and everything you turn and press on the top, where the scale is too.
 func _build_radio(at: Vector3, n: Node3D) -> void:
-	var rosewood := _q._wood[2].duplicate() as StandardMaterial3D
-	rosewood.albedo_color = Color("613a27")
-	var dark := _st._mat(Color("1d1510"))
-	var brass := _st._mat(Color("a98a4a"), 0.3)
+	const W := 0.270
+	const D := 0.080
+	const FOOT := 0.003
+	const WOOD := 0.165  # where the case ends and the metal begins
+	const TOP := 0.180
+	var teak := _q._wood[2].duplicate() as StandardMaterial3D
+	teak.albedo_color = Color("835a3a")
+	var upright := _q._wood[1].duplicate() as StandardMaterial3D
+	upright.albedo_color = Color("775033")
+	var black := _st._mat(Color("17171a"), 0.45)
+	var deep := _st._mat(Color("0d0c0b"))
+	var metal := _st._mat(Color("b2b2ac"), 0.35)
 	var steel := _st._mat(Color("b4b8ba"), 0.25)
-	var ivory := _st._mat(Color("c9c0a4"), 0.5)
 	var rd := Node3D.new()
 	n.add_child(rd)
 	rd.position = at
-	rd.rotation.y = 0.05
-	_st._quad(Vector2(0.46, 0.20), Vector3(0, 0.0022, 0), _st._blob, rd).rotation.x = -PI * 0.5
-	var foot := 0.007
-	for x in [-0.165, 0.165]:
-		for z in [-0.045, 0.045]:
-			_st._mesh(Shapes.turned([[0.0085, 0.0], [0.0095, 0.002], [0.0095, foot + 0.001]], 14), dark, Vector3(x, 0, z), rd)
-	# The case, and the front that is set back in it.
-	const W := 0.400
-	const H := 0.165
-	var mid := foot + H * 0.5
-	_st._mesh(Shapes.loft([[W - 0.022, H - 0.022, 0.008, 0.0500], [W - 0.022, H - 0.022, 0.008, 0.0655], [W - 0.019, H - 0.019, 0.009, 0.0675], [W - 0.006, H - 0.006, 0.015, 0.0675], [W - 0.0015, H - 0.0015, 0.017, 0.0655],
-		[W, H, 0.018, 0.0620], [W, H, 0.018, -0.0640], [W - 0.004, H - 0.004, 0.017, -0.0670]], false), rosewood, Vector3(0, mid, 0), rd)
-	var face := Node3D.new()  # z = 0 is the bottom of the recess
-	rd.add_child(face)
-	face.position = Vector3(0, mid, 0.0525)
-	_st._box(Vector3(W - 0.021, H - 0.021, 0.004), Vector3(0, 0, -0.002), dark, face, 0.0)
+	rd.rotation.y = 0.09
+	_st._quad(Vector2(0.330, 0.140), Vector3(0, 0.0022, 0), _st._blob, rd).rotation.x = -PI * 0.5
+	_st._box(Vector3(W - 0.012, 0.006, D - 0.012), Vector3(0, 0.003, 0), black, rd, 0.001)
 
-	# The loudspeaker: cloth behind slats.
-	var ls := Vector2(-0.1135, 0.0)
-	_st._quad(Vector2(0.150, 0.142), Vector3(ls.x, ls.y, 0.0012), _print, face)
-	_cut_to(Rect2(0, 1010, 300, 220))
-	for i in 9:
-		_st._box(Vector3(0.151, 0.0078, 0.0072), Vector3(ls.x, (i - 4) * 0.01590, 0.0074), rosewood, face, 0.0022)
-	_st._box(Vector3(0.006, H - 0.022, 0.012), Vector3(-0.0355, 0, 0.0060), rosewood, face, 0.002)
+	# The case, with the opening for the slats.
+	var hole := Rect2(-0.124, 0.023, 0.248, 0.107)
+	var mid := (FOOT + WOOD) * 0.5
+	var h := WOOD - FOOT
+	var low := hole.get_center().y - mid
+	var f := D * 0.5
+	_st._mesh(Shapes.loft([[hole.size.x, hole.size.y, 0.003, f - 0.0070, low], [hole.size.x, hole.size.y, 0.003, f - 0.0005, low], [hole.size.x + 0.001, hole.size.y + 0.001, 0.0035, f, low],
+		[W - 0.006, h - 0.006, 0.002, f, 0.0], [W - 0.0018, h - 0.0018, 0.003, f - 0.0012, 0.0], [W, h, 0.0035, f - 0.0040, 0.0],
+		[W, h, 0.0035, 0.0040 - f, 0.0], [W - 0.0018, h - 0.0018, 0.003, 0.0012 - f, 0.0], [W - 0.006, h - 0.006, 0.002, -f, 0.0]], false), teak, Vector3(0, mid, 0), rd)
+	_st._quad(hole.size, Vector3(0, hole.get_center().y, f - 0.0068), deep, rd)
+	for i in 40:
+		_st._box(Vector3(0.0036, hole.size.y, 0.0050), Vector3((i - 19.5) * 0.0062, hole.get_center().y, f - 0.0040), upright, rd, 0.0005)
+	_st._box(Vector3(0.0620, 0.0056, 0.0016), Vector3(0.0800, 0.1450, f + 0.0006), black, rd, 0.0005)
+	_st._quad(Vector2(0.0612, 0.0050), Vector3(0.0800, 0.1450, f + 0.0016), _print, rd)
+	_cut_to(Rect2(0, 582, 612, 50))
 
-	# The front to the right of it: the glass of the scale over a plate with the knobs and the keys.
-	var x0 := 0.0780
-	_st._box(Vector3(0.2210, 0.0755, 0.005), Vector3(x0, -0.0335, 0.0015), _st._mat(Color("8f866f"), 0.5), face, 0.0015)
-	_st._quad(Vector2(0.2190, 0.0735), Vector3(x0, -0.0335, 0.0052), _print, face)
-	_cut_to(Rect2(0, 304, 1040, 349))
-	var scale := Vector2(0.2090, 0.0560)
-	var sy := 0.0385
-	_st._quad(scale, Vector3(x0, sy, 0.0030), _print, face)
-	_cut_to(Rect2(0, 0, 1040, 279))
-	_st._bezel(scale, 0.003, 0.0035, 0.0072, Vector3(x0, sy, 0), brass, face)
-	_st._box(Vector3(0.0018, scale.y - 0.006, 0.0010), Vector3(x0 - 0.0015, sy, 0.0046), _st._mat(Color("b03a24"), 0.5), face, 0.0)
-
+	# The top: brushed metal between two black ends, with the scale under glass in front.
+	var high := TOP - WOOD
+	_st._box(Vector3(W - 0.004, 0.002, D - 0.001), Vector3(0, WOOD, 0), deep, rd, 0.0)
+	_st._box(Vector3(W - 0.006, high - 0.0006, D + 0.0010), Vector3(0, WOOD + high * 0.5 + 0.0003, 0), metal, rd, 0.0014)
 	for s in [-1.0, 1.0]:
-		_dial_knob(Vector3(x0 + s * 0.0850, -0.0290, 0.0052), 0.9 if s > 0.0 else -1.9, brass, steel, face)
-	_st._mesh(Shapes.loft([[0.1130, 0.0165, 0.002, 0.0062], [0.1130, 0.0165, 0.002, 0.0040]], true, false), dark, Vector3(x0, -0.0420, 0), face)
-	for i in 5:
-		var key := Vector3(x0 + (i - 2) * 0.0222, -0.0420, 0.0060 - (0.0055 if i == 4 else 0.0))  # FM is pressed
-		_st._mesh(Shapes.loft([[0.0182, 0.0112, 0.0015, 0.0135], [0.0200, 0.0130, 0.0022, 0.0125], [0.0208, 0.0138, 0.0022, 0.0]], true, false), ivory, key, face)
-		_st._quad(Vector2(0.0170, 0.0100), key + Vector3(0, 0, 0.0146), _print, face)
-		_cut_to(Rect2(310 + i * 86, 1164, 85, 50))
+		_st._box(Vector3(0.0034, high + 0.0002, D + 0.0020), Vector3(s * (W * 0.5 - 0.0015), WOOD + high * 0.5 + 0.0005, 0), black, rd, 0.0012)
+	const LONG := 0.262
+	var glass := Rect2(-LONG * 0.5, -0.0035, LONG, 0.0360)
+	var plate := Rect2(-LONG * 0.5, -0.0395, LONG, 0.0325)
+	_st._box(Vector3(LONG, 0.0012, glass.size.y), Vector3(0, TOP + 0.0002, glass.get_center().y), black, rd, 0.0004)
+	_st._box(Vector3(LONG, 0.0006, 0.0011), Vector3(0, TOP, -0.0056), deep, rd, 0.0)
+	# Printed in two halves, a left and a right, so that the small letters are sharp.
+	for part: Array in [[glass, 0.0010, 0.0, 290.0], [plate, 0.0002, 1246.0, 1510.0]]:
+		var r: Rect2 = part[0]
+		for i in 2:
+			_st._quad(Vector2(LONG * 0.5, r.size.y), Vector3((i - 0.5) * LONG * 0.5, TOP + part[1], r.get_center().y), _print, rd).rotation.x = -PI * 0.5
+			_cut_to(Rect2(0, part[2 + i], 1040, r.size.y * MM * 1000.0))
+	# What it is tuned to.
+	_st._box(Vector3(0.0022, 0.0004, 0.0036), Vector3(-0.0040, TOP + 0.0012, 0.0010), _st._mat(Color("b03a24"), 0.5), rd, 0.0)
+	_st._box(Vector3(0.0014, 0.0004, 0.0200), Vector3(0.0120, TOP + 0.0012, 0.0180), _st._mat(Color("7c2c1e"), 0.5), rd, 0.0)
 
-	# The aerial, pulled out, in a hinge at the back, with the clip it lies in otherwise.
-	var up := foot + H
-	var hinge := Vector3(0.158, up, -0.045)
-	_st._box(Vector3(0.026, 0.004, 0.018), hinge + Vector3(0, 0.0015, 0), steel, rd, 0.0015)
-	for z in [-0.0062, 0.0062]:
-		_st._box(Vector3(0.012, 0.015, 0.0028), hinge + Vector3(0, 0.0090, z), steel, rd, 0.001)
-	_st._cylinder(0.0030, 0.018, hinge + Vector3(0, 0.0110, 0), brass, rd, -1.0, 10).rotation.x = PI * 0.5
-	_st._box(Vector3(0.012, 0.003, 0.016), Vector3(-0.150, up + 0.001, -0.045), dark, rd, 0.001)
-	for z in [-0.0062, 0.0062]:
-		_st._box(Vector3(0.010, 0.009, 0.0030), Vector3(-0.150, up + 0.005, -0.045 + z), dark, rd, 0.001)
-	var from := hinge + Vector3(0, 0.0110, 0)
-	var way := Vector3(0.34, 1.0, -0.05).normalized()
-	_st._rod(from, from + way * 0.020, 0.0046, steel, rd)
-	var reach := 0.016
-	for part: Array in [[0.0038, 0.100], [0.0031, 0.095], [0.0024, 0.090], [0.0017, 0.080]]:
+	# [x, z, where it points, if it has a mark]
+	for k: Array in [[-0.1130, 0.0135, -1.6], [-0.0930, -0.0185, -1.3], [-0.0730, -0.0185, -1.1], [0.0800, -0.0185, INF], [0.1110, -0.0185, INF]]:
+		_ribbed_knob(Vector3(k[0], TOP + 0.0004, k[1]), k[2], black, rd)
+	for i in 7:
+		var x := -0.0460 + i * 0.0150
+		_st._box(Vector3(0.0138, 0.0008, 0.0138), Vector3(x, TOP + 0.0002, -0.0165), deep, rd, 0.0)
+		var up := 0.0032 if i == 5 else 0.0078  # FM is pressed
+		_st._mesh(Shapes.keycap(Vector2(0.0126, 0.0126), Vector2(0.0110, 0.0110), Vector2.ZERO, up, 0.0011), black, Vector3(x, TOP, -0.0165), rd)
+
+	# The straps down its sides, and the handle that turns on them.
+	for s in [-1.0, 1.0]:
+		_st._box(Vector3(0.0016, 0.1620, 0.0130), Vector3(s * (W * 0.5 + 0.0006), 0.0810, 0), metal, rd, 0.0005)
+	# Leaning back, clear of the knobs.
+	var handle := Node3D.new()
+	rd.add_child(handle)
+	handle.position = Vector3(0, 0.1500, 0)
+	handle.rotation.x = -0.85
+	const REACH := 0.0620
+	const BEND := 0.0130
+	var side := W * 0.5 + 0.0026
+	for s in [-1.0, 1.0]:
+		var path: Array[Vector2] = [Vector2(side, 0.0)]
+		for i in 7:
+			var a := i / 6.0 * PI * 0.5
+			path.append(Vector2(side - BEND + cos(a) * BEND, REACH - BEND + sin(a) * BEND))
+		path.append(Vector2(0.095, REACH))
+		for i in path.size() - 1:
+			var a := path[i]
+			var b := path[i + 1]
+			var along := b - a
+			_st._box(Vector3(0.0022, along.length() + 0.0006, 0.0130), Vector3(s * (a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 0), metal, handle, 0.0004).rotation.z = -s * atan2(along.x, along.y)
+		var pivot := Vector3(s * (side - 0.0011), 0, 0)
+		for ring: Array in [[0.0065, 0.0022, metal], [0.0052, 0.0036, black], [0.0030, 0.0042, steel]]:
+			_st._mesh(Shapes.turned([[ring[0], 0.0], [ring[0], ring[1] - 0.0004], [ring[0] - 0.0004, ring[1]], [0.0, ring[1]]], 20), ring[2], pivot, handle).rotation.z = -s * PI * 0.5
+	_st._box(Vector3(0.2140, 0.0070, 0.0170), Vector3(0, REACH, 0), black, handle, 0.0018)
+	for i in 5:
+		_st._box(Vector3(0.2136, 0.0016, 0.0018), Vector3(0, REACH + 0.0038, (i - 2) * 0.0033), black, handle, 0.0005)
+
+	# The sockets on the left side: a DIN plug for a tape recorder, a loudspeaker and an aerial.
+	var out := -W * 0.5
+	_st._box(Vector3(0.0012, 0.0370, 0.0260), Vector3(out - 0.0002, 0.0370, -0.0205), black, rd, 0.0004)
+	for hole_at: Array in [[0.0470, -0.0170, 0.0058], [0.0350, -0.0170, 0.0022], [0.0250, -0.0270, 0.0032], [0.0250, -0.0150, 0.0018]]:
+		var spot := Vector3(out - 0.0006, hole_at[0], hole_at[1])
+		_st._mesh(Shapes.turned([[hole_at[2] + 0.0008, 0.0], [hole_at[2] + 0.0008, 0.0007], [hole_at[2], 0.0007], [hole_at[2], 0.0004]], 16), black, spot, rd).rotation.z = PI * 0.5
+		_st._mesh(Shapes.turned([[hole_at[2], 0.0004], [0.0, 0.0004]], 16), deep, spot, rd).rotation.z = PI * 0.5
+
+	# The aerial, pulled out.
+	var from := Vector3(-0.1130, TOP, -0.0185)
+	_st._mesh(Shapes.turned([[0.0078, 0.0], [0.0078, 0.0010], [0.0066, 0.0020], [0.0056, 0.0050], [0.0048, 0.0070], [0.0, 0.0070]], 20), steel, from, rd)
+	var way := Vector3(-0.13, 1.0, -0.02).normalized()
+	var reach := 0.004
+	for part: Array in [[0.0030, 0.105], [0.0024, 0.095], [0.0018, 0.090], [0.0013, 0.080]]:
 		_st._rod(from + way * reach, from + way * (reach + part[1]), part[0], steel, rd)
 		reach += part[1]
-	_st._ball(0.0042, from + way * reach, steel, rd, 12)
+	_st._rod(from + way * reach, from + way * (reach + 0.011), 0.0038, steel, rd)
 
-	# The cable, over the back of the chest and down.
-	_st._mesh(Shapes.tube([Vector3(-0.120, 0.030, -0.064), Vector3(-0.122, 0.022, -0.090), Vector3(-0.130, 0.0055, -0.120), Vector3(-0.142, 0.0050, -0.165), Vector3(-0.146, 0.0020, -0.194),
-		Vector3(-0.147, -0.030, -0.201), Vector3(-0.147, -0.400, -0.201)], 0.0030, 4, 6), dark, Vector3.ZERO, rd)
-	_st._box(Vector3(0.016, 0.012, 0.006), Vector3(-0.120, 0.030, -0.068), dark, rd, 0.001)
+	# The cable, from the back of it, over the edge of the chest and down.
+	_st._box(Vector3(0.022, 0.014, 0.008), Vector3(0, 0.0340, -0.0430), black, rd, 0.002)
+	_st._mesh(Shapes.tube([Vector3(0.0, 0.0340, -0.046), Vector3(-0.004, 0.0300, -0.066), Vector3(-0.030, 0.0065, -0.092), Vector3(-0.080, 0.0050, -0.120), Vector3(-0.125, 0.0045, -0.165), Vector3(-0.138, 0.0035, -0.190),
+		Vector3(-0.141, 0.0010, -0.201), Vector3(-0.142, -0.008, -0.2075), Vector3(-0.142, -0.030, -0.2080), Vector3(-0.142, -0.400, -0.2080)], 0.0026, 4, 6), black, Vector3.ZERO, rd)
 
 
-## A knob of dark bakelite in a metal ring, with a metal face, turned `aim` from straight up.
-func _dial_knob(at: Vector3, aim: float, brass: Material, steel: Material, parent: Node3D) -> void:
-	var bakelite := _st._mat(Color("2b2019"), 0.4)
-	_st._mesh(Shapes.turned([[0.0205, 0.0], [0.0205, 0.0014], [0.0190, 0.0022], [0.0160, 0.0022]], 28), brass, at, parent).rotation.x = PI * 0.5
-	_st._mesh(Shapes.turned([[0.0172, 0.001], [0.0172, 0.0120], [0.0166, 0.0142], [0.0150, 0.0152], [0.0128, 0.0152]], 28), bakelite, at, parent).rotation.x = PI * 0.5
-	# Ribs to hold it by.
-	for i in 20:
-		var a := i * TAU / 20.0
-		_st._box(Vector3(0.0018, 0.0026, 0.0110), at + Vector3(sin(a) * 0.0170, cos(a) * 0.0170, 0.0072), bakelite, parent, 0.0).rotation.z = -a
-	_st._mesh(Shapes.turned([[0.0130, 0.0150], [0.0124, 0.0162], [0.0112, 0.0158], [0.0, 0.0150]], 28), steel, at, parent).rotation.x = PI * 0.5
-	_st._box(Vector3(0.0020, 0.0060, 0.0010), at + Vector3(sin(aim), cos(aim), 0) * 0.0080 + Vector3(0, 0, 0.0162), bakelite, parent, 0.0).rotation.z = -aim
+## A black knob with ribs all round and a metal face, standing up. `aim` is where its mark points, from
+## straight back; the two for tuning go round and round, and have none.
+func _ribbed_knob(at: Vector3, aim: float, black: Material, parent: Node3D) -> void:
+	_st._mesh(Shapes.turned([[0.0040, 0.0], [0.0040, 0.0020], [0.0084, 0.0020], [0.0084, 0.0126], [0.0078, 0.0134], [0.0068, 0.0134], [0.0068, 0.0126]], 24), black, at, parent)
+	for i in 28:
+		var a := i * TAU / 28.0
+		_st._box(Vector3(0.0009, 0.0098, 0.0012), at + Vector3(sin(a) * 0.0085, 0.0073, cos(a) * 0.0085), black, parent, 0.0).rotation.y = a
+	_st._mesh(Shapes.turned([[0.0068, 0.0127], [0.0, 0.0129]], 24), _st._mat(Color("aba591"), 0.4), at, parent)
+	if is_finite(aim):
+		_st._box(Vector3(0.0014, 0.0010, 0.0046), at + Vector3(sin(aim) * 0.0046, 0.0130, -cos(aim) * 0.0046), black, parent, 0.0).rotation.y = -aim
 
 
 ## Three books in a pile.
@@ -538,54 +578,7 @@ static func _draw_print(c: Control) -> void:
 		c.draw_string(font, Vector2(x - 150, y), s, HORIZONTAL_ALIGNMENT_CENTER, 300, fs, col)
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), CLOTH)
 
-	# The scale, 1040 x 279: [name, unit, from, to, numbers, towns, height of its line]
-	var cream := Color("cfc49c")
-	var amber := Color("c98a4a")
-	c.draw_rect(Rect2(0, 0, 1040, 290), Color("16120f"))
-	for band: Array in [
-		["FM", "MHz", 87.0, 105.0, [88, 90, 92, 94, 96, 98, 100, 102, 104], {}, 48],
-		["SW", "m", 0.0, 7.0, [49, 41, 31, 25, 19, 16], {}, 98],
-		["MW", "kHz", 520.0, 1620.0, [600, 700, 800, 900, 1000, 1200, 1400, 1600],
-			{"Vigra": 625, "Stockholm": 828, "Bergen": 962, "København": 1165, "Stavanger": 1345, "Luxembourg": 1510}, 150],
-		["LW", "kHz", 145.0, 285.0, [150, 170, 190, 210, 230, 250, 270], {"Tromsø": 155, "Luleå": 176, "Motala": 194, "Oslo": 219, "Kalundborg": 244, "Lahti": 267}, 226]]:
-		var y: float = band[6]
-		var spot := func(v: float) -> float: return remap(v, band[2], band[3], 86.0, 960.0)
-		c.draw_line(Vector2(86, y), Vector2(960, y), cream, 2.0, true)
-		say.call(band[0], 45, y + 9, 28, amber)
-		say.call(band[1], 1000, y + 8, 20, amber)
-		for i in band[4].size():
-			var x: float = spot.call(i + 1.0 if band[0] == "SW" else float(band[4][i]))
-			c.draw_line(Vector2(x, y - 7), Vector2(x, y + 7), cream, 3.0, true)
-			say.call(str(band[4][i]), x, y - 11, 22, cream)
-		for i in 45:
-			var x := 96.0 + i * 19.2
-			c.draw_line(Vector2(x, y), Vector2(x, y + 6), cream.darkened(0.3), 2.0, true)
-		for town: String in band[5]:
-			say.call(town, spot.call(float(band[5][town])), y + 29, 22, Color("b9b9a4"))
-	# The light that falls on its glass.
-	c.draw_colored_polygon(PackedVector2Array([Vector2(560, 0), Vector2(800, 0), Vector2(640, 290), Vector2(400, 290)]), Color(1, 0.95, 0.8, 0.05))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(840, 0), Vector2(890, 0), Vector2(730, 290), Vector2(680, 290)]), Color(1, 0.95, 0.8, 0.05))
-
-	# The plate under it, 1040 x 349.
-	var ink := Color("2d2519")
-	c.draw_rect(Rect2(0, 296, 1040, 362), Color("9c927a"))
-	c.draw_rect(Rect2(10, 314, 1020, 329), Color("5e563f"), false, 3.0)
-	say.call("FJELLTONE", 520, 398, 50, ink)
-	c.draw_line(Vector2(300, 414), Vector2(740, 414), Color("5e563f"), 3.0)
-	say.call("VOLUME", 116, 622, 24, ink)
-	say.call("TUNING", 924, 622, 24, ink)
-	say.call("TRANSISTOR 4", 520, 622, 22, ink)
-
-	# The cloth of the loudspeaker: threads over and under each other.
-	c.draw_rect(Rect2(0, 1006, 304, 230), Color("6e6045"))
-	for j in 37:
-		for i in 50:
-			var at := Vector2(i * 6, 1010 + j * 6)
-			c.draw_rect(Rect2(at + Vector2(0, 1), Vector2(6, 4)) if (i + j) % 2 else Rect2(at + Vector2(1, 0), Vector2(4, 6)), Color("a8966c") if (i + j) % 2 else Color("94825b"))
-	# The keys.
-	c.draw_rect(Rect2(306, 1160, 440, 58), Color("c9c0a4"))
-	for i in 5:
-		say.call(["GRAM", "LW", "MW", "SW", "FM"][i], 352 + i * 86, 1199, 26, ink)
+	_draw_radio(c)
 
 	# The backs of the books, 640 x 108 each, and the front of the one on top.
 	var gold := Color("b99a5a")
@@ -619,6 +612,86 @@ static func _draw_print(c: Control) -> void:
 		for k in 4:
 			c.draw_rect(Rect2(mid - Vector2(28 - k * 7, 5 + k * 5), Vector2(56 - k * 14, 10 + k * 10)), Color("7a3b30") if i % 2 else Color("4a5a4a"))
 		c.draw_rect(Rect2(mid - Vector2(6, 5), Vector2(12, 10)), CLOTH)
+
+
+## The lettering of the radio, read off a real one. Places are in millimetres from the back left corner
+## of each plate; both are drawn twice, once for each half.
+static func _draw_radio(c: Control) -> void:
+	var font := c.get_theme_default_font()
+	var white := Color("c4c0b0")
+	var glow := Color("a39878")  # the strips that the numbers are on
+	var ink := Color("201d18")
+	for half in 2:
+		var from := Vector2(-131.0 * half, 0.0)
+		# `side` is 0 to begin at the place, and 0.5 to have it in the middle.
+		var say := func(s: String, x: float, y: float, fs: int, col: Color, origin: Vector2, side := 0.5) -> void:
+			var wide := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			c.draw_string(font, (origin + Vector2(x, y)) * MM + Vector2(-wide * side, fs * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		var bar := func(r: Rect2, col: Color, origin: Vector2) -> void:
+			c.draw_rect(Rect2((origin + r.position) * MM, r.size * MM), col)
+		var frame := func(r: Rect2, origin: Vector2) -> void:
+			c.draw_rect(Rect2((origin + r.position) * MM, r.size * MM), white.darkened(0.15), false, 2.0)
+
+		# The glass, 262 x 36.
+		var o := from + Vector2(0, 290.0 * half / MM)
+		c.draw_rect(Rect2(0, 290 * half, 1060, 288), Color("121113"))
+		for r: Rect2 in [Rect2(1.5, 2.5, 29, 31), Rect2(31.5, 2.5, 199.5, 31), Rect2(232, 2.5, 28.5, 31)]:
+			frame.call(r, o)
+		say.call("VOLUME", 20, 5.6, 17, white, o)
+		for y: float in [10.6, 15.0, 24.6]:
+			bar.call(Rect2(31.5, y, 199.5, 0.2), white.darkened(0.15), o)
+		# [name, unit, y, size of the numbers, what is written on it]
+		for band: Array in [
+			["FM", "MHz", 4.9, 23, {"88": 53.5, "90": 74.0, "92": 87.0, "94": 99.6, "96": 111.0, "98": 121.5, "100": 133.5, "102": 145.0, "104": 158.5, "106": 176.5, "108": 205.0}],
+			["S", "MHz", 12.8, 19, {"6": 47.0, "7": 75.0, "8": 95.0, "10": 122.7, "12": 146.0, "14": 164.6, "16": 184.6, "18": 204.6}],
+			["M", "kHz", 22.3, 19, {"550": 54.6, "600": 72.7, "700": 97.3, "800": 114.6, "1000": 138.0, "1200": 164.2, "1400": 186.0, "1600": 208.8}],
+			["L", "kHz", 30.0, 19, {"160": 59.0, "180": 89.0, "200": 111.5, "220": 132.3, "240": 156.5, "260": 191.5}]]:
+			bar.call(Rect2(39.5, band[2] - 1.45, 179.5, 2.9), glow, o)
+			say.call(band[0], 35.5, band[2], 21, white, o)
+			say.call(band[1], 225, band[2], 17, white, o)
+			for number: String in band[4]:
+				say.call(number, band[4][number], band[2], band[3], ink, o)
+		for metres: Array in [["49m", 53.5], ["41m", 81.0], ["31m", 116.5], ["25m", 139.0], ["19m", 177.7], ["16m", 198.0]]:
+			say.call(metres[0], metres[1], 12.9, 11, ink, o)
+		# Fine tuning on short wave.
+		say.call("ΔS", 35.5, 8.6, 13, white, o)
+		for i in 11:
+			say.call(str(absi(i - 5)), 51.0 + i * 15.86, 8.6, 13, white, o)
+		var towns := {
+			17.0: {"BEROMÜNST.": 44.6, "WIEN": 65.0, "VIGRA": 80.0, "BODØ": 91.5, "HILVERSUM": 104.0, "PARIS": 122.0, "HAMBURG": 134.5, "NORW.": 151.0, "MÜNCH.": 162.0, "STAVANG.": 174.5, "LUXEMB.": 189.0, "LANGENB.": 204.5},
+			19.3: {"BUDAPEST": 48.5, "SUNDSV.": 67.5, "BBC 3": 82.0, "BBC 4": 93.5, "STOCKH.": 107.5, "NORWAY": 124.0, "GÖTEBORG": 138.5, "HÖRBY": 158.0, "BBC W": 173.0, "SKIVE": 188.0, "FREDRIKST.": 202.5},
+			26.6: {"TROMSØ": 49.6, "ALLOUIS": 65.4, "SAAR": 81.5, "MOTALA": 92.5, "BBC 2": 110.0, "OSLO": 130.4, "LUXEMB.": 146.5, "KALUNDB.": 162.5, "LAHTI": 179.0, "BERLIN E.": 197.3}}
+		for y: float in towns:
+			for town: String in towns[y]:
+				bar.call(Rect2(towns[y][town], y - 0.5, 1.6, 1.0), glow, o)
+				say.call(town, towns[y][town] + 2.2, y, 13, white, o, 0.0)
+		c.draw_set_transform((o + Vector2(246.2, 14.5)) * MM, 0.0, Vector2(1.45, 1.0))
+		c.draw_string(font, Vector2(-100, 7), "TANDBERG", HORIZONTAL_ALIGNMENT_CENTER, 200, 21, white)
+		c.draw_set_transform(Vector2.ZERO)
+		say.call("PORTABLE 43", 246.2, 20.0, 17, white, o)
+
+		# The metal behind it, 262 x 32.5.
+		o = from + Vector2(0, (1246.0 + 264.0 * half) / MM)
+		c.draw_rect(Rect2(0, 1243 + 264 * half, 1060, 261), Color("b2b2ac"))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 43 + half
+		for i in 150:
+			var y := 1245.0 + 264.0 * half + rng.randf() * 256.0
+			var x := rng.randf_range(-300, 1000)
+			c.draw_line(Vector2(x, y), Vector2(x + rng.randf_range(200, 700), y), Color("a5a59f") if i % 2 else Color("bbbbb5"), 1.0)
+		for label: Array in [["FM-S ANT", 18.0], ["BASS", 38.0], ["TREBLE", 58.0], ["OFF", 85.0], ["L", 100.0], ["M", 115.0], ["ANT", 130.0], ["S", 145.0], ["FM", 160.0], ["AFC", 175.0], ["L-M-S", 211.0], ["FM-ΔS", 242.0]]:
+			say.call(label[0], label[1], 7.0, 19, ink, o)
+		say.call("OFF", 175, 10.0, 14, ink, o)
+		say.call("PHONO", 152.5, 10.0, 14, ink, o)
+		for s in [-1.0, 1.0]:
+			bar.call(Rect2(152.5 + s * 6.4 - 1.5, 10.0, 3.0, 0.2), ink, o)
+
+	# The badge on the front, 612 x 50.
+	c.draw_rect(Rect2(0, 578, 640, 60), Color("121113"))
+	c.draw_set_transform(Vector2(306, 607), 0.0, Vector2(1.75, 1.0))
+	for bold in 2:
+		c.draw_string(font, Vector2(-170 + bold, 14), "T A N D B E R G", HORIZONTAL_ALIGNMENT_CENTER, 340, 40, Color("c2c4c4"))
+	c.draw_set_transform(Vector2.ZERO)
 
 
 ## The curtains are drawn: at this hour there is nothing to see but the dark.

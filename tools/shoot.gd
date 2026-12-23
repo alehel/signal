@@ -42,7 +42,7 @@ const VIEWS := {
 	"bed": [Vector3(-0.7, 1.5, 9.2), Vector3(-2.0, 0.5, 10.1), 55.0, "bedroom"],
 	"wardrobe": [Vector3(-0.5, 1.5, 8.5), Vector3(-2.3, 1.0, 7.8), 60.0, "bedroom"],
 	"drawers": [Vector3(-1.4, 1.5, 9.3), Vector3(0.1, 0.95, 9.58), 60.0, "bedroom"],
-	"radio": [Vector3(-0.65, 1.25, 9.6), Vector3(0.05, 0.92, 9.72), 40.0, "bedroom"],
+	"radio": [Vector3(-0.55, 1.28, 9.44), Vector3(0.02, 0.92, 9.50), 50.0, "bedroom"],
 	"bathroom": [Vector3(0.95, 1.64, 7.5), Vector3(1.25, 0.8, 10.6), 70.0, "bathroom"],
 	"bathroom-back": [Vector3(0.9, 1.64, 9.95), Vector3(1.2, 0.8, 7.4), 70.0, "bathroom"],
 	"toilet": [Vector3(0.95, 1.5, 9.2), Vector3(0.7, 0.45, 10.6), 50.0, "bathroom"],
