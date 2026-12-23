@@ -80,7 +80,6 @@ func _build_garage_door() -> void:
 	_build_lock(n)
 	_st._mesh(Shapes.sheet(Vector2(0.16, 0.055), _st._portion(MAKER, PRINTS), _st._level, 1), prints, Vector3(0, SECTION * 3.5, 0.0355), n)
 	_st._mesh(Shapes.sheet(Vector2(0.19, 0.0625), _st._portion(WARNING, PRINTS), _st._level, 1), prints, Vector3(-1.113, SECTION * 3.5, 0.0355), n)
-	_build_tools(Vector3(-2.68, 1.52, 0), n)
 	_build_heater(Vector3(2.45, 1.42, 0), prints, n)
 
 
@@ -284,92 +283,6 @@ func _build_lock(n: Node3D) -> void:
 
 # --- on the wall beside it ---
 
-## A rail with what you clear the snow with, and the rope to tow with.
-func _build_tools(at: Vector3, n: Node3D) -> void:
-	var zinc := _st._mat(ZINC, 0.5)
-	var dark := _st._mat(DARK, 0.5)
-	var handle := _st._mat(Color("9a7850"), 0.5)
-	var red := _st._mat(Color("74302a"), 0.5)
-	var t := Node3D.new()
-	n.add_child(t)
-	t.position = at
-	_st._mesh(Shapes.moulding(PackedVector2Array([Vector2(0.0, -0.030), Vector2(0.016, -0.030), Vector2(0.018, -0.028), Vector2(0.018, -0.012), Vector2(0.010, -0.008), Vector2(0.010, 0.008),
-		Vector2(0.018, 0.012), Vector2(0.018, 0.028), Vector2(0.016, 0.030), Vector2(0.0, 0.030)]), 1.10), zinc, Vector3.ZERO, t)
-	for x in [-0.50, 0.12, 0.50]:
-		_bolt(Vector3(x, 0, 0.010), 0.008, t)
-	# The shafts are held in clips.
-	const OUT := 0.055
-	for x: float in [-0.30, -0.02]:
-		_st._box(Vector3(0.044, 0.046, 0.010), Vector3(x, 0, 0.022), dark, t, 0.003)
-		for s: float in [-1.0, 1.0]:
-			_st._box(Vector3(0.007, 0.030, 0.042), Vector3(x + s * 0.0195, 0, 0.046), dark, t, 0.003)
-
-	# The snow shovel, with its blade down and a grip like a D at the top.
-	var shovel := Node3D.new()
-	t.add_child(shovel)
-	shovel.position = Vector3(-0.30, 0, OUT)
-	_barrel(Vector3(0, -0.95, 0), Vector3(0, 0.02, 0), 0.0155, handle, shovel, 12)
-	_st._mesh(Shapes.turned([[0.0, 0.0], [0.018, 0.001], [0.019, 0.050], [0.016, 0.058], [0.0, 0.060]], 14), dark, Vector3(0, -0.005, 0), shovel)
-	_st._mesh(Shapes.tube([Vector3(0, 0.046, 0), Vector3(-0.030, 0.062, 0), Vector3(-0.052, 0.100, 0), Vector3(-0.054, 0.142, 0)], 0.009, 3, 6), dark, Vector3.ZERO, shovel)
-	_st._mesh(Shapes.tube([Vector3(0, 0.046, 0), Vector3(0.030, 0.062, 0), Vector3(0.052, 0.100, 0), Vector3(0.054, 0.142, 0)], 0.009, 3, 6), dark, Vector3.ZERO, shovel)
-	_barrel(Vector3(-0.062, 0.142, 0), Vector3(0.062, 0.142, 0), 0.0125, dark, shovel, 12)
-	# The blade is dished from side to side, and curls forward at the top.
-	var dish := func(v: Vector3) -> Vector3:
-		return v + Vector3(0, 0, 0.055 * pow(absf(v.x) / 0.22, 2.0) - 0.030 + 0.020 * smoothstep(0.08, 0.22, v.y))
-	const ROWS: Array[float] = [0.21, 0.204, 0.1875, 0.165, 0.12, 0.06, -0.165, -0.1875, -0.204, -0.21]
-	var out_to := func(y: float) -> float:  # the corners are round
-		var k := maxf(0.0, absf(y) - 0.165) / 0.045
-		return 0.22 - 0.045 * (1.0 - sqrt(1.0 - k * k))
-	var place := func(p: Vector2) -> Vector3:
-		var y := ROWS[roundi(p.y * (ROWS.size() - 1))]
-		return dish.call(Vector3((p.x * 2.0 - 1.0) * out_to.call(y), y, 0.0))
-	var blade := Vector3(0, -1.080, 0)
-	_st._mesh(Shapes.printed(place, Vector2i(10, ROWS.size() - 1), Rect2(0, 0, 1, 1)), red, blade, shovel)
-	var rim := []
-	for p: Vector2 in Shapes.rounded(Vector2(0.44, 0.42), 0.045, 3, 5):
-		rim.append(dish.call(Vector3(p.x, p.y, 0.0)))
-	rim.append(rim[0])
-	_st._mesh(Shapes.tube(rim, 0.0045, 1, 6), red, blade, shovel)
-	for x: float in [-0.13, -0.075, 0.075, 0.13]:
-		_st._box(Vector3(0.012, 0.300, 0.008), blade + dish.call(Vector3(x, 0.005, 0.002)), red, shovel, 0.003).rotation.y = -0.5 * x / 0.22
-	_st._mesh(Shapes.loft([[0.040, 0.030, 0.012, 0.0], [0.052, 0.018, 0.008, 0.16]]), red, Vector3(0, -0.88, 0.0), shovel).rotation.x = PI * 0.5
-	# The edge that scrapes is steel.
-	var edge := func(p: Vector2) -> Vector3:
-		return dish.call(Vector3((p.x * 2.0 - 1.0) * 0.180, -0.186 - p.y * 0.036, 0.0055))
-	_st._mesh(Shapes.printed(edge, Vector2i(10, 1), Rect2(0, 0, 1, 1)), _st._mat(Color("9a9d9b"), 0.5), blade, shovel)
-
-	# The broom hangs with its head up, so that the bristles stay straight.
-	var broom := Node3D.new()
-	t.add_child(broom)
-	broom.position = Vector3(-0.02, 0, OUT)
-	_barrel(Vector3(0, -1.18, 0), Vector3(0, 0.19, 0), 0.0135, handle, broom, 12)
-	_st._ball(0.0145, Vector3(0, -1.18, 0), handle, broom, 8)
-	_st._mesh(Shapes.loft([[0.400, 0.050, 0.010, 0.0], [0.410, 0.058, 0.014, 0.006], [0.410, 0.058, 0.014, 0.030], [0.404, 0.052, 0.012, 0.034]]), _st._mat(Color("7a5636"), 0.5), Vector3(0, 0.185, 0), broom).rotation.x = -PI * 0.5
-	_st._mesh(Shapes.turned([[0.0, -0.05], [0.018, -0.05], [0.020, 0.0], [0.024, 0.004], [0.0, 0.005]], 14), zinc, Vector3(0, 0.182, 0), broom)
-	var straw: Array[Material] = [_st._mat(Color("4a3626"), 0.9), _st._mat(Color("5b4430"), 0.9), _st._mat(Color("3d2d20"), 0.9)]
-	for row in 2:
-		for i in 15:
-			var tuft := _st._cylinder(0.0100, 0.075, Vector3((i - 7) * 0.0264, 0.253 + 0.002 * sin(i * 5.1 + row), (row - 0.5) * 0.026), straw[(i * 2 + row) % 3], broom, 0.0140, 5)
-			tuft.rotation = Vector3((row - 0.5) * 0.12, 0, -(i - 7) * 0.013 + 0.035 * sin(i * 3.7 + row * 2.0))
-
-	# The rope is wound up, with its last turn round the rest, and has a hook at each end.
-	var hook := Vector3(0.34, 0, 0.018)
-	_st._mesh(Shapes.tube([hook + Vector3(0, 0.0, -0.006), hook + Vector3(0, -0.006, 0.040), hook + Vector3(0, 0.004, 0.072), hook + Vector3(0, 0.030, 0.078)], 0.0055, 3, 6), zinc, Vector3.ZERO, t)
-	var blue := _st._mat(Color("3c566b"), 0.9)
-	_coil(hook + Vector3(0, 0.004, 0.034), Vector2(0.075, 0.44), 4, 0.0085, 0.040, blue, t)
-	var waist := []
-	for i in 3 * 10 + 1:
-		var a := i * TAU / 10.0
-		waist.append(hook + Vector3(cos(a) * 0.050, -0.115 - i * 0.0017, 0.032 + sin(a) * 0.033))
-	_st._mesh(Shapes.tube(waist, 0.0085, 1, 6), blue, Vector3.ZERO, t)
-	var tail := hook + Vector3(0.036, -0.165, 0.062)
-	_st._mesh(Shapes.tube([tail, tail + Vector3(0.012, -0.10, 0.012), tail + Vector3(0.006, -0.36, 0.004)], 0.0085, 3, 6), blue, Vector3.ZERO, t)
-	var clasp := tail + Vector3(0.006, -0.36, 0.004)
-	_st._mesh(Shapes.turned([[0.0, -0.034], [0.0115, -0.033], [0.0125, 0.0], [0.0105, 0.012], [0.0, 0.013]], 12), zinc, clasp, t)
-	_st._mesh(Shapes.tube([clasp + Vector3(0, -0.030, 0), clasp + Vector3(0.004, -0.055, 0), clasp + Vector3(0.030, -0.078, 0), clasp + Vector3(0.024, -0.112, 0), clasp + Vector3(-0.006, -0.120, 0),
-		clasp + Vector3(-0.026, -0.100, 0), clasp + Vector3(-0.024, -0.078, 0)], 0.0065, 3, 6), _q._steel, Vector3.ZERO, t)
-
-
 ## The timer for the heater in the engine, which goes on two hours before you drive off, and its cable.
 func _build_heater(at: Vector3, prints: Material, n: Node3D) -> void:
 	var ivory := _st._mat(Color("b9b6a4"), 0.5)
@@ -419,7 +332,7 @@ func _build_heater(at: Vector3, prints: Material, n: Node3D) -> void:
 	_st._mesh(Shapes.turned([[0.0, -0.062], [0.013, -0.062], [0.014, -0.058], [0.014, -0.030], [0.017, -0.028], [0.017, -0.020], [0.012, -0.014], [0.008, 0.010], [0.0, 0.011]], 16), dark, plug, b).rotation.z = 0.05
 
 
-## Turns of rope or cable that hang from a point: `size` is how far they reach to the side and down.
+## Turns of cable that hang from a point: `size` is how far they reach to the side and down.
 func _coil(at: Vector3, size: Vector2, turns: int, thick: float, deep: float, m: Material, parent: Node3D) -> void:
 	const STEPS := 17
 	var path := []
@@ -531,10 +444,11 @@ func _build_garage_floor() -> void:
 
 	# The lines, with a gap where a joint goes through.
 	for s: float in [-1.0, 1.0]:
-		_paint_line(Rect2(drain.x + s * 1.32 - 0.05, 0.05, 0.10, drain.y - 0.07))
-		_paint_line(Rect2(drain.x + s * 1.32 - 0.05, drain.y + 0.02, 0.10, 1.33))
-	_paint_line(Rect2(drain.x - 1.27, drain.y + 1.25, 1.25, 0.10))
-	_paint_line(Rect2(drain.x + 0.02, drain.y + 1.25, 1.25, 0.10))
+		_paint_line(Rect2(drain.x + s * 1.32 - 0.05, 0.05, 0.10, drain.y - 0.07), [0.05, 0.16, 0.55 + s * 0.12])
+		_paint_line(Rect2(drain.x + s * 1.32 - 0.05, drain.y + 0.02, 0.10, 1.33), [0.80 + s * 0.08])
+	# Now and then it is backed in too far, over the line at the end.
+	_paint_line(Rect2(drain.x - 1.27, drain.y + 1.25, 1.25, 0.10), [0.43])
+	_paint_line(Rect2(drain.x + 0.02, drain.y + 1.25, 1.25, 0.10), [0.55])
 
 	# It is backed in from the door, never quite along the same line.
 	for s: float in [-1.0, 1.0]:
@@ -554,9 +468,9 @@ func _build_garage_floor() -> void:
 	for i in 16:
 		var big := 0.007 + 0.017 * pow(dice.randf(), 2.0)
 		var out := Vector2.from_angle(dice.randf() * TAU) * (0.20 + 0.42 * dice.randf())
-		_stain(under + out * Vector2(1.2, 0.9), Vector2(big, big), 1.0, 20 + i, 9)
+		_stain(under + out * Vector2(1.2, 0.9), Vector2(big, big), 1.0, 20 + i, 12)
 	for i in 7:  # and one on the way out, each time
-		_stain(Vector2(under.x + 0.05 + 0.03 * sin(i * 2.1), under.y - 0.42 - i * 0.21), Vector2(0.016, 0.018) * (1.0 - i * 0.07), 0.95, 50 + i, 9)
+		_stain(Vector2(under.x + 0.05 + 0.03 * sin(i * 2.1), under.y - 0.42 - i * 0.21), Vector2(0.016, 0.018) * (1.0 - i * 0.07), 0.95, 50 + i, 12)
 
 
 ## A drain with a grating in a frame. There is no hole in the floor, so it stands a centimetre proud of it, and is painted dark inside.
@@ -602,40 +516,103 @@ func _build_drain(at: Vector3, wide: float) -> void:
 		_st._box(Vector3(inner * 2.0 - 0.006, 0.003, 0.012), Vector3(0, 0.0045, z * inner), iron, d, 0.0)
 
 
-## A line of yellow road paint, which has flaked off in places.
-func _paint_line(r: Rect2) -> void:
+## A line of yellow road paint, which has flaked off in places. `bare` are the places where wheels
+## have turned on it: how far along the line, as a fraction.
+func _paint_line(r: Rect2, bare: Array) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = int(r.position.x * 100.0) + int(r.position.y * 10.0)
 	var wear := FastNoiseLite.new()
 	wear.seed = 7
-	wear.frequency = 5.5
-	wear.fractal_octaves = 2
-	var cells := Vector2i((r.size / 0.06).round()).max(Vector2i(4, 4))
-	var point := func(i: int, j: int) -> Vector3:
-		var p := r.position + r.size * Vector2(i, j) / Vector2(cells)
-		# Uneven inside, where the flakes came off, but with straight edges.
-		if i > 0 and i < cells.x:
-			p.x += 0.008 * sin(p.y * 97.0 + p.x * 31.0)
-		if j > 0 and j < cells.y:
-			p.y += 0.008 * sin(p.x * 89.0 + p.y * 53.0)
-		return Vector3(p.x, 0.0030, p.y)
+	wear.frequency = 2.2
+	# Worked out as if it ran along x, from 0, with its middle at y = 0.
+	var is_across := r.size.x > r.size.y
+	var long := maxf(r.size.x, r.size.y)
+	var half := minf(r.size.x, r.size.y) * 0.5
+	var chips: Array[PackedVector2Array] = []
+	for i in int(long * 11.0):  # small ones, mostly along the edges
+		var y := dice.randf_range(-half, half) if i % 4 == 0 else half * (1.0 if i % 2 else -1.0) * dice.randf_range(0.85, 1.05)
+		var big := 0.004 + 0.012 * pow(dice.randf(), 2.0)
+		chips.append(_chip(Vector2(dice.randf() * long, y), Vector2(big * dice.randf_range(1.0, 2.0), big), 8, dice))
+	for k: float in bare:
+		# The large ones run into each other, and in from the edge.
+		var from := half * (1.0 if dice.randf() < 0.5 else -1.0)
+		for i in 5:
+			var big := dice.randf_range(0.010, 0.030)
+			chips.append(_chip(Vector2(k * long + dice.randfn(0.0, 0.05), from * dice.randf_range(0.1, 1.1)), Vector2(big * dice.randf_range(1.2, 2.6), big), 17, dice, 0.45))
+		for i in 12:
+			var big := dice.randf_range(0.003, 0.010)
+			chips.append(_chip(Vector2(k * long + dice.randfn(0.0, 0.14), dice.randf_range(-half, half)), Vector2(big * 1.4, big), 8, dice))
+
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
-	for j in cells.y:
-		for i in cells.x:
-			var worn := wear.get_noise_2dv(r.position + r.size * (Vector2(i, j) + Vector2(0.5, 0.5)) / Vector2(cells))
-			if worn > 0.30:
-				continue
-			for k: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-				var at: Vector3 = point.call(i + k.x, j + k.y)
-				verts.append(at)
+	var edge := func(x: float, side: float) -> Vector2:
+		return Vector2(x, side * half + 0.0045 * wear.get_noise_2d(x * 9.0 + r.position.x * 7.0, side * 50.0 + r.position.y))
+	var tiles := ceili(long / 0.16)
+	for t in tiles:
+		var tile := PackedVector2Array()
+		for i in 5:
+			tile.append(edge.call((t + i * 0.25) / tiles * long, -1.0))
+		for i in 5:
+			tile.append(edge.call((t + 1.0 - i * 0.25) / tiles * long, 1.0))
+		var pieces: Array[PackedVector2Array] = [tile]
+		# How faded it is changes evenly from one end of the tile to the other, so its triangles don't show.
+		var fade: Array[float] = []
+		for i in 2:
+			fade.append(clampf(wear.get_noise_2d((t + i) * 0.16, r.position.x * 5.0 + r.position.y) * 1.8 + 0.35, 0.0, 1.0))
+		for chip in chips:
+			var left: Array[PackedVector2Array] = []
+			for piece in pieces:
+				left.append_array(_without(piece, chip))
+			pieces = left
+		for piece in pieces:
+			for i in Geometry2D.triangulate_polygon(piece):
+				var p := piece[i]
+				var at := r.position + (Vector2(p.x, half + p.y) if is_across else Vector2(half - p.y, p.x))
+				verts.append(Vector3(at.x, 0.0030, at.y))
 				normals.append(Vector3.UP)
-				colors.append(Color("98854d").lerp(Color("6e674f"), clampf(wear.get_noise_2d(at.x * 0.4, at.z * 0.4) * 1.8 + 0.35, 0.0, 1.0)))
+				colors.append(Color("98854d").lerp(Color("6e674f"), lerpf(fade[0], fade[1], p.x / long * tiles - t)))
+	# All of it has to face up.
+	for i in range(0, verts.size(), 3):
+		if (verts[i + 1] - verts[i]).cross(verts[i + 2] - verts[i]).y > 0.0:
+			var v := verts[i + 1]
+			verts[i + 1] = verts[i + 2]
+			verts[i + 2] = v
+			var c := colors[i + 1]
+			colors[i + 1] = colors[i + 2]
+			colors[i + 2] = c
 	var out := []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = verts
 	out[Mesh.ARRAY_NORMAL] = normals
 	out[Mesh.ARRAY_COLOR] = colors
 	_st._mesh(out, _st._mat(Color.WHITE, 0.9))
+
+
+## The outline of a flake of paint: many sides, no two alike.
+func _chip(at: Vector2, size: Vector2, sides: int, dice: RandomNumberGenerator, ragged := 0.28) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var turn := dice.randf_range(-0.5, 0.5)
+	for i in sides:
+		var a := (i + dice.randf_range(-0.3, 0.3)) * TAU / sides
+		pts.append(at + (Vector2.from_angle(a) * size * dice.randf_range(1.0 - ragged, 1.12)).rotated(turn))
+	return pts
+
+
+## What is left of a piece when `chip` has come off. Where that would leave a hole, it is cut in two through the hole.
+func _without(piece: PackedVector2Array, chip: PackedVector2Array) -> Array[PackedVector2Array]:
+	var left := Geometry2D.clip_polygons(piece, chip)
+	if not left.any(func(p: PackedVector2Array) -> bool: return Geometry2D.is_polygon_clockwise(p)):
+		return left
+	var x := 0.0
+	for p in chip:
+		x += p.x / chip.size()
+	left.clear()
+	for s: float in [-1.0, 1.0]:
+		var side := PackedVector2Array([Vector2(x, -1), Vector2(x + s * 10.0, -1), Vector2(x + s * 10.0, 1), Vector2(x, 1)])
+		for part in Geometry2D.intersect_polygons(piece, side):
+			left.append_array(Geometry2D.clip_polygons(part, chip))
+	return left
 
 
 ## Rubber on the floor, from z = `a` to `b`. A tyre presses hardest along its edges. It comes in `off` to one side.
@@ -674,7 +651,7 @@ func _stain(at: Vector2, size: Vector2, strength: float, dice: int, segs := 30) 
 		var shade := PackedColorArray()
 		for i in segs + 1:
 			var out := Vector2.from_angle(-(i % segs) * TAU / segs)
-			var reach := 1.0 + 0.62 * n.get_noise_2dv(out * 1.6)
+			var reach := 1.0 + (0.62 if segs > 12 else 0.22) * n.get_noise_2dv(out * 1.6)
 			var p: Vector2 = at + out * size * ring[0] * lerpf(1.0, reach, ring[0])
 			row.append(Vector3(p.x, 0.0046, p.y))
 			shade.append(Color(1, 1, 1, ring[1] * strength))
