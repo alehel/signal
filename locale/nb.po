@@ -208,6 +208,33 @@ msgstr "Hold døra lukket"
 msgid "R.R.O.  RECEIVERS IN USE"
 msgstr "R.R.O.  MOTTAKERE I BRUK"
 
+msgid "KEEP THIS"
+msgstr "HOLD DENNE"
+
+msgid "DOOR SHUT"
+msgstr "DØRA LUKKET"
+
+msgid "LAST ONE OUT"
+msgstr "SISTEMANN UT"
+
+msgid "Windows shut"
+msgstr "Vinduer lukket"
+
+msgid "Coffee maker off"
+msgstr "Kaffetrakter av"
+
+msgid "Heaters down"
+msgstr "Ovner skrudd ned"
+
+msgid "Lights off"
+msgstr "Lys av"
+
+msgid "Door locked"
+msgstr "Dør låst"
+
+msgid "not the computer!"
+msgstr "ikke datamaskinen!"
+
 msgid "GRIT"
 msgstr "GRUS"
 
