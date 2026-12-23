@@ -1,7 +1,7 @@
 class_name Shapes
 extends RefCounted
 ## Mesh and texture recipes for the intro's 3D room: bevelled boxes, rounded
-## housings, cables, terrain, and grain for the surfaces.
+## housings, cables, and grain for the surfaces.
 ##
 ## Meshes are plain surface arrays, not Mesh objects: the room is made of about
 ## a thousand parts, and sending each to the graphics card and reading it back
@@ -702,78 +702,6 @@ static func join(parts: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
 	return mesh
-
-
-## Ground seen from around the origin, looking along -Z. The grid fans out from there, so
-## its cells look equally big near and far: `lines` are x per metre of distance, from left
-## to right, and `depths` are distances, from the farthest to the nearest. `height` takes
-## x and z; `paint` takes a point and its normal, and gives its colour.
-## The UVs are the line, and how far down the rows it is from 0 to 1.
-static func terrain(lines: PackedFloat32Array, depths: PackedFloat32Array, height: Callable, paint: Callable) -> Array:
-	var w := lines.size()
-	var h := depths.size()
-	var verts := PackedVector3Array()
-	var colors := PackedColorArray()
-	var normals := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var indices := PackedInt32Array()
-	for j in h:
-		for line in lines:
-			var x := line * depths[j]
-			verts.append(Vector3(x, height.call(x, -depths[j]), -depths[j]))
-			uvs.append(Vector2(line, float(j) / (h - 1)))
-	for j in h:
-		var up := maxi(j - 1, 0) * w
-		var down := mini(j + 1, h - 1) * w
-		for i in w:
-			var k := j * w + i
-			var across := verts[j * w + mini(i + 1, w - 1)] - verts[j * w + maxi(i - 1, 0)]
-			var normal := (verts[down + i] - verts[up + i]).cross(across).normalized()
-			normals.append(normal)
-			colors.append(paint.call(verts[k], normal))
-			if i < w - 1 and j < h - 1:
-				indices.append_array(PackedInt32Array([k, k + 1, k + w, k + 1, k + w + 1, k + w]))
-	var out := []
-	out.resize(Mesh.ARRAY_MAX)
-	out[Mesh.ARRAY_VERTEX] = verts
-	out[Mesh.ARRAY_NORMAL] = normals
-	out[Mesh.ARRAY_TEX_UV] = uvs
-	out[Mesh.ARRAY_COLOR] = colors
-	out[Mesh.ARRAY_INDEX] = indices
-	return out
-
-
-## The same mesh with one colour per triangle, and without triangles that have shrunk to a
-## line. Edges between colours turn crisp, and there are none of the stray white pixels that
-## strong gradients give: at the rim of a triangle, MSAA can run a gradient on to below black.
-static func crisp(arrays: Array) -> Array:
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var from: PackedInt32Array = PackedInt32Array(range(verts.size())) if arrays[Mesh.ARRAY_INDEX] == null else arrays[Mesh.ARRAY_INDEX]
-	var order := PackedInt32Array()
-	for i in range(0, from.size(), 3):
-		var a := verts[from[i]]
-		var b := verts[from[i + 1]]
-		var c := verts[from[i + 2]]
-		if not (a.is_equal_approx(b) or b.is_equal_approx(c) or c.is_equal_approx(a)):
-			order.append_array(from.slice(i, i + 3))
-	var out := []
-	out.resize(Mesh.ARRAY_MAX)
-	for kind in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
-		if arrays[kind] == null:
-			continue
-		var split = arrays[kind].duplicate()
-		split.resize(order.size())
-		for i in order.size():
-			split[i] = arrays[kind][order[i]]
-		out[kind] = split
-	if out[Mesh.ARRAY_COLOR] != null:
-		var colors: PackedColorArray = out[Mesh.ARRAY_COLOR]
-		for i in range(0, colors.size(), 3):
-			var c := (colors[i] + colors[i + 1] + colors[i + 2]) / 3.0
-			for k in 3:
-				colors[i + k] = c
-		out[Mesh.ARRAY_COLOR] = colors
-	return out
 
 
 ## Fine light-and-dark grain to multiply over a colour, averaging near white.

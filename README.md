@@ -49,7 +49,7 @@ Everything can be played with a mouse. On a keyboard:
 
 ## Slow computers
 
-The game watches its own frame rate. If it stays under 40 frames per second, the intro drops its shadows and some edge smoothing, then renders the room at a lower resolution. In the game itself, the monitor switches to the cheap version of the CRT effect, behind a burst of static. Nothing changes on a computer that keeps up. The choice isn't saved, so each start begins at full quality.
+The game watches its own frame rate. If it stays under 40 frames per second, the intro drops its shadows, most of the grass outside and some edge smoothing, then renders the room at a lower resolution. In the game itself, the monitor switches to the cheap version of the CRT effect, behind a burst of static. Nothing changes on a computer that keeps up. The choice isn't saved, so each start begins at full quality.
 
 To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or antialiased `draw_line()` calls, because each of those is a draw call of its own. Put what doesn't move in `draw_still()` in `picture.gd`, and what does in `draw_live()`.
 
@@ -222,6 +222,7 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/charts.gd` | The star charts: where each one is, the one you carry, the drawers, and how they are drawn. |
 | `scripts/goggles.gd` | The star goggles, and the constellations they show on the sky. |
 | `scripts/night_sky.gd` | The sky outside: the stars, the planets, the moon and the Milky Way, and where they are. |
+| `scripts/wilds.gd` | The land close by: the heath, the road, the woods, and the shadows on them. |
 | `scripts/skyline.gd` | The fjord, the mountains and the lights beyond the plain. |
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |
 | `scripts/stars.gd` | The stars, from Wikidata. Made by `tools/make_stars.py`; don't edit it by hand. |
@@ -246,6 +247,8 @@ python3 tools/make_valley.py map.png
 ```
 
 The sky is the real one for that far north and east, on 14 October 1994 at 22:07, the time on the clock. The sky and the far landscape go all the way round, though the window only shows a piece of them. The ground and the woods behind the station only show from the roof, so they are hidden everywhere else.
+
+The land close by is in `scripts/wilds.gd`. The trees, bushes, grass and stones are modelled, and the trees further away than `LOD` are pictures of birches and simpler spruces. `TREES`, `SCRUB` and `TUFTS` there say how much grows. The shadows are drawn once on a map of the ground, as neither the moon nor the trees move, so a real shadow light isn't needed. The land is drawn at two fifths of its real size, so that the whole valley fits in the window, but the trees and the dishes on it are full size, to match the house.
 
 | To change | Look in `scripts/night_sky.gd` |
 | --- | --- |

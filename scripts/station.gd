@@ -164,27 +164,20 @@ const COASTS := [
 ]
 
 const SKY := 280.0  ## How far away the clouds are. The stars are further out; see night_sky.gd.
-const DISH_AT := Vector2(-29.5, -76.0)  ## The big radio telescope, seen from above: x and z.
-const DISHES: Array[Vector2] = [Vector2(-11.5, -99), Vector2(-66, -108)]  ## The two small ones.
-const HUT_AT := Vector2(-24.0, -69.0)
-const LANES := [[1.5, Color("6f8250")], [1.15, Color("a8a48e")], [0.3, Color("7f8a62")]]  ## The road, with grass between the wheel tracks: how wide, and the colour.
-const HUT_TURN := -0.1
-const HUT_SHEET := Vector2i(256, 256)
+const DOORSTEP := -0.35  ## Height of the ground by the walls,
+const RISE := 36.0       ## and how far from them it is down on the plain.
+const DISH_AT := Vector2(-30.5, -99.5)  ## The big radio telescope, seen from above: x and z.
+const DISH := 11.5       ## The radius of its dish.
+const DISHES: Array[Vector2] = [Vector2(-12.7, -111), Vector2(-54, -98)]  ## The two small ones,
+const SMALL: Array[float] = [7.5, 6.5]  ## and their radii.
+const CAR_AT := Vector2(-20.0, -91.0)
 const EYES := 1.64  ## As in intro.gd: from this height the outside is drawn as it really looks.
-const SCALE := 0.4  ## Outside, a real metre is this long, so that a dish as big as a house fits in the window.
-const TREES: Array[Vector2] = [Vector2(-15, -70), Vector2(-39, -64), Vector2(-6, -62), Vector2(-55, -78), Vector2(2, -48),
-	Vector2(-7.5, -80), Vector2(-17, -86), Vector2(-20, -92), Vector2(-46, -92), Vector2(13, -47)]  ## Birches that were left standing in the clearing.
-const FIELD_NEAR := 12.0
+const SCALE := 0.4  ## The land is drawn this small, so that all of the valley fits in the window. What stands on it is at full size.
+const TREES: Array[Vector2] = [Vector2(-39, -64), Vector2(-46, -76), Vector2(-49, -70), Vector2(22, -52), Vector2(27, -61)]  ## Birches that were left standing in the clearing, clear of the dishes and the fjord.
 const FIELD_FAR := 118.0  ## Beyond this there is only the picture in skyline.gd.
-const FIELD_LINES := Vector2(-0.92, 1.7)  ## The sheet for the ground starts at this x per metre of distance, and is this wide.
-const FIELD_SHEET := Vector2i(2048, 512)
 const FLAT := Vector2(-0.92, 0.78)  ## Between these x per metre of distance the ground lies straight ahead. Beyond them it curves around you; see _bend().
-const SIDE := 1.0                   ## How much further it goes on, to either side: enough for the view from the far corners of the room.
-const BEHIND := Vector2(3.45, 3.01)  ## And from there, how far to the left and right until the two sides meet behind the station. Only seen from the roof.
 const LOT := Vector2(10.5, -5.0)  ## The middle of the gravel in front of the station, where the road ends.
 const LOT_SIZE := Vector2(5.0, 4.4)
-const BIRCHES := 6  ## How many different ones are drawn.
-const BIRCH_SHEET := Vector2i(1536, 256)
 
 
 const GLASS := """
@@ -406,7 +399,6 @@ var _quarters: Quarters
 ## How much your eyes are used to the dark outside, 0 to 1.
 var outdoors := 0.0
 var _seen_outdoors := 0.0
-var _birch: StandardMaterial3D
 var _land: Array[Node3D] = []  ## What is outside: seen from the window and from the roof.
 var _rooms := {}           ## The rooms behind the control room, as nodes to show and hide.
 var _control: Array[Node3D] = []  ## Everything in the control room, for the same.
@@ -416,6 +408,7 @@ var _layer := 1            ## and its render layer.
 var _heights := Marshalls.base64_to_raw(Valley.GROUND)
 var _woods := Marshalls.base64_to_raw(Valley.WOODS)
 var sky := NightSky.new()  ## What is up there, and where.
+var wilds := Wilds.new(self)  ## The ground close by, and what grows on it.
 var skyline := Skyline.new(sky)  ## The land against it.
 var _moon: DirectionalLight3D
 var _needles: Array[Node3D] = []
@@ -434,7 +427,6 @@ var _blob: StandardMaterial3D
 var _crease_noise := FastNoiseLite.new()  ## For rumpled cloth.
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
-var _tint: FastNoiseLite
 var _way_out := PackedVector2Array()  ## Points along _road_out().
 
 
@@ -492,6 +484,7 @@ func lighten() -> void:
 	# Without shadows, the walls don't stop light from falling into the next room.
 	for light: String in ["ceiling light", "hall light"]:
 		_lights[light].lights[0][0].light_cull_mask = 1 if light == "ceiling light" else Quarters.HALL
+	wilds.lighten()
 
 
 ## Turns one of LIGHTS on or off. Returns whether it is on now.
@@ -1221,11 +1214,21 @@ func _ribbed(at: Vector3, profile: Array, ribs: int, detail: int, dice: RandomNu
 # Ravnmoen, a plain above a fjord, on a scale of 2 : 5. The place is invented: tools/make_valley.py
 # shapes it, and the view beyond it.
 
-## Height of the ground.
+## Height of the ground, where _bend() moves this place to.
 func _field(x: float, z: float) -> float:
 	var at := _bend(Vector3(x, 0, z))
-	return EYES - Valley.EYES * SCALE + _ground_at(Skyline.on_map(at.x, at.z)) * SCALE \
-		+ sin(x * 0.17 - z * 0.13 + 2.0) * 0.10 + sin(x * 0.31 + z * 0.23) * 0.06
+	return height_at(Vector2(at.x, at.z))
+
+
+## The same for where a place really is.
+func height_at(at: Vector2) -> float:
+	# The house stands on a low rise, so that you step out of the door and not off a cliff.
+	var gap := INF
+	for wing in Rooftop.WINGS:
+		gap = minf(gap, at.distance_to(at.clamp(wing.position, wing.end)))
+	var land := EYES - Valley.EYES * SCALE + _ground_at(Skyline.on_map(at.x, at.y)) * SCALE \
+		+ sin(at.x * 0.17 - at.y * 0.13 + 2.0) * 0.10 + sin(at.x * 0.31 + at.y * 0.23) * 0.06
+	return lerpf(DOORSTEP, land, smoothstep(1.0, RISE, gap))
 
 
 ## The height of a place at full size, in metres above the ground at the station. Smooth between the points.
@@ -1266,13 +1269,11 @@ func _from_clearing(at: Vector2) -> float:
 func _build_outside() -> void:
 	_build_sky()
 	add_child(skyline)
-	_build_ground()
-	_plant_woods()
-	_plant_behind()
+	wilds.build()
 	var first := _parts.size()
-	_build_dish(DISH_AT, 4.6, true)
-	_build_dish(DISHES[0], 3.0, false)
-	_build_dish(DISHES[1], 2.6, false)
+	_build_dish(DISH_AT, DISH, true)
+	for i in DISHES.size():
+		_build_dish(DISHES[i], SMALL[i], false)
 	_build_yard()
 	for i in range(first, _parts.size()):
 		_parts[i].layers = OUTSIDE
@@ -1370,272 +1371,8 @@ static func _unbend(at: Vector2) -> Vector2:
 	return Vector2(edge + (way - atan(edge)) * (1.0 + edge * edge), -1.0) * ahead
 
 
-## Bends a mesh made by Shapes.terrain.
-func _bent(arrays: Array) -> Array:
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	for i in verts.size():
-		normals[i] = normals[i].rotated(Vector3.UP, -_bend_turn(verts[i]))
-		verts[i] = _bend(verts[i])
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	return arrays
-
-
-func _columns(from: float, to: float, count: int) -> PackedFloat32Array:
-	var lines := PackedFloat32Array()
-	for i in count + 1:
-		lines.append(lerpf(from, to, float(i) / count))
-	return lines
-
-
-## Trees where woods grow, apart from the clearing: birch, which has dropped its leaves by now,
-## with some planted spruce.
-func _plant_woods() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 8
-	var spruce: Array[Transform3D] = []
-	var birch: Array[Vector4] = []
-	for i in 5200:
-		var d := sqrt(rng.randf_range(30.0 * 30.0, FIELD_FAR * FIELD_FAR))
-		var spot := Vector2(d * rng.randf_range(FLAT.x - SIDE, FLAT.y + SIDE), -d)
-		var tall := rng.randf_range(1.7, 3.2)
-		var planted := sin(spot.x * 0.06 + 2.0) + sin(spot.y * 0.1 + spot.x * 0.03) > 1.55
-		var edge := _from_clearing(spot)
-		if edge < 0.0:
-			continue
-		if edge < 5.0:
-			tall *= 0.65  # young ones along the edge
-		var foot := _bend(_on_ground(spot, -0.1))
-		if not _is_wood(foot.x, foot.z):
-			continue
-		# Those in front of the fjord have been cut, for the view.
-		var line := spot.x / d
-		if line > -0.34 and line < 0.55 and (foot.y + tall - EYES) / Vector2(foot.x, foot.z).length() > -0.062:
-			continue
-		if planted:
-			_plant(spruce, foot, tall * 1.1, rng)
-		else:
-			birch.append(Vector4(foot.x, foot.y, foot.z, tall))
-	for tree in TREES:
-		var at := _on_ground(tree, -0.1)
-		birch.append(Vector4(at.x, at.y, at.z, rng.randf_range(2.3, 3.2)))
-	_grow(spruce, birch, rng, self)
-
-
-## The same behind the station, where nothing has been cleared.
-func _plant_behind() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9
-	var spruce: Array[Transform3D] = []
-	var birch: Array[Vector4] = []
-	for i in 9000:
-		var d := sqrt(rng.randf_range(26.0 * 26.0, FIELD_FAR * FIELD_FAR))
-		var k := rng.randf_range(-BEHIND.x, BEHIND.y)
-		var spot := Vector2(d * (k + (FLAT.x - SIDE if k < 0.0 else FLAT.y + SIDE)), -d)
-		var tall := rng.randf_range(1.7, 3.2)
-		var foot := _bend(_on_ground(spot, -0.1))
-		if not _is_wood(foot.x, foot.z):
-			continue
-		if sin(foot.x * 0.06 + 2.0) + sin(foot.z * 0.1 + foot.x * 0.03) > 1.35:
-			_plant(spruce, foot, tall * 1.1, rng)
-		else:
-			birch.append(Vector4(foot.x, foot.y, foot.z, tall))
-	_grow(spruce, birch, rng, _rooms.roof)
-
-
-func _grow(spruce: Array[Transform3D], birch: Array[Vector4], rng: RandomNumberGenerator, parent: Node3D) -> void:
-	var tiers := []
-	for t in [[0.27, 0.06, 0.52, Color(0.6, 0.6, 0.6)], [0.21, 0.32, 0.76, Color(0.8, 0.8, 0.8)], [0.14, 0.58, 1.0, Color.WHITE]]:
-		tiers.append([Shapes.crisp(Shapes.lathe([[t[0], t[1]], [0.0, t[2]]], 6)), Transform3D.IDENTITY, t[3]])
-	_scatter(Shapes.join(tiers), spruce, Color("2c4f3a"), Color("41664a"), rng, parent)
-	_plant_birches(birch, rng, parent)
-
-
-## Birches, each given as its place and height. From here they are flat pictures that face the
-## room, as their twigs are far thinner than a pixel.
-func _plant_birches(trees: Array[Vector4], rng: RandomNumberGenerator, parent: Node3D) -> void:
-	if not _birch:
-		_birch = _drawn(BIRCH_SHEET, _draw_birches, false)
-		_birch.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_birch.vertex_color_use_as_albedo = true
-		_birch.vertex_color_is_srgb = true
-		_birch.disable_fog = false
-	# They are see-through, so those behind have to be drawn first.
-	trees.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.x * a.x + a.z * a.z > b.x * b.x + b.z * b.z)
-	var all := []
-	for tree in trees:
-		var at := Vector3(tree.x, tree.y, tree.z)
-		var face := Basis(Vector3.UP, atan2(-at.x, -at.z))
-		var quad := QuadMesh.new()
-		quad.size = Vector2(tree.w * 0.9, tree.w)
-		var arrays := quad.get_mesh_arrays()
-		var kind := rng.randi() % BIRCHES
-		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-		var flip := rng.randf() < 0.5
-		for i in uvs.size():
-			uvs[i].x = (kind + (1.0 - uvs[i].x if flip else uvs[i].x)) / BIRCHES
-		arrays[Mesh.ARRAY_TEX_UV] = uvs
-		all.append([arrays, Transform3D(face, at + Vector3(0, tree.w * 0.5, 0)), Color.WHITE.darkened(rng.randf_range(0.0, 0.35))])
-	var woods := MeshInstance3D.new()
-	woods.mesh = Shapes.join(all)
-	woods.material_override = _birch
-	woods.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	woods.layers = OUTSIDE
-	parent.add_child(woods)
-
-
-## A row of bare birches in moonlight: pale stems, a haze of twigs, and the last yellow leaves.
-func _draw_birches(c: Control) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 41
-	var w := c.size.x / BIRCHES
-	for i in BIRCHES:
-		var stems := 1 + i % 3
-		for k in stems:
-			var out := (k - (stems - 1) * 0.5) * 0.13 + rng.randf_range(-0.04, 0.04)
-			_draw_birch(c, Vector2((i + 0.5) * w + out * 40.0, c.size.y), out, c.size.y * rng.randf_range(0.80, 0.97) * (1.0 - absf(out)), rng, i % 2 == 0)
-
-
-## One stem that leans `out`, with branches that reach up and out from low on it to the top.
-func _draw_birch(c: Control, foot: Vector2, out: float, tall: float, rng: RandomNumberGenerator, leaves: bool) -> void:
-	var stem := func(k: float) -> Vector2: return foot + Vector2(out * k + sin(k * 5.0 + out * 40.0) * 0.012, -k) * tall
-	for i in 26:
-		var k := lerpf(0.2, 0.97, i / 25.0)
-		var side := 1.0 if i % 2 else -1.0
-		var from: Vector2 = stem.call(k)
-		var reach := tall * (0.27 * sin(PI * pow(k, 0.8)) + 0.04) * rng.randf_range(0.7, 1.15)
-		var way := Vector2(side * rng.randf_range(0.5, 0.8), -1.0).normalized()
-		var tip := from + way * reach
-		c.draw_line(from, tip, Color(0.33, 0.34, 0.37, 0.95), 2.0, true)
-		for n in 7:
-			var at := from.lerp(tip, 0.25 + n * 0.12)
-			var end := at + way.rotated(rng.randf_range(-0.9, 0.9)) * reach * rng.randf_range(0.22, 0.42)
-			c.draw_line(at, end, Color(0.30, 0.29, 0.32, 0.75), 1.3, true)
-			# The finest twigs hang.
-			c.draw_line(end, end + Vector2(rng.randf_range(-3, 3), rng.randf_range(4, 12)), Color(0.30, 0.28, 0.31, 0.5), 1.1, true)
-			if leaves and rng.randf() < 0.16:
-				c.draw_circle(end, rng.randf_range(1.2, 2.4), Color("8f8248"), true, -1.0, true)
-	for i in 20:
-		var k := i / 20.0
-		c.draw_line(stem.call(k), stem.call(k + 0.05), Color("8796a0").lerp(Color("50535b"), k * k), lerpf(6.0, 1.2, k), true)
-		if i % 3 == 1:
-			c.draw_line(stem.call(k), stem.call(k) + Vector2(3, 0), Color("2f3238"), 1.6)
-
-
-func _plant(spots: Array[Transform3D], at: Vector3, h: float, rng: RandomNumberGenerator) -> void:
-	var wide := h * rng.randf_range(0.8, 1.15)
-	spots.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(wide, h, wide)), at))
-
-
-## Many copies of one mesh, each its own shade between two colours.
-func _scatter(mesh: Mesh, spots: Array[Transform3D], from: Color, to: Color, rng: RandomNumberGenerator, parent: Node3D) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = mesh
-	mm.instance_count = spots.size()
-	for i in spots.size():
-		mm.set_instance_transform(i, spots[i])
-		mm.set_instance_color(i, from.lerp(to, rng.randf()))
-	var all := MultiMeshInstance3D.new()
-	all.multimesh = mm
-	all.material_override = _painted()
-	all.layers = OUTSIDE
-	parent.add_child(all)
-
-
-## Landscape: coloured per vertex and lit only by the moon.
-func _painted() -> StandardMaterial3D:
-	var m := _mat(Color.WHITE, 1.0).duplicate() as StandardMaterial3D
-	m.metallic_specular = 0.0
-	return m
-
-
 func _on_ground(at: Vector2, up := 0.0) -> Vector3:
 	return Vector3(at.x, _field(at.x, at.y) + up, at.y)
-
-
-## The ground nearby. What grows there is drawn on a sheet that follows the lines of sight, so the
-## drawing is as sharp far away as it is nearby. There is one for what lies ahead, and one for
-## each side. From the roof you also see what is behind the station and right below it.
-func _build_ground() -> void:
-	var depths := PackedFloat32Array()
-	for j in 45:
-		depths.append(1.0 / lerpf(1.0 / FIELD_FAR, 1.0 / FIELD_NEAR, pow(j / 44.0, 1.0 / 0.6)))
-	var paint := func(at: Vector3, _up: Vector3) -> Color: return _shade(at)
-	var close := PackedFloat32Array([FIELD_NEAR + 0.5, 11.0, 9.5, 8.0, 6.5, 5.0, 3.0, 1.01])
-	var left := FLAT.x - SIDE - BEHIND.x
-	var right := FLAT.y + SIDE + BEHIND.y
-	for part in [[FIELD_LINES, 80, FIELD_SHEET, _draw_clearing], [Vector2(FLAT.x - SIDE, SIDE), 36, FIELD_SHEET / Vector2i(2, 1), _draw_heath.bind(33)],
-			[Vector2(FLAT.y, SIDE), 36, FIELD_SHEET / Vector2i(2, 1), _draw_heath.bind(34)],
-			[Vector2(left, BEHIND.x), 80, FIELD_SHEET, _draw_heath.bind(35), _rooms.roof], [Vector2(FLAT.y + SIDE, BEHIND.y), 80, FIELD_SHEET, _draw_heath.bind(36), _rooms.roof],
-			[Vector2(left, right - left), 160, FIELD_SHEET, _draw_heath.bind(37), _rooms.roof, close]]:
-		var lines: Vector2 = part[0]
-		var sheet := _drawn(part[2], part[3])
-		sheet.metallic_specular = 0.0
-		sheet.texture_repeat = false
-		sheet.uv1_scale = Vector3(1.0 / lines.y, 1, 1)
-		sheet.uv1_offset = Vector3(-lines.x / lines.y, 0, 0)
-		var far: PackedFloat32Array = part[5] if part.size() > 5 else depths
-		var height := _field if part.size() < 6 else func(x: float, z: float) -> float: return _field(x, z) - 0.03  # just under the edge of the others
-		_mesh(_bent(Shapes.terrain(_columns(lines.x, lines.x + lines.y, part[1]), far, height, paint)), sheet,
-			Vector3.ZERO, part[4] if part.size() > 4 else self).layers = OUTSIDE
-	_build_near_road()
-
-
-## How the ground differs from what is drawn on it, from place to place.
-func _shade(at: Vector3) -> Color:
-	if not _tint:
-		_tint = FastNoiseLite.new()
-		_tint.seed = 3
-		_tint.frequency = 0.05
-	var c := Color.WHITE.darkened(clampf(0.12 - _tint.get_noise_2d(at.x, at.z * 1.6) * 0.45, 0.0, 0.4))
-	return c.lerp(Color(0.40, 0.40, 0.44), 0.8 * smoothstep(-2.0, 4.0, _from_clearing(Vector2(at.x, at.z))))  # dead leaves under the trees
-
-
-## The end of the road, by the station. It is too close for the sheets, and only seen from the roof.
-func _build_near_road() -> void:
-	const RIM := 48
-	var road := _road_from_station()
-	for k in LANES.size():
-		var tris := PackedVector2Array()
-		for i in road.size() - 1:
-			if road[i].y > -FIELD_NEAR - 1.0 and (k < 2 or road[i].y < LOT.y - LOT_SIZE.y):
-				var q := _piece(road, i, LANES[k][0])
-				tris.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
-		if k < 2:
-			var rim := func(i: int) -> Vector2:
-				var a := i * TAU / RIM
-				return Vector2.from_angle(a) * (LOT_SIZE + Vector2.ONE * (0.18 - k * 0.18 + sin(a * 3.0 + 1.0) * 0.16 + sin(a * 7.0) * 0.07))
-			for i in RIM:
-				for ring in 5:
-					var a: Vector2 = rim.call(i)
-					var b: Vector2 = rim.call(i + 1)
-					var near := ring / 5.0
-					var far := near + 0.2
-					tris.append_array([LOT + a * near, LOT + a * far, LOT + b * far, LOT + a * near, LOT + b * far, LOT + b * near])
-		var verts := PackedVector3Array()
-		var normals := PackedVector3Array()
-		var colors := PackedColorArray()
-		for i in range(0, tris.size(), 3):
-			# Seen from above.
-			var turns := (tris[i + 1] - tris[i]).cross(tris[i + 2] - tris[i]) > 0.0
-			for n: int in [0, 1, 2] if turns else [0, 2, 1]:
-				var p := tris[i + n]
-				var spot := _unbend(p)
-				var up := _field(spot.x, spot.y)
-				var by := _unbend(p + Vector2(0.5, 0))
-				var on := _unbend(p + Vector2(0, 0.5))
-				verts.append(Vector3(p.x, up + 0.03 + 0.012 * k, p.y))
-				normals.append(Vector3(up - _field(by.x, by.y), 0.5, up - _field(on.x, on.y)).normalized())
-				colors.append((LANES[k][1] as Color) * _shade(Vector3(spot.x, 0, spot.y)))
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		arrays[Mesh.ARRAY_COLOR] = colors
-		_mesh(arrays, _painted(), Vector3.ZERO, _rooms.roof).layers = OUTSIDE
 
 
 ## A radio telescope with a dish of radius `r`. They all aim at the same spot in the sky.
@@ -1723,14 +1460,13 @@ func _build_dish(at: Vector2, r: float, fine: bool) -> void:
 			_rod(Vector3(p.x, 0.76, p.z), q, 0.006, white, tower)
 
 
-## What stands around the big dish: the control building, a car, and a fence along the road.
+## What stands around the big dish: a car, and a fence along the road.
 func _build_yard() -> void:
-	_build_hut()
-	_build_car(Vector2(-27.3, -68.2), 0.62)
+	_build_car(CAR_AT, 0.62)
 	var wood := _mat(Color("8b8574"))
 	var last := Vector3.ZERO
-	for i in 34:
-		var k := i / 33.0
+	for i in 42:
+		var k := i / 41.0
 		var post := _on_ground(_road(k) + Vector2(-1.5, 0.4))
 		if k > 0.5 and _from_road_out(Vector2(post.x, post.z)) < 1.1:
 			last = Vector3.INF  # an opening, where the road goes on
@@ -1742,187 +1478,13 @@ func _build_yard() -> void:
 		last = post
 
 
-## The building the big dish is run from: painted boards on a course of blocks, under a
-## pitched metal roof. The front faces you and the moon lights the gable on the right.
-func _build_hut() -> void:
-	var hut := Node3D.new()
-	add_child(hut)
-	hut.position = _on_ground(HUT_AT)
-	hut.rotation.y = HUT_TURN
-	var concrete := _mat(Color("8b8f89"))
-	var trim := _mat(Color("d9dbd0"))
-	var seam := _mat(Color("6f776f"))
-	var metal := _mat(Color("a9b2b6"))
-	var dark := _mat(Color("454f54"))
-	var glow := _drawn(HUT_SHEET, _draw_hut_sheet, false)
-
-	# Walls: blocks below and boards above, with a dark core that shows in the gaps. The top
-	# board is in the shade of the roof.
-	_box(Vector3(3.4, 0.8, 2.4), Vector3(0, -0.2, 0), concrete, hut, 0.02)
-	_box(Vector3(3.14, 1.35, 2.14), Vector3(0, 0.875, 0), seam, hut, 0.0)
-	for i in 9:
-		var low := i < 2
-		var tone := (Color("b3b6ab") if low else Color("dde1cf")).darkened(0.25 if i == 8 else [0.0, 0.06, 0.02, 0.09][i % 4])
-		_box(Vector3(3.22 if low else 3.2, 0.128, 2.22 if low else 2.2), Vector3(0, 0.27 + i * 0.15, 0), _mat(tone), hut, 0.0)
-	for x in [-1.6, 1.6]:
-		for z in [-1.1, 1.1]:
-			_box(Vector3(0.1, 1.35, 0.1), Vector3(x, 0.875, z), trim, hut, 0.0)
-	for x in [-1.6, 1.6]:
-		_gable(x, _mat(Color("d5dac8")), hut)
-	for i in 3:
-		_box(Vector3(0.02, 0.02, 1.62 - i * 0.54), Vector3(1.6, 1.7 + i * 0.15, 0), seam, hut, 0.0)
-	_box(Vector3(0.05, 0.24, 0.3), Vector3(1.61, 1.79, 0), dark, hut, 0.0)
-	for i in 3:
-		_box(Vector3(0.05, 0.03, 0.28), Vector3(1.64, 1.72 + i * 0.07, 0), metal, hut, 0.0)
-
-	# The roof: ribbed sheets, with boards under the edges, a gutter and a downpipe.
-	for side in [1.0, -1.0]:
-		var slope := Node3D.new()
-		hut.add_child(slope)
-		slope.position = Vector3(0, 1.82, side * 0.67)
-		slope.rotation.x = side * 0.5133
-		_box(Vector3(3.66, 0.05, 1.54), Vector3.ZERO, _mat(Color("55635f")), slope, 0.0)
-		for i in 13:
-			_box(Vector3(0.035, 0.035, 1.54), Vector3(-1.8 + i * 0.3, 0.04, 0), _mat(Color("6a7975")), slope, 0.0)
-		for x in [-1.81, 1.81]:
-			_box(Vector3(0.05, 0.13, 1.56), Vector3(x, -0.035, 0), trim, slope, 0.0)
-	_box(Vector3(3.7, 0.05, 0.2), Vector3(0, 2.215, 0), _mat(Color("6a7975")), hut, 0.015)
-	_box(Vector3(3.62, 0.1, 0.03), Vector3(0, 1.42, 1.3), trim, hut, 0.0)
-	_rod(Vector3(-1.84, 1.44, 1.36), Vector3(1.84, 1.44, 1.36), 0.045, dark, hut)
-	_mesh(Shapes.tube([Vector3(1.66, 1.42, 1.36), Vector3(1.66, 1.3, 1.3), Vector3(1.66, 1.2, 1.18), Vector3(1.66, 0.7, 1.18), Vector3(1.66, 0.16, 1.18), Vector3(1.7, 0.08, 1.28)], 0.032, 2, 5), dark, Vector3.ZERO, hut)
-
-	# The lit window, and a dark one in the gable with the sky in it.
-	_window(Vector2(1.16, 0.62), Vector3(-0.72, 0.98, 1.11), 0.0, Rect2(2, 2, 252, 140), 3, glow, hut)
-	_window(Vector2(0.62, 0.52), Vector3(1.61, 1.03, -0.1), PI * 0.5, Rect2(30, 152, 84, 80), 2, glow, hut)
-
-	# The door, up two steps, with a lamp over it.
-	_box(Vector3(0.62, 1.12, 0.1), Vector3(0.75, 0.76, 1.11), trim, hut, 0.0)
-	_box(Vector3(0.5, 1.02, 0.1), Vector3(0.75, 0.73, 1.16), _mat(Color("4a6a72")), hut, 0.0)
-	_box(Vector3(0.36, 0.3, 0.05), Vector3(0.75, 0.42, 1.235), _mat(Color("5a7c84")), hut, 0.0)
-	_pane(Vector2(0.24, 0.34), Vector3(0.75, 0.97, 1.265), Rect2(130, 152, 48, 66), glow, hut)
-	_box(Vector3(0.09, 0.03, 0.04), Vector3(0.93, 0.7, 1.26), metal, hut, 0.0)
-	_box(Vector3(0.9, 0.6, 0.55), Vector3(0.75, -0.1, 1.4), concrete, hut, 0.015)
-	_box(Vector3(0.9, 0.5, 0.3), Vector3(0.75, -0.15, 1.8), _mat(Color("7d827c")), hut, 0.015)
-	_box(Vector3(0.7, 0.012, 0.3), Vector3(0.75, 0.205, 1.42), dark, hut, 0.0)
-	for z in [1.2, 1.64, 1.92]:
-		_rod(Vector3(1.17, 0.0, z), Vector3(1.17, 0.68 if z < 1.7 else 0.55, z), 0.017, metal, hut)
-	_rod(Vector3(1.17, 0.68, 1.16), Vector3(1.17, 0.68, 1.64), 0.02, metal, hut)
-	_rod(Vector3(1.17, 0.68, 1.64), Vector3(1.17, 0.54, 1.95), 0.02, metal, hut)
-	_box(Vector3(0.26, 0.05, 0.22), Vector3(0.75, 1.4, 1.2), dark, hut, 0.0)
-	_pane(Vector2(0.18, 0.07), Vector3(0.75, 1.345, 1.26), Rect2(192, 152, 40, 20), glow, hut)
-
-	# By the gable: a cooling unit for the receivers, and the electricity cabinet.
-	_box(Vector3(0.34, 0.5, 0.62), Vector3(1.86, 0.4, -0.62), _mat(Color("c3c8c4")), hut, 0.02)
-	_mesh(Shapes.lathe([[0.2, 0.0], [0.2, 0.09], [0.16, 0.09], [0.16, 0.05], [0.05, 0.05], [0.05, 0.1], [0.0, 0.1]], 16), dark, Vector3(1.86, 0.4, -0.32), hut).rotation.x = PI * 0.5
-	for y in [0.24, 0.32, 0.4, 0.48, 0.56]:
-		_box(Vector3(0.05, 0.025, 0.5), Vector3(2.05, y, -0.62), dark, hut, 0.0)
-	_box(Vector3(0.36, 0.5, 0.5), Vector3(1.86, -0.05, 0.66), concrete, hut, 0.0)
-	_box(Vector3(0.28, 0.62, 0.42), Vector3(1.86, 0.5, 0.66), _mat(Color("7f8f7d")), hut, 0.015)
-	_box(Vector3(0.33, 0.03, 0.47), Vector3(1.86, 0.825, 0.66), _mat(Color("93a390")), hut, 0.0)
-	_box(Vector3(0.12, 0.1, 0.05), Vector3(1.86, 0.63, 0.9), _mat(Color("d2b13c")), hut, 0.0)
-	_box(Vector3(0.05, 0.54, 0.02), Vector3(2.02, 0.5, 0.66), dark, hut, 0.0)
-	_rod(Vector3(1.74, 0.8, 0.83), Vector3(1.74, 1.4, 0.83), 0.02, dark, hut)
-
-	# On the roof: a vent, and a mast with a wind gauge and a whip aerial.
-	_cylinder(0.09, 0.4, Vector3(-0.95, 2.3, -0.12), metal, hut, -1.0, 12)
-	_mesh(Shapes.lathe([[0.17, 0.0], [0.17, 0.03], [0.0, 0.12]], 12), dark, Vector3(-0.95, 2.5, -0.12), hut)
-	_rod(Vector3(1.35, 1.9, -0.3), Vector3(1.35, 3.3, -0.3), 0.024, metal, hut)
-	_rod(Vector3(1.35, 3.3, -0.3), Vector3(1.35, 4.0, -0.3), 0.012, metal, hut, 0.006)
-	_rod(Vector3(1.12, 3.1, -0.3), Vector3(1.58, 3.1, -0.3), 0.014, metal, hut)
-	for x in [1.12, 1.58]:
-		_ball(0.05, Vector3(x, 3.16, -0.3), dark, hut, 6)
-	_rod(Vector3(1.35, 2.75, -0.3), Vector3(0.7, 2.2, -0.05), 0.007, metal, hut)
-
-	# A cable tray on short legs, round to the front of the tower.
-	var route: Array[Vector2] = [HUT_AT + Vector2(-1.5, -0.5), Vector2(-26.7, -70.3), Vector2(-27.8, -71.2), Vector2(-28.4, -72.6), Vector2(-28.8, -74.2)]
-	for i in route.size():
-		var at := _on_ground(route[i], 0.62)
-		_box(Vector3(0.08, 0.9, 0.08), at - Vector3(0, 0.45, 0), metal, null, 0.0)
-		if i > 0:
-			var last := _on_ground(route[i - 1], 0.62)
-			_rod(last, at, 0.075, metal)
-			_rod(last + Vector3(0, 0.09, 0), at + Vector3(0, 0.09, 0), 0.05, dark)
-
-
-## The triangle of wall under the end of the roof.
-func _gable(x: float, m: Material, parent: Node3D) -> void:
-	var side := signf(x)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(x, 1.55, 1.1 * side), Vector3(x, 2.17, 0), Vector3(x, 1.55, -1.1 * side)])
-	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3(side, 0, 0), Vector3(side, 0, 0), Vector3(side, 0, 0)])
-	_mesh(arrays, m, Vector3.ZERO, parent)
-
-
-## An upright picture: the part of the hut's sheet inside `cut` (pixels).
-func _pane(dims: Vector2, at: Vector3, cut: Rect2, m: Material, parent: Node3D) -> void:
-	var pane := _quad(dims, at, m, parent)
-	var uvs: PackedVector2Array = pane.arrays[Mesh.ARRAY_TEX_UV]
-	for i in uvs.size():
-		uvs[i] = (cut.position + uvs[i] * cut.size) / Vector2(HUT_SHEET)
-	pane.arrays[Mesh.ARRAY_TEX_UV] = uvs
-
-
-## Seen from some 70 m away, things closer together than about 5 cm would flicker. So the
-## glass, frames and doors of the hut stand well clear of the walls.
-func _window(dims: Vector2, at: Vector3, turn: float, cut: Rect2, lights: int, m: Material, parent: Node3D) -> void:
-	var frame := Node3D.new()
-	parent.add_child(frame)
-	frame.position = at
-	frame.rotation.y = turn
-	var trim := _mat(Color("d9dbd0"))
-	_pane(dims, Vector3(0, 0, 0.06), cut, m, frame)
-	for y in [-0.5, 0.5]:
-		_box(Vector3(dims.x + 0.14, 0.06, 0.14), Vector3(0, y * (dims.y + 0.06), 0.06), trim, frame, 0.0)
-	for i in lights + 1:
-		var edge := i == 0 or i == lights
-		_box(Vector3(0.06 if edge else 0.035, dims.y, 0.14 if edge else 0.1), Vector3((float(i) / lights - 0.5) * (dims.x + (0.06 if edge else 0.0)), 0, 0.06), trim, frame, 0.0)
-	_box(Vector3(dims.x + 0.22, 0.035, 0.2), Vector3(0, -dims.y * 0.5 - 0.07, 0.08), trim, frame, 0.0)
-
-
-## What is seen in the hut's windows: the lit control room, the night sky in the dark glass,
-## a frosted pane, and the lamp.
-func _draw_hut_sheet(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("f2b566"))
-	for i in 14:
-		c.draw_rect(Rect2(0, 134 - i * 10, 256, 10), Color("d99a50").lerp(Color("ffd48c"), i / 13.0))
-	c.draw_rect(Rect2(84, 26, 90, 5), Color("fff3cf"))
-	# Racks with little lamps, someone's chart on the wall, and a desk with a screen and a lamp.
-	for x in [8, 48]:
-		c.draw_rect(Rect2(x, 40, 36, 104), Color("6b4a2c"))
-		for i in 6:
-			c.draw_rect(Rect2(x + 4, 46 + i * 15, 28, 11), Color("86603a"))
-			c.draw_rect(Rect2(x + 7 + i * 7 % 18, 50 + i * 15, 4, 3), Color("ffe9a8"))
-	c.draw_rect(Rect2(112, 46, 38, 30), Color("fbe3b4"))
-	c.draw_polyline(PackedVector2Array([Vector2(116, 68), Vector2(126, 66), Vector2(131, 52), Vector2(136, 67), Vector2(146, 66)]), Color("8a5c34"), 2.0)
-	c.draw_rect(Rect2(100, 112, 156, 32), Color("7a5532"))
-	c.draw_rect(Rect2(116, 84, 38, 29), Color("5b4028"))
-	c.draw_rect(Rect2(120, 88, 30, 20), Color("a9c79a"))
-	c.draw_line(Vector2(206, 112), Vector2(214, 82), Color("5b4028"), 4.0)
-	c.draw_line(Vector2(214, 82), Vector2(196, 74), Color("5b4028"), 4.0)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(200, 66), Vector2(182, 84), Vector2(206, 88)]), Color("5b4028"))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(184, 85), Vector2(204, 88), Vector2(214, 112), Vector2(170, 112)]), Color(1, 0.95, 0.78, 0.5))
-	# The blind, pulled down a third.
-	for i in 5:
-		c.draw_rect(Rect2(0, i * 6, 256, 4), Color("c98f4c"))
-	# Dark glass: the sky, hills, and a smear of moon.
-	for i in 11:
-		c.draw_rect(Rect2(0, 146 + i * 10, 120, 10), Color("4d6b80").lerp(Color("1c2f3d"), i / 10.0))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(0, 256), Vector2(0, 222), Vector2(34, 208), Vector2(66, 220), Vector2(94, 204), Vector2(120, 214), Vector2(120, 256)]), Color("172630"))
-	for i in 4:
-		c.draw_circle(Vector2(84, 176), 15 - i * 3, Color(0.8, 0.88, 0.92, 0.22), true, -1.0, true)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(14, 256), Vector2(40, 146), Vector2(54, 146), Vector2(28, 256)]), Color(0.7, 0.8, 0.88, 0.14))
-	c.draw_rect(Rect2(124, 146, 60, 80), Color("d9a05a"))
-	c.draw_rect(Rect2(124, 186, 60, 40), Color("b98346"))
-	c.draw_rect(Rect2(186, 146, 52, 32), Color("ffdf9e"))
-
-
 ## Somebody's estate car. `turn` 0 has its nose towards you.
 func _build_car(at: Vector2, turn: float) -> void:
 	var car := Node3D.new()
 	add_child(car)
 	car.position = _on_ground(at)
 	car.rotation.y = turn
+	car.scale = Vector3.ONE / SCALE  # modelled at the scale of the land
 	var paint := _mat(Color("8a4d45"))
 	var glass := _mat(Color("3a4c5a"))
 	var black := _mat(Color("2a2d2f"))
@@ -1950,13 +1512,13 @@ func _build_car(at: Vector2, turn: float) -> void:
 
 ## The gravel road, from the field in front of the window to the dish: k runs from 0 to 1.
 func _road(k: float) -> Vector2:
-	return Vector2(6, -24).bezier_interpolate(Vector2(2, -44), Vector2(-34, -44), DISH_AT + Vector2(2, 5), k)
+	return Vector2(6, -24).bezier_interpolate(Vector2(2, -44), Vector2(-34, -44), DISH_AT + Vector2(3, 9), k)
 
 
 ## Halfway to the dish another road branches off, to the coast: this far on it leaves the plain. It
 ## goes on from the same place in ROADS in tools/make_valley.py.
 func _road_out(k: float) -> Vector2:
-	return _road(0.5).bezier_interpolate(Vector2(-32, -56.5), Vector2(-66, -84), Vector2(-92, -118), k)
+	return _road(0.5).bezier_interpolate(Vector2(-29, -61), Vector2(-66, -84), Vector2(-92, -118), k)
 
 
 ## How far a place is from that.
@@ -1984,89 +1546,11 @@ func _road_from_station() -> PackedVector2Array:
 	return points
 
 
-## The corners of a piece of road, `wide` across, from point `i` to the next.
-func _piece(road: PackedVector2Array, i: int, wide: float) -> PackedVector2Array:
-	var side := func(k: int) -> Vector2: return (road[mini(k + 1, road.size() - 1)] - road[maxi(k - 1, 0)]).orthogonal().normalized() * wide * 0.5
-	return PackedVector2Array([road[i] - side.call(i), road[i + 1] - side.call(i + 1), road[i + 1] + side.call(i + 1), road[i] + side.call(i)])
-
-
-## Where a place on the ground is on the sheet for the ground, in pixels.
-func _on_sheet(at: Vector2, lines := FIELD_LINES, size := FIELD_SHEET) -> Vector2:
-	var k := (1.0 / maxf(-at.y, 1.0) - 1.0 / FIELD_FAR) / (1.0 / FIELD_NEAR - 1.0 / FIELD_FAR)
-	return Vector2((at.x / -at.y - lines.x) / lines.y, pow(clampf(k, 0.0, 1.0), 0.6)) * Vector2(size)
-
-
-## An outline on the ground, given as [right, towards you] from the middle of the hut.
-func _by_hut(corners: Array) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for p in corners:
-		pts.append(HUT_AT + Vector2(p[0], p[1]).rotated(-HUT_TURN))
-	return pts
-
-
-func _patch(c: Control, outline: PackedVector2Array, color: Color, lines := FIELD_LINES) -> void:
-	var pts := PackedVector2Array()
-	for p in outline:
-		pts.append(_on_sheet(p, lines, Vector2i(c.size)))
-	if pts.is_empty() or Array(pts).all(func(p: Vector2) -> bool: return p.x < 0.0) or Array(pts).all(func(p: Vector2) -> bool: return p.x > c.size.x):
-		return
-	if not Geometry2D.triangulate_polygon(pts).is_empty():
-		c.draw_colored_polygon(pts, color)
-
-
 func _oval(at: Vector2, size: Vector2, turn := 0.0) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for i in 20:
 		pts.append(at + (Vector2.from_angle(i * TAU / 20.0) * size).rotated(turn))
 	return pts
-
-
-## Heath in October: faded grass, brown heather, and wetter spots where it is rust red or pale.
-func _draw_heath(c: Control, which: int) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = which
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("77744c"))
-	var tones := [Color("8f8656"), Color("6a6546"), Color("a39662"), Color("7a5f45"), Color("5f6245"), Color("8a6f4a")]
-	for i in 420:
-		var at := Vector2(rng.randf(), pow(rng.randf(), 1.2)) * c.size
-		var size := Vector2(rng.randf_range(30, 150), rng.randf_range(4, 13)) * (0.35 + 1.2 * at.y / c.size.y)
-		var tone: Color = tones[rng.randi() % tones.size()]
-		for k in 3:
-			c.draw_colored_polygon(_oval(at, size * (1.0 - k * 0.22)), Color(tone, 0.13))
-	for i in 1800:
-		var at := Vector2(rng.randf(), pow(rng.randf(), 1.3)) * c.size
-		var w := rng.randf_range(3, 16) * (0.4 + at.y / c.size.y)
-		c.draw_line(at, at + Vector2(w, 0), Color(0.20, 0.18, 0.12, 0.20) if i % 3 else Color(0.90, 0.84, 0.62, 0.16), rng.randf_range(1, 2.5))
-
-
-## The clearing: heath, the road, and the shadows of what stands there.
-func _draw_clearing(c: Control) -> void:
-	_draw_heath(c, 31)
-	var to_dish := PackedVector2Array()
-	for i in 21:
-		to_dish.append(_road(0.5 + i / 40.0))
-	for lane: Array in LANES:
-		for road: PackedVector2Array in [_road_from_station(), to_dish]:
-			for i in road.size() - 1:
-				if road[i].y < -FIELD_NEAR:
-					_patch(c, _piece(road, i, lane[0]), lane[1])
-	_patch(c, _oval(DISH_AT + Vector2(2.5, 0.8), Vector2(6.5, 4.0)), Color("a19e88"))
-	# Shadows fall away from the moon, and are long while it is low.
-	var away := -Vector2(sky.moon.x, sky.moon.z).normalized()
-	var stretch := 1.0 / tan(asin(sky.moon.y))
-	for tree in TREES:
-		_patch(c, _oval(tree + away * 1.4 * stretch, Vector2(1.4 * stretch, 0.35), away.angle()), Color(0.10, 0.11, 0.12, 0.18))
-	_patch(c, _oval(DISH_AT + away * 3.0 * stretch, Vector2(3.0 * stretch, 3.2), away.angle()), Color(0.07, 0.10, 0.11, 0.3))
-	# The building: gravel in front, its shadow, and warm light from the window.
-	_patch(c, _oval(HUT_AT + Vector2(-0.8, 1.6), Vector2(4.6, 2.5)), Color("9a9782"))
-	_patch(c, _oval(Vector2(-27.4, -68.2), Vector2(2.2, 2.0)), Color("9a9782"))
-	_patch(c, _oval(HUT_AT + away * 0.9 * stretch, Vector2(1.0 * stretch, 2.2), away.angle()), Color(0.05, 0.14, 0.1, 0.5))
-	for i in 3:
-		_patch(c, _by_hut([[-1.8 - i * 0.08, -1.3], [1.8 + i * 0.35, -1.3], [1.8 + i * 0.35, 1.25 + i * 0.12], [-1.8 - i * 0.08, 1.25 + i * 0.12]]), Color(0.05, 0.1, 0.1, 0.28))
-	for i in 5:
-		var k := i / 4.0
-		_patch(c, _by_hut([[-1.35, 1.1], [-0.1, 1.1], [0.35 - k * 0.4, 3.9 - k * 1.5], [-1.8 + k * 0.4, 3.9 - k * 1.5]]), Color(1.0, 0.66, 0.3, 0.2))
-	_patch(c, _oval(Vector2(-27.45, -68.3), Vector2(1.15, 0.85), 0.5), Color(0.04, 0.08, 0.08, 0.55))
 
 
 # --- the desk and what is on it ---
@@ -4841,6 +4325,15 @@ func _drawn(px: Vector2i, draw: Callable, opaque := true, density := 1) -> Stand
 	return m
 
 
+## The same for materials with their own shaders, where the picture goes into `slot`: this one, and
+## `others` that need it too.
+func draw_into(m: ShaderMaterial, slot: String, px: Vector2i, draw: Callable, others: Array[ShaderMaterial] = []) -> void:
+	var view := _print_sheet({"px": px, "draw": draw, "density": 1, "mat": m})
+	_papers[-1].merge({"slot": slot, "others": others})
+	for each: ShaderMaterial in [m] + others:
+		each.set_shader_parameter(slot, view.get_texture())
+
+
 func _print_sheet(sheet: Dictionary) -> SubViewport:
 	var view := SubViewport.new()
 	view.size = sheet.px * sheet.density
@@ -6210,6 +5703,8 @@ func _warm_up() -> void:
 			kind = "cord"
 		elif g.material_override is ShaderMaterial and g.layers == OVERHEAD:
 			kind = "fitting"
+		elif g.material_override is ShaderMaterial and g.layers == OUTSIDE:
+			kind = str(g.material_override.shader)
 		elif g is MeshInstance3D:
 			kind = "glass"
 		if not kinds.has(kind):
@@ -6235,6 +5730,11 @@ func _settle_papers() -> void:
 	for p in _papers:
 		var img: Image = p.view.get_texture().get_image()
 		img.generate_mipmaps()
-		p.mat.albedo_texture = ImageTexture.create_from_image(img)
+		var picture := ImageTexture.create_from_image(img)
+		if p.has("slot"):
+			for m: ShaderMaterial in [p.mat] + p.others:
+				m.set_shader_parameter(p.slot, picture)
+		else:
+			p.mat.albedo_texture = picture
 		p.view.queue_free()
 	_papers.clear()

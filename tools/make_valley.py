@@ -30,6 +30,7 @@ LOW, HIGH = -10.0, 24.0
 WIDE, TALL = round(360 / STEP), round((HIGH - LOW) / STEP)
 GRID, SPACE = 23, 20.0  # The ground nearby: this many points to each side of the middle, this far apart.
 
+ROUND = 170.0        # How far below the top of a ridge its sides bend, in metres.
 TERRACE = 70.0       # How high the station's own ground lies.
 AHEAD = math.radians(200)  # Where the window looks: FACING in night_sky.gd.
 
@@ -121,8 +122,13 @@ def land(x, y, detail=1.0):
             foot = shelf if k == 0 else 120
             part = 1 - math.exp(-(max(0.0, away - foot) / 1650) ** 1.35)
             up = max(floor, 0) + min(away, foot) * (0.026 if k == 0 else 0.05) + part * (summit - max(floor, 0))
+        # Where two slopes meet they make a ridge, and the ice has rounded it.
+        near = max(0.0, 1 - abs(up - best) / ROUND) if best < 1e9 else 0.0
         if up < best:
-            best, steep = up, part
+            best, steep = up, part + (steep - part) * near * 0.5
+        else:
+            steep += (part - steep) * near * 0.5
+        best -= near * near * ROUND / 4 * ease(500, 2500, home)
     # Ridges and gullies, the more the higher.
     if steep > 0.001:
         size, much, total, last = 2300.0, 330.0, 0.0, 1.0

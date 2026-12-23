@@ -10,6 +10,7 @@ const SNOW_LINE := 420.0  ## Metres above the sea. Patches of the first snow lie
 const LAND := "shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, depth_draw_always;
 uniform sampler2D picture : filter_linear, repeat_enable;
+uniform sampler2D dice : filter_linear, repeat_enable;
 uniform vec3 moon;  // east, north, up
 uniform float low;
 uniform float high;
@@ -20,22 +21,51 @@ varying vec3 way;
 void vertex() {
 	way = VERTEX;
 }
-float hash(vec2 p) {
-	p = fract(p * vec2(0.1031, 0.1130));
-	p += dot(p, p.yx + 33.33);
-	return fract((p.x + p.y) * p.x * 7.13);
+// Random numbers and smooth noise, four of each, looked up instead of worked out: this fills much
+// of the view, so it has to be cheap.
+vec4 hashes(vec2 p) {
+	return texelFetch(dice, ivec2(mod(floor(p), 256.0)), 0);
+}
+vec4 noises(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	return textureLod(dice, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0);
 }
 float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+	return noises(p).r;
 }
 // Noise whose grains keep their real size: `size` in degrees shrinks with the distance.
-float grain(vec2 p, float size) {
+vec4 grains(vec2 p, float size) {
 	float level = log2(max(size, 0.01));
 	float a = exp2(floor(level));
-	return mix(noise(p / a), noise(p / (a * 2.0) + 17.0), fract(level));
+	return mix(noises(p / a), noises(p / (a * 2.0) + 17.0), fract(level));
+}
+// A wooded slope: rows of crowns, each in front of the next. `size` is how tall a tree looks, in
+// degrees, and `pointed` is 1 for spruce. Gives how light it is, and a number that differs from tree to tree.
+vec2 row_of_trees(vec2 p, float pointed) {
+	p.x += (noise(p * vec2(3.1, 4.3)) - 0.5) * 0.5;  // ragged edges
+	for (float k = -2.0; k <= 0.0; k++) {  // the nearest row first
+		float row = floor(p.y) + k;
+		vec4 shift = hashes(vec2(row, 9.0));
+		float x = p.x * (0.85 + 0.3 * shift.r) + shift.g * 7.0;
+		vec4 tree = hashes(vec2(x, row));
+		float who = tree.r;
+		float also = tree.g;
+		float y = (p.y - row - 0.9 * also) / (1.1 + 1.3 * tree.b);
+		float wide = mix(0.62 * sqrt(max(0.0, 1.0 - y * y)), 0.55 * (1.0 - y), pointed) * (0.65 + 0.5 * also);
+		if (y > 0.0 && y < 1.0 && abs(fract(x) - 0.5 + (who - 0.5) * 0.4) < wide) {
+			return vec2(0.25 + 0.75 * y * (0.6 + 0.6 * also), who);
+		}
+	}
+	return vec2(0.2, 0.5);
+}
+vec2 trees(vec2 p, float size, float pointed) {
+	float level = log2(size);
+	float a = exp2(floor(level));
+	float k = smoothstep(0.35, 0.65, fract(level));
+	vec2 one = k < 1.0 ? row_of_trees(p / (a * vec2(0.55, 0.42)), pointed) : vec2(0.0);
+	vec2 two = k > 0.0 ? row_of_trees(p / (a * vec2(1.10, 0.84)) + 17.0, pointed) : vec2(0.0);
+	return mix(one, two, k);
 }
 float ridge(float turn) {
 	float x = turn * float(textureSize(picture, 0).x) - 0.5;
@@ -64,18 +94,34 @@ void fragment() {
 	float height = eye + far * tan(radians(up)) + far * far * 6.8e-8;
 	vec2 p = vec2(turn * 360.0, up * 1.6);
 
+	vec2 place = far * vec2(sin(turn * 6.28318), cos(turn * 6.28318)) + height * 1.3;  // in metres
+	vec2 q0 = vec2(turn * 360.0, up);
+
 	// The ground: heath and bog, then stones, then snow where it can lie.
-	float rough = grain(p, 5000.0 / far) * 0.6 + grain(p * 1.7 + 5.0, 2200.0 / far) * 0.4;
-	vec3 c = mix(vec3(0.30, 0.29, 0.20), vec3(0.34, 0.36, 0.38), clamp(kind.g + smoothstep(350.0, 650.0, height), 0.0, 1.0));
+	vec4 small = grains(p * vec2(1.0, 1.4) + 9.0, 850.0 / far);
+	vec4 least = grains(p + 23.0, 330.0 / far);
+	float rough = grains(p, 5000.0 / far).r * 0.42 + grains(p * 1.7 + 5.0, 2200.0 / far).r * 0.26 + small.r * 0.19 + least.r * 0.13;
+	// Crags, that are too small for the picture.
+	lean.xy += (small.gb - 0.5) * 0.55 * smoothstep(0.98, 0.80, lean.z) + (least.gb - 0.5) * 0.28;
+	lean = normalize(lean);
+	vec3 c = mix(mix(vec3(0.27, 0.265, 0.215), vec3(0.20, 0.195, 0.18), smoothstep(0.45, 0.6, rough)), vec3(0.34, 0.36, 0.38), clamp(kind.g + smoothstep(350.0, 650.0, height), 0.0, 1.0));
 	c *= 0.72 + 0.5 * rough;
 	float snow = smoothstep(-90.0, 130.0, height - SNOW + (rough - 0.5) * 420.0 - (0.93 - lean.z) * 700.0);
 	c = mix(c, vec3(0.86, 0.92, 0.98), snow);
-	// Bare birch woods with some spruce: dark, with pale stems.
-	float crowns = grain(p * vec2(1.0, 0.6), 300.0 / far) * 0.65 + grain(p * vec2(1.0, 1.5) + 3.0, 1500.0 / far) * 0.35;
-	float stems = noise(p * vec2(9.0, 2.6) + 9.0) * smoothstep(400.0, 1100.0, far) * smoothstep(6000.0, 2500.0, far);
-	vec3 wood = mix(vec3(0.150, 0.150, 0.145), vec3(0.270, 0.250, 0.235), crowns) + 0.09 * smoothstep(0.62, 0.95, stems);
-	wood = mix(wood, vec3(0.075, 0.130, 0.105), smoothstep(0.66, 0.80, grain(p * vec2(1.0, 1.8) + 31.0, 1900.0 / far)) * smoothstep(300.0, 120.0, height));
-	c = mix(c, wood, kind.r * (1.0 - 0.75 * snow));
+	// Bare birch woods with some spruce. Where you can't tell the trees apart, only their mean is left.
+	float stand = noise(place / 330.0) * 0.6 + noise(place / 120.0 + 7.0) * 0.4;
+	vec2 tree = vec2(0.45, 0.5);
+	if (far < 9000.0 && kind.r > 0.0) {
+		tree = mix(trees(q0, clamp(460.0 / far, 0.12, 0.85), smoothstep(0.5, 0.6, stand)), tree, smoothstep(3500.0, 9000.0, far));
+		tree.x *= mix(1.0, 0.7 + 0.6 * noise(q0 * 22.0), smoothstep(1600.0, 500.0, far));  // twigs
+	}
+	float spruce = smoothstep(0.54, 0.62, stand + (tree.y - 0.5) * 0.30) * smoothstep(320.0, 140.0, height);
+	vec3 wood = mix(vec3(0.080, 0.080, 0.085), vec3(0.330, 0.305, 0.300), tree.x * (0.8 + 0.4 * tree.y));
+	wood = mix(wood, mix(vec3(0.035, 0.055, 0.050), vec3(0.125, 0.175, 0.145), tree.x), spruce);
+	wood *= 0.80 + 0.40 * noise(place / 210.0 + 31.0);
+	float edge = smoothstep(0.35, 0.65, kind.r + (rough - 0.5) * 0.7 + (tree.y - 0.5) * 0.25);
+	c = mix(c, wood, edge * (1.0 - 0.75 * snow));
+	lean = mix(lean, normalize(lean + vec3(0.0, 0.0, 0.5)), edge);  // crowns are round
 
 	// The moon lights the slopes that lean towards it, and the sky what lies open to it.
 	float lit = max(0.0, dot(lean, moon));
@@ -118,8 +164,9 @@ func _ready() -> void:
 	shader.code = LAND.replace("SNOW", "%.1f" % SNOW_LINE)
 	var m := ShaderMaterial.new()
 	m.shader = shader
-	m.render_priority = -1  # before the stars, which it hides
+	m.render_priority = -4  # before the stars, which it hides, and the trees in wilds.gd
 	m.set_shader_parameter("picture", ImageTexture.create_from_image(image))
+	m.set_shader_parameter("dice", _dice())
 	m.set_shader_parameter("moon", _to_map(_sky.moon))
 	m.set_shader_parameter("low", Valley.LOW)
 	m.set_shader_parameter("high", Valley.HIGH)
@@ -148,6 +195,17 @@ func _ready() -> void:
 	add_child(land)
 	_lay_roads()
 	_light_houses()
+
+
+## Random numbers, four to a pixel.
+static func _dice() -> ImageTexture:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var bytes := PackedByteArray()
+	bytes.resize(256 * 256 * 4)
+	for i in 256 * 256:
+		bytes.encode_u32(i * 4, rng.randi())
+	return ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, bytes))
 
 
 func _process(_delta: float) -> void:
@@ -226,6 +284,7 @@ func _lay_roads() -> void:
 	m.disable_fog = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.render_priority = -3
 	var roads := MeshInstance3D.new()
 	roads.mesh = st.commit()
 	roads.material_override = m
@@ -250,6 +309,7 @@ func _light_houses() -> void:
 	m.disable_fog = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_texture = Shapes.radial(Color.WHITE, Color(1, 1, 1, 0), 0.3)
+	m.render_priority = -3
 	dot.material = m
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
