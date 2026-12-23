@@ -63,6 +63,7 @@ const LIST := Rect2(396, 4, 240, 336)
 
 
 ## The way out. It is shut. It is heavier than the doors indoors, and closes against rubber.
+## It opens outwards, so its hinges are on the other side.
 func _build_front_door() -> void:
 	var gap := FloorPlan.DOORWAY
 	var d := FloorPlan.FRONT_DOOR
@@ -81,8 +82,6 @@ func _build_front_door() -> void:
 	_build_leaf(n)
 	_build_push_bar(n)
 	_build_closer(n)
-	for y in [0.36, 1.46, 1.80]:
-		_build_hinge(Vector3(-0.424, y, 0.062), n)
 	# The threshold: a ramp of aluminium, with grooves to stand on.
 	var tread := PackedVector2Array([Vector2(0.112, 0.0), Vector2(0.112, 0.003)])
 	for z: float in [0.094, 0.083, 0.072, 0.061]:
@@ -180,7 +179,7 @@ func _countersunk(at: Vector3, parent: Node3D) -> void:
 	_st._box(Vector3(0.0070, 0.0016, 0.0006), Vector3(0, 0, 0.0015), _st._mat(Color("2a2d2f"), 0.25), s, 0.0).rotation.z = fmod(at.x * 37.0 + at.y * 53.0, PI)
 
 
-## A bar across the door, between the case of the latch and one like it at the hinges, and the
+## A bar across the door, between the case of the latch and one like it on the other side, and the
 ## lock above it. Push the bar down, and the latch lets go.
 func _build_push_bar(n: Node3D) -> void:
 	var steel := _q._steel
@@ -225,26 +224,8 @@ func _build_push_bar(n: Node3D) -> void:
 	_st._mesh(Shapes.loft([[0.007, 0.031, 0.0025, 0.024], [0.010, 0.034, 0.0035, 0.022], [0.012, 0.034, 0.0045, 0.012], [0.010, 0.022, 0.004, 0.006]], true, true), steel, Vector3.ZERO, turn)
 
 
-## A hinge of three knuckles on a pin, with its plate on the door.
-func _build_hinge(at: Vector3, n: Node3D) -> void:
-	var h := Node3D.new()
-	n.add_child(h)
-	h.position = at
-	const R := 0.0100
-	var pin := []
-	for q: Array in [[0.0, -0.077], [0.0050, -0.076], [0.0080, -0.072], [0.0080, -0.068], [R, -0.067], [R, -0.024], [0.0070, -0.0235], [0.0070, -0.0215], [R, -0.021],
-			[R, 0.021], [0.0070, 0.0215], [0.0070, 0.0235], [R, 0.024], [R, 0.067], [0.0080, 0.068], [0.0080, 0.072], [0.0050, 0.076], [0.0, 0.077]]:
-		pin.append(q)
-	_st._mesh(Shapes.turned(pin, 16), _q._steel, Vector3.ZERO, h)
-	# The plate comes off the knuckles in the middle, and lies on the door.
-	var lies := FACE - at.z
-	_st._box(Vector3(0.010, 0.040, 0.020), Vector3(0.007, 0, lies * 0.5), _q._steel, h, 0.001)
-	_st._mesh(Shapes.loft([[0.050, 0.130, 0.006, 0.0035], [0.052, 0.132, 0.007, 0.0025], [0.052, 0.132, 0.007, 0.0]], true, false), _q._steel, Vector3(0.036, 0, lies), h)
-	for hole: Vector2 in [Vector2(0.028, 0.050), Vector2(0.046, 0.026), Vector2(0.046, -0.026), Vector2(0.028, -0.050)]:
-		_countersunk(Vector3(hole.x, hole.y, lies + 0.0037), h)
-
-
 ## The closer: a cylinder of oil with a spring, whose arm holds on to the frame.
+## The door opens away from it, so the arm lies folded along the door while that is shut.
 func _build_closer(n: Node3D) -> void:
 	var grey := _st._mat(Color("83898a"), 0.5)
 	var steel := _q._steel
@@ -267,14 +248,14 @@ func _build_closer(n: Node3D) -> void:
 	var spindle := Vector3(0.0, 0.0, 0.027)
 	_st._mesh(Shapes.turned([[0.0140, 0.024], [0.0140, 0.032], [0.0090, 0.033], [0.0090, 0.046], [0.0, 0.046]], 16), steel, spindle, c)
 	var up := 0.039
-	var elbow := Vector3(0.150, up, 0.195)
+	var elbow := Vector3(0.235, up, 0.082)
 	var out := Vector3(elbow.x - spindle.x, 0, elbow.z - spindle.z)
 	var half := Node3D.new()
 	c.add_child(half)
 	half.position = spindle + Vector3(0, up, 0)
 	half.rotation.y = atan2(out.x, out.z)
 	_st._mesh(Shapes.loft([[0.018, 0.007, 0.003, out.length() + 0.010], [0.020, 0.008, 0.003, out.length()], [0.026, 0.009, 0.003, 0.012], [0.024, 0.009, 0.003, -0.014]]), steel, Vector3.ZERO, half)
-	var shoe := Vector3(0.275, 0.158, 0.062)
+	var shoe := Vector3(0.062, 0.146, 0.064)
 	_st._mesh(Shapes.turned([[0.0, -0.007], [0.0075, -0.007], [0.0075, 0.018], [0.0055, 0.020], [0.0, 0.020]], 12), steel, elbow, c)
 	var from := elbow + Vector3(0, 0.012, 0)
 	_st._rod(from, shoe, 0.0055, steel, c)
@@ -339,7 +320,6 @@ static func _draw_prints(c: Control, st: Station) -> void:
 func _build_door_mat(n: Node3D) -> void:
 	const SIZE := Vector2(0.90, 0.55)
 	const RIM := 0.016
-	const STEP := 0.014
 	_st._shadow(SIZE + Vector2(0.08, 0.08), Vector3(n.position.x, 0.002 - Station.TOP, n.position.z))
 	var rim := Node3D.new()
 	n.add_child(rim)
@@ -347,50 +327,38 @@ func _build_door_mat(n: Node3D) -> void:
 	var inner := SIZE - Vector2(RIM, RIM) * 2.0
 	_st._frame(inner, Vector3.ZERO, PackedVector2Array([Vector2(0.002, 0.0), Vector2(0.013, 0.0), Vector2(0.015, 0.0015), Vector2(0.015, 0.005), Vector2(0.004, RIM - 0.001), Vector2(0.0, RIM)]), _q._steel, rim)
 
-	var coir := _st._grained(Color.WHITE, "carpet", 6.0)
+	var coir := _st._grained(Color.WHITE, "speck", 5.0)
 	coir.vertex_color_use_as_albedo = true
 	coir.vertex_color_is_srgb = true
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 1975
-	# How worn it is: most where people step, a little towards the side of the lock.
-	var worn := func(x: float, z: float) -> float:
-		var uneven := 0.10 * sin(x * 23.0 + 1.0) * cos(z * 19.0) + 0.06 * sin(x * 51.0 + z * 37.0)
-		return smoothstep(1.15, 0.2, Vector2((x - 0.04) / 0.38, (z + 0.02) / 0.24).length() + uneven)
-	var shade := func(at: Vector3) -> Color:
-		return Color("96784f").lerp(Color("d6bf92"), worn.call(at.x, at.z) * 0.8).darkened(dice.randf_range(0.0, 0.35))
-	var across := int(inner.x / STEP)
-	var down := int(inner.y / STEP)
+	# The pile stands a little above the frame, with a rounded edge and a stripe woven in along it.
+	var half := inner * 0.5
+	var steps := func(to: float, count: int) -> PackedFloat32Array:
+		var places := PackedFloat32Array([0.0, 0.002, 0.006, 0.012, 0.040, 0.062])
+		for i in range(1, count):
+			places.append(lerpf(0.062, to * 2.0 - 0.062, float(i) / count))
+		for i in 6:
+			places.append(to * 2.0 - places[5 - i])
+		return places
 	var rows: Array[PackedVector3Array] = []
-	for j in down + 1:
+	for z: float in steps.call(half.y, 14):
 		var row := PackedVector3Array()
-		for i in across + 1:
-			var x := (float(i) / across - 0.5) * inner.x
-			var z := (float(j) / down - 0.5) * inner.y
-			# Level along the edges, where the frame holds it.
-			var loose := 0.0 if i in [0, across] or j in [0, down] else 0.002
-			row.append(Vector3(x, 0.007 + loose + dice.randf_range(-loose, loose), z))
+		for x: float in steps.call(half.x, 24):
+			var edge := minf(minf(x, inner.x - x), minf(z, inner.y - z))
+			var round_off := 1.0 - minf(edge / 0.012, 1.0)
+			row.append(Vector3(x - half.x, 0.019 - 0.008 * round_off * round_off, z - half.y))
 		rows.append(row)
 	var pile := Shapes.grid(rows, 0.5)
-	var tints := {}
+	var verts: PackedVector3Array = pile[Mesh.ARRAY_VERTEX]
 	var colors := PackedColorArray()
-	for v: Vector3 in pile[Mesh.ARRAY_VERTEX]:
-		if not tints.has(v):
-			tints[v] = (shade.call(v) as Color).darkened(0.2)
-		colors.append(tints[v])
+	for i in verts.size():
+		var first := i - i % 3
+		var mid := (verts[first] + verts[first + 1] + verts[first + 2]) / 3.0
+		var edge := minf(half.x - absf(mid.x), half.y - absf(mid.z))
+		if edge > 0.040 and edge < 0.062:
+			colors.append(Color("5a4c3a"))
+			continue
+		# Paler in the middle, where people stand.
+		var worn := smoothstep(1.0, 0.1, Vector2(verts[i].x / 0.34, verts[i].z / 0.19).length())
+		colors.append(Color("9c8762").lerp(Color("b5a684"), worn))
 	pile[Mesh.ARRAY_COLOR] = colors
 	_st._mesh(pile, coir, Vector3.ZERO, n)
-	# Tufts that stick up from it, and are trodden flat where it is worn.
-	var tufts := []
-	for i in 3000:
-		var at := Vector3(dice.randf_range(-0.5, 0.5) * (inner.x - 0.02), 0.007, dice.randf_range(-0.5, 0.5) * (inner.y - 0.02))
-		var flat: float = worn.call(at.x, at.z)
-		var lean := Vector2.from_angle(dice.randf() * TAU) * dice.randf_range(0.004, 0.009 + 0.006 * flat)
-		tufts.append([at, at + Vector3(lean.x, 0.013 - 0.004 * flat, lean.y), 0.0026])
-	var bristle := Shapes.spikes(tufts)
-	var hues := PackedColorArray()
-	for tuft: Array in tufts:
-		var hue: Color = shade.call(tuft[0])
-		for k in 9:
-			hues.append(hue)
-	bristle[Mesh.ARRAY_COLOR] = hues
-	_st._mesh(bristle, coir, Vector3.ZERO, n)
