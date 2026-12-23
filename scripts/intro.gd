@@ -11,13 +11,14 @@ extends Control
 ##
 ## You can also make the bed, in two goes, turn the lights on and off, and open and close the doors.
 ## The one at the end of the hall leads to the stairs, and those to the roof, where you can look at the stars.
+## A click on a photo on a wall shows it up close (see photo_view.gd).
 ## On the table in the control room are goggles that show you the constellations there (see goggles.gd).
 ##
 ## Phases: "menu" (the stars, until begin()), "gaze" (you lower your head), "roam" (you walk
 ## around), "pick up" (you lift the handset to your ear), "talk" (the call; you can move
 ## as far as the cord lets you), "hang up" (you put the handset down), "roam" again, "sit", "console" (you are at the
 ## computer), "stand" (you get up), and at last "zoom" and "reveal". In "tidy", the
-## pillows or the quilt move to their place. The computer can be used without answering
+## pillows or the quilt move to their place, and in "look", you look at a photo. The computer can be used without answering
 ## the phone. Everything is used from where you stand, as long as it is within reach.
 ## skip() jumps to the reveal, where the game comes up on the monitor.
 
@@ -49,9 +50,12 @@ const STOPS := {               ## Where --autoplay stands to use things.
 	"control door": Vector2(-1.0, 4.1), "bedroom door": Vector2(-0.7, 8.5), "bathroom door": Vector2(1.0, 6.5), "archive door": Vector2(2.7, 6.5), "stair door": Vector2(2.9, 6.4),
 	"entrance door": Vector2(2.9, 5.4), "entrance light": Vector2(5.0, 5.2), "front door": Vector2(4.2, 0.3), "garage door": Vector2(4.9, 3.0), "garage light": Vector2(6.5, 2.2),
 	"utility door": Vector2(11.4, 5.2), "utility light": Vector2(10.8, 6.5),
-	Charts.HOOK: Vector2(1.5, 0.75), "goggles": Vector2(1.8, 3.45)}
+	Charts.HOOK: Vector2(1.5, 0.75), "goggles": Vector2(1.8, 3.45),
+	"orion": Vector2(-1.1, 9.4), "mars": Vector2(0.98, 6.0), "earthrise": Vector2(1.5, 6.0), "saturn": Vector2(2.02, 6.0),
+	"m83": Vector2(1.64, 3.2), "m27": Vector2(0.96, 3.2), "jupiter": Vector2(-1.2, 2.9), "crescent": Vector2(-1.7, 0.9), "earth": Vector2(-1.8, 0.8)}
 const AT_CABINET := Vector2(3.6, 9.3)  ## And for the drawers.
 const CABINET_REACH := 2.1     ## The hooks behind the cabinet, and its top, are further away than REACH.
+const PHOTO_REACH := 2.2       ## You don't have to touch a photo to look at it.
 const HIGHEST := 1.5           ## How far up you can look, in radians: almost straight up.
 const SPEED := 1.5             ## Metres per second.
 const TURN_SPEED := 1.7        ## Radians per second, with the arrow keys.
@@ -95,8 +99,8 @@ var _line := -1
 var _letters := 0.0
 var _shot_done := {}
 ## What is left for --autoplay to try.
-var _chores := ["bed lamp", "bedroom light", "bedroom light", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "drawer 7", "in drawer 7", Charts.HOOK, "drawer 6", "in drawer 6", Charts.HOOK, "hall light",
-	"hall light", "stair door", "ceiling light", "desk lamp", "ceiling light", "goggles", "entrance door", "entrance door", "entrance light", "entrance light", "front door",
+var _chores := ["bed lamp", "bedroom light", "bedroom light", "orion", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "drawer 7", "in drawer 7", Charts.HOOK, "drawer 6", "in drawer 6", Charts.HOOK, "hall light",
+	"hall light", "stair door", "mars", "earthrise", "saturn", "ceiling light", "desk lamp", "ceiling light", "crescent", "earth", "jupiter", "m27", "m83", "goggles", "entrance door", "entrance door", "entrance light", "entrance light", "front door",
 	"garage door", "garage light", "utility door", "utility light"]
 
 var _at := START
@@ -139,6 +143,7 @@ var _more: Label
 var _goggles_hint: Label    ## Says which key puts the goggles on, when you have just taken them.
 var _goggles_key := ""
 var _hint_left := HINT_SEC  ## Seconds that it still shows, unless you press the key before that.
+var _photo: PhotoView       ## The photo you look at up close, or null.
 var _pointer: Control      ## The dot in the middle of the view.
 
 
@@ -323,7 +328,10 @@ func handle(event: InputEvent) -> bool:
 	var button := event as InputEventMouseButton
 	if button and button.button_index == MOUSE_BUTTON_LEFT:
 		if button.pressed:
-			if _has_mouse():
+			if _phase == "look":
+				tap()
+				hold_mouse()  # Esc may have freed it
+			elif _has_mouse():
 				_click()
 			else:
 				hold_mouse()
@@ -340,10 +348,13 @@ func handle(event: InputEvent) -> bool:
 	if _phase == "roam" and event.is_action_pressed("goggles"):
 		_wear_goggles()
 		return true
+	if _phase == "look" and event.is_action_pressed("ui_cancel"):
+		tap()
+		return true
 	var key := event as InputEventKey
 	if key and _phase == "console" and _console.type(key):
 		return true
-	if key and key.pressed and not key.echo and key.physical_keycode == KEY_E and (_can_walk() or _phase == "console"):
+	if key and key.pressed and not key.echo and key.physical_keycode == KEY_E and (_can_walk() or _phase in ["console", "look"]):
 		tap()
 		return true
 	return false
@@ -361,8 +372,12 @@ func _click() -> void:
 
 
 ## Space, Enter or E: use what you point at. During the call, or for a tap then:
-## finish the line being typed, or go on to the next.
+## finish the line being typed, or go on to the next. From a photo, back to the room.
 func tap() -> void:
+	if _phase == "look":
+		synth.tone(659.3, 0.05, "sin", 0.05)
+		_enter("roam")
+		return
 	if _phase == "roam":
 		var thing := _target()
 		if thing:
@@ -419,6 +434,10 @@ func _think(thought: String) -> void:
 func _enter(phase: String) -> void:
 	_phase = phase
 	_t = 0.0
+	if _photo and phase != "look":
+		_photo.close()
+		_photo = null
+	main.sheet.visible = phase != "look"  # or a corner of it would lie over the photo
 	match phase:
 		"pick up":
 			_answered = true  # no more ringing
@@ -534,6 +553,10 @@ func _process(delta: float) -> void:
 					_visit("phone")
 		"tidy":
 			_tidy()
+		"look":
+			_shot_at(0.6, "00b-photo-" + _photo.which)
+			if autoplay and _t > 1.0:
+				tap()
 		"pick up":
 			_shot_at(LIFT_SEC * 0.5, "00b-intro-lift")
 			if _t >= LIFT_SEC:
@@ -969,6 +992,7 @@ func _things() -> Array:
 	things += _station.charts.things()
 	if not _station.goggles.held:
 		things.append("goggles")
+	things += _station.photos.keys()
 	return (things + Station.LIGHTS + FloorPlan.DOORS.keys()).filter(_in_reach)
 
 
@@ -982,6 +1006,8 @@ func _boxes(thing: String) -> Array:
 		return [_station.charts.box(thing)]
 	if thing == "goggles":
 		return [_station.goggles.box()]
+	if _station.photos.has(thing):
+		return [_station.photos[thing]]
 	var boxes: Array = Station.USABLE[thing]
 	return boxes + [Station.CUSHION] if thing == "bed" and _station.bed_made == 0 else boxes
 
@@ -997,9 +1023,10 @@ func _in_reach(thing: String) -> bool:
 	if FloorPlan.DOORS.has(thing):
 		# From either side of it, but not through a wall.
 		return FloorPlan.room_at(_at) in FloorPlan.sides(thing) and _at.distance_to(near.call(_boxes(thing)[0])) <= REACH
+	var reach := CABINET_REACH if thing in ["left hook", "right hook", "cabinet"] else PHOTO_REACH if _station.photos.has(thing) else REACH
 	return _boxes(thing).any(func(box: AABB):
 		var to: Vector2 = near.call(box)
-		return _at.distance_to(to) <= (CABINET_REACH if thing in ["left hook", "right hook", "cabinet"] else REACH) and _station.plan.sight(_at, to).distance_to(to) < 0.05)
+		return _at.distance_to(to) <= reach and _station.plan.sight(_at, to).distance_to(to) < 0.05)
 
 
 ## Uses something that is within reach, from where you are.
@@ -1038,6 +1065,12 @@ func _use(thing: String) -> void:
 		main.sheet.give_thread(true)
 		return
 	_goal = Vector2.INF
+	if _station.photos.has(thing):
+		_photo = PhotoView.new(thing)
+		add_child(_photo)
+		synth.tone(987.8, 0.05, "sin", 0.05)
+		_enter("look")
+		return
 	_enter({"phone": "pick up", "bed": "tidy", "computer": "sit"}[thing])
 
 

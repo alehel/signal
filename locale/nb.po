@@ -57,6 +57,12 @@ msgstr "Av"
 msgid "Back"
 msgstr "Tilbake"
 
+msgid "Picture credits"
+msgstr "Bildekreditering"
+
+msgid "The photos have been cropped and made smaller."
+msgstr "Bildene er beskåret og forminsket."
+
 msgid "Automatic"
 msgstr "Automatisk"
 
@@ -247,11 +253,23 @@ msgstr "VÆR"
 msgid "REPAIRS"
 msgstr "REPARASJON"
 
-msgid "THE SKY AT 21 CENTIMETRES"
-msgstr "HIMMELEN VED 21 CENTIMETER"
+msgid "EARTHRISE"
+msgstr "JORDOPPGANG"
 
-msgid "R.R.O.  HI SURVEYS 1 - 6"
-msgstr "R.R.O.  HI-KART 1 - 6"
+msgid "THE ORION NEBULA"
+msgstr "ORIONTÅKEN"
+
+msgid "SPIRAL GALAXY M83"
+msgstr "SPIRALGALAKSEN M83"
+
+msgid "THE DUMBBELL NEBULA"
+msgstr "HANTELTÅKEN"
+
+msgid "CRESCENT SATURN"
+msgstr "SATURN SOM SIGD"
+
+msgid "THE BLUE MARBLE"
+msgstr "DEN BLÅ KLINKEKULA"
 
 # --- The names beside the phone, its display, and the emergency list ---
 
@@ -392,7 +410,7 @@ msgid "ask Dr. Moe"
 msgstr "spør dr. Moe"
 
 msgid "wish you were here"
-msgstr "hilsen fra havet"
+msgstr "hilsen hjemmefra"
 
 msgid "charts are in"
 msgstr "kartene er i"
@@ -417,3 +435,38 @@ msgstr "avdrift = 0"
 
 msgid "10 min late"
 msgstr "10 min sen"
+
+# --- What you read about the photos on the walls ---
+
+msgid "Photo: %s"
+msgstr "Foto: %s"
+
+msgid "Click to go back"
+msgstr "Klikk for å gå tilbake"
+
+msgid "The brown oval at the top right is the Great Red Spot, a storm wider than the Earth that has been raging for well over a century. The pale ovals below it are storms as well.\n\nThere is no ground under these clouds. Jupiter is mostly hydrogen and helium, like the Sun, and weighs more than three hundred times as much as the Earth."
+msgstr "Den brune ovalen øverst til høyre er Den store røde flekken, en storm som er bredere enn jorda og har rast i godt over hundre år. De lyse ovalene under den er også stormer.\n\nDet finnes ingen bakke under disse skyene. Jupiter er for det meste hydrogen og helium, som sola, og veier mer enn tre hundre ganger så mye som jorda."
+
+msgid "The scar across the middle is Valles Marineris, a system of canyons about 4000 kilometres long and in places more than 7 kilometres deep. The Grand Canyon is about a tenth as long.\n\nThe dark spots at the left edge are volcanoes, far higher than any mountain on Earth. No camera saw all of this at once: it was put together from 102 pictures taken by the Viking orbiters."
+msgstr "Arret tvers over midten er Valles Marineris, et system av kløfter som er rundt 4000 kilometer langt og enkelte steder over 7 kilometer dypt. Grand Canyon er omtrent en tidel så lang.\n\nDe mørke flekkene ved venstre kant er vulkaner, langt høyere enn noe fjell på jorda. Ikke noe kamera så alt dette på én gang: Det er satt sammen av 102 bilder fra Viking-sondene."
+
+msgid "On Christmas Eve 1968, the three men on board Apollo 8 were the first people to see the Earth come up over the Moon. They had come to photograph the Moon, and had to hurry to find a colour film.\n\nIf you stood on the Moon, you would never see this: there, the Earth stays in about the same place in the sky. It rose because the spacecraft was flying around the Moon."
+msgstr "På julaften 1968 var de tre om bord i Apollo 8 de første menneskene som så jorda komme opp over månen. De var der for å fotografere månen, og måtte skynde seg å finne en fargefilm.\n\nSto du på månen, ville du aldri se dette: Der blir jorda værende på omtrent samme sted på himmelen. Den steg opp fordi romskipet fløy rundt månen."
+
+msgid "Voyager 2 took this from 21 million kilometres away, three weeks before it flew past. The bright dots at the left are the moons Tethys, Dione and Rhea, and the small black dot on the planet is the shadow of Tethys.\n\nThe rings are countless pieces of ice, from grains to blocks as big as houses. They are wide enough to fill most of the way from the Earth to the Moon, but in most places less than a hundred metres thick."
+msgstr "Voyager 2 tok dette på 21 millioner kilometers avstand, tre uker før den fløy forbi. De lyse prikkene til venstre er månene Tethys, Dione og Rhea, og den lille svarte prikken på planeten er skyggen av Tethys.\n\nRingene er utallige isbiter, fra korn til blokker så store som hus. De er brede nok til å fylle det meste av veien fra jorda til månen, men de fleste steder under hundre meter tykke."
+
+msgid "On a clear winter night you can see this without a telescope, as a faint smudge below Orion's belt. It is a cloud of gas and dust, and new stars are being born in it. The hottest of them, hidden in the bright middle, make the gas glow.\n\nIt is about 1300 light-years away. The light in this photo set out around the year 700, before the Viking Age."
+msgstr "En klar vinternatt kan du se denne uten teleskop, som en svak flekk under Orions belte. Den er en sky av gass og støv, og nye stjerner blir født i den. De varmeste av dem, skjult i den lyse midten, får gassen til å lyse.\n\nDen er rundt 1300 lysår unna. Lyset på dette bildet la ut på reisen rundt år 700, før vikingtiden."
+
+msgid "A galaxy of billions of stars, about 15 million light-years away. Hot young stars make the arms blue, and the pink specks along them are clouds like the Orion Nebula, where more stars are being born.\n\nStars explode unusually often there: six supernovae have been seen in it since 1923. In our own galaxy, nobody has seen one since 1604."
+msgstr "En galakse med milliarder av stjerner, rundt 15 millioner lysår unna. Varme, unge stjerner gjør armene blå, og de rosa prikkene langs dem er skyer som Oriontåken, der enda flere stjerner blir født.\n\nStjerner eksploderer uvanlig ofte der: Seks supernovaer er sett i den siden 1923. I vår egen galakse har ingen sett en siden 1604."
+
+msgid "This is what a star like the Sun leaves behind. When it ran out of fuel, it threw off its outer layers, and they have been drifting apart for thousands of years. What is left of the star still makes them glow.\n\nCharles Messier found it in 1764, the first of its kind that anyone had seen. In about five billion years, our own Sun may look like this."
+msgstr "Dette er det en stjerne som sola etterlater seg. Da den gikk tom for brensel, kastet den av seg de ytre lagene, og de har drevet fra hverandre i tusenvis av år. Det som er igjen av stjernen, får dem fortsatt til å lyse.\n\nCharles Messier fant den i 1764, den første av sitt slag som noen hadde sett. Om rundt fem milliarder år kan vår egen sol se slik ut."
+
+msgid "Saturn never looks like this from the Earth. We are much closer to the Sun than Saturn is, so we always see the side that is lit. Voyager 1 took this looking back, four days after it had flown past.\n\nThe planet's shadow falls across the rings behind it and cuts them off in the dark."
+msgstr "Saturn ser aldri slik ut fra jorda. Vi er mye nærmere sola enn Saturn er, så vi ser alltid den siden som er opplyst. Voyager 1 tok dette da den så seg tilbake, fire dager etter at den hadde fløyet forbi.\n\nSkyggen av planeten faller over ringene bak den og kutter dem av i mørket."
+
+msgid "The crew of Apollo 17 took this on their way to the Moon, from about 29,000 kilometres away. The Sun was behind them, so the whole disc was lit. You can see Africa, Arabia, and Antarctica under the clouds at the bottom.\n\nOn the original, the south is at the top. There is no up or down in space, so it was turned around to look the way we are used to."
+msgstr "Mannskapet på Apollo 17 tok dette på vei til månen, rundt 29 000 kilometer unna. Sola var bak dem, så hele skiven var opplyst. Du kan se Afrika, Arabia, og Antarktis under skyene nederst.\n\nPå originalen er sør øverst. Det finnes ikke opp og ned i rommet, så bildet ble snudd for å se ut slik vi er vant til."

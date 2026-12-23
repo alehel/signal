@@ -1,7 +1,7 @@
 class_name Lounge
 extends RefCounted
 ## The back of the control room, where the night shift waits: a worn sofa, a corner for coffee,
-## a bookcase, and what hangs on the walls there. The table for charts is in quarters.gd.
+## a bookcase, and photos on the walls. The table for charts is in quarters.gd.
 ##
 ## Built with the station's own functions, as the other rooms are. What stands on the floor needs a
 ## line in FURNITURE in floor_plan.gd.
@@ -11,11 +11,6 @@ const SOFA_WIDE := 1.80
 const COFFEE_AT := 4.24    ## The cupboard with the coffee machine, on the same wall.
 const BOOKS_AT := 3.20     ## The bookcase, on the right wall.
 const BOOKS_SIZE := Vector3(0.90, 1.72, 0.29)
-
-const PRINTS := Vector2i(720, 660)  ## The sheet with all that hangs on the walls:
-const POSTER := Rect2(0, 0, 720, 412)
-const PHOTO := Rect2(0, 416, 348, 240)
-const TRAILS := Rect2(360, 416, 348, 240)
 
 var _st: Station
 
@@ -35,19 +30,10 @@ func build() -> void:
 	radiator.scale.x = 0.85
 	_st._build_radiator(radiator)
 
-	var prints := _st._drawn(PRINTS, _draw_prints, true, 2)
-	var black := _st._mat(Color("26282b"), 0.4)
-	_hang(Vector2(1.20, 0.687), POSTER, prints, black, _st._on_wall(Vector3(left, 1.62, SOFA_AT), PI * 0.5))
+	Photos.hang(_st, "jupiter", 1.20, _st._mat(Color("26282b"), 0.4), _st._on_wall(Vector3(left, 1.62, SOFA_AT), PI * 0.5))
 	var wood := _st._mat(Color("7d5a3a"), 0.5)
-	_hang(Vector2(0.52, 0.359), PHOTO, prints, wood, _st._on_wall(Vector3(1.64, 1.60, back), PI))
-	_hang(Vector2(0.52, 0.359), TRAILS, prints, wood, _st._on_wall(Vector3(0.96, 1.60, back), PI))
-
-
-## A print in a narrow frame.
-func _hang(dims: Vector2, cut: Rect2, prints: Material, frame: Material, n: Node3D) -> void:
-	_st._mesh(Shapes.halo(dims + Vector2(0.03, 0.03), 0.03, 0.7), _st._blob, Vector3(0, -0.01, 0.0012), n)
-	_st._mesh(Shapes.sheet(dims, _st._portion(cut, PRINTS), _st._level, 1), prints, Vector3(0, 0, 0.006), n)
-	_st._frame(dims, Vector3.ZERO, PackedVector2Array([Vector2(0.006, -0.004), Vector2(0.018, -0.002), Vector2(0.021, 0.004), Vector2(0.019, 0.016), Vector2(0.0, 0.018)]), frame, n)
+	Photos.hang(_st, "m83", 0.54, wood, _st._on_wall(Vector3(1.64, 1.60, back), PI))
+	Photos.hang(_st, "m27", 0.54, wood, _st._on_wall(Vector3(0.96, 1.60, back), PI))
 
 
 # --- the sofa ---
@@ -308,77 +294,3 @@ func _build_model(at: Vector3, n: Node3D) -> void:
 		var a := i * TAU / 3.0 + 0.4
 		_st._rod(Vector3(cos(a) * 0.082, 0.034, sin(a) * 0.082), Vector3(0, 0.098, 0), 0.0016, grey, head)
 	_st._cylinder(0.009, 0.014, Vector3(0, 0.098, 0), grey, head, -1.0, 14)
-
-
-# --- what hangs on the walls ---
-
-func _draw_prints(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("16202c"))
-	_draw_poster(c, POSTER.size)
-	c.draw_set_transform(PHOTO.position, 0.0, Vector2(2, 2))
-	_st._draw_dish(c, PHOTO.size * 0.5)
-	c.draw_set_transform(TRAILS.position)
-	_draw_trails(c, TRAILS.size)
-	c.draw_set_transform(Vector2.ZERO)
-
-
-## The whole sky in hydrogen, as the station mapped it: an oval with the Milky Way along the middle.
-func _draw_poster(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Color("16202c"))
-	var tones := [Color("121a3a"), Color("243a78"), Color("2f7a8c"), Color("6fae7a"), Color("dcc05e"), Color("d9742f"), Color("f1e2c4")]
-	var noise := FastNoiseLite.new()
-	noise.seed = 21
-	noise.frequency = 0.011
-	noise.fractal_octaves = 4
-	var middle := Vector2(d.x * 0.5, 190)
-	var half := Vector2(326, 158)
-	const CELL := 3.0
-	for j in ceili(half.y * 2.0 / CELL):
-		var y := -half.y + (j + 0.5) * CELL
-		var reach := half.x * sqrt(maxf(0.0, 1.0 - pow(y / half.y, 2.0)))
-		var cells := ceili(reach * 2.0 / CELL)
-		for i in cells:
-			var x := -reach + (i + 0.5) * reach * 2.0 / cells
-			var bent := y + 9.0 * sin(x * 0.011) + noise.get_noise_2d(x * 1.7, y * 1.7 + 500.0) * 26.0
-			var wide := 15.0 + 11.0 * exp(-pow(x / 120.0, 2.0))
-			var glow := 0.80 * exp(-absf(bent) / wide) + 0.30 * exp(-absf(bent) / 62.0) + 0.24 * noise.get_noise_2d(x * 2.2, y * 1.2)
-			var step := clampf(glow, 0.0, 0.999) * (tones.size() - 1)
-			var tone: Color = (tones[int(step)] as Color).lerp(tones[int(step) + 1], snappedf(fposmod(step, 1.0), 0.5))
-			c.draw_rect(Rect2(middle + Vector2(x - reach / cells, y - CELL * 0.5), Vector2(reach * 2.0 / cells + 0.4, CELL + 0.4)), tone)
-	# The grid.
-	var line := Color(1, 1, 1, 0.16)
-	for k in [-1.0, -0.667, -0.333, 0.0, 0.333, 0.667, 1.0]:
-		var arc := PackedVector2Array()
-		for i in 41:
-			var a := (i / 40.0 - 0.5) * PI
-			arc.append(middle + Vector2(cos(a) * half.x * k, sin(a) * half.y))
-		c.draw_polyline(arc, Color("c8d2d8") if absf(k) == 1.0 else line, 2.6 if absf(k) == 1.0 else 1.2, true)
-	for k in [-0.72, -0.38, 0.0, 0.38, 0.72]:
-		var reach := half.x * sqrt(1.0 - k * k)
-		c.draw_line(middle + Vector2(-reach, k * half.y), middle + Vector2(reach, k * half.y), line, 1.2, true)
-	_st._centred(c, "THE SKY AT 21 CENTIMETRES", 380, d.x, 25, Color("e6e2d2"))
-	_st._centred(c, "R.R.O.  HI SURVEYS 1 - 6", 402, d.x, 14, Color("9fb0b8"))
-
-
-## A photo that was exposed for hours: the stars draw circles around the pole.
-func _draw_trails(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Station.PAPER)
-	var pic := Rect2(12, 12, d.x - 24, d.y - 24)
-	for i in 8:
-		c.draw_rect(Rect2(pic.position + Vector2(0, i * pic.size.y / 8.0), Vector2(pic.size.x, pic.size.y / 8.0 + 0.5)), Color("0d1a30").lerp(Color("2c4a62"), i / 7.0))
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 90
-	var pole := Vector2(206, 74)
-	for i in 95:
-		var r := 5.0 + i * 2.6
-		var from := dice.randf() * TAU
-		var tone := Color("dfe6ea").lerp([Color("e8c79a"), Color("9fc0e6")][i % 2], dice.randf() * 0.7)
-		var last := Vector2.INF
-		for k in 25:
-			var at := pole + Vector2.from_angle(from + k * 0.050) * r
-			if last.is_finite() and pic.has_point(at) and pic.has_point(last):
-				c.draw_line(last, at, Color(tone, dice.randf_range(0.65, 0.75)), 1.3, true)
-			last = at
-	c.draw_colored_polygon(PackedVector2Array([Vector2(12, 190), Vector2(58, 160), Vector2(92, 176), Vector2(150, 140), Vector2(204, 178), Vector2(262, 164), Vector2(d.x - 12, 184), Vector2(d.x - 12, d.y - 12), Vector2(12, d.y - 12)]), Color("0a1118"))
-	c.draw_rect(Rect2(66, 193, 34, 13), Color("131c22"))
-	c.draw_rect(Rect2(74, 197, 6, 5), Color("ffcf7a"))

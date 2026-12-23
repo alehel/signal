@@ -220,6 +220,10 @@ func _build_hall() -> void:
 	_st._shadow(Vector2(0.60, 1.20), Vector3(r.position.x + 0.24, 0.003 - Station.TOP, r.get_center().y))
 
 	_build_bench(Vector3(1.5, 0, r.position.y), 0.0)
+	var black := _st._mat(Color("26282b"), 0.4)
+	Photos.hang(_st, "mars", 0.42, black, _st._on_wall(Vector3(0.98, 1.60, r.position.y), 0.0))
+	Photos.hang(_st, "earthrise", 0.42, black, _st._on_wall(Vector3(1.50, 1.60, r.position.y), 0.0))
+	Photos.hang(_st, "saturn", 0.42, black, _st._on_wall(Vector3(2.02, 1.60, r.position.y), 0.0))
 
 
 ## A bench to sit on while you tie your boots.
@@ -302,6 +306,7 @@ func _build_bedroom() -> void:
 	_st._build_switch("bedroom light")
 	_st._build_bed()
 	_st._build_night_stand()
+	Photos.hang(_st, "orion", 0.52, _wood[1], _st._on_wall(Vector3(r.position.x, 1.62, 9.70), PI * 0.5))
 	# What the lamp by the bed throws back off the walls. Without it, the pillows lose
 	# their colour as they are turned away from the lamp.
 	var bounce := _st._omni(Vector3(-1.4, 1.3, 8.6), Color("ffbe80"), 0.36, 2.8)

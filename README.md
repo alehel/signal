@@ -4,7 +4,7 @@ You are a radio astronomer on the night shift, some time in the 1990s. You are u
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". Then the carrier drops and the monitor switches off.
 
-Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code, so the project has no image or audio assets.
+Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code, except for the photos on the walls: those are real, and `photos/CREDITS.md` says whose they are.
 
 ## Running it
 
@@ -72,7 +72,9 @@ Open them from the menu. The arrow keys select and change; so do clicks and drag
 | Resolution | The size of the window. In fullscreen, which always fills the screen, it is how finely the 3D room is drawn; text and glyphs stay sharp. Automatic picks a size that suits the screen. Only on a computer. |
 | Fullscreen | On or off. On to begin with. Only on a computer. |
 
-They are kept in `user://settings.cfg`, apart from the save, so starting over doesn't touch them. Whether to start in fullscreen is also kept in `user://startup.cfg`, which Godot reads before it opens the window. `scripts/settings.gd` has the screen and the file; `_apply_setting()` in `main.gd` puts a change into effect.
+**Picture credits** says who took the photos on the walls. Some of them may only be passed on with that credit, so keep it in the game.
+
+The settings are kept in `user://settings.cfg`, apart from the save, so starting over doesn't touch them. Whether to start in fullscreen is also kept in `user://startup.cfg`, which Godot reads before it opens the window. `scripts/settings.gd` has the screen and the file; `_apply_setting()` in `main.gd` puts a change into effect.
 
 ## Languages
 
@@ -212,7 +214,9 @@ What the printer has printed stays with you, with a corner of it always in view.
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/quarters.gd` | The rooms around the control room: the hall, the bedroom, the bathroom, the archive with its star charts, the entrance, the garage and the utility room. |
-| `scripts/lounge.gd` | The back of the control room: the sofa, the coffee, the books, and the prints on the walls. |
+| `scripts/lounge.gd` | The back of the control room: the sofa, the coffee and the books. |
+| `scripts/photos.gd` | The photos on the walls, how they are framed, what there is to read about them, and their credits. |
+| `scripts/photo_view.gd` | A photo up close: click on one on a wall, and it fills the screen, with a few words about it. |
 | `scripts/rooftop.gd` | The stairs at the end of the hall, and the roof. |
 | `scripts/floor_plan.gd` | Where the rooms, doors and furniture are, where you can walk, and what a wall hides. |
 | `scripts/charts.gd` | The star charts: where each one is, the one you carry, the drawers, and how they are drawn. |
@@ -263,7 +267,7 @@ To make `scripts/stars.gd` again, which needs `curl` and a connection:
 python3 tools/make_stars.py
 ```
 
-Wikidata's data is in the public domain (CC0), so nothing here has to be credited.
+Wikidata's data is in the public domain (CC0), so it doesn't have to be credited.
 
 ## Growing the language
 

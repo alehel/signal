@@ -34,6 +34,7 @@ var keep := true
 var _dark: ColorRect
 var _title: Label
 var _rows: VBoxContainer
+var _credits: Label    ## Who took the photos on the walls. Shown instead of the lines.
 var _before: Control  ## What had the focus when this was opened.
 
 
@@ -157,7 +158,16 @@ func _ready() -> void:
 		_add("Fullscreen", func(_way: int):
 			fullscreen = not fullscreen
 			_changed("fullscreen"), func(): return "On" if fullscreen else "Off")
+	_add("Picture credits", func(_way: int): _show_credits(true))
 	_add("Back", func(_way: int): close())
+	_credits = Label.new()
+	_credits.visible = false
+	_credits.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_credits.add_theme_font_size_override("font_size", 18)
+	_credits.add_theme_constant_override("line_spacing", 10)
+	_credits.add_theme_color_override("font_color", Token.INK)
+	_credits.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	add_child(_credits)
 	# The keyboard goes round these lines, and not to what is underneath.
 	var n := _rows.get_child_count()
 	for i in n:
@@ -197,8 +207,12 @@ func open() -> void:
 	(_rows.get_child(0) as Control).grab_focus()
 
 
+## From the credits, goes back to the settings first.
 func close() -> void:
 	if not visible:
+		return
+	if _credits.visible:
+		_show_credits(false)
 		return
 	visible = false
 	if is_instance_valid(_before) and _before.is_visible_in_tree():
@@ -206,6 +220,18 @@ func close() -> void:
 	else:
 		get_viewport().gui_release_focus()
 	closed.emit()
+
+
+func _show_credits(on: bool) -> void:
+	_credits.visible = on
+	_credits.text = Photos.credits()
+	_title.text = "Picture credits" if on else "Settings"
+	# Only "Back" stays.
+	var last := _rows.get_child_count() - 1
+	for i in last:
+		(_rows.get_child(i) as Control).visible = not on
+	_layout()
+	(_rows.get_child(last if on else last - 1) as Control).grab_focus()
 
 
 ## Shows values that were changed from elsewhere.
@@ -292,8 +318,10 @@ func _layout() -> void:
 	position = Vector2.ZERO
 	size = view
 	var left := Menu.left_edge(view)
-	var high := _rows.get_combined_minimum_size().y + 84.0
+	var words := _credits.get_combined_minimum_size().y + 24.0 if _credits.visible else 0.0
+	var high := _rows.get_combined_minimum_size().y + 84.0 + words
 	var top := maxf(24.0, (view.y - high) * 0.42)
 	_title.position = Vector2(left - 2.0, top)
-	_rows.position = Vector2(left, top + 84.0)
-	_rows.size = Vector2(540.0, high - 84.0)
+	_credits.position = Vector2(left, top + 84.0)
+	_rows.position = Vector2(left, top + 84.0 + words)
+	_rows.size = Vector2(540.0, high - 84.0 - words)

@@ -401,8 +401,8 @@ var plan := FloorPlan.new()  ## Where the rooms are, and which doors are open.
 var room := "control"
 var charts := Charts.new(self)
 var goggles := Goggles.new(self)
+var photos := {}  ## The boxes to click on for those on the walls, by their names in Photos.ALL.
 var _quarters: Quarters
-var _lounge: Lounge  ## Kept, since it draws its prints a frame later.
 ## How much your eyes are used to the dark outside, 0 to 1.
 var outdoors := 0.0
 var _seen_outdoors := 0.0
@@ -470,8 +470,7 @@ func _ready() -> void:
 	_build_cabinet()
 	_build_walls()
 	_quarters.build()
-	_lounge = Lounge.new(self)
-	_lounge.build()
+	Lounge.new(self).build()
 	charts.build()
 	goggles.build()
 	Rooftop.new(self).build()
@@ -4596,7 +4595,7 @@ func _build_corkboard(board: Node3D) -> void:
 		_quad(Vector2(rng.randf_range(0.003, 0.008), rng.randf_range(0.002, 0.005)), at, _mat(tones[i % 3]), board).rotation.z = rng.randf() * PI
 
 	# All the papers come from one drawn sheet. Only the right third shows from the door.
-	var sheet := _drawn(PAPER_SHEET, _draw_paper_sheet)
+	var sheet := _drawn(PAPER_SHEET, _draw_paper_sheet, true, 2)
 	var red := Color("b8392d")
 	var blue := Color("3767a8")
 	var yellow := Color("d0a02c")
@@ -4622,6 +4621,9 @@ func _build_corkboard(board: Node3D) -> void:
 		board.add_child(paper)
 		paper.position = Vector3(p[2], p[3], 0.0185)
 		paper.rotation.z = p[4]
+		var photo: String = {"photo": "crescent", "postcard": "earth"}.get(p[0], "")
+		if photo:
+			Photos.note(self, photo, board.transform * paper.transform, dims)
 		var curl: float = p[5]
 		var lean := rng.randf_range(-0.5, 0.5)
 		# Held at the top: the bottom comes forward, its corners most of all.
@@ -5195,7 +5197,7 @@ const PRINT := Color("33363a")
 func _draw_paper_sheet(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), PAPER)
 	var drawers := {
-		"rota": _draw_rota, "schedule": _draw_schedule, "calendar": _draw_calendar, "sky": _draw_sky_map, "photo": _draw_dish,
+		"rota": _draw_rota, "schedule": _draw_schedule, "calendar": _draw_calendar, "sky": _draw_sky_map, "photo": _draw_snapshot,
 		"postcard": _draw_postcard, "spectrum": _draw_spectrum, "strip": _draw_strip, "people": _draw_people,
 	}
 	for kind in drawers:
@@ -5315,57 +5317,17 @@ func _draw_sky_map(c: Control, d: Vector2) -> void:
 	_write(c, "SURVEY FIELD 7", Vector2(14, d.y - 10), 15, PRINT)
 
 
-## A photo of the dish on a summer day.
-func _draw_dish(c: Control, d: Vector2) -> void:
+func _draw_snapshot(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), PAPER)
-	var pic := Rect2(6, 6, d.x - 12, d.y - 12)
-	for i in 6:
-		c.draw_rect(Rect2(pic.position + Vector2(0, i * 13), Vector2(pic.size.x, 14)), Color("6f97ad").lerp(Color("b8c6c0"), i / 5.0))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(6, 78), Vector2(38, 64), Vector2(62, 73), Vector2(104, 60), Vector2(140, 72), Vector2(168, 65), Vector2(168, 92), Vector2(6, 92)]), Color("7c8f95"))
-	c.draw_rect(Rect2(6, 84, pic.size.x, d.y - 90), Color("6c8455"))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(6, 104), Vector2(80, 92), Vector2(100, 92), Vector2(60, 114), Vector2(6, 114)]), Color("a89f83"))
-	# Tower, yoke and dish, tipped up towards the left.
-	var shade := Color("8d948f")
-	var light := Color("dfe2da")
-	c.draw_colored_polygon(PackedVector2Array([Vector2(84, 98), Vector2(90, 58), Vector2(104, 58), Vector2(110, 98)]), light)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(99, 98), Vector2(98, 58), Vector2(104, 58), Vector2(110, 98)]), shade)
-	c.draw_rect(Rect2(114, 86, 26, 12), Color("cfc8b2"))
-	c.draw_rect(Rect2(114, 83, 26, 4), Color("7a4a3a"))
-	var pivot := Vector2(97, 55)
-	var tip := Vector2(-0.55, -0.835)
-	var side := Vector2(0.835, -0.55)
-	var bowl := PackedVector2Array()
-	var rim := PackedVector2Array()
-	for i in 21:
-		var k := i / 10.0 - 1.0
-		bowl.append(pivot + side * k * 42 + tip * (k * k * 17))
-	for i in 21:
-		var a := i / 20.0 * PI
-		rim.append(pivot + side * cos(a) * 42 + tip * (17 + sin(a) * 9))
-	c.draw_colored_polygon(bowl + rim, shade)
-	var inner := PackedVector2Array()
-	for i in 40:
-		var a := i / 40.0 * TAU
-		inner.append(pivot + side * cos(a) * 42 + tip * (17 + sin(a) * 9))
-	c.draw_colored_polygon(inner, light)
-	var focus := pivot + tip * 46
-	for k in [-0.9, 0.0, 0.9]:
-		c.draw_line(pivot + side * k * 40 + tip * (17 - 6 * (1 - absf(k))), focus, Color("5c6366"), 1.8, true)
-	c.draw_circle(focus, 3.6, Color("5c6366"), true, -1.0, true)
+	Photos.paint(c, "crescent", Rect2(Vector2.ZERO, d).grow(-6))
 
 
 func _draw_postcard(c: Control, d: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), PAPER)
-	c.draw_rect(Rect2(5, 5, d.x - 10, d.y - 10), Color("7fa3ad"))
-	c.draw_rect(Rect2(5, 60, d.x - 10, d.y - 65), Color("41707c"))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(5, 62), Vector2(5, 34), Vector2(26, 26), Vector2(48, 46), Vector2(70, 62)]), Color("66786f"))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(169, 74), Vector2(169, 30), Vector2(150, 22), Vector2(128, 44), Vector2(100, 74)]), Color("54685c"))
-	# A lighthouse on the rocks.
-	c.draw_colored_polygon(PackedVector2Array([Vector2(128, 34), Vector2(131, 8), Vector2(141, 8), Vector2(144, 34)]), Color("e2ddcf"))
-	c.draw_rect(Rect2(130, 16, 12, 7), Color("a8463a"))
-	for i in 4:
-		c.draw_line(Vector2(18 + i * 26, 78 + (i % 2) * 7), Vector2(34 + i * 26, 78 + (i % 2) * 7), Color("8fb0b3"), 1.6)
-	scrawl(c, "wish you were here", Vector2(14, 106), 12.0, Color("e8e4d2"), 1.8)
+	var pic := Rect2(5, 5, d.x - 10, 92)
+	c.draw_rect(pic, Color.BLACK)
+	Photos.paint(c, "earth", Rect2(pic.position + Vector2((pic.size.x - 138) * 0.5, 0), Vector2(138, 92)))
+	scrawl(c, "wish you were here", Vector2(14, 112), 12.0, PEN, 1.8)
 
 
 func _draw_spectrum(c: Control, d: Vector2) -> void:
