@@ -659,14 +659,3 @@ msgstr "Saturn ser aldri slik ut fra jorda. Vi er mye nærmere sola enn Saturn e
 
 msgid "The crew of Apollo 17 took this on their way to the Moon, from about 29,000 kilometres away. The Sun was behind them, so the whole disc was lit. You can see Africa, Arabia, and Antarctica under the clouds at the bottom.\n\nOn the original, the south is at the top. There is no up or down in space, so it was turned around to look the way we are used to."
 msgstr "Mannskapet på Apollo 17 tok dette på vei til månen, rundt 29 000 kilometer unna. Sola var bak dem, så hele skiven var opplyst. Du kan se Afrika, Arabia, og Antarktis under skyene nederst.\n\nPå originalen er sør øverst. Det finnes ikke opp og ned i rommet, så bildet ble snudd for å se ut slik vi er vant til."
-
-# --- The books in the bedroom ---
-
-msgid "BIRDS OF THE NORTHERN COAST"
-msgstr "FUGLER LANGS KYSTEN I NORD"
-
-msgid "NIGHT FERRY"
-msgstr "NATTFERGEN"
-
-msgid "THE LONG POLAR NIGHT"
-msgstr "DEN LANGE MØRKETIDEN"

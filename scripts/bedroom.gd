@@ -14,6 +14,7 @@ const PRINT := Vector2i(1060, 1772)  ## Pixels in the sheet for the radio and th
 const CLOTH := Color("a3987c")       ## The runner.
 const RUNNER := Vector2i(1120, 1440)  ## Pixels in the sheet for one half of it: 112 x 144 stitches of 10.
 const MM := 1040.0 / 131.0           ## Pixels to a millimetre of the top of the radio, in two halves.
+const SPINES := [108.0, 64.0, 82.0]   ## How high the back of each book is in the sheet, in pixels.
 const BOOKS := [Color("4f5d38"), Color("70382f"), Color("2f465e")]
 
 var _q: Quarters
@@ -555,13 +556,13 @@ func _build_books(at: Vector3, n: Node3D) -> void:
 	_st._quad(Vector2(0.27, 0.21), at + Vector3(0, 0.0010, 0), _st._blob, n).rotation.x = -PI * 0.5
 	var y := 0.0
 	# [size, turn, shift]
-	for b: Array in [[Vector3(0.214, 0.031, 0.150), 0.10, Vector3.ZERO], [Vector3(0.190, 0.025, 0.128), -0.12, Vector3(0.004, 0, 0.006)], [Vector3(0.204, 0.037, 0.142), 0.04, Vector3(-0.004, 0, 0.0)]]:
-		var i := int(y > 0.0) + int(y > 0.04)
+	for b: Array in [[Vector3(0.214, 0.041, 0.150), 0.10, Vector3.ZERO], [Vector3(0.190, 0.021, 0.128), -0.05, Vector3(0.004, 0, 0.012)], [Vector3(0.202, 0.027, 0.138), 0.04, Vector3(-0.004, 0, 0.0)]]:
+		var i := int(y > 0.0) + int(y > 0.05)
 		var book := Node3D.new()
 		n.add_child(book)
 		book.position = at + b[2] + Vector3(0, y, 0)
 		book.rotation.y = b[1]
-		_volume(BOOKS[i], b[0], Rect2(0, 660 + i * 114, 640, 108), book)
+		_volume(BOOKS[i], b[0], Rect2(0, 660 + i * 114, 640, SPINES[i]), book)
 		y += b[0].y + 0.0004
 		if i == 2:
 			_cover(b[0], book)
@@ -571,15 +572,35 @@ func _build_books(at: Vector3, n: Node3D) -> void:
 ## its title, which is the part of the print inside `cut`.
 func _volume(c: Color, d: Vector3, cut: Rect2, book: Node3D) -> void:
 	var cloth := _st._mat(c)
-	var paper := _st._mat(Color("bdb498"))
-	var gap := _st._mat(Color("bdb498").darkened(0.3))
 	for y in [0.0014, d.y - 0.0014]:
 		_st._box(Vector3(d.x, 0.0028, d.z - 0.004), Vector3(0, y, -0.002), cloth, book, 0.0008)
-	_st._box(Vector3(d.x - 0.008, d.y - 0.0056, d.z - 0.008), Vector3(0, d.y * 0.5, 0), paper, book, 0.0)
-	for i in 4:
-		_st._box(Vector3(d.x - 0.0074, 0.0006, d.z - 0.0074), Vector3(0, 0.0028 + (d.y - 0.0056) * (i + 1) / 5.0, 0), gap, book, 0.0)
-	# The bands at the ends of the back, where the pages are sewn in.
-	_st._box(Vector3(d.x - 0.0050, d.y - 0.0060, 0.004), Vector3(0, d.y * 0.5, d.z * 0.5 - 0.0035), _st._mat(Color("8c4a35")), book, 0.0)
+	# The pages: hollow along the front edge, and round at the back where they are sewn in. Not all of
+	# the sections were cut quite alike.
+	var tall := d.y - 0.0056
+	var level := func(k: float) -> float: return 0.0028 + tall * (1.0 - k)  # 0 at the top, 1 at the bottom
+	var sewn := func(y: float) -> float:
+		var k := y / d.y * 2.0 - 1.0
+		return d.z * 0.5 - 0.0062 + 0.0075 * sqrt(1.0 - k * k * 0.92)
+	var hollow := func(y: float) -> float:
+		var k := (y - 0.0028) / tall * 2.0 - 1.0
+		return -d.z * 0.5 + 0.0035 + 0.0045 * (1.0 - k * k)
+	var uneven := func(y: float) -> float: return 0.00025 * sin(y * 2600.0) + 0.0002 * sin(y * 1100.0 + d.x * 90.0)
+	var leaves := _st._portion(Rect2(0, 1010, 640, tall * 5600.0), PRINT)
+	for s in [-1.0, 1.0]:
+		var trimmed := func(p: Vector2) -> Vector3:
+			var y: float = level.call(p.y)
+			return Vector3(s * (d.x * 0.5 - 0.0040 + uneven.call(y)), y, lerpf(hollow.call(y), sewn.call(y), p.x if s < 0.0 else 1.0 - p.x))
+		_st._mesh(Shapes.printed(trimmed, Vector2i(6, 14), leaves), _print, Vector3.ZERO, book)
+		# The band at the end of the back, over the threads.
+		var band := []
+		for i in 7:
+			var y: float = level.call(0.04 + 0.92 * i / 6.0)
+			band.append(Vector3(s * (d.x * 0.5 - 0.0040), y, sewn.call(y) - 0.0002))
+		_st._mesh(Shapes.tube(band, 0.0009, 1, 6), _st._mat(Color("8c4a35")), Vector3.ZERO, book)
+	var front := func(p: Vector2) -> Vector3:
+		var y: float = level.call(p.y)
+		return Vector3((0.5 - p.x) * (d.x - 0.0080), y, hollow.call(y) + 0.5 * uneven.call(y))
+	_st._mesh(Shapes.printed(front, Vector2i(1, 14), leaves), _print, Vector3.ZERO, book)
 	var back := func(p: Vector2, out: float) -> Vector3:
 		var k := p.y * 2.0 - 1.0
 		return Vector3((p.x - 0.5) * d.x, d.y * (0.5 - k * 0.5), d.z * 0.5 - 0.004 + out + 0.0075 * sqrt(1.0 - k * k * 0.92))
@@ -623,12 +644,15 @@ static func _draw_print(c: Control) -> void:
 		c.draw_rect(Rect2(0, y - 3, 645, 114), BOOKS[i])
 		for x: float in [18, 30, 606, 618]:
 			c.draw_line(Vector2(x, y), Vector2(x, y + 108), gold, 4.0)
-		var title: String = ["BIRDS OF THE NORTHERN COAST", "NIGHT FERRY", "THE LONG POLAR NIGHT"][i]
-		c.draw_string(font, Vector2(50, y + 66), c.tr(title), HORIZONTAL_ALIGNMENT_LEFT, 410, [25, 36, 32][i], gold)
-		c.draw_string(font, Vector2(470, y + 64), ["A. MYHRE", "K. SOLLI", "E. TVEIT"][i], HORIZONTAL_ALIGNMENT_RIGHT, 122, 24, gold)
+		# Named as they are on the shelf at home, whatever language the game is in.
+		var middle: float = y + SPINES[i] * 0.5
+		c.draw_string(font, Vector2(50, middle + [11, 10, 11][i]), ["KRISTIN LAVRANSDATTER", "SULT", "PEER GYNT"][i], HORIZONTAL_ALIGNMENT_LEFT, 370, [28, 28, 32][i], gold)
+		c.draw_string(font, Vector2(400, middle + 8), ["SIGRID UNDSET", "KNUT HAMSUN", "HENRIK IBSEN"][i], HORIZONTAL_ALIGNMENT_RIGHT, 192, 22, gold)
 	c.draw_rect(Rect2(647, 657, 306, 486), BOOKS[2])
 	c.draw_rect(Rect2(666, 676, 268, 448), gold, false, 3.0)
-	c.draw_multiline_string(font, Vector2(680, 750), c.tr("THE LONG POLAR NIGHT"), HORIZONTAL_ALIGNMENT_CENTER, 240, 34, -1, gold)
+	c.draw_string(font, Vector2(670, 762), "PEER GYNT", HORIZONTAL_ALIGNMENT_CENTER, 260, 44, gold)
+	c.draw_line(Vector2(760, 786), Vector2(840, 786), gold, 3.0)
+	c.draw_string(font, Vector2(670, 818), "ET DRAMATISK DIGT", HORIZONTAL_ALIGNMENT_CENTER, 260, 20, gold)
 	# A star over a mountain.
 	var ridge := PackedVector2Array([Vector2(700, 1030), Vector2(765, 945), Vector2(790, 975), Vector2(825, 920), Vector2(900, 1030)])
 	c.draw_colored_polygon(ridge, BOOKS[2].lerp(gold, 0.35))
@@ -637,7 +661,19 @@ static func _draw_print(c: Control) -> void:
 	for a in 4:
 		var ray := Vector2.from_angle(a * PI * 0.25) * (22.0 if a % 2 == 0 else 11.0)
 		c.draw_line(Vector2(755, 900) - ray, Vector2(755, 900) + ray, gold, 3.0, true)
-	c.draw_string(font, Vector2(680, 1090), "E. TVEIT", HORIZONTAL_ALIGNMENT_CENTER, 240, 26, gold)
+	c.draw_string(font, Vector2(680, 1090), "HENRIK IBSEN", HORIZONTAL_ALIGNMENT_CENTER, 240, 26, gold)
+
+	# The edges of the pages: thin lines, darker between the sections that are sewn together.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1867
+	c.draw_rect(Rect2(0, 1004, 644, 236), Color("c0b594"))
+	for i in 118:
+		var y := 1005.0 + i * 2.0
+		var shade := rng.randf_range(0.02, 0.24) + (0.24 if i % 9 == 0 else 0.0)
+		c.draw_line(Vector2(0, y), Vector2(644, y), Color(0.30, 0.22, 0.11, shade), 1.0)
+	for i in 420:  # single leaves that stand out a little, or lie a little deeper
+		var from := Vector2(rng.randf_range(-100, 600), 1005.0 + rng.randi_range(0, 232))
+		c.draw_line(from, Vector2(minf(from.x + rng.randf_range(60, 320), 644), from.y), Color(0.96, 0.90, 0.74, 0.30) if i % 2 else Color(0.28, 0.20, 0.10, 0.26), 1.0)
 
 
 ## One half of the runner, with its end to the left: eight-petalled stars between rows of teeth.
