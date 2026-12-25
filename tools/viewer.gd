@@ -123,6 +123,9 @@ var MODELS := {
 	"blinds": func(ws: Workshop, n: Node3D) -> void: Blinds.new(ws).build(n),
 	"trunking": func(ws: Workshop, n: Node3D) -> void: Trunking.new(ws).build(n),
 	"door": func(ws: Workshop, n: Node3D) -> void: Door.new(ws).build(n, 1.0, "ARCHIVE"),
+	"big dish": func(ws: Workshop, n: Node3D) -> void: _tip_dish(RadioTelescope.new(ws, Station.DISH, true), n),
+	"small dish": func(ws: Workshop, n: Node3D) -> void: _tip_dish(RadioTelescope.new(ws, Station.SMALL[0], false), n),
+	"car": func(ws: Workshop, n: Node3D) -> void: EstateCar.new(ws).build(n),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
 	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
 }
@@ -227,10 +230,19 @@ func _hang_door(door: FrontDoor, n: Node3D, open: float) -> void:
 	door.move_closer(open)
 
 
+func _tip_dish(telescope: RadioTelescope, n: Node3D) -> void:
+	telescope.build(n)
+	telescope.head.rotation.x = 0.8
+
+
 ## Puts all of it in view.
 func _frame_it() -> void:
 	_target = _box.get_center()
 	_away = _box.size.length() * 0.5 / sin(deg_to_rad(LENS * 0.5)) * 1.05
+	# The floor and the shadows reach further for what stands outdoors.
+	_floor.scale = Vector3.ONE * maxf(1.0, _box.size.length() / 4.0)
+	for sun: DirectionalLight3D in _rigs.studio.get_children():
+		sun.directional_shadow_max_distance = maxf(12.0, _away * 2.0)
 	_place_camera()
 
 
@@ -265,7 +277,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _zoom(by: float) -> void:
-	_away = clampf(_away * by, 0.05, 40.0)
+	_away = clampf(_away * by, 0.05, 200.0)
 
 
 func _set_light(which: int) -> void:

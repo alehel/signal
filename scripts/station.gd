@@ -166,8 +166,7 @@ var phone := "ringing":
 var beat := 0.0
 
 var dishes: Array[Node3D] = []  ## The towers of all three. The first is the big one.
-var _dish: Node3D       ## The tower of the big dish, which turns, and
-var _dish_head: Node3D  ## the part that tips.
+var _dish_head: Node3D  ## The part of the big one that tips.
 var _printer: Printer
 var _telephone: Telephone
 var _rang := -10.0  ## When it last rang.
@@ -415,7 +414,7 @@ func show_on_screen(picture: Texture2D) -> void:
 
 ## Turns the big dish to a place in the sky: right ascension in hours, declination in degrees.
 func aim_dish(at: Vector2) -> void:
-	_aim(_dish, _dish_head, at)
+	_aim(dishes[0], _dish_head, at)
 
 
 ## Turns a telescope to a place in the sky: right ascension in hours and declination.
@@ -773,10 +772,11 @@ func _build_outside() -> void:
 	add_child(skyline)
 	wilds.build()
 	var first := _parts.size()
-	_build_dish(DISH_AT, DISH, true)
+	_dish_head = _build_dish(DISH_AT, DISH, true).head
+	_moving.append(_dish_head)
 	for i in DISHES.size():
 		_build_dish(DISHES[i], SMALL[i], false)
-	_build_car(CAR_AT, CAR_TURN)
+	EstateCar.new(self).build(_on_wall(_on_ground(CAR_AT), CAR_TURN))
 	grounds.build()
 	power.build()
 	for i in range(first, _parts.size()):
@@ -881,124 +881,18 @@ func _on_ground(at: Vector2, up := 0.0) -> Vector3:
 	return Vector3(at.x, _field(at.x, at.y) + up, at.y)
 
 
-## A radio telescope with a dish of radius `r`. They all aim at the same spot in the sky.
-## `fine` is for the big one near you: smoother, with a full frame, a railing and a lamp.
-func _build_dish(at: Vector2, r: float, fine: bool) -> void:
-	var white := _mat(Color("e6eaea"))
-	var grey := _mat(Color("a9b2b6"))
-	var dark := _mat(Color("6d787e"))
-	var segs := 48 if fine else 24
-	# Everything below is for a dish of radius 1.
-	var tower := Node3D.new()
-	add_child(tower)
+## A radio telescope with a dish of radius `r`. They all aim at the same spot in the sky. See
+## RadioTelescope for `fine`.
+func _build_dish(at: Vector2, r: float, fine: bool) -> RadioTelescope:
+	var telescope := RadioTelescope.new(self, r, fine)
+	var tower := _on_wall(_on_ground(at, -0.05), 0.0)
+	telescope.build(tower)
+	_aim(tower, telescope.head, Console.TARGET)
 	dishes.append(tower)
-	tower.position = _on_ground(at, -0.05)
-	tower.scale = Vector3.ONE * r
-	_mesh(Shapes.lathe([[0.46, -0.1], [0.46, 0.05], [0.43, 0.07], [0.0, 0.07]], segs), dark, Vector3.ZERO, tower)
-	_mesh(Shapes.lathe([[0.3, 0.07], [0.3, 0.1], [0.21, 0.22], [0.18, 0.58], [0.25, 0.62], [0.25, 0.67], [0.0, 0.67]], segs), white, Vector3.ZERO, tower)
-	# Two arms carry the axle that the dish tips on.
-	for x in [-0.2, 0.2]:
-		_box(Vector3(0.05, 0.1, 0.34), Vector3(x, 0.71, 0), grey, tower, 0.01)
-		for z in [-0.15, 0.15]:
-			_rod(Vector3(x, 0.72, z), Vector3(x, 1.1, 0), 0.032, white, tower)
-		var hub := _cylinder(0.075, 0.09, Vector3(x, 1.1, 0), grey, tower, -1.0, 16)
-		hub.rotation.z = PI * 0.5
-	var head := Node3D.new()
-	tower.add_child(head)
-	head.position = Vector3(0, 1.1, 0)
-	_aim(tower, head, Console.TARGET)
-	var axle := _cylinder(0.04, 0.44, Vector3.ZERO, dark, head, -1.0, 10)
-	axle.rotation.z = PI * 0.5
-	_mesh(Shapes.lathe([[0.0, -0.06], [0.15, -0.06], [0.24, 0.1], [0.24, 0.16]], 20), grey, Vector3.ZERO, head)
-	for x in [-0.09, 0.09]:
-		_box(Vector3(0.05, 0.34, 0.07), Vector3(x, -0.2, -0.04), grey, head, 0.01)
-	_box(Vector3(0.28, 0.13, 0.16), Vector3(0, -0.4, -0.04), dark, head, 0.02)
-
-	# The bowl: panels in slightly different whites, with dark seams between the rings of them.
-	var base := 0.16
-	var curve := func(k: float) -> float: return base + k * k * 0.29
-	var rings := [1.0, 0.8, 0.79, 0.58, 0.57, 0.34, 0.33, 0.12, 0.0]
-	var bowl := Shapes.lathe(rings.map(func(k: float) -> Array: return [k, curve.call(k)]), segs)
-	var tones := PackedColorArray()
-	for k in rings.size() - 1:
-		for i in segs:
-			var c := Color("9aa3a6") if k % 2 else Color("f2f4f2").darkened(0.045 * ((i / 2 + k / 2) % 2) + 0.03 * ((i * 7 + k * 5) % 3) * 0.5)
-			c = c.darkened(0.1 + 0.1 * cos(i * TAU / segs - 2.2))  # a little rounder than the moon alone makes it
-			for v in 6:
-				tones.append(c)
-	bowl[Mesh.ARRAY_COLOR] = tones
-	_mesh(bowl, _mat(Color.WHITE), Vector3.ZERO, head)
-	_mesh(Shapes.lathe([[0.2, base - 0.01], [0.5, curve.call(0.5) - 0.03], [0.78, curve.call(0.78) - 0.03], [1.0, curve.call(1.0) - 0.03],
-		[1.012, curve.call(1.0) - 0.025], [1.012, curve.call(1.0) + 0.004], [1.0, curve.call(1.0)]], segs), grey, Vector3.ZERO, head)
-	# Behind it, a frame of ribs and rings.
-	var ribs := 16 if fine else 8
-	var spoke := func(i: int, k: float, y: float) -> Vector3:
-		return Vector3(cos(i * TAU / ribs) * k, y, sin(i * TAU / ribs) * k)
-	for i in ribs:
-		var knee: Vector3 = spoke.call(i, 0.58, curve.call(0.58) - 0.19)
-		_rod(spoke.call(i, 0.2, base - 0.12), knee, 0.011, white, head)
-		_rod(knee, spoke.call(i, 0.95, curve.call(0.95) - 0.04), 0.011, white, head)
-		if fine:
-			_rod(knee, spoke.call(i, 0.58, curve.call(0.58) - 0.03), 0.009, white, head)
-			_rod(knee, spoke.call(i + 1, 0.58, curve.call(0.58) - 0.19), 0.009, white, head)
-	# Four legs hold the receiver where the bowl focuses.
-	for i in 4:
-		var a := (i + 0.5) * PI * 0.5
-		_rod(Vector3(cos(a) * 0.6, curve.call(0.6), sin(a) * 0.6), Vector3(cos(a) * 0.06, 0.96, sin(a) * 0.06), 0.017, white, head)
-	_cylinder(0.075, 0.12, Vector3(0, 0.98, 0), white, head, -1.0, 14)
-	_mesh(Shapes.lathe([[0.0, 0.86], [0.05, 0.86], [0.1, 0.92]], 14), grey, Vector3.ZERO, head)
-	_mesh(Shapes.lathe([[0.05, 0.16], [0.09, 0.2], [0.06, 0.36], [0.0, 0.36]], 14), grey, Vector3.ZERO, head)
-	if not fine:
-		_moving.append(tower)
-	else:
-		_dish = tower
-		_dish_head = head
-		_moving.append_array([tower, head])
-		# The red lamp that warns aircraft, on top of the receiver. It blinks slowly.
-		var red := _glow(RED)
-		_ball(0.028, Vector3(0, 1.07, 0), red, head, 10)
-		_leds.append({"mat": red, "rate": 1.6, "phase": 0.0, "needs_power": true})
-		# A door and a small light window in the tower, and a railing round the platform.
-		for d in [[0.07, 0.23, 0.13, 0.235], [0.05, 0.05, 0.47, 0.19]]:
-			var side := Vector3(-0.42, 0, 0.9).normalized()
-			_box(Vector3(d[0] * 1.3, d[1], 0.06), side * (d[3] - 0.005) + Vector3(0, d[2] + d[1] * 0.35, 0), dark, tower, 0.0).rotation.y = atan2(side.x, side.z)
-		for i in 12:
-			var p := Vector3(cos(i * TAU / 12) * 0.25, 0.67, sin(i * TAU / 12) * 0.25)
-			var q := Vector3(cos((i + 1) * TAU / 12) * 0.25, 0.76, sin((i + 1) * TAU / 12) * 0.25)
-			_rod(p, Vector3(p.x, 0.76, p.z), 0.006, white, tower)
-			_rod(Vector3(p.x, 0.76, p.z), q, 0.006, white, tower)
-
-
-## Somebody's estate car. `turn` 0 has its nose towards you.
-func _build_car(at: Vector2, turn: float) -> void:
-	var car := Node3D.new()
-	add_child(car)
-	car.position = _on_ground(at)
-	car.rotation.y = turn
-	car.scale = Vector3.ONE / SCALE  # modelled at the scale of the land
-	var paint := _mat(Color("8a4d45"))
-	var glass := _mat(Color("3a4c5a"))
-	var black := _mat(Color("2a2d2f"))
-	# [width, height, corner, z, y of the middle]
-	_mesh(Shapes.loft([[0.6, 0.13, 0.04, 0.92, 0.2], [0.68, 0.2, 0.05, 0.86, 0.225], [0.7, 0.25, 0.05, 0.4, 0.245], [0.7, 0.27, 0.05, -0.84, 0.255], [0.64, 0.2, 0.05, -0.9, 0.24]]), paint, Vector3.ZERO, car)
-	_mesh(Shapes.loft([[0.62, 0.02, 0.009, 0.42, 0.37], [0.56, 0.2, 0.05, 0.12, 0.46], [0.56, 0.21, 0.05, -0.74, 0.465], [0.6, 0.02, 0.009, -0.87, 0.38]]), glass, Vector3.ZERO, car)
-	_box(Vector3(0.5, 0.025, 0.88), Vector3(0, 0.572, -0.32), paint, car, 0.01)
-	for x in [-1.0, 1.0]:
-		for z in [0.1, -0.2, -0.5, -0.78]:
-			_rod(Vector3(x * 0.335, 0.37, z + (0.2 if z > 0.0 else 0.0)), Vector3(x * 0.265, 0.565, z), 0.015, paint, car)
-		_rod(Vector3(x * 0.21, 0.61, 0.0), Vector3(x * 0.21, 0.61, -0.68), 0.01, black, car)
-		_box(Vector3(0.05, 0.04, 0.05), Vector3(x * 0.38, 0.4, 0.26), black, car, 0.0)
-		_box(Vector3(0.012, 0.025, 1.5), Vector3(x * 0.352, 0.22, 0.0), black, car, 0.0)
-		for z in [0.56, -0.56]:
-			for part in [[0.13, 0.1, 0.0, black], [0.075, 0.104, 0.0, _mat(Color("a9b2b6"))]]:
-				var wheel := _cylinder(part[0], part[1], Vector3(x * 0.305, 0.13, z), part[3], car, -1.0, 14)
-				wheel.rotation.z = PI * 0.5
-		_box(Vector3(0.14, 0.07, 0.08), Vector3(x * 0.22, 0.24, 0.91), _mat(Color("dfe5e2")), car, 0.0)
-		_box(Vector3(0.08, 0.13, 0.02), Vector3(x * 0.27, 0.27, -0.9), _mat(Color("8f2f28")), car, 0.0)
-	_box(Vector3(0.26, 0.06, 0.08), Vector3(0, 0.24, 0.92), black, car, 0.0)
-	_box(Vector3(0.7, 0.05, 0.05), Vector3(0, 0.155, 0.92), black, car, 0.01)
-	_box(Vector3(0.7, 0.05, 0.05), Vector3(0, 0.155, -0.91), black, car, 0.01)
-	_box(Vector3(0.2, 0.045, 0.05), Vector3(0, 0.155, 0.98), _mat(Color("dcdac8")), car, 0.0)
+	_moving.append(tower)
+	if telescope.lamp:
+		_leds.append({"mat": telescope.lamp, "rate": 1.6, "phase": 0.0, "needs_power": true})  # it blinks slowly
+	return telescope
 
 
 ## The gravel road, from the field in front of the window to the dish: k runs from 0 to 1.
