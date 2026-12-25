@@ -78,6 +78,7 @@ const LOOK_SPEED := 0.0018     ## Radians per pixel that the mouse moves.
 const POINTER_LIT := Color("ff8126")  ## Stronger than Token.WARM, which is lost in the lamplight.
 const RING_EVERY := 4.0
 const FIRST_RING := 1.5        ## Seconds from when you can walk until the phone rings.
+const MUSIC_SEC := 8.0         ## How long the music from the menu takes to fade, from the first ring.
 const ROOF_RING := 0.07        ## How loud it is upstairs, against RING downstairs. Distance takes more off both.
 const RING := 0.12
 const STARS_SEC := 2.5         ## For the stars to come out.
@@ -504,6 +505,7 @@ func tap() -> void:
 
 
 func skip() -> void:
+	synth.end_menu_music(3.0)
 	if _phase != "reveal":
 		_enter("reveal")
 
@@ -1179,6 +1181,7 @@ func _ring() -> void:
 		return
 	_next_ring = _clock + RING_EVERY
 	_station.ring()
+	synth.end_menu_music(MUSIC_SEC)
 	synth.ring(lerpf(RING, ROOF_RING, _floor() / Rooftop.HEIGHT) / maxf(1.0, _at.distance_to(_phone_at) * 0.3), _station.room == "roof")
 
 

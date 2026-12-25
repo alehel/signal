@@ -4,7 +4,7 @@ You are a radio astronomer on the night shift, some time in the 1990s. You are u
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". You are too late: they are already there. The carrier drops, the monitor switches off, and from the roof you watch the world end.
 
-Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code, except for the handwriting, which is a font made from real handwriting, and the photos on the walls: those are real too, and `photos/CREDITS.md` says whose they are.
+Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code (the music of the menu ahead of time, by `tools/make_menu_music.gd`), except for the handwriting, which is a font made from real handwriting, and the photos on the walls: those are real too, and `photos/CREDITS.md` says whose they are.
 
 ## Running it
 
@@ -92,6 +92,8 @@ To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or
 
 The game opens on a menu over the night sky. The words come first, on black, and the stars come out once the station has been built behind them. The sky is already the game: starting only fades the menu away. A new player sees **Start**. Someone with a save sees **Continue** and **New game**, which wipes the save, so it has to be pressed twice. **Settings** is there as well, and on a computer **Quit**. The arrow keys and Enter work too.
 
+The music starts with the menu. In a new game it goes on while you look at the stars, and fades out from the first time the phone rings (`MUSIC_SEC` in `scripts/intro.gd`).
+
 During the game, Esc pauses it and brings the menu up on top, with **Continue**, **New game** (once there is something to wipe), **Settings** and **Quit**. In the intro it also has **Skip intro**, but not while the dish has no power or a star is missing, nor at the end. The game and its sound effects wait while it is open; the music goes on. There are no buttons for any of this on the monitor: what is on it belongs to the computer. In a browser, Esc first frees the mouse or leaves fullscreen, and a second press opens the menu.
 
 ## Settings
@@ -101,7 +103,7 @@ Open them from the menu. The arrow keys select and change; so do clicks and drag
 | Setting | What it does |
 | --- | --- |
 | Master volume | The volume of everything. The two below are parts of it. |
-| Music | The volume of the drone and the swelling chord. |
+| Music | The volume of the music in the menu, the drone and the swelling chord. |
 | Effects | The volume of everything else: the phone, the bells, footsteps and so on. |
 | Language | English or Norwegian. Automatic follows the system, and is English if there is no translation. It changes right away, also what is printed in the room. |
 | Resolution | The size of the window. In fullscreen, which always fills the screen, it is how finely the 3D room is drawn; text and glyphs stay sharp. Automatic picks a size that suits the screen. Only on a computer. |
@@ -342,6 +344,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |
 | `scripts/receiver.gd` | The telescope readout along the bottom edge. |
 | `scripts/synth.gd` | Bells, blips, the drone, the swell, the swarm's rumble and the picture chirps, rendered to small WAVs on a thread at startup. |
+| `music/menu.ogg` | The music of the menu. Made by `tools/make_menu_music.gd`, see below. |
 | `scripts/keyboard.gd` | The row of glyph keys you answer with. |
 | `scripts/console.gd` | The station's computer before the signal: the bulletin board, the receiver and the steering of the dish. |
 | `scripts/sheet.gd` | The paper you carry: the printed thread, and the glyphs with your notes. |
@@ -382,6 +385,17 @@ python3 tools/make_stars.py
 ```
 
 Wikidata's data is in the public domain (CC0), so it doesn't have to be credited.
+
+## The music of the menu
+
+It is made only from the pitches of the glyphs, over the drone of the game. The notes are in `BELLS` and `PADS` in `tools/make_menu_music.gd`, and the instruments are the functions below them. After a change, make the file again, which needs `ffmpeg`:
+
+```sh
+godot --headless --path . --script tools/make_menu_music.gd -- --out=build/menu.wav
+ffmpeg -i build/menu.wav -c:a vorbis -strict -2 -q:a 10 -f ogg - | ffmpeg -y -f ogg -i - -c copy -t 71.9 music/menu.ogg
+```
+
+It loops without a break in the drone. It fades in only the first time, as the game goes back to a place after that. The second `ffmpeg` cuts off the very end, which the encoder doesn't get quite right, and which would be heard as a tick in the join.
 
 ## Growing the language
 

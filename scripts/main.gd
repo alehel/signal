@@ -186,6 +186,7 @@ func _show_menu() -> String:
 	menu.settings_asked.connect(_open_settings)
 	glass.add_child(menu)
 	glass.move_child(menu, again_button.get_index())
+	synth.play_menu_music()
 	var picked: Array[String] = []
 	menu.chosen.connect(func(it: String): picked.append(it))
 	# Building the station stops everything for a few seconds, so the words come first.
@@ -202,6 +203,7 @@ func _show_menu() -> String:
 		intro.begin()
 		await menu.hide_words(1.2)
 	else:
+		synth.end_menu_music(3.0)
 		menu.hide_words(Intro.LEAVE_SEC)
 		await intro.leave()
 		intro = null

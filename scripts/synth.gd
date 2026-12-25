@@ -1,18 +1,22 @@
 class_name Synth
 extends Node
-## All of Signal's sound, made from sine and triangle waves, and noise.
+## All of Signal's sound, made from sine and triangle waves, and noise. The music of the menu is too, but
+## not here: tools/make_menu_music.gd makes it, and the game has it as a file.
 ##
 ## Each sound is rendered once into a small WAV and then replayed from a pool
 ## of players, so nothing heavy runs per audio frame. Sounds are pre-rendered on
 ## a thread of their own. In a browser without threads they are rendered a few
 ## milliseconds per frame instead, while the opening screen waits for a tap.
 ##
-## The drone and the swell are the music; the rest are effects. Each has a volume.
+## The drone, the swell and what plays in the menu are the music; the rest are effects.
+## Each has a volume.
 ## While the game is paused the music goes on and the effects wait.
 
 const RATE := 22050
 const BOOST := 1.6          ## overall loudness
 const TUBES := [0.64, 1.06, 1.24, 1.54]  ## The lengths of the ceiling lights, so that their sounds are ready in time.
+const MENU_MUSIC := -5.3    ## In dB. Takes the drone in it to the level of the one here.
+const MENU_LOOP := 68.0     ## Seconds. The file is a little longer, so that the join isn't heard, nor the fade at its start again: LENGTH in the tool is this.
 const LN_FLOOR := -9.2103   ## log(0.0001): where exponential decays end
 
 var _sample: AudioStreamPlayer  ## Lets you hear the music's volume, from the settings.
@@ -21,6 +25,7 @@ var _next := 0
 var _strikes := {}          ## light -> the player with the sound of its tube
 var _streams := {}          ## key -> {"s": AudioStreamWAV, "scale": float}
 var _jobs: Array[Dictionary] = []
+var _menu_music: AudioStreamPlayer  ## Only in the menu, and until the phone rings.
 var _drone: AudioStreamPlayer
 var _drone_warm: AudioStreamPlayer
 var _d_lin := 0.0
@@ -108,6 +113,29 @@ func _exit_tree() -> void:
 
 # --- public ---
 
+func play_menu_music() -> void:
+	var track: AudioStreamOggVorbis = load("res://music/menu.ogg")
+	track.loop = true
+	track.loop_offset = track.get_length() - MENU_LOOP + 0.5 / RATE  # it is rounded down to a sample
+	_menu_music = AudioStreamPlayer.new()
+	_menu_music.stream = track
+	_menu_music.volume_db = MENU_MUSIC
+	_menu_music.bus = "Music"
+	add_child(_menu_music)
+	_menu_music.play()
+
+
+## Fades it out over `sec` seconds, if it is there and isn't fading already.
+func end_menu_music(sec: float) -> void:
+	if not _menu_music:
+		return
+	var player := _menu_music
+	_menu_music = null
+	var fade := create_tween()
+	fade.tween_method(func(k: float): player.volume_db = MENU_MUSIC + linear_to_db(maxf(k * k, 0.00001)), 1.0, 0.0, sec)
+	fade.tween_callback(player.queue_free)
+
+
 func start() -> void:
 	if _started:
 		return
@@ -138,9 +166,11 @@ func hold_effects(on: bool) -> void:
 			p.stream_paused = false
 
 
-## A bit of music to judge the volume by. The drone alone is too quiet for that, and
-## it doesn't play in the menu.
+## A bit of music to judge the volume by, as the drone alone is too quiet for that. In the menu there
+## is music already.
 func sample_music() -> void:
+	if _menu_music:
+		return
 	if not _sample or not _sample.playing:
 		_sample = _play("swell", _spec_swell(), 1.0, 0.0)
 
