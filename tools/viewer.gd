@@ -60,6 +60,10 @@ var MODELS := {
 	"engine heater": func(ws: Workshop, n: Node3D) -> void: EngineHeater.new(ws).build(n),
 	"floor drain": func(ws: Workshop, n: Node3D) -> void: FloorDrain.new(ws).build(n),
 	"parking bay": func(ws: Workshop, n: Node3D) -> void: ParkingBay.new(ws).build(n),
+	"fuse box": func(ws: Workshop, n: Node3D) -> void: FuseBox.new(ws).build(n),
+	"water heater": func(ws: Workshop, n: Node3D) -> void: WaterHeater.new(ws).build(n),
+	"bag of grit": func(ws: Workshop, n: Node3D) -> void: Bag.new(ws, Bag.GRIT).build(n),
+	"bag of salt": func(ws: Workshop, n: Node3D) -> void: Bag.new(ws, Bag.SALT).build(n),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
 	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
 }
