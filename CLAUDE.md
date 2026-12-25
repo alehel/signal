@@ -4,8 +4,9 @@
 
 ## Reports on period props
 
-`reference/props/` has reports on the real things that some models are made after. `reference/props/README.md` lists them, and says how to add one.
+`reference/props/` has reports on the real things that some models are made after. `reference/props/README.md` lists them.
 
+- When asked to research a prop, or to build one from a report, follow `reference/props/README.md`.
 - Read the report before you change such a model, or design a puzzle that uses it.
 - **When you change how a model with a report looks, take its pictures again in the same commit**, look at them, and update the report if it no longer fits:
 

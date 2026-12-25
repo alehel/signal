@@ -6,15 +6,62 @@ What the real things were like that our models are made after: how they look, ho
 | --- | --- | --- |
 | [Office phone](telephone/README.md) | `scripts/models/telephone.gd` | Ericsson DBC 661, early 1990s |
 
-## Adding one
+There are two steps, which can be done in separate conversations: [research](#researching-a-prop), which ends in a report, and [building](#building-from-a-report), which ends in a model with its report here. "Research a fax machine for the game" or "build the prop from this report" is enough to ask for either.
 
-1. Make a folder here with the name of the model's script, and write the report in its `README.md`. Follow the parts of [the phone's](telephone/README.md):
+## Researching a prop
+
+The aim is to know everything about the real thing that a model and its puzzles could need, with enough photos to build it in 3D. Search hard, in every nook and cranny: one good source is not enough.
+
+**Choose the thing.** If only a kind is given ("a fax machine"), find an exact make and model that a radio observatory in Norway could have had on 14 October 1994, and that is well documented. Say why that one. If the model is given, check that it fits, and say so if it doesn't.
+
+**Look in many places:**
+
+- Manuals for users, installers and repairs, brochures, and descriptions of the system it belongs to
+- Museums, collectors, prop houses, and old and new sales listings, which often show the back and the underside
+- Forums, old web pages and the Internet Archive, videos, patents, and approval records
+- Other languages, Norwegian, Swedish and German above all, and the other names it was sold under
+- Sister models, where the exact one isn't shown. Say what differs.
+
+**Find out:**
+
+| About | What |
+| --- | --- |
+| What it is | Maker, model, other names, years, what it was used for and with, whether it was used in Norway |
+| Photos and drawings | The front, the back, both sides, above, below, at an angle, close up, opened, and in use. For each: a link, whether it is the exact model, and what it is good for |
+| Measures | All of it, and every part you can see. Scale from photos and drawings what isn't published |
+| Layout | Every key, lamp, socket and label: where it is, and exactly what it says |
+| Parts | Shapes, seams, what moves and how far, cords and plugs |
+| Colours and materials | Values sampled from photos, gloss, grain, how it ages |
+| How it works | What each control does, every state it can be in, what lamps and displays show then, what it sounds like, what powers it, and how it fails |
+| For puzzles | Codes, orders, settings and memories, and places to write or hide something |
+
+**Be honest about it:**
+
+- Open the sources, and link each fact to where it is from. Don't fill gaps from memory.
+- Say what is published, what is measured from a photo, and what is a guess, and how far off it may be.
+- Where sources disagree, give both.
+- List what you couldn't find.
+- Link to photos and manuals instead of copying them.
+
+Follow the parts of [the phone's report](telephone/README.md) about the real thing: how it works, how it looks, what we don't know, and the sources.
+
+## Building from a report
+
+1. **Read** the report, and look at its photos yourself. Look at our current model, if there is one, and find everything in the game that uses it.
+2. **Ask** what only the user can decide, before you build. How much of it should work in the game is always one of them. Also ask if the report clashes with the story or a puzzle.
+3. **Build** the model in `scripts/models/`, or replace the current one, with its look and what it does based on the report. Unless the user says otherwise:
+   - The maker and the name are made up, like Helion and SAMBAND.
+   - Labels and displays follow the language of the game, with the Norwegian in `locale/nb.po`. The computer, what it prints and the equipment stay in English.
+   - Times and dates fit the evening of 14 October 1994, and the clock on the wall.
+   - What the current model does in the game goes on working.
+   - Names and numbers on it don't give away a puzzle, or clash with one.
+4. **Look** at it in the viewer and where it stands in the game, in both languages, next to the photos of the real one. Then run the smoke test in the main README.
+5. **Store the report** in a folder here with the name of the model's script, as its `README.md`. Arrange it like [the phone's](telephone/README.md):
    - The table at the top: the script of our model, its names in the viewer, where it is in the game, and what the real one is.
    - **Our model:** the pictures, and the command that takes them.
    - **What it does in the game**, and where it differs from the real one.
    - **How the real one works:** the material for puzzles.
-   - **How the real one looks:** measures, parts and colours. Say what is measured and what is estimated.
-   - **What we don't know**, and **Sources**. Link to photos that aren't ours instead of copying them.
-2. Add its pictures to `REPORTS` in `tools/viewer.gd`: from the front, above, both sides and the back, and one of each state it can be in.
-3. Take them with `--report=NAME`, and add a line to the table above.
-4. Name the report in the comment at the top of the model's script.
+   - **How the real one looks:** measures, parts and colours.
+   - **What we don't know**, and **Sources**.
+6. **Take its pictures.** Add them to `REPORTS` in `tools/viewer.gd`: from the front, above, both sides and the back, and one of each state it can be in. Then run the viewer with `--report=NAME`, and look at them.
+7. **Point to it:** add a line to the table at the top of this page, and name the report in the comment at the top of the model's script.
