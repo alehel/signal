@@ -236,7 +236,7 @@ Then the dish turns back to the signal. Sit down at the computer again, and the 
 | The river, the fences and the gates | `COURSE`, `fence()` and `ring()` in `scripts/grounds.gd`. Where you can walk follows from them, in `outline()` and `blocks()` |
 | The code | `CODE` in `scripts/grounds.gd`. The e-mail is in `MAIL` in `scripts/console.gd`, and the note by the radio in `scripts/models/radio_note.gd` |
 | What hangs on each fuse, and the spares | `LOADS` and `SPARES` in `scripts/power.gd` |
-| The order of the levers | `ORDER` in `scripts/power.gd`. The rules on the card are in `_draw_sheet()` there |
+| The order of the levers | `ORDER` in `scripts/power.gd`. The rules on the card are in `_draw_sheet()` in `scripts/models/power_cabinet.gd` |
 
 ## The missing star
 
@@ -317,13 +317,13 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/wreck.gd` | How the house breaks and falls at the end. |
 | `scripts/night_sky.gd` | The sky outside: the stars, the planets, the moon and the Milky Way, and where they are. |
 | `scripts/wilds.gd` | The land close by: the heath, the road, the woods, and the shadows on them. |
-| `scripts/grounds.gd` | The way to the big dish: the steps, the river, the fences, and the gate with its lock. |
-| `scripts/power.gd` | The power cabinet at the dish, with the fuses and the levers. |
+| `scripts/grounds.gd` | The way to the big dish: the steps, the river, the fences, and the gate with the code of its lock. |
+| `scripts/power.gd` | The power at the dish: what the fuses and the levers in the cabinet do. |
 | `scripts/skyline.gd` | The fjord, the mountains and the lights beyond the plain. |
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |
 | `scripts/stars.gd` | The stars, from Wikidata. Made by `tools/make_stars.py`; don't edit it by hand. |
 | `scripts/workshop.gd` | What things are made with: the materials, the parts, the printed sheets, and the merging at the end. The station is a workshop too. |
-| `scripts/models/` | Things with a script of their own: everything in the bathroom, the bedroom, the entrance, the hall, the archive, the garage and the utility room, at the back of the control room and on its walls, the doors, the switches and the exit signs, the window with its blinds, and the chair, the rack, the filing cabinet, the printer, the shelf above it, the radiators, the desk, the bin, the power strip, the computer, the phone and the small things on the desk. Outdoors, the dishes and the car. |
+| `scripts/models/` | Things with a script of their own: everything in the bathroom, the bedroom, the entrance, the hall, the archive, the garage and the utility room, at the back of the control room and on its walls, the doors, the switches and the exit signs, the window with its blinds, and the chair, the rack, the filing cabinet, the printer, the shelf above it, the radiators, the desk, the bin, the power strip, the computer, the phone and the small things on the desk. Outdoors, the dishes, the car, the gates, the lock and the power cabinet. |
 | `scripts/shapes.gd` | Mesh and texture recipes for the station and what is in it. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
 | `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |

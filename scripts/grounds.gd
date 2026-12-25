@@ -29,8 +29,6 @@ const GATE_FAR := 1.75     ## How far that one opens, in radians.
 const SWING_SEC := 2.6
 const CODE := [1, 0, 2, 6]  ## NRK P3 is on 102,6 there. An e-mail hints at it (Console.MAIL). The radio in the bedroom (models/radio.gd) is on that channel, and the note by it has the number.
 const DISH_ROOM := 5.5     ## From the middle of the big dish to the edge of its foot.
-const LOCK_SHEET := Vector2i(640, 256)
-const SIGN := Rect2(0, 0, 640, 256)
 
 const WATER := "shader_type spatial;
 render_mode unshaded, cull_disabled;
@@ -73,10 +71,8 @@ var _st: Station
 var _root: Node3D        ## What moves, or changes.
 var _gate: Node3D
 var _part := 0.0         ## How far that has opened, 0 to 1.
-var _digits: Array[Label3D] = []
-var _dial_at: Array[Vector3] = []
-var _bolt_at := Vector3.ZERO
-var _lamp: StandardMaterial3D
+var _lock: GateLock
+var _lock_at: Node3D     ## Where that is.
 
 
 func _init(station: Station) -> void:
@@ -232,11 +228,11 @@ static func blocks(is_open: bool) -> Array[PackedVector2Array]:
 		foot.append(Station.DISH_AT + Vector2.from_angle(i * TAU / 24.0) * (DISH_ROOM - FloorPlan.BODY))
 	all.append(foot)
 	all.append(_turned(Rect2(-0.85, -2.3, 1.7, 4.6), Station.CAR_AT, Station.CAR_TURN))
-	all.append(_turned(Rect2(-Power.SIZE.x * 0.5 - 0.1, -Power.SIZE.z, Power.SIZE.x + 0.2, Power.SIZE.z), Power.AT, 0.0))
+	all.append(_turned(Rect2(-PowerCabinet.SIZE.x * 0.5 - 0.1, -PowerCabinet.SIZE.z, PowerCabinet.SIZE.x + 0.2, PowerCabinet.SIZE.z), Power.AT, 0.0))
 	# The doors of the cabinet, when they are open.
 	for s: float in [-1.0, 1.0]:
-		var hinge := Power.AT + Vector2(s * Power.SIZE.x * 0.5, 0)
-		all.append(_bar(hinge, hinge + Vector2(-s * cos(Power.OPEN), sin(Power.OPEN)) * Power.SIZE.x * 0.5))
+		var hinge := Power.AT + Vector2(s * PowerCabinet.SIZE.x * 0.5, 0)
+		all.append(_bar(hinge, hinge + Vector2(-s * cos(Power.OPEN), sin(Power.OPEN)) * PowerCabinet.SIZE.x * 0.5))
 	# The rails on both sides of the steps.
 	for x in [LANDING.position.x, LANDING.end.x]:
 		all.append(_bar(Vector2(x, LANDING.end.y), Vector2(x, LANDING.position.y - STEP)))
@@ -394,25 +390,8 @@ func _mesh_fence(line: PackedVector2Array) -> void:
 			var post := _foot(line[i].lerp(line[i + 1], float(k) / count))
 			_st._rod(post - Vector3(0, 0.25, 0), post + Vector3(0, HIGH + 0.05, 0), 0.034, steel)
 			if last.is_finite():
-				_wires(last, post, HIGH, wire, null)
+				WireGate.wires(_st, last, post, HIGH, wire, null)
 			last = post
-
-
-## Wire from one post to the next: thick ones along, and thin ones up.
-func _wires(a: Vector3, b: Vector3, high: float, wire: Material, parent: Node3D) -> void:
-	for y: float in [0.10, 0.46, 0.82, 1.18, 1.54, high]:
-		if y <= high:
-			_thread(a + Vector3(0, y, 0), b + Vector3(0, y, 0), 0.007, wire, parent)
-	var count := roundi(a.distance_to(b) / 0.18)
-	for i in range(1, count):
-		var foot := a.lerp(b, float(i) / count)
-		_thread(foot + Vector3(0, 0.10, 0), foot + Vector3(0, high, 0), 0.0035, wire, parent)
-
-
-## A wire with only three sides.
-func _thread(a: Vector3, b: Vector3, r: float, m: Material, parent: Node3D) -> void:
-	var it := _st._cylinder(r, a.distance_to(b), (a + b) * 0.5, m, parent, -1.0, 3)
-	it.quaternion = Quaternion(Vector3.UP, (b - a).normalized())
 
 
 func _build_fences() -> void:
@@ -425,76 +404,38 @@ func _build_fences() -> void:
 	_rails(side_fence(), wood)
 	for part in ring():
 		_mesh_fence(part)
-	# The farm gate: bars between two heavy posts, and a chain.
-	var steel := _st._mat(Color("8f999d"), 0.6)
+	# Two heavy posts for the farm gate.
 	for p in farm:
 		_st._box(Vector3(0.18, 1.9, 0.18), _foot(p, 0.55), wood, null, 0.01)
-	var a := _foot(farm[0]).lerp(_foot(farm[1]), 0.05)
-	var b := _foot(farm[0]).lerp(_foot(farm[1]), 0.95)
-	for y in [0.25, 0.48, 0.71, 0.94, 1.2]:
-		_st._rod(a + Vector3(0, y, 0), b + Vector3(0, y, 0), 0.022, steel)
-	for k in [0.0, 0.5, 1.0]:
-		var foot := a.lerp(b, k)
-		_st._rod(foot + Vector3(0, 0.25, 0), foot + Vector3(0, 1.2, 0), 0.022, steel)
-	_st._rod(a + Vector3(0, 0.25, 0), b + Vector3(0, 1.2, 0), 0.015, steel)
-	_st._mesh(Shapes.tube([b + Vector3(-0.1, 0.94, 0.02), b + Vector3(0.0, 0.80, 0.06), _foot(farm[1], 0.95) + Vector3(0, 0, 0.10)], 0.014, 3, 6), _st._mat(Color("4a4f52"), 0.5))
+	var from := _foot(farm[0])
+	FarmGate.new(_st).build(_st._on_wall(from, -(farm[1] - farm[0]).angle()), farm[0].distance_to(farm[1]), _foot(farm[1]).y - from.y)
 
 
-## Two posts, the gate between them, a sign on it, and the lock on the post on the right.
+## Two posts, the gate between them, and the lock on the post on the right.
 func _build_gate() -> void:
 	var steel := _st._mat(Color("8f999d"), 0.6)
-	var wire := _st._mat(Color("66717a"), 0.6)
-	var grey := _st._mat(Color("59686b"), 0.5)
-	var dark := _st._mat(Color("17191a"))
 	var posts := gate_posts()
 	for p in posts:
 		_st._box(Vector3(0.13, 2.5, 0.13), _foot(p, 0.85), steel, null, 0.008)
 	var a := _foot(posts[0])
 	var b := _foot(posts[1])
 	var turn := -(posts[1] - posts[0]).angle()
-
-	_gate = Node3D.new()
-	_root.add_child(_gate)
+	_gate = _st._on(_root, a, turn)
 	_st._moving.append(_gate)
-	_gate.position = a
-	_gate.rotation.y = turn
-	var long := posts[0].distance_to(posts[1])
-	var from := Vector3(0.12, 0.0, 0)
-	var to := Vector3(long - 0.12, b.y - a.y, 0)
-	for y in [0.14, 1.0, 1.86]:
-		_st._rod(from + Vector3(0, y, 0), to + Vector3(0, y, 0), 0.024, steel, _gate)
-	for k in [0.0, 0.5, 1.0]:
-		var foot := from.lerp(to, k)
-		_st._rod(foot + Vector3(0, 0.14, 0), foot + Vector3(0, 1.86, 0), 0.024, steel, _gate)
-	_wires(from, to, 1.82, wire, _gate)
-	var prints := _st._drawn(LOCK_SHEET, _draw_lock_sheet)
-	var plate := from.lerp(to, 0.5) + Vector3(0, 1.36, 0.032)
-	_st._box(Vector3(0.94, 0.39, 0.006), plate, steel, _gate, 0.002)
-	_st._mesh(Shapes.sheet(Vector2(0.92, 0.368), _st._portion(SIGN, LOCK_SHEET), _st._level, 1), prints, plate + Vector3(0, 0, 0.0036), _gate)
+	WireGate.new(_st).build(_gate, posts[0].distance_to(posts[1]), b.y - a.y)
+	_lock_at = _st._on(_root, b + Vector3(0, 1.30, 0) + Vector3(0.0, 0.0, 0.075).rotated(Vector3.UP, turn), turn)
+	_lock = GateLock.new(_st)
+	_lock.build(_lock_at)
+	show_outside(_lock_at)
+	# A lamp under its roof, so that you can read the wheels.
+	lamp(_st, _lock_at.transform * Vector3(0.0, 0.20, 0.42), 0.55, 2.6)
 
-	# The lock: a box on its own plate, turned to you, with four wheels and a handle.
-	var box := Node3D.new()
-	_root.add_child(box)
-	box.position = b + Vector3(0, 1.30, 0) + Vector3(0.0, 0.0, 0.075).rotated(Vector3.UP, turn)
-	box.rotation.y = turn
-	_st._box(Vector3(0.46, 0.27, 0.07), Vector3(0.0, 0, 0.035), grey, box, 0.008)
-	_st._box(Vector3(0.50, 0.03, 0.12), Vector3(0.0, 0.155, 0.055), grey, box, 0.004)  # a small roof
-	_st._box(Vector3(0.345, 0.115, 0.006), Vector3(-0.02, 0.035, 0.071), dark, box, 0.002)
-	for i in 4:
-		var x := -0.02 + (i - 1.5) * 0.083
-		var wheel := _st._cylinder(0.047, 0.066, Vector3(x, 0.035, 0.042), _st._mat(Color("c9c3ae"), 0.4), box, -1.0, 20)
-		wheel.rotation.z = PI * 0.5
-		var digit := _st._text("0", Vector3(x, 0.035, 0.0905), 0.075, Color("1c1f20"), box)
-		digit.layers = Station.OUTSIDE
-		_digits.append(digit)
-		_dial_at.append(box.transform * Vector3(x, 0.035, 0.06))
-	_st._cylinder(0.024, 0.03, Vector3(0.0, -0.078, 0.08), steel, box).rotation.x = PI * 0.5
-	_st._box(Vector3(0.17, 0.032, 0.018), Vector3(0.0, -0.078, 0.102), _st._mat(Color("8f2f28"), 0.5), box, 0.006)
-	_bolt_at = box.transform * Vector3(0.0, -0.078, 0.09)
-	_lamp = _st._glow(Station.RED)
-	_st._ball(0.012, Vector3(0.195, 0.075, 0.075), _lamp, box, 10)
-	# A lamp under the roof, so that you can read the wheels.
-	lamp(_st, box.transform * Vector3(0.0, 0.20, 0.42), 0.55, 2.6)
+
+## Lets the moon and the lamps out there light the letters on something. The rest of it follows from
+## Station._build_outside().
+static func show_outside(n: Node3D) -> void:
+	for label: Label3D in n.find_children("*", "Label3D", true, false):
+		label.layers = Station.OUTSIDE
 
 
 ## A small warm light out there.
@@ -502,16 +443,6 @@ static func lamp(st: Station, at: Vector3, energy: float, reach: float) -> void:
 	var light := st._omni(at, Color("ffe2b0"), energy, reach)
 	light.light_cull_mask = Station.OUTSIDE
 	light.light_specular = 0.2
-
-
-func _draw_lock_sheet(c: Control) -> void:
-	var ink := Station.PRINT
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Station.SIGN_WHITE)
-	c.draw_rect(SIGN.grow(-9), Color("a8322a"), false, 7.0)
-	_st._centred(c, "DISHES 1, 2 AND 3", 82, SIGN.size.x, 48, ink)
-	_st._centred(c, "They move without warning", 140, SIGN.size.x, 33, ink)
-	_st._centred(c, "Keep the gate shut", 188, SIGN.size.x, 33, ink)
-	_st._centred(c, "R.R.O.", 228, SIGN.size.x, 20, Color("a8322a"))
 
 
 # --- using it ---
@@ -526,13 +457,15 @@ func has(thing: String) -> bool:
 
 ## Where --autoplay stands to use the lock.
 func stop() -> Vector2:
-	return Vector2(_bolt_at.x, _bolt_at.z + 0.85)
+	var bolt := _lock_at.transform * GateLock.BOLT
+	return Vector2(bolt.x, bolt.z + 0.85)
 
 
 func box(thing: String) -> AABB:
 	if thing == "gate bolt":
-		return AABB(_bolt_at, Vector3.ZERO).grow(0.045).expand(_bolt_at + Vector3(0.09, 0, 0)).expand(_bolt_at - Vector3(0.09, 0, 0))
-	return AABB(_dial_at[int(thing[-1])], Vector3.ZERO).grow(0.040)
+		var bolt := _lock_at.transform * GateLock.BOLT
+		return AABB(bolt, Vector3.ZERO).grow(0.045).expand(bolt + Vector3(0.09, 0, 0)).expand(bolt - Vector3(0.09, 0, 0))
+	return AABB(_lock_at.transform * GateLock.wheel_at(int(thing[-1])), Vector3.ZERO).grow(0.040)
 
 
 ## Turns a wheel to its next number, or tries the handle. Returns whether that opened the gate.
@@ -541,12 +474,11 @@ func use(thing: String) -> bool:
 		if dials != CODE:
 			return false
 		gate_open = true
-		_lamp.albedo_color = Color("5fe87c") * 0.3
-		_lamp.emission = Color("5fe87c")
+		_lock.unlock()
 		return true
 	var i := int(thing[-1])
 	dials[i] = (dials[i] + 1) % 10
-	_digits[i].text = str(dials[i])
+	_lock.turn(i, dials[i])
 	return false
 
 

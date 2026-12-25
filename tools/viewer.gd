@@ -126,6 +126,11 @@ var MODELS := {
 	"big dish": func(ws: Workshop, n: Node3D) -> void: _tip_dish(RadioTelescope.new(ws, Station.DISH, true), n),
 	"small dish": func(ws: Workshop, n: Node3D) -> void: _tip_dish(RadioTelescope.new(ws, Station.SMALL[0], false), n),
 	"car": func(ws: Workshop, n: Node3D) -> void: EstateCar.new(ws).build(n),
+	"gate": func(ws: Workshop, n: Node3D) -> void: WireGate.new(ws).build(n, Grounds.GATE_HALF * 2.0, 0.0),
+	"gate lock": func(ws: Workshop, n: Node3D) -> void: GateLock.new(ws).build(n),
+	"farm gate": func(ws: Workshop, n: Node3D) -> void: FarmGate.new(ws).build(n, Grounds.BESIDE * 2.0, 0.0),
+	"power cabinet": func(ws: Workshop, n: Node3D) -> void: PowerCabinet.new(ws).build(n),
+	"power cabinet, open": func(ws: Workshop, n: Node3D) -> void: _open_cabinet(PowerCabinet.new(ws), n),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
 	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
 }
@@ -228,6 +233,11 @@ func _hang_door(door: FrontDoor, n: Node3D, open: float) -> void:
 	hung.rotation.y = open
 	door.build(n, hung)
 	door.move_closer(open)
+
+
+func _open_cabinet(cabinet: PowerCabinet, n: Node3D) -> void:
+	cabinet.build(n)
+	cabinet.swing(Power.OPEN)
 
 
 func _tip_dish(telescope: RadioTelescope, n: Node3D) -> void:
