@@ -4,7 +4,7 @@ You are a radio astronomer on the night shift, some time in the 1990s. You are u
 
 When you can read it, it starts sending pictures. They show its home world, and then the swarm that ate it: "home + them = 0". They show the chain of stars the swarm has moved along, every world going dark, and the beacon left behind to warn whoever is next. Your world is at the end of that chain. The last thing it asks you is "your home + them = ?". You are too late: they are already there. The carrier drops, the monitor switches off, and from the roof you watch the world end.
 
-Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code (the music of the menu ahead of time, by `tools/make_menu_music.gd`), except for the handwriting, which is a font made from real handwriting, and the photos on the walls: those are real too, and `photos/CREDITS.md` says whose they are.
+Built with Godot 4.8 for computers: the desktop and the web (it uses the Compatibility renderer, which the web needs). It isn't made for phones or tablets. Everything is drawn and synthesised in code (most sounds ahead of time, see [The sounds](#the-sounds)), except for the handwriting, which is a font made from real handwriting, and the photos on the walls: those are real too, and `photos/CREDITS.md` says whose they are.
 
 ## Running it
 
@@ -293,7 +293,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | How far the fire is ahead of the dark | `AHEAD` in `scripts/nightfall.gd` |
 | How the ground is torn, and how many eruptions and clods there are | `PLATE`, `LIFT`, `TILT`, `FIRES`, `FAR_FIRES`, `SPARKS` and `CLODS` in `scripts/ruin.gd` |
 | How much the view shakes | `SHAKE` in `scripts/intro.gd` |
-| What you hear | `_sound()`, `RUMBLE_EVERY` and `RUMBLE` in `scripts/nightfall.gd`, and `boom()`, `crash()`, `howl()`, `roar()`, `groan()` and `ringing()` in `scripts/synth.gd` |
+| What you hear | `_sound()`, `RUMBLE_EVERY` and `RUMBLE` in `scripts/nightfall.gd`, and the recipes in `tools/sounds/ruin.gd` |
 | How the dark looks | `DOME` and `RAGGED` in `scripts/night_sky.gd`, and the end of `LAND` in `scripts/skyline.gd` |
 | What the signal says before it | `_final()` in `scripts/transmission.gd` |
 
@@ -343,8 +343,10 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
 | `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |
 | `scripts/receiver.gd` | The telescope readout along the bottom edge. |
-| `scripts/synth.gd` | Bells, blips, the drone, the swell, the swarm's rumble and the picture chirps, rendered to small WAVs on a thread at startup. |
-| `music/menu.ogg` | The music of the menu. Made by `tools/make_menu_music.gd`, see below. |
+| `scripts/synth.gd` | Plays the sounds, and fades the drone and the music of the menu. |
+| `scripts/live_sounds.gd` | The recipes for the sounds that depend on what happens in the game, like footsteps. |
+| `scripts/sound_renderer.gd` | Turns recipes into sound. |
+| `sounds/` | The sounds and the music. Made by the scripts in `tools/sounds/`, see below; don't edit them by hand. |
 | `scripts/keyboard.gd` | The row of glyph keys you answer with. |
 | `scripts/console.gd` | The station's computer before the signal: the bulletin board, the receiver and the steering of the dish. |
 | `scripts/sheet.gd` | The paper you carry: the printed thread, and the glyphs with your notes. |
@@ -386,13 +388,42 @@ python3 tools/make_stars.py
 
 Wikidata's data is in the public domain (CC0), so it doesn't have to be credited.
 
-## The music of the menu
+## The sounds
 
-It is made only from the pitches of the glyphs, over the drone of the game. The notes are in `BELLS` and `PADS` in `tools/make_menu_music.gd`, and the instruments are the functions below them. After a change, make the file again, which needs `ffmpeg`:
+All sounds are made in code, in one of two ways:
+
+- **Always the same**, like a key or a door: made ahead of time, as the `.ogg` files in `sounds/`.
+- **Different with what happens in the game**, like footsteps, the motor of the dish or the notes that count: made while you play, from the recipes in `scripts/live_sounds.gd`. Every step on the gravel is a new one.
+
+Each folder in `sounds/` has a script with the same name in `tools/sounds/`, with a recipe for each of its files: `sounds/computer/key.ogg` is `"key"` in `tools/sounds/computer.gd`.
+
+| Folder | What is in it |
+| --- | --- |
+| `computer` | The station's computer before the signal: keys, the modem, the receiver |
+| `glyphs` | The voice of each glyph |
+| `music` | The drone, the swell, and the music of the menu |
+| `outdoors` | The gate and its lock, the power cabinet |
+| `ruin` | The end of the world |
+| `signal` | What happens on the monitor: right and wrong, your touch, the swarm |
+| `station` | Inside the house: the phone, the printer, doors, drawers, lights |
+
+After changing a recipe, make the files again. Without `--only` it makes all of them, except for the music of the menu, in a few seconds:
 
 ```sh
-godot --headless --path . --script tools/make_menu_music.gd -- --out=build/menu.wav
-ffmpeg -i build/menu.wav -c:a vorbis -strict -2 -q:a 10 -f ogg - | ffmpeg -y -f ogg -i - -c copy -t 71.9 music/menu.ogg
+godot --headless --path . --script tools/sounds/make_sounds.gd -- --only=computer/key,ruin
+```
+
+It needs an `ffmpeg` with `libvorbis`, as the Vorbis encoder that `ffmpeg` has of its own smears out the clicks. Homebrew's `ffmpeg` doesn't have it, but `ffmpeg@6` does, and the tool finds that by itself. For one that is somewhere else, set `FFMPEG` to where it is. Files whose sound didn't change stay exactly the same.
+
+`scripts/sound_renderer.gd` says how a recipe is written, and turns both kinds into sound. For a new sound, add a recipe, make the file, open the project in the editor once so that it is imported, and play it with `synth.play("computer/key", 0.05)`. The number is how loud, and that is set in the game, not in the file. One that loops also needs a line in `LOOPS` in `scripts/synth.gd`.
+
+### The music of the menu
+
+It is made only from the pitches of the glyphs, over the drone of the game. The notes are in `BELLS` and `PADS` in `tools/sounds/make_menu_music.gd`, and the instruments are the functions below them. After a change, make the file again, which needs `ffmpeg`:
+
+```sh
+godot --headless --path . --script tools/sounds/make_menu_music.gd -- --out=build/menu.wav
+ffmpeg -i build/menu.wav -c:a vorbis -strict -2 -q:a 10 -f ogg - | ffmpeg -y -f ogg -i - -c copy -t 71.9 sounds/music/menu.ogg
 ```
 
 It loops without a break in the drone. It fades in only the first time, as the game goes back to a place after that. The second `ffmpeg` cuts off the very end, which the encoder doesn't get quite right, and which would be heard as a tick in the join.

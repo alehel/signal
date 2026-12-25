@@ -2,12 +2,12 @@ extends SceneTree
 ## Makes the music of the menu, as a WAV: the story in a minute, made only from the pitches of the glyphs
 ## (and octaves of them), over the drone. It loops: the drone and the last echoes go on through the join. BELLS and PADS are the score, and the functions the instruments.
 ##
-##   godot --headless --path . --script tools/make_menu_music.gd -- --out=build/menu.wav
+##   godot --headless --path . --script tools/sounds/make_menu_music.gd -- --out=build/menu.wav
 ##
-## The game plays music/menu.ogg, which is made from that. The README says how.
+## The game plays sounds/music/menu.ogg, which is made from that. The README says how.
 
 const RATE := 22050
-const LENGTH := 68.0  ## Keep it a multiple of 4, as the drone repeats every 4 seconds. MENU_LOOP in scripts/synth.gd is the same.
+const LENGTH := 68.0  ## Keep it a multiple of 4, as the drone repeats every 4 seconds. LOOPS in scripts/synth.gd is the same.
 const IN_SEC := 3.0    ## It fades in until the first bell, but only the first time.
 const BLOCK := 1024   ## Vorbis fills up its last block with silence, which would click in the join, so the file ends with a block.
 const ECHO_SEC := 6.0  ## How long the last echoes can take to die away. They go on into the start.

@@ -475,7 +475,7 @@ func _click() -> void:
 ## finish the line being typed, or go on to the next. From a photo, back to the room.
 func tap() -> void:
 	if _phase == "look":
-		synth.tone(659.3, 0.05, "sin", 0.05)
+		synth.play("station/photo_close", 0.05)
 		_enter("roam")
 		return
 	if _phase == "roam":
@@ -543,21 +543,17 @@ func _enter(phase: String) -> void:
 		"pick up":
 			_answered = true  # no more ringing
 			_station.phone = "call"
-			# Off the cradle, and the hook clicks.
-			synth.tone(196.0, 0.04, "tri", 0.10)
-			synth.tone(1100.0, 0.03, "tri", 0.05, 0.09)
+			synth.play("station/phone_lift", 0.10)
 		"tidy":
 			if _station.bed.made == 0:
 				# A soft pat as each pillow lands.
 				for i in 3:
-					synth.tone([73.4, 69.3, 82.4][i], 0.12, "tri", 0.11, Bed.PILLOW_LANDS[i] * TIDY_SEC[0] - 0.08)
+					synth.play("station/pillow_%d" % i, 0.11, Bed.PILLOW_LANDS[i] * TIDY_SEC[0] - 0.08)
 			else:
-				# Two, to smooth it out.
-				synth.tone(73.4, 0.12, "tri", 0.12, TIDY_SEC[1] - 0.2)
-				synth.tone(65.4, 0.14, "tri", 0.10, TIDY_SEC[1] - 0.03)
+				synth.play("station/quilt", 0.12, TIDY_SEC[1] - 0.2)
 		"sit":
 			_from = _eyes()
-			synth.tone(82.4, 0.2, "tri", 0.1, 1.1)  # the chair takes your weight
+			synth.play("station/sit", 0.1, 1.1)
 		"console":
 			var to := _angles(SEAT, Station.SCREEN_AT + GLANCE)
 			_yaw = to.x
@@ -575,7 +571,7 @@ func _enter(phase: String) -> void:
 			_console.release()
 			_console.keys = Vector2.ZERO
 			_from = _eyes()
-			synth.tone(98.0, 0.12, "tri", 0.08)
+			synth.play("station/stand_up", 0.08)
 		"reveal":
 			if outage:
 				_station.power.restored.disconnect(_on_power_restored)
@@ -701,9 +697,7 @@ func _process(delta: float) -> void:
 		"hang up":
 			if _t >= LIFT_SEC:
 				_station.phone = "idle"
-				# One end lands before the other.
-				synth.tone(146.8, 0.05, "tri", 0.12)
-				synth.tone(123.5, 0.06, "tri", 0.12, 0.07)
+				synth.play("station/phone_hang_up", 0.12)
 				_enter("roam")
 				_shot_at(0.0, "00b-intro-hung-up")
 		"talk":
@@ -791,7 +785,7 @@ func _talk(delta: float) -> void:
 	_text.visible_characters = now
 	# A muffled telephone voice: one short tone every few letters.
 	if now / 3 != before / 3 and now < total and line[now] != " ":
-		synth.tone([196.0, 220.0, 233.1, 207.7][now % 4], 0.06, "tri", 0.05)
+		synth.phone_voice(now)
 	_more.modulate.a = 1.0 if now == total and fmod(_clock, 0.9) < 0.55 else 0.0
 	if now == total and _line == 1:
 		_shot_at(0.0, "00b-intro-talk")
@@ -1257,7 +1251,7 @@ func _knock_over(from: Vector3) -> void:
 	main.sheet.close_sheet()
 	main.sheet.hide()
 	synth.ringing(0.10)
-	synth.tone(41.0, 0.35, "tri", 0.4, 0.45)  # you hit the floor
+	synth.play("station/fall", 0.4, 0.45)  # you hit the floor
 
 
 ## Lets you slide where the blast threw you, and get back on your feet.
@@ -1329,10 +1323,9 @@ func _walk(delta: float) -> void:
 	var is_out := _station.room == "outside"
 	var speed := SPEED * (STRIDE if is_out else 0.75 if rise > 0.0 and rise < Rooftop.HEIGHT else 1.0)
 	for door in _station.swing_doors(delta, _at):
-		synth.tone(92.5, 0.10, "tri", 0.14)
-		synth.tone(740.0, 0.03, "tri", 0.05, 0.02)
+		synth.play("station/door_shut", 0.14)
 	if _station.charts.slide(delta, _at):
-		synth.tone(110.0, 0.06, "tri", 0.10)
+		synth.play("station/drawer_shut", 0.10)
 	if _can_walk():
 		var ahead := Vector3.INF  # what --autoplay looks at on a longer way
 		var steer := _steer(delta)
@@ -1366,9 +1359,7 @@ func _walk(delta: float) -> void:
 	_pace = move_toward(_pace, minf(1.0, moved / maxf(delta * SPEED, 0.0001)), delta * 5.0)
 	var steps := moved / (STEP * (LONG_STEP if is_out else 1.0))
 	if floorf(_walked + steps) > floorf(_walked):
-		synth.tone(62.0 if int(_walked) % 2 else 55.0, 0.12, "tri", 0.16)
-		if is_out:
-			synth.tone(70.0 if int(_walked) % 2 else 80.0, 0.09, "noise", 0.035)  # gravel
+		synth.step(int(_walked), is_out)
 	_walked += steps
 
 
@@ -1552,35 +1543,30 @@ func _use(thing: String) -> void:
 	if FloorPlan.DOORS.has(thing):
 		# The latch. It clicks again when the door falls shut.
 		if _station.use_door(thing):
-			synth.tone(880.0, 0.03, "tri", 0.08)
-			synth.tone(587.3, 0.04, "tri", 0.07, 0.06)
+			synth.play("station/door_latch", 0.08)
 		return
 	if _station.charts.has(thing):
 		_station.charts.use(thing)
 		if thing.begins_with("drawer"):
-			synth.tone(130.8, 0.10, "tri", 0.08)
-			synth.tone(146.8, 0.12, "tri", 0.06, 0.09)
+			synth.play("station/drawer_open", 0.08)
 		else:
-			synth.tone(1661.2, 0.03, "tri", 0.05)  # paper, and the wooden rail
-			synth.tone(415.3, 0.04, "tri", 0.08, 0.08)
+			synth.play("station/chart", 0.08)
 		return
 	if thing == "goggles":
 		_station.goggles.take()
-		synth.tone(392.0, 0.04, "tri", 0.08)  # off the table
-		synth.tone(1318.5, 0.05, "sin", 0.05, 0.12)
+		synth.play("station/goggles_take", 0.08)
 		return
 	if thing == "printer":
 		_printing = INF
 		_station.feed(0.0)
-		synth.tone(1480.0, 0.03, "tri", 0.10)  # along the perforation
-		synth.tone(1174.7, 0.05, "tri", 0.10, 0.05)
+		synth.play("station/printer_tear", 0.10)
 		main.sheet.give_thread(true)
 		return
 	_goal = Vector2.INF
 	if _station.photos.has(thing):
 		_photo = PhotoView.new(thing)
 		add_child(_photo)
-		synth.tone(987.8, 0.05, "sin", 0.05)
+		synth.play("station/photo_open", 0.05)
 		_enter("look")
 		return
 	_enter({"phone": "pick up", "bed": "tidy", "computer": "sit"}[thing])
@@ -1590,35 +1576,31 @@ func _use(thing: String) -> void:
 func _use_lock(thing: String) -> void:
 	if _station.grounds.use(thing):
 		synth.good()
-		synth.tone(146.8, 0.12, "tri", 0.14)
+		synth.play("outdoors/gate_open", 0.14)
 	elif thing == "gate bolt":
-		synth.tone(98.0, 0.10, "tri", 0.12)
-		synth.tone(92.5, 0.10, "tri", 0.10, 0.12)
+		synth.play("outdoors/gate_locked", 0.12)
 	else:
-		synth.tone(1174.7, 0.025, "tri", 0.08)
+		synth.play("outdoors/lock_wheel", 0.08)
 
 
 ## The cabinet at the dish: its doors, the fuses and the levers.
 func _use_power(thing: String) -> void:
 	match _station.power.use(thing):
 		"doors":
-			synth.tone(196.0, 0.08, "tri", 0.10)
-			synth.tone(92.5, 0.12, "tri", 0.10, 0.5)
+			synth.play("outdoors/cabinet_doors", 0.10)
 		"take":
-			synth.tone(987.8, 0.04, "tri", 0.06)
+			synth.play("outdoors/fuse_take", 0.06)
 		"put":
-			synth.tone(783.99, 0.04, "tri", 0.06)
-			synth.tone(587.3, 0.05, "tri", 0.07, 0.10)
+			synth.play("outdoors/fuse_put", 0.07)
 		"stuck":
-			synth.tone(130.8, 0.06, "tri", 0.08)
+			synth.play("outdoors/stuck", 0.08)
 		"lever":
-			synth.tone(164.8, 0.08, "tri", 0.16)
-			synth.tone(659.3, 0.10, "sin", 0.05, 0.08)
+			synth.play("outdoors/lever", 0.16)
 		"trip":
-			synth.tone(110.0, 0.08, "tri", 0.18)
+			synth.play("outdoors/lever_trip", 0.18)
 			synth.bad()
 		"on":
-			synth.tone(164.8, 0.08, "tri", 0.16)
+			synth.play("outdoors/lever_main", 0.16)
 			synth.good()
 
 
@@ -1633,8 +1615,7 @@ func _wear_goggles() -> void:
 		return
 	_hint_left = 0.0
 	var on := _station.goggles.use()
-	synth.tone(1318.5 if on else 1760.0, 0.05, "sin", 0.06)
-	synth.tone(1760.0 if on else 1318.5, 0.08, "sin", 0.06, 0.08)
+	synth.play("station/goggles_on" if on else "station/goggles_off", 0.06)
 
 
 func _flip(light: String) -> void:

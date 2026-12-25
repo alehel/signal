@@ -307,7 +307,7 @@ func _zero() -> void:
 	lit.reverse()
 	for i in lit.size():
 		e.set_dot(lit[i], false)
-		synth.tone(660.0 - i * 120.0, 0.2, "sin", 0.06)
+		synth.take_away(i)
 		await sleep(0.6)
 	await sleep(0.5)
 	e.make_zero()
@@ -342,7 +342,7 @@ func _outage() -> void:
 	await sleep(0.5)
 	crt.glitch(1.0)
 	stage.shake()
-	synth.tone(98.0, 0.6, "tri", 0.14)
+	synth.play("signal/glitch", 0.14)
 	await sleep(0.45)
 	crt.glitch(1.0)
 	synth.switch_off()
@@ -436,8 +436,7 @@ func _meet() -> void:
 	sky.set_mode("")
 	sky.ripple(p, maxf(sky.size.x, sky.size.y) * 0.5, Starfield.WARM, 0.7, 2.2, 2.2)
 	sky.ripple(p, 90.0, Starfield.WARM, 0.9, 1.0, 1.5)
-	synth.bell(Glyphs.PITCH["you"], 0.16)
-	synth.bell(Glyphs.PITCH["you"] * 1.5, 0.06, 0.15)
+	synth.play("signal/touch", 0.16)
 	var ghost := stage.float_at({"g": "you", "warm": true}, p, 76.0)
 	sky.beam(sky.center(), p, Starfield.WARM)
 	sky.pulse = 1.2
@@ -588,7 +587,7 @@ func _them() -> void:
 	await sleep(1.0)
 	for i in lit.size():
 		home.set_dot(lit[i], false)
-		synth.tone(660.0 - i * 120.0, 0.2, "sin", 0.06)
+		synth.take_away(i)
 		if i == 2:
 			crt.glitch(0.7)
 			stage.shake()

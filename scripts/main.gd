@@ -556,7 +556,7 @@ func _apply_setting(what: String) -> void:
 func _start() -> void:
 	_started = true
 	synth.start()
-	synth.bell(Glyphs.PITCH["q"], 0.14)
+	synth.play("glyphs/q", 0.14)
 	sky.set_mode("")
 	sky.ripple(sky.center(), maxf(sky.size.x, sky.size.y), Starfield.SEA, 0.5, 2.6, 2.0, sky.r)
 	sky.pulse = 1.0

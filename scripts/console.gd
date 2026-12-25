@@ -112,7 +112,7 @@ func _ready() -> void:
 func wake() -> void:
 	if state == "off":
 		_go("boot")
-		synth.tone(1046.5, 0.12, "tri", 0.05, 0.3)
+		synth.play("computer/start", 0.05, 0.3)
 
 
 ## Straight to where everything works.
@@ -260,7 +260,7 @@ func press(at: Vector2) -> void:
 		_held = b
 		_nudge(WAYS[b])
 		return
-	synth.tone(1318.5, 0.03, "tri", 0.05)
+	synth.play("computer/key", 0.05)
 	if b in _tabs():
 		tab = b
 	elif b.begins_with("mail"):
@@ -314,7 +314,7 @@ func type(key: InputEventKey) -> bool:
 		_digit = maxi(0, _digit - 1)
 	else:
 		return false
-	synth.tone(1318.5, 0.03, "tri", 0.05)
+	synth.play("computer/key", 0.05)
 	return true
 
 
@@ -336,7 +336,7 @@ func _type_name(key: InputEventKey) -> bool:
 		_star = found[0]
 	if key.is_action_pressed("ui_text_submit"):
 		_search = ""  # for the next one
-	synth.tone(1318.5, 0.03, "tri", 0.05)
+	synth.play("computer/key", 0.05)
 	return true
 
 
@@ -367,7 +367,7 @@ func _process(delta: float) -> void:
 			if now > _said:
 				_said = now
 				if BOOT[now - 1]:
-					synth.tone(1760.0, 0.02, "tri", 0.025)
+					synth.play("computer/boot_line", 0.025)
 			if _t > (BOOT.size() + 3) * BOOT_STEP:
 				_go("dial")
 		"dial":
@@ -377,7 +377,7 @@ func _process(delta: float) -> void:
 			# Once it has power, the dish turns back, and then waits for you.
 			if powered and off_target() > 0.05:
 				if fmod(_clock, 0.12) < delta:
-					synth.tone(82.4, 0.12, "tri", 0.05)
+					synth.dish_motor(9.0)
 				aim.x = move_toward(aim.x, TARGET.x, RETURN_SPEED * delta / 15.0)
 				aim.y = move_toward(aim.y, TARGET.y, RETURN_SPEED * delta)
 			elif powered and seated and _t > 1.0:
@@ -408,7 +408,7 @@ func _process(delta: float) -> void:
 		var now := fmod(_clock, BEAT_EVERY)
 		for i in 3:
 			if now >= BEATS[i] and fmod(before, BEAT_EVERY) < BEATS[i] and strength() > 0.01:
-				synth.tone(293.7, 0.35, "sin", 0.17 * sqrt(strength()))
+				synth.play("computer/pulse", 0.17 * sqrt(strength()))
 		_sampled += delta
 		while _sampled > 0.045:
 			_sampled -= 0.045
@@ -420,7 +420,7 @@ func _process(delta: float) -> void:
 
 ## A click or a tap can be over before the next frame, so it moves the dish right away.
 func _nudge(way: Vector2) -> void:
-	synth.tone(1318.5, 0.03, "tri", 0.05)
+	synth.play("computer/key", 0.05)
 	_turn(way * NUDGE)
 
 
@@ -441,7 +441,7 @@ func _steer(delta: float) -> void:
 		_speed = 0.8
 	_speed = minf(40.0, _speed * exp(delta * 1.7))
 	if fmod(_clock, 0.12) < delta:
-		synth.tone(73.4 + _speed, 0.12, "tri", 0.05)
+		synth.dish_motor(_speed)
 	_turn(way * _speed * delta)
 
 

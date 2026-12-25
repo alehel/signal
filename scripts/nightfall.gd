@@ -139,4 +139,4 @@ func _sound(delta: float, part: float) -> void:
 	if _gone > 0 and _next_tick <= 0.0:
 		_gone = 0
 		_next_tick = TICK_SEC
-		_synth.tone(lerpf(660.0, 220.0, snappedf(part, 0.1)), 0.2, "sin", 0.035)
+		_synth.lights_out(part)
