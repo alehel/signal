@@ -277,6 +277,44 @@ func _round_button(at: Vector3, r: float, m: Material, gap: Material, parent: No
 	_mesh(Shapes.lathe([[r, 0.0], [r, 0.003], [r * 0.85, 0.004], [0.0, 0.004]], 24), m, at, parent).rotation.x = PI * 0.5
 
 
+## A closed book lying down: covers, spine and pages. Returns the height of its top.
+func _book(c: Color, dims: Vector3, at: Vector3, turn: float, parent: Node3D) -> float:
+	var b := Node3D.new()
+	parent.add_child(b)
+	b.position = at
+	b.rotation.y = turn
+	var cover := _mat(c, 0.6)
+	for y in [0.0015, dims.y - 0.0015]:
+		_box(Vector3(dims.x, 0.003, dims.z), Vector3(0, y, 0), cover, b, 0.0)
+	_box(Vector3(dims.x, dims.y, 0.004), Vector3(0, dims.y * 0.5, dims.z * 0.5), cover, b, 0.0015)
+	_box(Vector3(dims.x - 0.008, dims.y - 0.006, dims.z - 0.006), Vector3(0, dims.y * 0.5, 0), _mat(Color("d9d2bb")), b, 0.0)
+	return at.y + dims.y
+
+
+# --- lamps ---
+
+## A lamp that shines on the room being built. `at` is in `parent`, or else in the room.
+func _omni(at: Vector3, c: Color, energy: float, reach: float, parent: Node3D = null) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = at
+	l.light_color = c
+	l.light_energy = energy
+	l.omni_range = reach
+	l.light_cull_mask = _layer
+	(parent if parent else _here).add_child(l)
+	return l
+
+
+## Makes a light go on and off with the one of that name. The station does it: here they stay on.
+func _switched(_light: String, _source: Light3D) -> void:
+	pass
+
+
+## The same for a glowing material. `_off` is its colour then.
+func _shine(_light: String, m: StandardMaterial3D, _off: Color) -> StandardMaterial3D:
+	return m
+
+
 # --- what is printed on things ---
 
 ## A material showing what `draw` paints, rendered once. `draw` gets the canvas.

@@ -48,7 +48,7 @@ const ELBOW := 0.24        ## A door stops against you at this distance.
 const CHAIR := Vector2(0.0, 0.98)
 const CHAIR_ROOM := 0.56   ## How close to the middle of the chair you can get.
 const CABINET := Rect2(2.94, 9.73, 1.32, 1.12)  ## For the charts, in the archive.
-## What stands on the floor. The bed and the rest of the bedroom are in quarters.gd too.
+## What stands on the floor. The things themselves are placed in the script of each room.
 const FURNITURE: Array[Rect2] = [
 	Rect2(-2.6, -0.75, 5.2, 1.15),  # the desk, and the cabinet and the rack beside it
 	Rect2(0.5, 3.8, 1.6, 0.85),     # the table for charts

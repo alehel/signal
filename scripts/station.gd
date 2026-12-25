@@ -43,15 +43,8 @@ const REST := 0.42         ## How bright the light from the rest of the sky is,
 const HAZE := Color("23465a")  ## and the colour of the haze in it.
 const NIGHT_AMBIENT := 0.07  ## What is left of the light from everywhere when all of them are off.
 
-## Where the bed stands on the floor: x and z.
-const BED := Rect2(-2.58, 8.84, 0.92, 1.98)
-const NIGHT_STAND := Rect2(-1.61, 10.48, 0.42, 0.34)
 ## The cushion on the floor: part of the bed until it is picked up.
 const CUSHION := AABB(Vector3(-1.70, 0.0, 10.04), Vector3(0.42, 0.12, 0.42))
-const PILLOW_LANDS := [0.6, 0.8, 1.0]  ## When each pillow is in its place, as parts of the time it takes to do them all.
-const PILLOW_TAKES := 0.6
-const QUILT_FOOT := -0.915  ## Where the quilt starts, from the middle of the bed.
-const QUILT_HEAD := 0.36   ## And where it ends when the bed is made.
 
 const OUTSIDE := 2  ## Render layer of the world beyond the window.
 const OVERHEAD := 4  ## Render layer of the ceiling, which the tube doesn't light directly.
@@ -352,11 +345,8 @@ var chair: Node3D
 
 var _glass: ShaderMaterial
 var _fitting_mats: Array[ShaderMaterial] = []  ## The insides of the ceiling light that works.
-## How far the bed has been made: 0 slept in, 1 with the pillows in place, 2 with the quilt too.
-var bed_made := 0
-var _bed: Node3D
-var _pillows: Array[Dictionary] = []  ## Each with its shape, where it goes `from` and `to`, and the point it passes `over`.
-var _cloths: Array[MeshInstance3D] = []  ## The sheets and the quilt.
+
+var bed: Bed  ## Which knows how far you have made it.
 
 ## What the phone is doing: "ringing", "call" (you are holding the handset) or "idle".
 var phone := "ringing":
@@ -418,7 +408,6 @@ var is_dead := false           ## Whether the station has lost its power for goo
 var _needles: Array[Node3D] = []
 var _second_hand: Node3D
 var _exit: StandardMaterial3D  ## The face of the fire exit signs.
-var _crease_noise := FastNoiseLite.new()  ## For rumpled cloth.
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _way_out := PackedVector2Array()  ## Points along _road_out().
@@ -591,31 +580,6 @@ func _dim(delta: float) -> void:
 func _shine(light: String, m: StandardMaterial3D, off: Color) -> StandardMaterial3D:
 	_lights[light].glows.append({"mat": m, "energy": m.emission_energy_multiplier, "on": m.albedo_color, "off": off})
 	return m
-
-
-## Moves the next things on the bed towards their place: first the pillows, then the
-## quilt. `part` goes from 0 to 1, when they are there.
-func make_bed(part: float) -> void:
-	if part >= 1.0:
-		bed_made = mini(bed_made + 1, 2)
-		part = 0.0
-	_move_bed(part)
-
-
-func _move_bed(part := 0.0) -> void:
-	var pillows := clampf(bed_made + part, 0.0, 1.0)
-	var quilt := clampf(bed_made + part - 1.0, 0.0, 1.0)
-	for i in _pillows.size():
-		# One after the other.
-		var p := _pillows[i]
-		var k := smoothstep(PILLOW_LANDS[i] - PILLOW_TAKES, PILLOW_LANDS[i], pillows)
-		var from: Transform3D = p.from
-		var to: Transform3D = p.to
-		var at := from.origin.lerp(p.over, k).lerp((p.over as Vector3).lerp(to.origin, k), k)
-		p.mesh.transform = Transform3D(Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), k)), at)
-		p.mesh.set_blend_shape_value(0, k)
-	for cloth in _cloths:
-		cloth.set_blend_shape_value(0, smoothstep(0.0, 1.0, quilt))
 
 
 ## The phone's lamps go with one ring.
@@ -3690,311 +3654,6 @@ func _build_switch(light: String) -> void:
 		_screw(Vector3(0, y, 0.009), 0.0032, sw)
 
 
-## For the long nights: a steel bed in the corner, its head to the wall.
-## Somebody got up in a hurry: the phone rang. The pillows and the quilt are built as
-## they were left, and can move to their place; see make_bed().
-func _build_bed() -> void:
-	var bed := Node3D.new()
-	_bed = bed
-	_here.add_child(bed)
-	bed.position = Vector3(BED.get_center().x, 0, BED.get_center().y)
-	_crease_noise.seed = 7
-	_crease_noise.frequency = 1.0
-	_crease_noise.fractal_type = FastNoiseLite.FRACTAL_NONE
-	var w := BED.size.x * 0.5
-	var l := BED.size.y * 0.5
-	var enamel := _mat(Color("8d9288"), 0.4)
-	var sheet := _mat(Color("c9c6b8"))
-	var flat := Vector3(-PI * 0.5, 0, 0)
-	# A bent tube at each end, with bars, on rubber feet. The head is taller.
-	for end in [-1.0, 1.0]:
-		var top := 0.70 if end < 0.0 else 0.92
-		var z: float = end * (l - 0.018)
-		var x := w - 0.018
-		_mesh(Shapes.tube([Vector3(-x, 0.02, z), Vector3(-x, top * 0.5, z), Vector3(-x, top - 0.09, z), Vector3(-x + 0.026, top - 0.026, z), Vector3(-x + 0.09, top, z),
-			Vector3(0, top, z), Vector3(x - 0.09, top, z), Vector3(x - 0.026, top - 0.026, z), Vector3(x, top - 0.09, z), Vector3(x, top * 0.5, z), Vector3(x, 0.02, z)], 0.016, 5, 10), enamel, Vector3.ZERO, bed)
-		_rod(Vector3(-x, 0.30, z), Vector3(x, 0.30, z), 0.011, enamel, bed)
-		for i in 5:
-			var at := (i - 2) * 0.145
-			_rod(Vector3(at, 0.30, z), Vector3(at, top, z), 0.007, enamel, bed)
-		for side in [-1.0, 1.0]:
-			_cylinder(0.021, 0.035, Vector3(side * x, 0.0175, z), _mat(BLACK), bed, -1.0, 12)
-	for side in [-1.0, 1.0]:
-		_box(Vector3(0.022, 0.045, l * 2.0 - 0.05), Vector3(side * (w - 0.022), 0.285, 0), enamel, bed, 0.004)
-	# The mattress, in its sheet.
-	var level := func(v: Vector3) -> Vector3: return v
-	_mesh(Shapes.cushion(Vector2(w * 2.0 - 0.06, l * 2.0 - 0.08), 0.06, [[0.05, 0.16], [0.02, 0.153], [0.005, 0.135], [0.0, 0.11], [0.0, 0.05], [0.005, 0.02], [0.03, 0.0]], level),
-		sheet, Vector3(0, 0.30, 0), bed).rotation = flat
-	var rust := _mat(Color("a8604a"))
-	var white := _mat(Color("e2dac6"))
-	var mustard := _grained(Color("c08a35"), "speck", 5.0)
-	# The pillows as they were left, with the cushion on the floor, and shaken out,
-	# leaning on the head of the bed. In between they are lifted over each other.
-	_pillow(Vector2(0.66, 0.42), rust, [0.22, Vector3(-0.07, 0.605, l - 0.085), Vector3(-2.50, 0.0, 0.10)],
-		[0.08, Vector3(-0.01, 0.640, l - 0.075), Vector3(-2.62, 0.0, 0.0)], Vector3(0.0, 0.10, -0.02))
-	_pillow(Vector2(0.62, 0.40), white, [0.62, Vector3(0.05, 0.480, l - 0.315), Vector3(-1.72, 0.0, -0.20)],
-		[0.08, Vector3(0.01, 0.600, l - 0.205), Vector3(-2.36, 0.0, 0.0)], Vector3(0.0, 0.26, -0.14))
-	_pillow(Vector2(0.33, 0.33), mustard, [0.22, Vector3(w + 0.17, 0.012, 0.42), Vector3(-1.50, 0.05, 0.5)],
-		[0.12, Vector3(0.0, 0.590, l - 0.345), Vector3(-2.25, 0.0, 0.0)], Vector3(0.24, 0.62, -0.10))
-	# The creased sheet, and a plump tartan quilt thrown back from it, showing its lining.
-	# Then smoothed out, with its end folded down neatly. The lining stays in view all
-	# the way, so that nothing seems to change colour.
-	var tartan := _grained(Color.WHITE, "speck", 1.0 / 0.24)
-	tartan.albedo_texture = _tartan()
-	var foot := func(_u): return QUILT_FOOT
-	var low := func(_u): return -0.45
-	var high := func(_u): return l - 0.10
-	_cloth(_drape(w, low, high, "sheet"), _drape(w, low, high, "smooth sheet"), sheet)
-	_cloth(_drape(w, foot, _quilt_edge, "quilt"), _drape(w, foot, func(_u): return QUILT_HEAD, "smooth quilt"), tartan)
-	_cloth(_turned_back(w, false), _turned_back(w, true), _mat(Color("c9a77c")))
-	_move_bed()
-	_shadow(Vector2(w * 2.0 + 0.30, l * 2.0 + 0.30), Vector3(bed.position.x, 0.0024 - TOP, bed.position.z))
-
-
-## A pillow, a little lumpy, with a dent in the middle where a head has been.
-## `left` and `placed` are how deep that is, where the pillow is and how it is turned,
-## before and after. On the way it rises by about half of `lift`.
-func _pillow(dims: Vector2, m: Material, left: Array, placed: Array, lift: Vector3) -> void:
-	var bend := func(v: Vector3, dent: float) -> Vector3:
-		var in_dent := exp(-pow(v.x / 0.13, 2.0) - pow(v.y / 0.10, 2.0))
-		return Vector3(v.x, v.y, v.z * (1.0 - dent * in_dent) + 0.006 * sin(v.x * 21.0 + v.y * 9.0) + 0.004 * sin(v.x * 47.0 - v.y * 30.0) * smoothstep(0.03, 0.08, v.z))
-	var half := minf(dims.x, dims.y) * 0.5
-	var profile := []
-	for q in [[0.92, 0.114], [0.78, 0.113], [0.64, 0.111], [0.50, 0.107], [0.36, 0.098], [0.24, 0.084], [0.13, 0.066], [0.04, 0.046], [0.0, 0.032], [0.06, 0.014], [0.3, 0.0]]:
-		profile.append([q[0] * half, q[1]])
-	var from := Transform3D(Basis.from_euler(left[2]), left[1])
-	var to := Transform3D(Basis.from_euler(placed[2]), placed[1])
-	var mesh := _morph(Shapes.cushion(dims, 0.07, profile, bend.bind(left[0])), Shapes.cushion(dims, 0.07, profile, bend.bind(placed[0])), m)
-	_pillows.append({"mesh": mesh, "from": from, "to": to, "over": (from.origin + to.origin) * 0.5 + lift})
-
-
-## A piece of cloth on the bed, as it was left and in its place.
-func _cloth(left: Array, placed: Array, m: Material) -> void:
-	_cloths.append(_morph(left, placed, m))
-
-
-## Something on the bed that can change from one shape to another, made of the same points.
-func _morph(from: Array, to: Array, m: Material) -> MeshInstance3D:
-	var before := []
-	before.resize(Mesh.ARRAY_MAX)
-	var after := []
-	after.resize(3)  # points, normals and tangents
-	for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
-		before[i] = from[i]
-		after[i] = to[i]
-	var mesh := ArrayMesh.new()
-	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
-	mesh.add_blend_shape("placed")
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, before, [after])
-	var shown := MeshInstance3D.new()
-	shown.mesh = mesh
-	shown.material_override = m
-	shown.layers = _layer
-	_bed.add_child(shown)
-	return shown
-
-
-## One repeat of a red tartan: broad bands both ways, and thin lines over them.
-static func _tartan() -> ImageTexture:
-	var px := 128
-	var img := Image.create_empty(px, px, false, Image.FORMAT_RGB8)
-	var bands := func(i: int) -> Color:
-		if absi(i - 32) < 2 or absi(i - 96) < 2:
-			return Color("d9b56a")
-		return Color("2f4238") if i < 20 or i >= 108 else Color("9a3f30")
-	for y in px:
-		for x in px:
-			# Threads of the two directions alternate, which mixes their colours.
-			img.set_pixel(x, y, (bands.call(x) as Color).lerp(bands.call(y), 0.42 if (x + y) % 4 < 2 else 0.58))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-
-## Where the quilt ends, along the bed: it is pulled down on the side you get out.
-## `u` goes from 0 at the wall to 1 at the hem on the open side, here and below.
-static func _quilt_edge(u: float) -> float:
-	return 0.40 - 0.52 * smoothstep(0.1, 0.8, u) + 0.025 * sin(u * 11.0)
-
-
-## Creases, from 0 to 1: rounded ridges with soft hollows between them.
-func _creases(at: Vector2, size: float) -> float:
-	var n := _crease_noise.get_noise_2dv(at / size)
-	return exp(-n * n * 14.0)
-
-
-## How far the top of the quilt is above the sheet when it is smooth. It is stitched into channels.
-func _smooth_height(z: float) -> float:
-	return smoothstep(QUILT_FOOT, QUILT_FOOT + 0.10, z) * 0.036 * (0.62 + 0.38 * sqrt(absf(sin((z - QUILT_FOOT) * PI / 0.2))))
-
-
-## The same as it was left.
-func _quilt_height(u: float, z: float) -> float:
-	# It is bunched up near where it was thrown back.
-	var bunched := smoothstep(0.45, 0.0, _quilt_edge(u) - z)
-	return _smooth_height(z) + smoothstep(QUILT_FOOT, QUILT_FOOT + 0.10, z) * (0.012 + 0.030 * bunched) * _creases(Vector2(u * 0.9 + z * 0.5, z * 0.8 - u * 0.2), 0.42)
-
-
-## The line cloth follows across the bed: from the wall, over the mattress, and down.
-func _across(w: float) -> Array[Vector2]:
-	var line: Array[Vector2] = [Vector2(-w + 0.022, 0.38), Vector2(-w + 0.026, 0.44), Vector2(-w + 0.055, 0.466)]
-	for i in 33:
-		line.append(Vector2(lerpf(-w + 0.08, w - 0.075, i / 32.0), 0.468))
-	line.append_array([Vector2(w - 0.055, 0.466), Vector2(w - 0.028, 0.452), Vector2(w - 0.016, 0.425), Vector2(w - 0.010, 0.395),
-		Vector2(w - 0.006, 0.36), Vector2(w - 0.002, 0.32), Vector2(w + 0.002, 0.285), Vector2(w + 0.004, 0.25)])
-	return line
-
-
-## A point of cloth that is `up` above the line at `q`, or outside it where it hangs.
-func _lie(q: Vector2, z: float, up: float) -> Vector3:
-	var side := clampf((0.47 - q.y) / 0.05, 0.0, 1.0)
-	var hang := clampf((0.45 - q.y) / 0.2, 0.0, 1.0) if q.x > 0.0 else 0.0
-	var fold := sin(z * 19.0) + 0.6 * sin(z * 31.0 + 1.3)
-	return Vector3(q.x + (up * 0.7 * side if q.x > 0.0 else 0.0) + fold * 0.007 * hang, q.y + up * (1.0 - side) + 0.012 * hang * sin(z * 4.0), z)
-
-
-## Cloth lying over the bed and hanging down its open side. `from` and `to` give where it
-## starts and ends along the bed for each `u`. `kind` is "sheet" or "quilt", either of them
-## "smooth". A quilt also hangs down over the foot of the mattress.
-func _drape(w: float, from: Callable, to: Callable, kind: String) -> Array:
-	var line := _across(w)
-	var rows: Array[PackedVector3Array] = []
-	var count := 64
-	if kind.ends_with("quilt"):
-		for down: Vector2 in [Vector2(-0.957, 0.17), Vector2(-0.957, 0.11), Vector2(-0.957, 0.05), Vector2(-0.950, 0.016), Vector2(-0.935, 0.003)]:
-			var end := PackedVector3Array()
-			for q in line:
-				var at := _lie(q, down.x, 0.0)
-				end.append(Vector3(at.x, minf(at.y, 0.468 - down.y), at.z))
-			rows.append(end)
-	for j in count + 1:
-		var row := PackedVector3Array()
-		for i in line.size():
-			var u := i / (line.size() - 1.0)
-			var z: float = lerpf(from.call(u), to.call(u), float(j) / count)
-			var up := 0.0
-			match kind:
-				"sheet": up = 0.013 * _creases(Vector2(line[i].x * 0.5 + z * 0.8, z * 0.25 - line[i].x * 0.9), 0.26)
-				"smooth sheet": up = 0.001
-				"quilt": up = _quilt_height(u, z)
-				"smooth quilt": up = _smooth_height(z)
-			row.append(_lie(line[i], z, up))
-		rows.append(row)
-	return Shapes.grid(rows, 0.1)
-
-
-## The end of the quilt, rolled over at its edge and lying back on top of itself.
-## When that is `neat`, it is a straight band at the end of the smooth quilt, thick enough
-## that the stitching below doesn't show through.
-func _turned_back(w: float, neat: bool) -> Array:
-	var line := _across(w)
-	var rows: Array[PackedVector3Array] = []
-	for j in 31:
-		var row := PackedVector3Array()
-		for i in line.size():
-			var u := i / (line.size() - 1.0)
-			var edge := QUILT_HEAD if neat else _quilt_edge(u)
-			var high := (_smooth_height(edge) if neat else _quilt_height(u, edge)) + 0.034
-			if j <= 10:
-				# Round the edge, from the sheet up to the top.
-				var a := j / 10.0 * PI
-				row.append(_lie(line[i], edge + sin(a) * 0.032, high * 0.5 * (1.0 - cos(a))))
-			else:
-				var k := (j - 10) / 20.0
-				var z := edge - k * (0.15 if neat else 0.13 + 0.17 * smoothstep(0.1, 0.8, u) + 0.02 * sin(u * 17.0))
-				var above := lerpf(0.034, 0.024, k)
-				if not neat:
-					above += 0.016 * _creases(Vector2(u * 0.9, z * 0.7 + u * 0.7), 0.30) * sin(k * PI)
-				# The last bit bends down to the quilt.
-				row.append(_lie(line[i], z, (_smooth_height(edge) if neat else _quilt_height(u, z)) + above * sqrt(maxf(0.0, 1.0 - pow(k, 8.0)))))
-		rows.append(row)
-	return Shapes.grid(rows, 0.1)
-
-
-## Beside the bed: a night stand with a lamp that is on, a clock, a book and a mug, and
-## a rug to put your feet on.
-func _build_night_stand() -> void:
-	var n := _on_wall(Vector3(NIGHT_STAND.get_center().x, 0, NIGHT_STAND.end.y), PI)
-	var w := NIGHT_STAND.size.x
-	var d := NIGHT_STAND.size.y
-	var wood := _mat(Color("7d5030"), 0.5)
-	var dark := _mat(Color("38281c"), 0.6)
-	var brass := _mat(Color("a98a4a"), 0.3)
-	var top := 0.56
-	_box(Vector3(w, 0.022, d), Vector3(0, top - 0.011, d * 0.5), wood, n, 0.005)
-	for x in [-1.0, 1.0]:
-		_box(Vector3(0.018, 0.36, d - 0.03), Vector3(x * (w * 0.5 - 0.022), 0.36, d * 0.5), wood, n, 0.002)
-		for z in [0.045, d - 0.045]:
-			_cylinder(0.011, 0.18, Vector3(x * (w * 0.5 - 0.035), 0.09, z), wood, n, 0.018, 12)
-	_box(Vector3(w - 0.05, 0.36, 0.010), Vector3(0, 0.36, 0.022), dark, n, 0.0)
-	_box(Vector3(w - 0.05, 0.016, d - 0.035), Vector3(0, 0.188, d * 0.5), wood, n, 0.002)
-	_box(Vector3(w - 0.05, 0.016, d - 0.035), Vector3(0, 0.400, d * 0.5), wood, n, 0.002)
-	# The drawer, over an open shelf with a few books lying on it.
-	_box(Vector3(w - 0.068, 0.124, 0.018), Vector3(0, 0.474, d - 0.022), wood, n, 0.004)
-	_ball(0.012, Vector3(0, 0.474, d - 0.002), brass, n, 12)
-	var y := 0.196
-	for b: Array in [[Color("2c4a66"), 0.034, 0.06], [Color("8c2f2a"), 0.026, -0.10], [Color("a8802f"), 0.030, 0.03]]:
-		y = _book(b[0], Vector3(0.20, b[1], 0.145), Vector3(-0.02, y, d * 0.5 + 0.02), b[2], n)
-
-	# The lamp: a glazed foot, a brass neck, and a cloth shade glowing from inside.
-	var lamp := Vector3(0.075, top, 0.13)
-	_mesh(Shapes.lathe([[0.050, 0.0], [0.052, 0.006], [0.046, 0.012], [0.058, 0.040], [0.062, 0.068], [0.052, 0.100], [0.028, 0.126], [0.016, 0.136], [0.0, 0.137]], 28), _mat(Color("4f7a74"), 0.3), lamp, n)
-	_cylinder(0.006, 0.07, lamp + Vector3(0, 0.165, 0), brass, n, -1.0, 10)
-	var shade := _glow(Color("ffb765"))
-	shade.albedo_color = Color("c99a62")
-	shade.emission_energy_multiplier = 0.72
-	_shine("bed lamp", shade, shade.albedo_color)
-	_mesh(Shapes.lathe([[0.112, 0.175], [0.074, 0.325], [0.071, 0.325], [0.109, 0.175], [0.112, 0.175]], 32), shade, lamp, n)
-	for ring in [[0.1125, 0.175], [0.0745, 0.323]]:
-		_mesh(Shapes.lathe([[ring[0] - 0.004, ring[1] - 0.002], [ring[0] + 0.001, ring[1] - 0.002], [ring[0] + 0.001, ring[1] + 0.005], [ring[0] - 0.004, ring[1] + 0.005]], 32), _mat(Color("8a5f38")), lamp, n)
-	var bulb := _shine("bed lamp", _glow(Color("ffe2b0")), Color("d6d3c8"))
-	_ball(0.026, lamp + Vector3(0, 0.225, 0), bulb, n, 14)
-	_switched("bed lamp", _omni(n.transform * (lamp + Vector3(0.0, 0.30, 0.10)), Color("ffb468"), 0.75, 2.6))
-
-	# A clock radio that agrees with the clock on the wall, a book face down, and a mug.
-	var radio := Node3D.new()
-	n.add_child(radio)
-	radio.position = Vector3(-0.095, top, 0.10)
-	radio.rotation.y = -0.18
-	_box(Vector3(0.150, 0.052, 0.085), Vector3(0, 0.028, 0), _mat(Color("2b2622"), 0.5), radio, 0.006)
-	_box(Vector3(0.090, 0.032, 0.002), Vector3(-0.018, 0.028, 0.0425), _mat(Color("140907"), 0.3), radio, 0.0)
-	_text("22:07", Vector3(-0.018, 0.028, 0.0440), 0.030, Color("ff5a3c"), radio).shaded = false
-	_book(Color("5d3a52"), Vector3(0.115, 0.022, 0.170), Vector3(-0.115, top, 0.245), 0.25, n)
-	_mesh(Shapes.lathe([[0.0, 0.004], [0.030, 0.0], [0.034, 0.004], [0.036, 0.082], [0.034, 0.084], [0.032, 0.082], [0.031, 0.066], [0.0, 0.066]], 24), _mat(Color("d8c9a4"), 0.4), Vector3(0.10, top, 0.275), n)
-	_mesh(Shapes.tube([Vector3(0.134, top + 0.066, 0.275), Vector3(0.158, top + 0.060, 0.275), Vector3(0.160, top + 0.034, 0.275), Vector3(0.134, top + 0.022, 0.275)], 0.0048, 5, 7), _mat(Color("d8c9a4"), 0.4), Vector3.ZERO, n)
-	_shadow(Vector2(w + 0.16, d + 0.16), Vector3(n.position.x, 0.0024 - TOP, n.position.z - d * 0.5))
-
-	# The rug: woven in bands, with a fringe at both ends.
-	var rug := Node3D.new()
-	_here.add_child(rug)
-	rug.position = Vector3(-1.22, 0, 9.50)
-	rug.rotation.y = 0.05
-	var red := _grained(Color("8f4334"), "carpet", 3.4)
-	var cream := _grained(Color("cdb98c"), "carpet", 3.4)
-	var green := _grained(Color("46584a"), "carpet", 3.4)
-	var z := -0.62
-	for band: Array in [[red, 0.14], [cream, 0.03], [green, 0.10], [cream, 0.03], [red, 0.64], [cream, 0.03], [green, 0.10], [cream, 0.03], [red, 0.14]]:
-		_box(Vector3(0.74, 0.010, band[1]), Vector3(0, 0.005, z + band[1] * 0.5), band[0], rug, 0.0)
-		z += band[1]
-	var thread := _mat(Color("cdb98c"))
-	for i in 38:
-		for end in [-1.0, 1.0]:
-			_box(Vector3(0.007, 0.004, 0.045), Vector3(-0.36 + i * 0.01946, 0.003, end * 0.640), thread, rug, 0.0).rotation.y = 0.16 * sin(i * 2.1 + end)
-
-
-## A closed book lying down: covers, spine and pages. Returns the height of its top.
-func _book(c: Color, dims: Vector3, at: Vector3, turn: float, parent: Node3D) -> float:
-	var b := Node3D.new()
-	parent.add_child(b)
-	b.position = at
-	b.rotation.y = turn
-	var cover := _mat(c, 0.6)
-	for y in [0.0015, dims.y - 0.0015]:
-		_box(Vector3(dims.x, 0.003, dims.z), Vector3(0, y, 0), cover, b, 0.0)
-	_box(Vector3(dims.x, dims.y, 0.004), Vector3(0, dims.y * 0.5, dims.z * 0.5), cover, b, 0.0015)
-	_box(Vector3(dims.x - 0.008, dims.y - 0.006, dims.z - 0.006), Vector3(0, dims.y * 0.5, 0), _mat(Color("d9d2bb")), b, 0.0)
-	return at.y + dims.y
-
-
 ## What is on one side of a door, whose surface is at z = 0.014: two panels, a kick plate, and
 ## the handle, on the right (1), the left (-1) or nowhere (0).
 func _door_face(n: Node3D, side: float) -> void:
@@ -4815,8 +4474,6 @@ func _draw_people(c: Control, d: Vector2) -> void:
 		scrawl(c, ["12", "31", "40"][i], Vector2(118, 38 + i * 20), 11.0, PEN)
 
 
-
-
 ## The prints on the right wall: the whiteboard, the star chart and the fire signs.
 const RIGHT_SHEET := Vector2i(768, 740)
 const BOARD := Rect2(0, 0, 768, 504)
@@ -5366,14 +5023,11 @@ func _crumple(at: Vector3, r: float, dice: int) -> void:
 	ball.rotation = Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU
 
 
-func _omni(at: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
-	var l := OmniLight3D.new()
-	l.position = at
-	l.light_color = c
-	l.light_energy = energy
-	l.omni_range = reach
-	l.light_cull_mask = (1 | OVERHEAD) if _layer == 1 else _layer
-	_here.add_child(l)
+## In the control room, they light the ceiling too.
+func _omni(at: Vector3, c: Color, energy: float, reach: float, parent: Node3D = null) -> OmniLight3D:
+	var l := super(at, c, energy, reach, parent)
+	if _layer == 1:
+		l.light_cull_mask |= OVERHEAD
 	return l
 
 

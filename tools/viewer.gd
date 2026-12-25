@@ -27,6 +27,10 @@ var MODELS := {
 	"toilet": func(ws: Workshop, n: Node3D) -> void: Toilet.new(ws).build(n),
 	"toilet paper": func(ws: Workshop, n: Node3D) -> void: ToiletPaper.new(ws).build(n),
 	"washing machine": func(ws: Workshop, n: Node3D) -> void: Washer.new(ws).build(n),
+	"bed": func(ws: Workshop, n: Node3D) -> void: Bed.new(ws).build(n),
+	"bed, made": func(ws: Workshop, n: Node3D) -> void: _make_bed(Bed.new(ws), n),
+	"night stand": func(ws: Workshop, n: Node3D) -> void: NightStand.new(ws).build(n),
+	"rug": func(ws: Workshop, n: Node3D) -> void: Rug.new(ws).build(n),
 	"wardrobe": func(ws: Workshop, n: Node3D) -> void: Wardrobe.new(ws).build(n),
 	"suitcase": func(ws: Workshop, n: Node3D) -> void: Suitcase.new(ws).build(n),
 	"chest of drawers": func(ws: Workshop, n: Node3D) -> void: ChestOfDrawers.new(ws).build(n),
@@ -112,6 +116,12 @@ func show_model(model: String) -> void:
 	_facts.text = "%d triangles\n%d meshes\n%.0f x %.0f x %.0f cm\nmade in %.0f ms" % [triangles, meshes, _box.size.x * 100.0, _box.size.y * 100.0, _box.size.z * 100.0, took]
 	print("%s: %s" % [model, _facts.text.replace("\n", ", ")])
 	_frame_it()
+
+
+func _make_bed(bed: Bed, n: Node3D) -> void:
+	bed.build(n)
+	bed.make(1.0)
+	bed.make(1.0)
 
 
 ## Puts all of it in view.

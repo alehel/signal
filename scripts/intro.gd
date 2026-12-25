@@ -545,10 +545,10 @@ func _enter(phase: String) -> void:
 			synth.tone(196.0, 0.04, "tri", 0.10)
 			synth.tone(1100.0, 0.03, "tri", 0.05, 0.09)
 		"tidy":
-			if _station.bed_made == 0:
+			if _station.bed.made == 0:
 				# A soft pat as each pillow lands.
 				for i in 3:
-					synth.tone([73.4, 69.3, 82.4][i], 0.12, "tri", 0.11, Station.PILLOW_LANDS[i] * TIDY_SEC[0] - 0.08)
+					synth.tone([73.4, 69.3, 82.4][i], 0.12, "tri", 0.11, Bed.PILLOW_LANDS[i] * TIDY_SEC[0] - 0.08)
 			else:
 				# Two, to smooth it out.
 				synth.tone(73.4, 0.12, "tri", 0.12, TIDY_SEC[1] - 0.2)
@@ -813,7 +813,7 @@ func _talk(delta: float) -> void:
 ## What --autoplay does after the call: makes the bed, looks into every room, turns lights off
 ## and on, and sits down.
 func _play_on() -> void:
-	if _station.bed_made < 2:
+	if _station.bed.made < 2:
 		_visit("bed")
 	elif _chores.is_empty() and not _strolled:
 		_strolled = true
@@ -1173,12 +1173,12 @@ func _visit(thing: String) -> void:
 
 ## Tidying the bed.
 func _tidy() -> void:
-	var part: float = _t / TIDY_SEC[_station.bed_made]
-	_station.make_bed(part)
+	var part: float = _t / TIDY_SEC[_station.bed.made]
+	_station.bed.make(part)
 	if part >= 0.5:
-		_shot_at(0.0, "00b-intro-tidy%d" % _station.bed_made)
+		_shot_at(0.0, "00b-intro-tidy%d" % _station.bed.made)
 	if part >= 1.0:
-		_shot_at(0.0, "00b-intro-bed%d" % _station.bed_made)
+		_shot_at(0.0, "00b-intro-bed%d" % _station.bed.made)
 		_enter("roam")
 
 
@@ -1493,7 +1493,7 @@ func _things() -> Array:
 	var things := [] if ending else ["computer"] if _answered else ["phone", "computer"]
 	if outage:
 		things += _station.grounds.things() + _station.power.things()
-	if _station.bed_made < 2:
+	if _station.bed.made < 2:
 		things.append("bed")
 	if _printing > PRINT_SEC and is_finite(_printing):
 		things.append("printer")
@@ -1521,7 +1521,7 @@ func _boxes(thing: String) -> Array:
 	if _station.photos.has(thing):
 		return [_station.photos[thing]]
 	var boxes: Array = Station.USABLE[thing]
-	return boxes + [Station.CUSHION] if thing == "bed" and _station.bed_made == 0 else boxes
+	return boxes + [Station.CUSHION] if thing == "bed" and _station.bed.made == 0 else boxes
 
 
 func _in_reach(thing: String) -> bool:
