@@ -119,6 +119,10 @@ var MODELS := {
 	"waste bin": func(ws: Workshop, n: Node3D) -> void: WasteBin.new(ws).build(n),
 	"power strip": func(ws: Workshop, n: Node3D) -> void: PowerStrip.new(ws).build(n),
 	"radiator": func(ws: Workshop, n: Node3D) -> void: Radiator.new(ws).build(n),
+	"window": func(ws: Workshop, n: Node3D) -> void: TwinWindow.new(ws).build(n),
+	"blinds": func(ws: Workshop, n: Node3D) -> void: Blinds.new(ws).build(n),
+	"trunking": func(ws: Workshop, n: Node3D) -> void: Trunking.new(ws).build(n),
+	"door": func(ws: Workshop, n: Node3D) -> void: Door.new(ws).build(n, 1.0, "ARCHIVE"),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
 	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
 }

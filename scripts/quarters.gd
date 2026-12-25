@@ -22,8 +22,6 @@ const LAYERS := {"control": 1, "hall": HALL, "bedroom": BEDROOM, "bathroom": BAT
 	"entrance": ENTRANCE, "garage": GARAGE, "utility": UTILITY, "outside": ROOF}
 
 const TRIM := Color("6b6250")
-const PLATE := Vector2(0.88, 2.035)  ## A door, a little smaller than its doorway.
-const THICK := 0.04
 
 var _st: Station
 var _trim: Material
@@ -138,18 +136,9 @@ func _build_doors() -> void:
 
 		var leaf := _st.add_door(door)
 		var side := -float(d.hinge)  # it reaches this way from the hinges
-		var middle := Vector3(side * gap.x * 0.5, 0.004, -d.way * (FloorPlan.PIVOT + THICK * 0.5 + 0.002))
-		_st._box(Vector3(PLATE.x, PLATE.y, THICK), middle + Vector3(0, PLATE.y * 0.5, 0), _st._mat(Color("59686b"), 0.5), leaf, 0.002)
-		for face in [-1.0, 1.0]:
-			var n := Node3D.new()
-			leaf.add_child(n)
-			n.position = middle + Vector3(0, 0, face * (THICK * 0.5 - 0.014))
-			n.rotation.y = 0.0 if face > 0.0 else PI
-			_st._door_face(n, side * face)
-			# The name is on the side towards the hall.
-			if face == (1.0 if d.room == "control" else -1.0):
-				_st._box(Vector3(0.26, 0.07, 0.004), Vector3(0, 1.60, 0.018), _st._mat(Station.SIGN_WHITE), n, 0.001)
-				_st._text(names[door], Vector3(0, 1.60, 0.0206), 0.034, Color("2b2d2f"), n)
+		var middle := Vector3(side * gap.x * 0.5, 0.004, -d.way * (FloorPlan.PIVOT + Door.THICK * 0.5 + 0.002))
+		# The name is on the side towards the hall.
+		Door.new(_st).build(_st._on(leaf, middle), side, names[door], 1.0 if d.room == "control" else -1.0)
 		for y in [0.25, 1.02, 1.80]:
 			_st._cylinder(0.008, 0.09, Vector3(0, y, 0), _steel, leaf, -1.0, 10)
 

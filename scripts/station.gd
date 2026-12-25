@@ -510,15 +510,15 @@ func _build_room() -> void:
 
 	_along_walls(_skirting(), 0.0, _mat(Color("6b6250"), 0.6))
 
-	# The panes and the water stain: coloured per vertex, and see-through.
-	var film := _flat(Color.WHITE)
-	film.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_build_window(film)
-	_build_blinds()
-	_build_trunking()
+	TwinWindow.new(self).build(_on_wall(Vector3(0, 1.83, -0.75), 0.0))
+	Blinds.new(self).build(_on_wall(Vector3(0, 2.29, -0.75), 0.0))
+	Trunking.new(self).build(_on_wall(Vector3(-0.15, 0.9, -0.75), 0.0))
+	# A single one low on the wall, for the power strip under the desk.
+	_box(Vector3(0.082, 0.078, 0.008), Vector3(0.62, 0.32, -0.746), _mat(Color("a7a28a"), 0.5), null, 0.002)
+	_socket(Vector3(0.62, 0.32, -0.746), self)
 	_build_carpet()
 	var first := _parts.size()
-	_build_ceiling(film)
+	_build_ceiling()
 	for i in range(first, _parts.size()):
 		_parts[i].layers = OVERHEAD
 	Radiator.new(self).build(_on_wall(Vector3(-0.08, 0, -0.75), 0.0))
@@ -539,151 +539,6 @@ func _along_walls(profile: PackedVector2Array, y: float, m: Material) -> void:
 		_mesh(Shapes.moulding(profile, 5.4), m, Vector3(side * 2.6, y, 1.95)).rotation.y = -side * PI * 0.5
 
 
-func _build_window(film: Material) -> void:
-	var trim := _mat(Color("6b6250"), 0.6)
-	var paint := _mat(Color("8b8370"), 0.5)
-	var seal := _mat(Color("2b2a26"), 0.6)
-	var steel := _mat(Color("b9b6a8"), 0.3)
-	# The lining of the opening, and the post in the middle.
-	for x in [-1.2, 1.2]:
-		_box(Vector3(0.022, 0.96, 0.12), Vector3(x, 1.83, -0.795), trim)
-	_box(Vector3(2.4, 0.022, 0.12), Vector3(0, 2.302, -0.795), trim)
-	_box(Vector3(0.03, 0.94, 0.09), Vector3(0, 1.83, -0.808), trim, null, 0.005)
-
-	# Moulded casing on the wall: a bead by the opening, a hollow, and a raised back band.
-	var casing := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.008, 0.0)])
-	casing.append_array(Shapes.arc(Vector2(0.008, 0.006), 0.006, -1.0, 1.0, 5))
-	casing.append_array([Vector2(0.01, 0.014), Vector2(0.011, 0.03), Vector2(0.015, 0.044), Vector2(0.021, 0.052)])
-	casing.append_array(Shapes.arc(Vector2(0.021, 0.056), 0.004, 0.0, 1.0, 3))
-	casing.append_array([Vector2(0.023, 0.062), Vector2(0.023, 0.072), Vector2(0.019, 0.076), Vector2(0.0, 0.076)])
-	_mesh(Shapes.moulding(casing, 2.384, Vector2.ONE), trim, Vector3(0, 2.292, -0.75))
-	for side in [-1.0, 1.0]:
-		var jamb := _mesh(Shapes.moulding(casing, 0.912, Vector2(0, 1) if side < 0 else Vector2(1, 0)), trim,
-			Vector3(side * 1.192, 1.836, -0.75))
-		jamb.rotation.z = -side * PI * 0.5
-
-	# The sill, with a rounded nose, on a small moulding.
-	var sill := PackedVector2Array([Vector2(-0.12, -0.03), Vector2(0.112, -0.03)])
-	sill.append_array(Shapes.arc(Vector2(0.112, -0.015), 0.015, -1.0, 1.0, 8))
-	sill.append(Vector2(-0.12, 0.0))
-	_mesh(Shapes.moulding(sill, 2.62), trim, Vector3(0, 1.38, -0.7))
-	var apron := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.013, 0.0), Vector2(0.017, 0.004), Vector2(0.017, 0.036), Vector2(0.013, 0.04)])
-	apron.append_array(Shapes.arc(Vector2(0.033, 0.04), 0.02, 2.0, 1.0))
-	apron.append(Vector2(0.033, 0.063))
-	_mesh(Shapes.moulding(apron, 2.54), trim, Vector3(0, 1.288, -0.75))
-
-	# Two sashes: a rubber seal in the gap around each, and a sloping bead that holds the glass.
-	var glass := Vector2(1.1, 0.87)
-	var sash := PackedVector2Array([Vector2(0.0, 0.0125), Vector2(0.0, 0.031), Vector2(-0.002, 0.033), Vector2(-0.03, 0.033)])
-	var bead := PackedVector2Array([Vector2(-0.03, 0.0), Vector2(-0.016, 0.0), Vector2(-0.0045, 0.009), Vector2(-0.0045, 0.0105)])
-	var gap := PackedVector2Array([Vector2(-0.007, 0.009), Vector2(-0.007, 0.014)])
-	for side in [-1.0, 1.0]:
-		var at := Vector3(side * 0.6, 1.83, -0.78)
-		_frame(glass, at, sash, paint)
-		_frame(glass, at, bead, _mat(Color("7c7564"), 0.5))
-		_frame(glass, at, gap, seal)
-		_frame(glass, at, PackedVector2Array([Vector2(-0.012, 0.032), Vector2(-0.012, 0.038)]), seal)
-		# The glass: the room is reflected very faintly, more so towards one corner.
-		var pane := _quad(glass, at + Vector3(0, 0, -0.022), film)
-		var sheen := PackedColorArray()
-		for v: Vector3 in pane.arrays[Mesh.ARRAY_VERTEX]:
-			var k := 0.5 + v.x / glass.x * 0.6 + v.y / glass.y * 0.4
-			sheen.append(Color(0.62, 0.7, 0.66, 0.012 + 0.06 * k * k))
-		pane.arrays[Mesh.ARRAY_COLOR] = sheen
-		# A handle on the inner side of each, turned down: shut.
-		var handle := at + Vector3(side * -0.5665, -0.02, 0)
-		_mesh(Shapes.loft([[0.018, 0.074, 0.008, 0.005], [0.02, 0.076, 0.009, 0.0035], [0.02, 0.076, 0.009, 0.0]], true, false), steel, handle)
-		for y in [-0.029, 0.029]:
-			_cylinder(0.0028, 0.002, handle + Vector3(0, y, 0.005), _mat(Color("8d8a7e"), 0.3), null, -1.0, 8).rotation.x = PI * 0.5
-		_mesh(Shapes.lathe([[0.0085, 0.0], [0.0085, 0.012], [0.0075, 0.02], [0.004, 0.022], [0.0, 0.022]], 16), steel, handle + Vector3(0, 0.004, 0.005)).rotation.x = PI * 0.5
-		_mesh(Shapes.loft([[0.0085, 0.074, 0.0035, 0.027, -0.034], [0.0115, 0.077, 0.005, 0.025, -0.034], [0.0115, 0.077, 0.005, 0.019, -0.034], [0.009, 0.0745, 0.0038, 0.017, -0.034]]), steel, handle)
-
-
-## A Venetian blind, pulled all the way up, so that you can see the sky: the slats lie stacked on the bottom rail.
-func _build_blinds() -> void:
-	var cream := _mat(BEIGE, 0.5)
-	var shade := _mat(BEIGE_DARK, 0.5)
-	var cord := _mat(PAPER)
-	const Z := -0.727
-	var rail := PackedVector2Array([Vector2(-0.024, -0.016), Vector2(0.02, -0.016), Vector2(0.024, -0.013), Vector2(0.024, 0.009),
-		Vector2(0.02, 0.012), Vector2(0.018, 0.016), Vector2(-0.024, 0.016)])
-	_mesh(Shapes.moulding(rail, 2.35), cream, Vector3(0, 2.274, Z))
-	for x in [-1.172, 1.172]:
-		_box(Vector3(0.01, 0.036, 0.051), Vector3(x, 2.274, Z), shade)
-
-	# Each slat is thin sheet metal that arches a little from front to back.
-	var slat := PackedVector2Array()
-	for i in 5:
-		var k := 1.0 - i * 0.5
-		slat.append(Vector2(k * 0.0225, 0.0032 * (1.0 - k * k)))
-	for i in 5:
-		var k := i * 0.5 - 1.0
-		slat.append(Vector2(k * 0.0225, 0.0032 * (1.0 - k * k) - 0.0011))
-	slat.append(slat[0])
-	var arrays := Shapes.moulding(slat, 2.34)
-	var y := 2.246
-	for i in 18:
-		_mesh(arrays, shade if i % 2 else cream, Vector3((i * 7 % 5 - 2) * 0.0008, y, Z)).rotation.x = 0.04
-		y -= 0.0018
-	_mesh(Shapes.loft([[0.05, 0.012, 0.005, -1.17], [0.05, 0.012, 0.005, 1.17]]), cream, Vector3(0, y - 0.005, Z)).rotation.y = PI * 0.5
-
-	# Ladder cords hold the slats.
-	for x in [-0.98, -0.34, 0.34, 0.98]:
-		for z in [-0.0245, 0.0252]:
-			_box(Vector3(0.0022, 2.258 - y, 0.0016), Vector3(x, (2.258 + y) * 0.5, Z + z), cord, null, 0.0)
-		_box(Vector3(0.014, 0.007, 0.003), Vector3(x, y - 0.005, Z + 0.025), shade)
-
-	# The wand that tilts the slats, on the left, and the pull cords on the right.
-	_box(Vector3(0.012, 0.014, 0.012), Vector3(-1.09, 2.258, Z + 0.028), shade)
-	_mesh(Shapes.tube([Vector3(-1.09, 2.262, Z + 0.034), Vector3(-1.09, 2.246, Z + 0.038), Vector3(-1.09, 2.232, Z + 0.036)], 0.0014, 3, 5), _mat(Color("b9b6a8"), 0.3))
-	_rod(Vector3(-1.09, 2.236, Z + 0.036), Vector3(-1.086, 1.72, Z + 0.034), 0.0035, _mat(Color("c9c6b4"), 0.3))
-	_rod(Vector3(-1.086, 1.735, Z + 0.034), Vector3(-1.0855, 1.69, Z + 0.034), 0.005, _mat(Color("c9c6b4"), 0.3), null, 0.0042)
-	_box(Vector3(0.02, 0.008, 0.006), Vector3(1.08, 2.262, Z + 0.026), shade)
-	for d in [-0.004, 0.004]:
-		_mesh(Shapes.tube([Vector3(1.08 + d, 2.264, Z + 0.029), Vector3(1.083 + d * 1.4, 1.95, Z + 0.036), Vector3(1.08, 1.6, Z + 0.036)], 0.0014, 5, 5), cord)
-	_mesh(Shapes.lathe([[0.004, 0.0], [0.0085, 0.002], [0.0088, 0.008], [0.006, 0.026], [0.0035, 0.036], [0.0, 0.037]], 14), cream, Vector3(1.08, 1.566, Z + 0.036))
-
-
-## Plastic cable trunking behind the desk, painted over with the wall, with sockets in
-## it. It ends behind the cabinet and the rack.
-func _build_trunking() -> void:
-	const Y := 0.9
-	var body := _mat(Color("8f8e76"), 0.6)
-	var seam := _mat(Color("5e5b4d"), 0.6)
-	var middle := Vector3(-0.15, Y, -0.75)
-	const LONG := 3.9
-	var half := PackedVector2Array([Vector2(0.03, 0.03), Vector2(0.03, 0.033), Vector2(0.036, 0.033), Vector2(0.036, 0.046), Vector2(0.032, 0.05), Vector2(0.0, 0.05)])
-	var lid := PackedVector2Array([Vector2(0.03, -0.03), Vector2(0.038, -0.03), Vector2(0.041, -0.027), Vector2(0.041, 0.027), Vector2(0.038, 0.03), Vector2(0.03, 0.03)])
-	var profile := PackedVector2Array()
-	for i in half.size():
-		var q := half[half.size() - 1 - i]
-		profile.append(Vector2(q.x, -q.y))
-	profile.append_array(lid.slice(1))
-	profile.append_array(half.slice(1))
-	_mesh(Shapes.moulding(profile, LONG), body, middle)
-	for side in [-1.0, 1.0]:
-		_box(Vector3(0.006, 0.104, 0.044), middle + Vector3(side * LONG * 0.5, 0, 0.022), body, null, 0.002)
-	for y in [-0.0315, 0.0315]:
-		_mesh(Shapes.moulding(PackedVector2Array([Vector2(0.0306, y - 0.0015), Vector2(0.0306, y + 0.0015)]), LONG), seam, middle)
-
-	for x in [-0.6585, -0.5815, 0.6215, 0.6985]:
-		_socket(Vector3(x, Y, -0.709), self)
-	# A single one low on the wall, for the power strip under the desk.
-	_box(Vector3(0.082, 0.078, 0.008), Vector3(0.62, 0.32, -0.746), _mat(Color("a7a28a"), 0.5), null, 0.002)
-	_socket(Vector3(0.62, 0.32, -0.746), self)
-	# Two network outlets beside the desk sockets, one with its shutter pushed in.
-	var net := Vector3(0.792, Y, -0.709)
-	_box(Vector3(0.074, 0.07, 0.008), net + Vector3(0, 0, 0.003), _mat(Color("bdb89f"), 0.5), null, 0.0025)
-	for x in [-0.016, 0.016]:
-		_box(Vector3(0.022, 0.024, 0.003), net + Vector3(x, -0.004, 0.0075), _mat(Color("a7a28a"), 0.5))
-		_box(Vector3(0.014, 0.011, 0.001), net + Vector3(x, -0.005, 0.0092), _mat(BLACK, 0.6), null, 0.0)
-	_box(Vector3(0.05, 0.008, 0.0012), net + Vector3(0, 0.022, 0.0075), _mat(PAPER), null, 0.0)
-	# Something is plugged in; its lead drops behind the desk.
-	var plug := Vector3(0.6985, Y, -0.6985)
-	_mesh(Shapes.lathe([[0.0165, 0.0], [0.0175, 0.003], [0.017, 0.012], [0.012, 0.018], [0.0, 0.019]], 20), _mat(BLACK, 0.4), plug).rotation.x = PI * 0.5
-	_mesh(Shapes.tube([plug + Vector3(0, -0.01, 0.012), plug + Vector3(0.001, -0.03, 0.012), plug + Vector3(0.006, -0.09, 0.006), plug + Vector3(-0.004, -0.26, 0.004)], 0.0035, 5), _mat(BLACK, 0.6))
-
-
 ## Carpet tiles, laid with the nap turned a quarter from one to the next.
 func _build_carpet() -> void:
 	_box(Vector3(5.4, 0.1, 5.6), Vector3(0, -0.0525, 1.95), _mat(Color("252b32")), null, 0.0)
@@ -698,7 +553,7 @@ func _build_carpet() -> void:
 
 
 ## A suspended ceiling: mineral-fibre tiles that hang a little below a metal grid.
-func _build_ceiling(film: Material) -> void:
+func _build_ceiling() -> void:
 	var metal := _mat(Color("b3b0a0"), 0.5)
 	# The dark above the tiles, with openings for the light fittings.
 	for r: Rect2 in [Rect2(-3.0, -1.0, 6.0, 1.9), Rect2(-3.0, 2.1, 6.0, 2.9), Rect2(-3.0, 0.9, 1.5, 1.2), Rect2(-0.9, 0.9, 1.8, 1.2), Rect2(1.5, 0.9, 1.5, 1.2)]:
@@ -728,6 +583,9 @@ func _build_ceiling(film: Material) -> void:
 
 	_light_fitting(Vector3(1.2, 2.712, 1.5), true)
 	_light_fitting(Vector3(-1.2, 2.712, 1.5), false)
+	# The water stain is coloured per vertex, and see-through.
+	var film := _flat(Color.WHITE)
+	film.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_water_stain(Vector3(-0.72, 2.7008, 0.385), film)
 
 	# Air vent: a pressed frame with slanting blades over a dark duct.
@@ -1260,27 +1118,6 @@ func _build_switch(light: String) -> void:
 	switch.build(_on_wall(SWITCHES[light][0], SWITCHES[light][1]))
 	switch.press(_lights[light].on)
 	_switches[light] = switch
-
-
-## What is on one side of a door, whose surface is at z = 0.014: two panels, a kick plate, and
-## the handle, on the right (1), the left (-1) or nowhere (0).
-func _door_face(n: Node3D, side: float) -> void:
-	var paint := _mat(Color("59686b"), 0.5)
-	var groove := _mat(Color("3a4648"), 0.6)
-	var steel := _mat(Color("b4b8ba"), 0.25)
-	for y in [0.62, 1.50]:
-		var h := 0.72 if y < 1.0 else 0.80
-		_box(Vector3(0.64, h, 0.002), Vector3(0, y, 0.0142), groove, n, 0.0)
-		_box(Vector3(0.625, h - 0.015, 0.004), Vector3(0, y, 0.0145), paint, n, 0.0015)
-	_box(Vector3(0.80, 0.17, 0.002), Vector3(0, 0.105, 0.0150), steel, n, 0.0008)
-	if side == 0.0:
-		return
-	# The handle: a plate with a lever and a keyhole.
-	var hand := Vector3(side * 0.395, 1.03, 0.014)
-	_box(Vector3(0.042, 0.20, 0.006), hand + Vector3(0, -0.02, 0.003), steel, n, 0.002)
-	_rod(hand + Vector3(0, 0.02, 0.0), hand + Vector3(0, 0.02, 0.050), 0.009, steel, n)
-	_rod(hand + Vector3(side * 0.006, 0.02, 0.046), hand + Vector3(-side * 0.115, 0.02, 0.046), 0.0085, steel, n)
-	_box(Vector3(0.006, 0.016, 0.001), hand + Vector3(0, -0.07, 0.0064), _mat(BLACK), n, 0.0)
 
 
 ## The fire exit sign over a door, and what it casts on the wall and the floor.

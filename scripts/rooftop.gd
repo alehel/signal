@@ -160,13 +160,7 @@ func _build_stairs() -> void:
 	leaf.position = Vector3(WELL.y - 0.084, HEIGHT, OUT - 0.565)
 	leaf.rotation.y = -PI * 0.5
 	leaf.scale.y = 0.965
-	_st._box(Vector3(Quarters.PLATE.x, Quarters.PLATE.y, 0.04), Vector3(0, Quarters.PLATE.y * 0.5 + 0.004, 0), _st._mat(Color("59686b"), 0.5), leaf, 0.002)
-	for side in [-1.0, 1.0]:
-		var face := Node3D.new()
-		leaf.add_child(face)
-		face.position.z = side * 0.006
-		face.rotation.y = 0.0 if side > 0.0 else PI
-		_st._door_face(face, -side)
+	Door.new(_st).build(_st._on(leaf, Vector3(0, 0.004, 0)), -1.0)
 
 	_lamp(Vector3(0, 2.2, 0.65), Color("ffe2b0"), 0.75, 5.0)
 	_lamp(Vector3(0, HEIGHT + 1.9, OUT - 0.6), Color("ff6a4a"), 0.55, 4.0)
