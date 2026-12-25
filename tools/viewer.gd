@@ -99,6 +99,14 @@ var MODELS := {
 	"telephone": func(ws: Workshop, n: Node3D) -> void: Telephone.new(ws).build(n),
 	"office chair": func(ws: Workshop, n: Node3D) -> void: OfficeChair.new(ws).build(n),
 	"receiver rack": func(ws: Workshop, n: Node3D) -> void: ReceiverRack.new(ws).build(n),
+	"filing cabinet": func(ws: Workshop, n: Node3D) -> void: FilingCabinet.new(ws).build(n),
+	"printer": func(ws: Workshop, n: Node3D) -> void:
+		var printer := Printer.new(ws)
+		printer.build(n)
+		printer.feed(1.0),  # or the page would hang out below: it waits inside the cabinet
+	"wall shelf": func(ws: Workshop, n: Node3D) -> void: WallShelf.new(ws).build(n),
+	"binders": func(ws: Workshop, n: Node3D) -> void: Binders.new(ws).build(n),
+	"globe": func(ws: Workshop, n: Node3D) -> void: Globe.new(ws).build(n),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
 	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
 }
