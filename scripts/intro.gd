@@ -86,7 +86,6 @@ const HOLD_SEC := 2.0          ## How long you go on looking up once the game st
 const LOWER_SEC := 4.0         ## For your head to come down after that.
 const LIFT_SEC := 0.65         ## For the handset to get from the phone to your ear, or back.
 const TIDY_SEC := [1.3, 0.9]   ## For the pillows to get to their place, and then the quilt.
-const PHONE := Vector2(Station.CORD_JACK.x, Station.CORD_JACK.z)
 const CORD_REACH := 1.2        ## How far from the phone you can go with the handset, along the floor, and pick it up from.
 
 const SEAT := Vector3(0.0, 1.40, 0.72)  ## High enough to see the dish over the monitor.
@@ -134,6 +133,7 @@ var _chores := ["bed lamp", "bedroom light", "bedroom light", "orion", "bathroom
 	"garage door", "garage light", "utility door", "utility light"]
 
 var _at := START
+var _phone_at := Vector2(Station.phone_jack().x, Station.phone_jack().z)
 var _strolled := false     ## Whether --autoplay has been to the roof,
 var _strolling := false    ## and whether it is there now.
 var _yaw := STARS.x        ## 0 faces the desk; positive is to the left.
@@ -1188,7 +1188,7 @@ func _ring() -> void:
 		return
 	_next_ring = _clock + RING_EVERY
 	_station.ring()
-	synth.ring(lerpf(RING, ROOF_RING, _floor() / Rooftop.HEIGHT) / maxf(1.0, _at.distance_to(PHONE) * 0.3), _station.room == "roof")
+	synth.ring(lerpf(RING, ROOF_RING, _floor() / Rooftop.HEIGHT) / maxf(1.0, _at.distance_to(_phone_at) * 0.3), _station.room == "roof")
 
 
 ## The modem needs the line, so a phone that you didn't answer goes quiet.
@@ -1455,8 +1455,8 @@ func _clear(p: Vector2) -> Vector2:
 
 ## The nearest place to `p` that the cord of the phone reaches, or where you are.
 func _tethered(p: Vector2) -> Vector2:
-	p = _clear(PHONE + (p - PHONE).limit_length(CORD_REACH))
-	return p if p.distance_to(PHONE) <= CORD_REACH + 0.001 else _at
+	p = _clear(_phone_at + (p - _phone_at).limit_length(CORD_REACH))
+	return p if p.distance_to(_phone_at) <= CORD_REACH + 0.001 else _at
 
 
 ## Turns your head by hand, which stops it turning by itself.
@@ -1527,7 +1527,7 @@ func _boxes(thing: String) -> Array:
 func _in_reach(thing: String) -> bool:
 	match thing:
 		"phone":
-			return _at.distance_to(PHONE) <= CORD_REACH  # or the cord would pull you in
+			return _at.distance_to(_phone_at) <= CORD_REACH  # or the cord would pull you in
 		"computer":
 			return _at.distance_to(FloorPlan.CHAIR) <= REACH  # you use it by sitting down
 	var near := func(box: AABB) -> Vector2:

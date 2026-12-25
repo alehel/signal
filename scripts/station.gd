@@ -49,16 +49,10 @@ const CUSHION := AABB(Vector3(-1.70, 0.0, 10.04), Vector3(0.42, 0.12, 0.42))
 const OUTSIDE := 2  ## Render layer of the world beyond the window.
 const OVERHEAD := 4  ## Render layer of the ceiling, which the tube doesn't light directly.
 const TOP := 0.74   ## Height of the desk.
-const CASE_TOP := TOP + 0.124  ## Top of the computer, which the monitor stands on.
 
-const CORD_JACK := Vector3(-0.642, TOP + 0.016, -0.032)  ## Where the cord to the handset leaves the phone.
-const CORD_TURNS := 64
-const CORD_REST := Vector3(-0.166, 0.002, 0.213)  ## What the cord bends towards as the handset leaves the phone or lands. These are in the phone's space.
-const HANDSET_AT := Vector3(-0.079, 0.080, 0.0)  ## The middle of the handset on the phone.
-const HANDSET_END := Vector3(-0.079, 0.066, 0.122)  ## Where the cord goes into it.
-const EAR := Vector3(-0.24, -0.16, 0.0)  ## Where that end is while you hold it, seen from your eyes: at your left side, always out of view.
-const PHONE_SHEET := Vector2i(392, 348)  ## Pixels in the sheet of lettering for the phone.
-const DRAWER_SHEET := Vector2i(272, 376)  ## And for the cards and the tag on the desk.
+const PHONE_AT := Vector3(-0.52, TOP, -0.01)
+const PHONE_TURN := PI * 16.0 / 180.0
+const DRAWER_SHEET := Vector2i(272, 376)  ## Pixels in the sheet for the cards and the tag on the desk.
 
 const PAGE_OUT := 0.37    ## How far the printed page comes out of the printer.
 const PAGE_EDGE := 0.014  ## And how far the paper sticks out when there is nothing on it.
@@ -183,36 +177,6 @@ void fragment() {
 }
 """
 
-## The curly cord while you hold the handset: a coil along a curve from `jack` to
-## `hand`, pulled towards `bend`. UV is how far along the cord a point is and the angle round the coil;
-## UV2.x is the angle round the wire.
-const CORD_SHADER := """
-shader_type spatial;
-uniform vec3 jack;
-uniform vec3 hand;
-uniform vec3 bend;
-uniform float turns;
-const float COIL = 0.007;
-const float WIRE = 0.0022;
-void vertex() {
-	float k = UV.x;
-	vec3 at = mix(mix(jack, bend, k), mix(bend, hand, k), k);
-	vec3 along = 2.0 * mix(bend - jack, hand - bend, k);
-	vec3 dir = normalize(along);
-	vec3 side = normalize(vec3(jack.z - hand.z, 0.0, hand.x - jack.x));
-	vec3 up = cross(side, dir);
-	vec3 out_dir = side * cos(UV.y) + up * sin(UV.y);
-	float r = COIL * smoothstep(0.0, 0.03, k);
-	vec3 wire = normalize(along / (turns * TAU) + (up * cos(UV.y) - side * sin(UV.y)) * r);
-	NORMAL = out_dir * cos(UV2.x) + cross(wire, out_dir) * sin(UV2.x);
-	VERTEX = at + out_dir * r + NORMAL * WIRE;
-}
-void fragment() {
-	ALBEDO = vec3(0.020, 0.022, 0.025);
-	ROUGHNESS = 0.4;
-}
-"""
-
 const RACK_W := 0.56     ## Width of the panels in the rack.
 const RACK_FACE := 0.295 ## How far forward they are.
 const RACK_PX := 1800.0  ## Pixels per metre in the sheet of lettering for the rack.
@@ -272,12 +236,7 @@ var dishes: Array[Node3D] = []  ## The towers of all three. The first is the big
 var _dish: Node3D       ## The tower of the big dish, which turns, and
 var _dish_head: Node3D  ## the part that tips.
 var _printout: Node3D   ## The page that comes out of the printer.
-var _phone_mat: StandardMaterial3D
-var _handset: Node3D
-var _lift := 0.0           ## 0 with the handset on the phone, 1 with it at your ear.
-var _rest_cord: Node3D     ## The cord while the handset is on the phone.
-var _cord: MeshInstance3D  ## The cord while you hold the handset.
-var _cord_mat: ShaderMaterial
+var _telephone: Telephone
 var _rang := -10.0  ## When it last rang.
 var _leds: Array[Dictionary] = []
 ## Each of LIGHTS: whether it is `on`, how bright it is now (`level`), when it was last
@@ -341,8 +300,8 @@ func _ready() -> void:
 	_build_desk()
 	_build_monitor()
 	ComputerKeyboard.new(self).build(_on_wall(Vector3(-0.015, TOP, 0.085), 0.0))
-	_build_mouse()
-	_build_pc()
+	ComputerMouse.new(self).build(_on_wall(Vector3(0.42, TOP, 0.16), 0.0))
+	DesktopComputer.new(self).build(_on_wall(Vector3(0, TOP, -0.142), 0.0))
 	_build_phone()
 	_build_clutter()
 	_build_chair()
@@ -357,7 +316,7 @@ func _ready() -> void:
 	_build_lights()
 	_merge()
 	for part in get_children():
-		if part is Node3D and not part is Part and not part is Light3D and part != _cord and not part in charts.nodes() + goggles.nodes() + grounds.nodes() + power.nodes() and not part in _rooms.values():
+		if part is Node3D and not part is Part and not part is Light3D and not part in charts.nodes() + goggles.nodes() + grounds.nodes() + power.nodes() and not part in _rooms.values():
 			var is_land: bool = part == sky or part is Skyline or part in dishes or part is GeometryInstance3D and part.layers == OUTSIDE
 			(_land if is_land else _control).append(part)
 	_land.append_array(grounds.nodes() + power.nodes())
@@ -500,43 +459,10 @@ func ring() -> void:
 	_rang = _t
 
 
-## At your ear the handset is out of view, and only its cord is seen, going from the phone to you.
-func _show_handset() -> void:
-	_handset.visible = _lift < 1.0
-	_rest_cord.visible = _lift == 0.0
-	_cord.visible = _lift > 0.0
-	# No shadow on the way: the lamps would redraw all of theirs in every frame.
-	for part: GeometryInstance3D in _handset.find_children("*", "GeometryInstance3D", true, false):
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _lift == 0.0 \
-			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
 ## Puts the handset on its way from the phone (0) to your ear (1). `eyes` is where you
 ## look from: your end of the cord follows you.
 func hold_handset(eyes: Transform3D, lift: float) -> void:
-	if lift != _lift:
-		_lift = lift
-		_show_handset()
-	if lift == 0.0:
-		_handset.transform = Transform3D.IDENTITY
-		return
-	var ph := (_handset.get_parent() as Node3D).transform
-	# At your ear it is upright, with its back to the left and the mouthpiece a little forward.
-	var down := Vector3(0.0, -0.94, -0.34)
-	var held := eyes.basis * Basis(Vector3.LEFT.cross(down), Vector3.LEFT, down)
-	var from := ph * HANDSET_AT
-	var to := eyes * EAR + held * (HANDSET_AT - HANDSET_END)
-	# Straight up off the phone first, and then to you.
-	var over := from + Vector3(0.0, 0.3, 0.05)
-	var turned := Basis(ph.basis.get_rotation_quaternion().slerp(held.get_rotation_quaternion(), smoothstep(0.1, 1.0, lift)))
-	var at := from.lerp(over, lift).lerp(over.lerp(to, lift), lift)
-	var placed := Transform3D(turned, at - turned * HANDSET_AT)
-	_handset.transform = ph.affine_inverse() * placed
-	var hand := placed * HANDSET_END
-	# In your hand, the cord leaves the phone nearly flat and then rises to you.
-	var bend := Vector3((CORD_JACK.x + hand.x) * 0.5, CORD_JACK.y + 0.10, (CORD_JACK.z + hand.z) * 0.5)
-	_cord_mat.set_shader_parameter("hand", hand)
-	_cord_mat.set_shader_parameter("bend", (ph * CORD_REST).lerp(bend, smoothstep(0.0, 0.5, lift)))
+	_telephone.hold(eyes, lift)
 
 
 ## What the monitor shows.
@@ -618,7 +544,7 @@ func _process(delta: float) -> void:
 		_show_rooms()
 	# Its lamps flicker with each ring, and blink slowly during a call.
 	var lit := fmod(_t, 0.9) < 0.45 if phone == "call" else phone == "ringing" and _t - _rang < 1.1 and fmod(_t - _rang, 0.18) < 0.11
-	_phone_mat.emission_energy_multiplier = 1.4 if lit else 0.1
+	_telephone.lamp.emission_energy_multiplier = 1.4 if lit else 0.1
 	for led in _leds:
 		var is_off: bool = is_dead or led.has("needs_power") and not power.is_on
 		led.mat.emission_energy_multiplier = 0.0 if is_off else 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
@@ -1528,255 +1454,17 @@ func _build_monitor() -> void:
 		_mat(BLACK, 0.6), Vector3.ZERO, n)
 
 
-func _build_mouse() -> void:
-	# The mat: cloth on a slab of dark rubber, so its edge shows two layers.
-	var mat := Vector3(0.42, TOP, 0.16)
-	_mesh(Shapes.loft([[0.2300, 0.200, 0.010, 0.0034], [0.2310, 0.201, 0.010, 0.0028], [0.2310, 0.201, 0.010, 0.0004]], true, false),
-		_mat(Color("1f2226")), mat).rotation.x = -PI * 0.5
-	_mesh(Shapes.loft([[0.2285, 0.1985, 0.0095, 0.0054], [0.2295, 0.1995, 0.010, 0.0048], [0.2295, 0.1995, 0.010, 0.0034]], true, false),
-		_grained(Color("2c4a66"), "carpet", 5.0), mat).rotation.x = -PI * 0.5
-	var mouse := Node3D.new()
-	add_child(mouse)
-	mouse.position = Vector3(0.41, TOP + 0.0056, 0.17)
-	mouse.rotation.y = -0.15
-	var beige := _mat(BEIGE, 0.5)
-	var seam := _mat(Color("6d6552"))
-	# The base is a shade darker, with a groove where the two halves of the shell meet.
-	_mesh(Shapes.loft([[0.0585, 0.1045, 0.024, 0.0115], [0.0590, 0.105, 0.024, 0.0095], [0.0575, 0.1035, 0.024, 0.0]], false, false),
-		_mat(BEIGE_DARK, 0.5), Vector3.ZERO, mouse).rotation.x = -PI * 0.5
-	_mesh(Shapes.loft([[0.0575, 0.1035, 0.024, 0.0125], [0.0575, 0.1035, 0.024, 0.0105]], false, false), seam, Vector3.ZERO, mouse).rotation.x = -PI * 0.5
-	_mesh(Shapes.loft([[0.0300, 0.070, 0.012, 0.0355, -0.003], [0.0420, 0.084, 0.017, 0.0348, -0.002], [0.0510, 0.094, 0.021, 0.0320, -0.001],
-		[0.0565, 0.101, 0.0235, 0.0265], [0.0595, 0.105, 0.0245, 0.0190], [0.0600, 0.106, 0.0245, 0.0122]], true, true, true),
-		beige, Vector3.ZERO, mouse).rotation.x = -PI * 0.5
-	# The gaps around the buttons follow the shell down over its front and sides.
-	_mesh(Shapes.tube([Vector3(0, 0.0353, -0.005), Vector3(0, 0.0353, -0.031), Vector3(0, 0.0345, -0.040), Vector3(0, 0.0318, -0.0460), Vector3(0, 0.0265, -0.0505),
-		Vector3(0, 0.0190, -0.0525), Vector3(0, 0.0130, -0.0530)], 0.0007, 2, 4), seam, Vector3.ZERO, mouse)
-	_mesh(Shapes.tube([Vector3(-0.0298, 0.0190, -0.005), Vector3(-0.0283, 0.0265, -0.005), Vector3(-0.0255, 0.0320, -0.005), Vector3(-0.0210, 0.0346, -0.005), Vector3(-0.0150, 0.0353, -0.005),
-		Vector3(0.0150, 0.0353, -0.005), Vector3(0.0210, 0.0346, -0.005), Vector3(0.0255, 0.0320, -0.005), Vector3(0.0283, 0.0265, -0.005), Vector3(0.0298, 0.0190, -0.005)], 0.0007, 2, 4),
-		seam, Vector3.ZERO, mouse)
-	# The cord leaves through a ribbed sleeve, which keeps it from breaking.
-	var sleeve := []
-	for i in 5:
-		sleeve.append_array([[0.0040 - i * 0.0003, i * 0.0032], [0.0040 - i * 0.0003, i * 0.0032 + 0.0022], [0.0030 - i * 0.0002, i * 0.0032 + 0.0024], [0.0030 - i * 0.0002, i * 0.0032 + 0.0032]])
-	_mesh(Shapes.turned(sleeve, 12), _mat(BEIGE_DARK, 0.5), Vector3(0, 0.0115, -0.0515), mouse).rotation.x = -PI * 0.5
-	var exit := mouse.transform * Vector3(0, 0.0115, -0.062)
-	_mesh(Shapes.tube([exit, mouse.transform * Vector3(0, 0.0100, -0.075), Vector3(0.432, TOP + 0.0092, 0.075), Vector3(0.424, TOP + 0.0052, 0.035), Vector3(0.36, TOP + 0.003, -0.02),
-		Vector3(0.36, TOP + 0.003, -0.3), Vector3(0.2, TOP + 0.003, -0.61)], 0.0026, 8, 8), _mat(BEIGE_DARK, 0.5))
-	_shadow(Vector2(0.11, 0.15), Vector3(0.41, 0.0052, 0.17))
-	_shadow(Vector2(0.27, 0.24), mat - Vector3(0, TOP, 0))
-
-
-func _build_pc() -> void:
-	# A flat desktop case, lying under the monitor. Its front is at z = 0.
-	var beige := _mat(BEIGE, 0.55)
-	var grey := _mat(Color("b9b4a2"), 0.55)
-	var dark := _mat(BEIGE_DARK, 0.6)
-	var line := _mat(Color("6d6552"))
-	var black := _mat(BLACK)
-	var pc := Node3D.new()
-	add_child(pc)
-	pc.position = Vector3(0, TOP, SCREEN_AT.z + 0.058)
-	# The painted steel cover, and the moulded front that is a little larger.
-	_box(Vector3(0.426, 0.114, 0.39), Vector3(0, 0.066, -0.215), _mat(Color("bdbcbe"), 0.45), pc, 0.003)
-	_mesh(Shapes.loft([[0.432, 0.108, 0.004, 0.0, 0.0675], [0.440, 0.116, 0.006, -0.004, 0.0655], [0.440, 0.117, 0.006, -0.026, 0.0655],
-		[0.432, 0.112, 0.005, -0.030, 0.0655]]), beige, Vector3.ZERO, pc)
-	for x in [-0.19, 0.19]:
-		for z in [-0.04, -0.38]:
-			_cylinder(0.013, 0.010, Vector3(x, 0.005, z), black, pc)
-	# The seam across the front, and the undercut that slants up to the right.
-	_box(Vector3(0.163, 0.001, 0.001), Vector3(-0.1345, 0.0672, 0), line, pc, 0.0)
-	_box(Vector3(0.355, 0.0011, 0.001), Vector3(0.036, 0.0245, 0), line, pc, 0.0).rotation.z = 0.032
-
-	# Maker's mark and the model's name plate.
-	_box(Vector3(0.012, 0.010, 0.0015), Vector3(-0.200, 0.1055, 0.0002), _mat(Color("4d5a78"), 0.35), pc, 0.0004)
-	_text("H", Vector3(-0.200, 0.1055, 0.0013), 0.0095, Color("e4e2d4"), pc)
-	_text("HELION", Vector3(-0.1765, 0.1055, 0.0004), 0.0085, Color("5c5747"), pc)
-	_mesh(Shapes.loft([[0.0475, 0.0155, 0.002, 0.0006], [0.0475, 0.0155, 0.002, -0.001]]), line, Vector3(-0.130, 0.1055, 0), pc)
-	_mesh(Shapes.loft([[0.0460, 0.0140, 0.0015, 0.0012], [0.0460, 0.0140, 0.0015, -0.001]]), beige, Vector3(-0.130, 0.1055, 0), pc)
-	var slanted := FontVariation.new()
-	slanted.base_font = ThemeDB.fallback_font
-	slanted.variation_transform = Transform2D(Vector2(1, 0.28), Vector2(0, 1), Vector2.ZERO)
-	_text("Meridian", Vector3(-0.1305, 0.1055, 0.0015), 0.0095, Color("3b4fae"), pc).font = slanted
-
-	# The power switch and three lights, in a grey strip.
-	_mesh(Shapes.loft([[0.084, 0.0195, 0.0095, 0.0008], [0.0855, 0.021, 0.0104, -0.001]]), grey, Vector3(-0.0925, 0.0815, 0), pc)
-	_round_button(Vector3(-0.1225, 0.0815, 0.0008), 0.0080, beige, line, pc)
-	_box(Vector3(0.0008, 0.004, 0.0006), Vector3(-0.1225, 0.0815, 0.0049), line, pc, 0.0)
-	_led(Vector3(-0.103, 0.0815, 0.0005), GREEN, 0.0, pc)
-	_led(Vector3(-0.0825, 0.0815, 0.0005), AMBER, 11.0, pc)
-	_box(Vector3(0.009, 0.007, 0.005), Vector3(-0.062, 0.0815, 0.0005), _mat(Color("4a4a40"), 0.3), pc)
-
-	# The floppy drive, behind a plate of its own with a scoop for your thumb.
-	var fd := Vector3(0.0066, 0.0715, 0.0)
-	_mesh(Shapes.loft([[0.1225, 0.0525, 0.004, 0.0006], [0.1225, 0.0525, 0.004, -0.001]]), line, fd, pc)
-	_mesh(Shapes.loft([[0.1185, 0.0485, 0.004, 0.0030], [0.1210, 0.0510, 0.004, 0.0018], [0.1210, 0.0510, 0.004, 0.0]]), beige, fd, pc)
-	_mesh(Shapes.loft([[0.054, 0.002, 0.0008, 0.0034, 0.0, 0.0155], [0.055, 0.002, 0.0008, 0.0028, 0.0, 0.0165]]), dark, fd + Vector3(0, -0.0015, 0), pc)
-	_box(Vector3(0.094, 0.0075, 0.001), fd + Vector3(0, 0.0035, 0.0034), black, pc, 0.0)
-	_box(Vector3(0.090, 0.0012, 0.001), fd + Vector3(0, 0.0015, 0.0038), _mat(Color("3d4a5c"), 0.4), pc, 0.0)
-	_mesh(Shapes.loft([[0.0100, 0.004, 0.001, 0.0062, 0.0, 0.0035], [0.0112, 0.005, 0.001, 0.0028, 0.0, 0.004]]), grey, fd + Vector3(0.0425, -0.0095, 0), pc)
-	_box(Vector3(0.004, 0.003, 0.001), fd + Vector3(-0.037, -0.013, 0.0032), _mat(Color("2c4a34"), 0.3), pc, 0.0)
-
-	# The CD-ROM drive, with a blank bay below it.
-	var cd := Vector3(0.143, 0.0955, 0.0)
-	_box(Vector3(0.137, 0.039, 0.001), cd, line, pc, 0.0)
-	_box(Vector3(0.134, 0.036, 0.003), cd, grey, pc, 0.001)
-	_box(Vector3(0.1225, 0.0165, 0.001), cd + Vector3(-0.001, 0.0075, 0.0013), line, pc, 0.0)
-	_box(Vector3(0.1205, 0.0145, 0.003), cd + Vector3(-0.001, 0.0075, 0.0013), grey, pc, 0.001)
-	_cylinder(0.0026, 0.001, cd + Vector3(-0.0525, -0.0105, 0.0016), black, pc, -1.0, 12).rotation.x = PI * 0.5
-	_box(Vector3(0.013, 0.0045, 0.004), cd + Vector3(-0.036, -0.0105, 0.001), dark, pc, 0.001)
-	_box(Vector3(0.006, 0.0025, 0.001), cd + Vector3(-0.018, -0.0105, 0.0014), _mat(Color("4a3a1c"), 0.3), pc, 0.0)
-	_text("COMPACT DISC", cd + Vector3(0.0135, -0.0105, 0.0017), 0.0052, Color("6d6552"), pc)
-	_box(Vector3(0.0145, 0.005, 0.004), cd + Vector3(0.0495, -0.0105, 0.0014), beige, pc, 0.001)
-	_box(Vector3(0.137, 0.040, 0.001), Vector3(0.143, 0.0535, 0), line, pc, 0.0)
-	_box(Vector3(0.1355, 0.0385, 0.002), Vector3(0.143, 0.0535, 0), beige, pc, 0.0008)
-
-	# Air slots, and the two stickers every computer came with.
-	for i in 3:
-		_box(Vector3(0.052, 0.0022, 0.001), Vector3(-0.176, 0.0325 + i * 0.0092, 0), black, pc, 0.0)
-	_quad(Vector2(0.0445, 0.02), Vector3(-0.121, 0.0425, 0.0008), _drawn(Vector2i(285, 128), _draw_stickers), pc)
-	_shadow(Vector2(0.60, 0.56), Vector3(0, 0, SCREEN_AT.z - 0.14))
-
-
+## The line of the phone goes down behind the desk.
 func _build_phone() -> void:
-	# A desk speakerphone. The lamps are lit by _process(), going by `phone`.
-	var ph := Node3D.new()
-	add_child(ph)
-	ph.position = Vector3(-0.52, TOP, -0.01)
-	ph.rotation.y = deg_to_rad(16)
-	var grey := _mat(Color("6a6d70"), 0.55)
-	var dark := _mat(Color("3a3d41"), 0.55)
-	var black := _mat(Color("26282b"), 0.4)
-	var hole := _mat(Color("101113"))
-	# Everything sits on the sloping case, whose top is at `y`.
-	var deck := Node3D.new()
-	ph.add_child(deck)
-	deck.position.y = 0.010
-	deck.rotation.x = 0.09
-	var y := 0.040
-	_mesh(Shapes.loft([[0.222, 0.211, 0.012, y], [0.232, 0.221, 0.016, y - 0.005], [0.236, 0.225, 0.017, 0.015], [0.231, 0.220, 0.015, 0.014],
-		[0.231, 0.220, 0.015, 0.011]], true, false), grey, Vector3.ZERO, deck).rotation.x = -PI * 0.5
-	_mesh(Shapes.loft([[0.236, 0.225, 0.017, 0.011], [0.234, 0.223, 0.017, 0.0]]), dark, Vector3.ZERO, deck).rotation.x = -PI * 0.5
-
-	# The cradle: two raised beds with cups sunk in them, and the hook switch.
-	var hx := HANDSET_AT.x
-	for z in [-0.080, 0.080]:
-		_mesh(Shapes.loft([[0.052, 0.046, 0.008, 0.008], [0.058, 0.052, 0.009, 0.004], [0.060, 0.054, 0.009, -0.001]]), grey,
-			Vector3(hx, y, z), deck).rotation.x = -PI * 0.5
-		_mesh(Shapes.lathe([[0.0235, 0.0], [0.0225, 0.001], [0.0, 0.0012]]), hole, Vector3(hx, y + 0.008, z), deck)
-	_box(Vector3(0.012, 0.012, 0.008), Vector3(hx, y + 0.004, -0.046), _mat(Color("dcd8ca"), 0.5), deck, 0.002)
-	# What you lift is merged by itself, so it can move. `raised` is level with the deck.
-	_handset = Node3D.new()
-	ph.add_child(_handset)
-	_moving.append(_handset)
-	_rest_cord = Node3D.new()
-	ph.add_child(_rest_cord)
-	_moving.append(_rest_cord)
-	var raised := Node3D.new()
-	_handset.add_child(raised)
-	raised.transform = deck.transform
-	# The handset: a squared-off grip that bends down to an earpiece and a mouthpiece.
-	var half := [[0.040, 0.016, 0.007, 0.107, 0.066], [0.048, 0.026, 0.010, 0.103, 0.065], [0.052, 0.030, 0.011, 0.094, 0.066],
-		[0.052, 0.030, 0.011, 0.070, 0.068], [0.047, 0.026, 0.010, 0.054, 0.075], [0.041, 0.022, 0.009, 0.036, 0.081], [0.038, 0.020, 0.009, 0.012, 0.083]]
-	var back := half.map(func(q): return [q[0], q[1], q[2], -q[3], q[4]])
-	back.reverse()
-	_mesh(Shapes.loft(half + back, true, true, true), black, Vector3(hx, y - 0.036, 0), raised)
-	for z in [-0.080, 0.080]:
-		_mesh(Shapes.lathe([[0.019, 0.0], [0.0215, 0.003], [0.0225, 0.012]]), black, Vector3(hx, y + 0.008, z), raised)
-	_box(Vector3(0.022, 0.001, 0.07), Vector3(hx, y + 0.0572, 0), dark, raised, 0.0)
-
-	# The display, the maker's name, and the big message lamp.
-	_box(Vector3(0.106, 0.007, 0.040), Vector3(0.008, y + 0.002, -0.082), black, deck, 0.002)
-	_quad(Vector2(0.092, 0.027), Vector3(0.008, y + 0.0058, -0.084), _drawn(Vector2i(276, 81), _draw_lcd, false), deck).rotation.x = -PI * 0.5
-	_phone_mat = _glow(RED)
-	_box(Vector3(0.030, 0.008, 0.013), Vector3(0.086, y + 0.002, -0.092), _phone_mat, deck, 0.003)
-	_text("MESSAGE", Vector3(0.086, y + 0.0006, -0.079), 0.0055, Color("d8d6cc"), deck).rotation.x = -PI * 0.5
-
-	# All the lettering on the keys is on one sheet, drawn in _draw_phone_sheet().
-	var sheet := _drawn(PHONE_SHEET, _draw_phone_sheet)
-	var ivory := _mat(Color("dcd8ca"), 0.5)
-	_box(Vector3(0.068, 0.002, 0.084), Vector3(0.0, y, -0.012), dark, deck, 0.001)
-	for i in 12:
-		var at := Vector3((i % 3 - 1) * 0.022, y + 0.004, -0.042 + (i / 3) * 0.020)
-		_box(Vector3(0.0185, 0.009, 0.0155), at, ivory, deck, 0.0015)
-		_sticker(Vector2(0.0155, 0.0125), at + Vector3(0, 0.0047, 0), sheet, Rect2((i % 3) * 96, (i / 3) * 78, 96, 78), deck, PHONE_SHEET)
-	# One-touch keys, each with a lamp, beside a card with names on it.
-	for i in 6:
-		var z := -0.0485 + i * 0.0146
-		_box(Vector3(0.013, 0.007, 0.0095), Vector3(0.049, y + 0.003, z), _mat(Color("a9aaa5"), 0.5), deck, 0.0015)
-		_box(Vector3(0.0035, 0.003, 0.0035), Vector3(0.0605, y + 0.001, z), _phone_mat if i == 0 else _mat(Color("4a1c16"), 0.3), deck, 0.0008)
-	_box(Vector3(0.043, 0.002, 0.090), Vector3(0.0865, y, -0.012), dark, deck, 0.0008)
-	_sticker(Vector2(0.038, 0.0855), Vector3(0.0865, y + 0.0014, -0.012), sheet, Rect2(288, 0, 104, 234), deck, PHONE_SHEET)
-
-	# Hold, mute, redial and speaker, which has a lamp. It is off: you use the handset.
-	for i in 4:
-		var at := Vector3(-0.020 + i * 0.034, y + 0.003, 0.047)
-		_box(Vector3(0.029, 0.007, 0.0125), at, _mat(Color("a9aaa5"), 0.5), deck, 0.0015)
-		_sticker(Vector2(0.026, 0.0095), at + Vector3(0, 0.0037, 0), sheet, Rect2(i * 98, 312, 98, 36), deck, PHONE_SHEET)
-	_box(Vector3(0.012, 0.0025, 0.0028), Vector3(0.082, y + 0.0008, 0.0585), _mat(GREEN.darkened(0.75), 0.4), deck, 0.0008)
-
-	# The loudspeaker, its volume rocker, and the hole for the microphone.
-	for i in 6:
-		_box(Vector3(0.094, 0.0016, 0.0026), Vector3(0.013, y, 0.070 + i * 0.0056), hole, deck, 0.0)
-	_box(Vector3(0.014, 0.006, 0.030), Vector3(0.088, y + 0.002, 0.084), _mat(Color("a9aaa5"), 0.5), deck, 0.002)
-	for z in [0.076, 0.092]:
-		_box(Vector3(0.006, 0.001, 0.0013), Vector3(0.088, y + 0.0052, z), black, deck, 0.0)
-	_box(Vector3(0.0013, 0.001, 0.006), Vector3(0.088, y + 0.0052, 0.076), black, deck, 0.0)
-	_cylinder(0.0016, 0.001, Vector3(0.104, y + 0.0002, 0.084), hole, deck, -1.0, 8)
-
-	# The curly cord to the handset, and the line out of the back.
-	_rod(Vector3(hx, 0.069, 0.104), HANDSET_END, 0.004, black, _handset)
-	var bend := Vector3(-0.135, 0.011, 0.122)
-	_mesh(Shapes.tube(Shapes.coil(HANDSET_END, bend, 10, 0.007, 0.008)
-		+ Shapes.coil(bend, Vector3(-0.128, 0.011, -0.06), 17, 0.007, 0.0), 0.0022, 2, 5), black, Vector3.ZERO, _rest_cord)
-	_build_cord()
-	_box(Vector3(0.014, 0.012, 0.008), Vector3(0.05, 0.022, -0.112), black, deck, 0.001)
+	_telephone = Telephone.new(self)
+	_telephone.build(_on_wall(PHONE_AT, PHONE_TURN))
 	_mesh(Shapes.tube([Vector3(-0.505, TOP + 0.024, -0.13), Vector3(-0.44, TOP + 0.004, -0.19), Vector3(-0.42, TOP + 0.003, -0.35),
-		Vector3(-0.47, TOP + 0.003, -0.52), Vector3(-0.48, TOP + 0.004, -0.67), Vector3(-0.48, TOP - 0.15, -0.69)], 0.002), dark)
-	_shadow(Vector2(0.36, 0.34), Vector3(-0.52, 0, -0.01))
+		Vector3(-0.47, TOP + 0.003, -0.52), Vector3(-0.48, TOP + 0.004, -0.67), Vector3(-0.48, TOP - 0.15, -0.69)], 0.002), _mat(Color("3a3d41"), 0.55))
 
 
-## The cord while you hold the handset. CORD_SHADER bends it, as you move about with it.
-func _build_cord() -> void:
-	var steps := CORD_TURNS * 10
-	var sides := 5
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var along := PackedVector2Array()
-	var around := PackedVector2Array()
-	var indices := PackedInt32Array()
-	for i in steps + 1:
-		for s in sides:
-			verts.append(CORD_JACK)
-			normals.append(Vector3.UP)
-			along.append(Vector2(float(i) / steps, i * TAU / 10.0))
-			around.append(Vector2(s * TAU / sides, 0))
-			if i < steps:
-				var a := i * sides + s
-				var b := i * sides + (s + 1) % sides
-				indices.append_array([a, a + sides, b, b, a + sides, b + sides])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = along
-	arrays[Mesh.ARRAY_TEX_UV2] = around
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var shader := Shader.new()
-	shader.code = CORD_SHADER
-	_cord_mat = ShaderMaterial.new()
-	_cord_mat.shader = shader
-	_cord_mat.set_shader_parameter("jack", CORD_JACK)
-	_cord_mat.set_shader_parameter("hand", CORD_JACK + Vector3(0, 0.7, 0.9))
-	_cord_mat.set_shader_parameter("bend", CORD_JACK + Vector3(0, 0.1, 0.45))
-	_cord_mat.set_shader_parameter("turns", float(CORD_TURNS))
-	_cord = MeshInstance3D.new()
-	_cord.mesh = mesh
-	_cord.material_override = _cord_mat
-	_cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_cord.custom_aabb = AABB(Vector3(-3, 0, -1), Vector3(6, 3, 6))  # wherever it is bent to
-	add_child(_cord)
+## Where the cord to the handset leaves the phone.
+static func phone_jack() -> Vector3:
+	return Transform3D(Basis(Vector3.UP, PHONE_TURN), PHONE_AT) * Telephone.JACK
 
 
 ## The small things on the desk, and the cactus on the window sill behind it.
@@ -3071,35 +2759,6 @@ func _switched(light: String, source: Light3D) -> void:
 
 # --- things drawn on paper, dials and the moon ---
 
-## The lettering for the phone: digits, a card of names, and the function keys.
-func _draw_phone_sheet(c: Control) -> void:
-	var font := c.get_theme_default_font()
-	var ink := Color("2a2c30")
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("dcd8ca"))
-	var letters := ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PRS", "TUV", "WXY", "", "OPER", ""]
-	for i in 12:
-		var at := Vector2((i % 3) * 96, (i / 3) * 78)
-		var tall: bool = letters[i] == ""
-		c.draw_string(font, at + Vector2(0, 58 if tall else 46), "123456789*0#"[i], HORIZONTAL_ALIGNMENT_CENTER, 96, 52 if tall else 46, ink)
-		c.draw_string(font, at + Vector2(0, 70), letters[i], HORIZONTAL_ALIGNMENT_CENTER, 96, 20, ink)
-	c.draw_rect(Rect2(288, 0, 104, 234), PAPER)
-	var names := ["Control", "Dish 2", "Gate", "Weather", "Dr. Moe", "Home"]
-	for i in names.size():
-		scrawl(c, names[i], Vector2(294, 28 + i * 39), 15.0, Color("27345a"))
-		c.draw_line(Vector2(292, 37 + i * 39), Vector2(388, 37 + i * 39), Color("a5a28f"), 1.5)
-	c.draw_rect(Rect2(0, 312, 392, 36), Color("a9aaa5"))
-	for i in 4:
-		c.draw_string(font, Vector2(i * 98, 338), ["HOLD", "MUTE", "REDIAL", "SPKR"][i], HORIZONTAL_ALIGNMENT_CENTER, 98, 23, ink)
-
-
-func _draw_lcd(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("8fa07c"))
-	var ink := Color("1d271a")
-	_write(c, "CONTROL ROOM", Vector2(12, 34), 27, ink)
-	_write(c, "LINE 1", Vector2(12, 68), 24, ink)
-	c.draw_string(c.get_theme_default_font(), Vector2(0, 68), "22:07", HORIZONTAL_ALIGNMENT_RIGHT, c.size.x - 12, 24, ink)
-
-
 ## Everything pinned to the corkboard is on one sheet, in pixels.
 const PAPER_SHEET := Vector2i(1024, 640)
 const PAPERS := {
@@ -3816,24 +3475,6 @@ func _draw_clock(c: Control, d: Vector2) -> void:
 	c.draw_colored_polygon(PackedVector2Array([o + Vector2(-118, 62), o + Vector2(-130, 26), o + Vector2(26, -130), o + Vector2(62, -118)]), Color(1, 1, 1, 0.10))
 
 
-## The two stickers on the front of the computer, with a gap between them.
-func _draw_stickers(c: Control) -> void:
-	var font := c.get_theme_default_font()
-	var blue := Color("2d5a86")
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), BEIGE)
-	c.draw_rect(Rect2(0, 0, 134, 128), Color("b4bcc4"))
-	c.draw_set_transform(Vector2(67, 52), -0.15, Vector2(1.0, 0.72))
-	c.draw_arc(Vector2.ZERO, 50, 0.3, TAU - 0.2, 40, blue, 6.0, true)
-	c.draw_set_transform(Vector2.ZERO)
-	c.draw_string(font, Vector2(0, 68), "586", HORIZONTAL_ALIGNMENT_CENTER, 134, 42, blue)
-	c.draw_string(font, Vector2(0, 118), "PROCESSOR", HORIZONTAL_ALIGNMENT_CENTER, 134, 18, blue)
-	c.draw_rect(Rect2(151, 0, 134, 128), Color("d2d6d8"))
-	c.draw_string(font, Vector2(151, 24), "Ready for", HORIZONTAL_ALIGNMENT_CENTER, 134, 18, BLACK)
-	for i in 5:
-		c.draw_rect(Rect2(170 + i * 20, 76 - i * 9, 15, 14 + i * 9), [Color("c23b2e"), Color("d9a62c"), Color("3f8f4f"), Color("2f5d8a"), Color("6a4a8a")][i])
-	c.draw_string(font, Vector2(151, 116), "MULTIMEDIA", HORIZONTAL_ALIGNMENT_CENTER, 134, 18, BLACK)
-
-
 # --- pieces ---
 
 ## A soft dark patch under something on the desk. `at.y` is above the desk top.
@@ -3868,7 +3509,7 @@ func _led_off(at: Vector3, c: Color, parent: Node3D) -> void:
 ## The needles never stop, and their shadows are too small to see. The chair turns as you sit down,
 ## and its shadow is hardly in view.
 func _casts_shadow(root: Node3D) -> bool:
-	return root in [self, _handset, _rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers()
+	return root in [self, _telephone.handset, _telephone.rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers()
 
 
 ## Shaders are compiled the first time something is drawn with them, and the
@@ -3884,7 +3525,7 @@ func _warm_up() -> void:
 		var kind := g.get_class()
 		if m:
 			kind = str([m.shading_mode, m.transparency, m.uv1_triplanar])
-		elif g == _cord:
+		elif g == _telephone.cord:
 			kind = "cord"
 		elif g.material_override is ShaderMaterial and g.layers == OVERHEAD:
 			kind = "fitting"
@@ -3903,5 +3544,5 @@ func _warm_up() -> void:
 	for g: GeometryInstance3D in all:
 		g.extra_cull_margin = 0.0
 	swing_doors(0.0, Vector2.INF)
-	_show_handset()
+	_telephone.show_handset()
 	warm = true
