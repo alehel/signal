@@ -163,6 +163,7 @@ var bed: Bed  ## Which knows how far you have made it.
 var phone := "ringing":
 	set(v):
 		phone = v
+		_telephone.show_state(v)
 
 ## How strongly the signal beats right now, 0 to 1. The meters on the rack follow it.
 var beat := 0.0
@@ -171,7 +172,6 @@ var dishes: Array[Node3D] = []  ## The towers of all three. The first is the big
 var _dish_head: Node3D  ## The part of the big one that tips.
 var _printer: Printer
 var _telephone: Telephone
-var _rang := -10.0  ## When it last rang.
 var _leds: Array[Dictionary] = []
 ## Each of LIGHTS: whether it is `on`, how bright it is now (`level`), when it was last
 ## `flipped`, its `lights` with their full energy, and the things that glow (see _shine()).
@@ -403,11 +403,6 @@ func _shine(light: String, m: StandardMaterial3D, off: Color) -> StandardMateria
 	return m
 
 
-## The phone's lamps go with one ring.
-func ring() -> void:
-	_rang = _t
-
-
 ## Puts the handset on its way from the phone (0) to your ear (1). `eyes` is where you
 ## look from: your end of the cord follows you.
 func hold_handset(eyes: Transform3D, lift: float) -> void:
@@ -491,9 +486,7 @@ func _process(delta: float) -> void:
 	_dim(delta)
 	if warm:
 		_show_rooms()
-	# Its lamps flicker with each ring, and blink slowly during a call.
-	var lit := fmod(_t, 0.9) < 0.45 if phone == "call" else phone == "ringing" and _t - _rang < 1.1 and fmod(_t - _rang, 0.18) < 0.11
-	_telephone.lamp.emission_energy_multiplier = 1.4 if lit else 0.1
+	_telephone.blink(_t)  # it has a battery of its own, so it works without power too
 	for led in _leds:
 		var is_off: bool = is_dead or led.has("needs_power") and not power.is_on
 		led.mat.emission_energy_multiplier = 0.0 if is_off else 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
@@ -967,7 +960,8 @@ func _build_monitor() -> void:
 func _build_phone() -> void:
 	_telephone = Telephone.new(self)
 	_telephone.build(_on_wall(PHONE_AT, PHONE_TURN))
-	_mesh(Shapes.tube([Vector3(-0.505, TOP + 0.024, -0.13), Vector3(-0.44, TOP + 0.004, -0.19), Vector3(-0.42, TOP + 0.003, -0.35),
+	_telephone.show_state(phone)
+	_mesh(Shapes.tube([Vector3(-0.500, TOP + 0.022, -0.120), Vector3(-0.44, TOP + 0.004, -0.19), Vector3(-0.42, TOP + 0.003, -0.35),
 		Vector3(-0.47, TOP + 0.003, -0.52), Vector3(-0.48, TOP + 0.004, -0.67), Vector3(-0.48, TOP - 0.15, -0.69)], 0.002), _mat(Color("3a3d41"), 0.55))
 
 

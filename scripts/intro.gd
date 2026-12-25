@@ -1174,7 +1174,6 @@ func _ring() -> void:
 	if _answered or _clock < _next_ring:
 		return
 	_next_ring = _clock + RING_EVERY
-	_station.ring()
 	synth.end_menu_music(MUSIC_SEC)
 	synth.ring(lerpf(RING, ROOF_RING, _floor() / Rooftop.HEIGHT) / maxf(1.0, _at.distance_to(_phone_at) * 0.3), _station.room == "roof")
 

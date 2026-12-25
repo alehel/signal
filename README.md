@@ -66,6 +66,12 @@ In the editor, open `tools/viewer.tscn` and press F6. Drag to turn it, hold Shif
 godot --path . --windowed tools/viewer.tscn -- --model=toilet --light=room --turn=30 --shot=toilet.png
 ```
 
+Some models are made after a real thing, and have a report on it in [`reference/props/`](reference/props/README.md), with pictures of our model. After a change to one of those, take the pictures again:
+
+```sh
+godot --path . --windowed tools/viewer.tscn -- --report=telephone
+```
+
 A model gets a `Workshop` in `_init()`, and `build(n)` makes it on the node `n`, around its own origin: on the floor at y = 0, and with its back to a wall at z = 0 if it stands against one. The script of the room says where it goes. For a new one, add a line to `MODELS` in `tools/viewer.gd`. Most things haven't been moved to a script of their own yet, and are still built in the script of their room.
 
 ## Window and controls
@@ -352,6 +358,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/sheet.gd` | The paper you carry: the printed thread, and the glyphs with your notes. |
 | `scripts/dot_font.gd` | The letters of the computer and the printer, made of dots. |
 | `scripts/main.gd` | Builds the screen, handles taps and keys, saves progress, shows the menu, starts the transmission. |
+| `reference/props/` | Reports on the real things that some models are made after: how they look and work, for new models and puzzles. |
 | `reference/signal.html` | The original browser prototype. |
 
 ## The valley and the night sky

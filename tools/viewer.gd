@@ -9,6 +9,7 @@ extends Node3D
 ##   --light=NAME    Which of LIGHTS.
 ##   --shot=FILE     Saves a picture of it, without the panel, and quits.
 ##   --turn=DEGREES  How far round it the camera is, for the picture.
+##   --report=NAME   Takes all pictures in REPORTS for the report in reference/props/NAME, and quits.
 ##
 ## Each is made in a workshop of its own, and merged as in the game. A new model needs a line in MODELS.
 
@@ -16,6 +17,26 @@ const LIGHTS := ["studio", "room", "even"]  ## "room" is like the ceiling lights
 const TURN := 30.0    ## Degrees round the thing, and
 const PITCH := -18.0  ## how far down you look at it.
 const LENS := 35.0
+
+## The pictures of our models in the reports in reference/props/, by the name of the folder. Each is
+## the model, how far round it and how far down you look, in degrees, and how much closer you are than when all of it is in
+## view. For a close-up, also what you look at, in metres.
+const REPORTS := {
+	"telephone": {
+		"front": ["telephone", 0.0, -20.0, 1.7],
+		"above": ["telephone", 0.0, -89.0, 1.45],
+		"from-the-right": ["telephone", 38.0, -32.0, 1.6],
+		"from-the-left": ["telephone", -42.0, -28.0, 1.6],
+		"right-side": ["telephone", 90.0, -6.0, 1.7],
+		"back": ["telephone", 155.0, -25.0, 1.6],
+		"keys": ["telephone", 0.0, -75.0, 1.9, Vector3(0.033, 0.035, 0.032)],
+		"display-idle": ["telephone", 0.0, -75.0, 2.1, Vector3(0.026, 0.040, -0.030)],
+		"display-ringing": ["telephone, ringing", 0.0, -75.0, 2.1, Vector3(0.026, 0.040, -0.030)],
+		"display-call": ["telephone, off the hook", 0.0, -75.0, 2.1, Vector3(0.026, 0.040, -0.030)],
+		"off-the-hook": ["telephone, off the hook", 20.0, -45.0, 1.5, Vector3(0.0, 0.03, 0.01)],
+	},
+}
+const REPORT_SIZE := Vector2i(1200, 800)
 
 ## How to make each of them, on a node at the origin.
 var MODELS := {
@@ -97,6 +118,8 @@ var MODELS := {
 	"computer mouse": func(ws: Workshop, n: Node3D) -> void: ComputerMouse.new(ws).build(n),
 	"computer": func(ws: Workshop, n: Node3D) -> void: DesktopComputer.new(ws).build(n),
 	"telephone": func(ws: Workshop, n: Node3D) -> void: Telephone.new(ws).build(n),
+	"telephone, ringing": func(ws: Workshop, n: Node3D) -> void: _ring_phone(Telephone.new(ws), n, "ringing"),
+	"telephone, off the hook": func(ws: Workshop, n: Node3D) -> void: _ring_phone(Telephone.new(ws), n, "call"),
 	"office chair": func(ws: Workshop, n: Node3D) -> void: OfficeChair.new(ws).build(n),
 	"receiver rack": func(ws: Workshop, n: Node3D) -> void: ReceiverRack.new(ws).build(n),
 	"filing cabinet": func(ws: Workshop, n: Node3D) -> void: FilingCabinet.new(ws).build(n),
@@ -158,6 +181,7 @@ func _ready() -> void:
 	var model: String = MODELS.keys()[0]
 	var light: String = LIGHTS[0]
 	var shot := ""
+	var report := ""
 	for a in OS.get_cmdline_user_args():
 		var value := a.get_slice("=", 1)
 		if a.begins_with("--model="):
@@ -166,6 +190,8 @@ func _ready() -> void:
 			light = value
 		elif a.begins_with("--shot="):
 			shot = value
+		elif a.begins_with("--report="):
+			report = value
 		elif a.begins_with("--turn="):
 			_turn = deg_to_rad(float(value))
 	if not MODELS.has(model) or not light in LIGHTS:
@@ -176,7 +202,9 @@ func _ready() -> void:
 	_light.select(LIGHTS.find(light))
 	_set_light(LIGHTS.find(light))
 	show_model(model)
-	if shot:
+	if report:
+		_shoot_report(report)
+	elif shot:
 		_shoot(shot)
 
 
@@ -238,6 +266,13 @@ func _hang_door(door: FrontDoor, n: Node3D, open: float) -> void:
 func _open_cabinet(cabinet: PowerCabinet, n: Node3D) -> void:
 	cabinet.build(n)
 	cabinet.swing(Power.OPEN)
+
+
+func _ring_phone(phone: Telephone, n: Node3D, state: String) -> void:
+	phone.build(n)
+	phone.show_state(state)
+	if state == "call":  # you are out of view, up to the left, with the handset
+		phone.hold(Transform3D(Basis.IDENTITY, Vector3(-0.1, 0.55, 0.35)), 1.0)
 
 
 func _tip_dish(telescope: RadioTelescope, n: Node3D) -> void:
@@ -374,3 +409,49 @@ func _shoot(path: String) -> void:
 	if error:
 		printerr("Can't save %s: %s" % [path, error_string(error)])
 	get_tree().quit(1 if error else 0)
+
+
+## In English, and in a view of its own, so the language of the system and the size of the window don't matter.
+func _shoot_report(prop: String) -> void:
+	if not REPORTS.has(prop):
+		printerr("There are the reports %s." % ", ".join(REPORTS.keys()))
+		get_tree().quit(1)
+		return
+	TranslationServer.set_locale("en")
+	var view := SubViewport.new()
+	view.size = REPORT_SIZE
+	view.world_3d = get_viewport().world_3d
+	view.msaa_3d = Viewport.MSAA_4X
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(view)
+	var camera := Camera3D.new()
+	camera.fov = LENS
+	camera.near = 0.01
+	view.add_child(camera)
+	camera.make_current()
+	var folder := "res://reference/props/%s/" % prop
+	DirAccess.make_dir_recursive_absolute(folder)
+	# All from as far away as the first model asks for, or a part that moves would change the scale.
+	var away := 0.0
+	var failed := false
+	for picture: String in REPORTS[prop]:
+		var shot: Array = REPORTS[prop][picture]
+		show_model(shot[0])
+		if away == 0.0:
+			away = _away
+		_turn = deg_to_rad(shot[1])
+		_pitch = deg_to_rad(shot[2])
+		_away = away / shot[3]
+		if shot.size() > 4:
+			_target = shot[4]
+		_place_camera()
+		camera.transform = _camera.transform
+		for i in 6:
+			await get_tree().process_frame
+			RenderingServer.force_draw()
+		var error := view.get_texture().get_image().save_png(folder + picture + ".png")
+		if error:
+			printerr("Can't save %s: %s" % [picture, error_string(error)])
+			failed = true
+	print("%d pictures in %s" % [REPORTS[prop].size(), folder])
+	get_tree().quit(1 if failed else 0)

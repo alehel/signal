@@ -555,7 +555,7 @@ msgstr "RESERVESIKRINGER"
 msgid "DISH 2"
 msgstr "PARABOL 2"
 
-# --- The names beside the phone, its display, and the emergency list ---
+# --- The phone (its names, its display and its keys), and the emergency list ---
 
 msgid "Control"
 msgstr "Kontroll"
@@ -574,6 +574,54 @@ msgstr "Hjem"
 
 msgid "LINE 1"
 msgstr "LINJE 1"
+
+msgid "14 OCT 94"
+msgstr "14 OKT 94"
+
+msgid "INCOMING CALL"
+msgstr "INNKOMMENDE ANROP"
+
+msgid "CONNECTED"
+msgstr "SAMTALE"
+
+msgid "NAME"
+msgstr "NAVN"
+
+msgid "DIV"
+msgstr "VIDR"
+
+msgid "LAST"
+msgstr "SIST"
+
+msgid "TIME"
+msgstr "TID"
+
+msgid "Prog"
+msgstr "Prog"
+
+msgid "Menu"
+msgstr "Meny"
+
+msgid "Access 1"
+msgstr "Linje 1"
+
+msgid "Access 2"
+msgstr "Linje 2"
+
+msgid "Mute"
+msgstr "Stum"
+
+msgid "Inquiry"
+msgstr "Forespørsel"
+
+msgid "Speaker"
+msgstr "Høyttaler"
+
+msgid "Clear"
+msgstr "Slutt"
+
+msgid "Transfer"
+msgstr "Overføring"
 
 msgid "EMERGENCY"
 msgstr "NØDNUMMER"
