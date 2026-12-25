@@ -256,6 +256,16 @@ func _countersunk(at: Vector3, parent: Node3D) -> void:
 	_box(Vector3(0.0070, 0.0016, 0.0006), Vector3(0, 0, 0.0015), _mat(Color("2a2d2f"), 0.25), s, 0.0).rotation.z = fmod(at.x * 37.0 + at.y * 53.0, PI)
 
 
+## The head of a bolt with six sides, on a surface that faces you.
+func _bolt(at: Vector3, r: float, parent: Node3D) -> void:
+	_mesh(Shapes.turned([[r, 0.0], [r * 0.9, r * 0.7], [0.0, r * 0.7]], 6, true), _mat(Color("b4b8ba"), 0.5), at, parent).basis = Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, at.y * 47.0 + at.x * 31.0)
+
+
+## A round bar with flat ends and smooth sides.
+func _barrel(a: Vector3, b: Vector3, r: float, m: Material, parent: Node3D, segs := 8) -> void:
+	_cylinder(r, a.distance_to(b), (a + b) * 0.5, m, parent, -1.0, segs).quaternion = Quaternion(Vector3.UP, (b - a).normalized())
+
+
 ## Half a shell, open below.
 func _cup_pull() -> Array:
 	var rows: Array[PackedVector3Array] = []

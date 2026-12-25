@@ -56,6 +56,10 @@ var MODELS := {
 	"chart cabinet": func(ws: Workshop, n: Node3D) -> void: ChartCabinet.new(ws).build(n),
 	"chart cabinet, open": func(ws: Workshop, n: Node3D) -> void: _open_drawer(ChartCabinet.new(ws), n),
 	"chart table": func(ws: Workshop, n: Node3D) -> void: ChartTable.new(ws).build(n),
+	"garage door": func(ws: Workshop, n: Node3D) -> void: GarageDoor.new(ws).build(n),
+	"engine heater": func(ws: Workshop, n: Node3D) -> void: EngineHeater.new(ws).build(n),
+	"floor drain": func(ws: Workshop, n: Node3D) -> void: FloorDrain.new(ws).build(n),
+	"parking bay": func(ws: Workshop, n: Node3D) -> void: ParkingBay.new(ws).build(n),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
 	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
 }

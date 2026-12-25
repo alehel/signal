@@ -807,6 +807,28 @@ static func swept(points: Array, steps: int, around: int, section: Callable) -> 
 	return printed(place, Vector2i(around, last), Rect2())
 
 
+## Something that lies on the floor, given as rows of points with their colours: the rows go towards +z, and the points in them towards +x.
+static func laid(rows: Array[PackedVector3Array], shades: Array[PackedColorArray]) -> Array:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var w := rows[0].size()
+	for j in rows.size():
+		verts.append_array(rows[j])
+		colors.append_array(shades[j])
+		for i in w:
+			normals.append(Vector3.UP)
+			uvs.append(Vector2(0.5, 0.5))  # the darkest place on _blob
+			if j < rows.size() - 1 and i < w - 1:
+				var k := j * w + i
+				indices.append_array(PackedInt32Array([k, k + 1, k + w, k + 1, k + w + 1, k + w]))
+	var out := _flat_arrays(verts, normals, uvs, indices)
+	out[Mesh.ARRAY_COLOR] = colors
+	return out
+
+
 ## One mesh from many: `parts` is a list of [arrays, transform, colour]. The parts
 ## may differ in what they carry (indices, UVs, colours); gaps are filled in, with
 ## `colour` where a part has no colours of its own.
