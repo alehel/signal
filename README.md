@@ -39,6 +39,19 @@ To see how something in the station looks, before and after a change, take pictu
 godot --path . --windowed --resolution 64x64 --fixed-fps 10 --disable-vsync --script tools/shoot.gd -- --out=shots --only=washer,basin
 ```
 
+## Building it
+
+To make versions to pass on, install Godot's export templates (**Editor > Manage Export Templates**), and then:
+
+```sh
+mkdir -p build/mac build/windows build/linux
+godot --headless --path . --export-release macOS
+godot --headless --path . --export-release Windows
+godot --headless --path . --export-release Linux
+```
+
+They end up in `build/`. On Linux, `tools/make_flatpak.sh` wraps the last one in a flatpak. The Mac and Windows versions aren't signed by a known developer, so both systems warn about them if they were downloaded.
+
 ## Looking at the models
 
 There are no model files: everything in the station is built in code when the game starts. Things in `scripts/models/` can be looked at one at a time, without the station around them:
