@@ -144,37 +144,14 @@ func _build_boot_mat(rail: Node3D) -> void:
 		_st._ball(q[2], Vector3(q[0], 0.0080, q[1]), _st._mat(mud), rail, 6).scale = Vector3(1.0, 0.5, 0.75)
 
 
-## Two pairs, as their owners stepped out of them.
+## Two pairs, as their owners stepped out of them, with their backs to the wall.
 func _build_boots(rail: Node3D) -> void:
-	var boots := Boots.new(_st)
-	for pair in 2:
-		if pair == 0:
-			boots.make_rubber()
-		else:
-			boots.make_leather()
-		# Right boot, then left: they stand with their backs to the wall. [x, z, turn]
-		var stand := [[-0.300, 0.046, -0.10], [-0.172, 0.040, 0.05]] if pair == 0 else [[0.170, 0.042, -0.06], [0.305, 0.050, 0.27]]
-		for i in 2:
-			var q: Array = stand[i]
-			var side := i * 2.0 - 1.0
-			var n := Node3D.new()
-			rail.add_child(n)
-			n.position = Vector3(q[0], 0.0070, q[1])
-			n.rotation.y = q[2]
-			boots.place(n, side)
-			var under := _st._quad(Vector2(0.15, 0.36), Vector3(0, 0.0012, 0.142), _st._blob, n)
-			under.rotation.x = -PI * 0.5
-			if pair == 1:
-				boots.lace(n, side, _lace_ends(side))
+	for pair: Array in [[-0.236, Boots.RUBBER], [0.2375, Boots.LEATHER]]:
+		var n := Node3D.new()
+		rail.add_child(n)
+		n.position = Vector3(pair[0], 0.0070, 0)
+		Boots.new(_st, pair[1]).build(n)
 
-
-## Where the two ends of the laces hang, down the outer side and down the inner side of a boot.
-func _lace_ends(side: float) -> Array:
-	if side > 0.0:
-		return [[Vector3(0.058, 0.110, 0.140), Vector3(0.066, 0.040, 0.150), Vector3(0.075, 0.004, 0.175), Vector3(0.068, 0.0025, 0.215), Vector3(0.084, 0.0025, 0.235)],
-			[Vector3(-0.045, 0.112, 0.165), Vector3(-0.052, 0.050, 0.195), Vector3(-0.060, 0.004, 0.220), Vector3(-0.074, 0.0025, 0.250)]]
-	return [[Vector3(-0.056, 0.110, 0.150), Vector3(-0.064, 0.045, 0.170), Vector3(-0.074, 0.004, 0.200), Vector3(-0.066, 0.0025, 0.240), Vector3(-0.080, 0.0025, 0.262)],
-		[Vector3(0.030, 0.118, 0.172), Vector3(0.046, 0.085, 0.190), Vector3(0.053, 0.040, 0.215), Vector3(0.060, 0.004, 0.240), Vector3(0.066, 0.0025, 0.262)]]
 
 
 # --- the front door ---

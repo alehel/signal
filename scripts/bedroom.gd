@@ -635,7 +635,7 @@ func _cover(d: Vector3, book: Node3D) -> void:
 
 ## Makes the last thing that was built show just this part of the print (pixels).
 func _cut_to(cut: Rect2) -> void:
-	var part: Station.Part = _st._parts[-1]
+	var part: Workshop.Part = _st._parts[-1]
 	var uvs: PackedVector2Array = part.arrays[Mesh.ARRAY_TEX_UV]
 	for i in uvs.size():
 		uvs[i] = (cut.position + uvs[i] * cut.size) / Vector2(PRINT)

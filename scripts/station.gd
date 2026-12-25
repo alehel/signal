@@ -1,5 +1,5 @@
 class_name Station
-extends Node3D
+extends Workshop
 ## The control room of a radio observatory at night, some time in the 1990s:
 ## beige plastic, wood laminate, a corkboard, one working fluorescent tube, and
 ## green fields and mountains outside the window. Built in code, like everything else;
@@ -10,12 +10,6 @@ extends Node3D
 ## Used only by the intro. Units are metres; the desk faces +Z, towards you.
 ## Everything that doesn't move is merged by material at the end of _ready(),
 ## which keeps hundreds of small parts cheap to draw.
-
-## One piece of the room, until _merge() joins it with the others.
-class Part extends Node3D:
-	var arrays: Array
-	var material: Material
-	var layers := 1
 
 ## The monitor's glass: centre and size. The camera ends up right in front of it.
 const SCREEN_AT := Vector3(0.0, 1.175, -0.2)
@@ -130,7 +124,6 @@ const WELLS: Array[Rect2] = [
 
 const BEIGE := Color("d3c8aa")
 const BEIGE_DARK := Color("a99e82")
-const BLACK := Color("1b1c1e")
 const PAPER := Color("dcdac8")
 const GREEN := Color("5cff7a")
 const AMBER := Color("ffa63d")
@@ -354,8 +347,6 @@ const NOTCH_STEP := 0.1
 const AMP_LEVELS := [6, 8, 4, 7]  ## Lamps lit on each channel of the amplifier.
 const LAMPS := {"green": "5fe87c", "amber": "ffb04a", "red": "ff5a3c", "off": "1c3322"}
 
-## True once every shader has been compiled and the room can be shown.
-var warm := false
 ## The office chair. 0 faces the desk.
 var chair: Node3D
 
@@ -407,8 +398,6 @@ var _land: Array[Node3D] = []  ## What is outside: seen from the window and from
 var _rooms := {}           ## The rooms behind the control room, as nodes to show and hide.
 var _control: Array[Node3D] = []  ## Everything in the control room, for the same.
 var _leaves := {}          ## The doors.
-var _here: Node3D = self   ## The room that is being built,
-var _layer := 1            ## and its render layer.
 var _heights := Marshalls.base64_to_raw(Valley.GROUND)
 var _woods := Marshalls.base64_to_raw(Valley.WOODS)
 var sky := NightSky.new()  ## What is up there, and where.
@@ -428,17 +417,7 @@ var _seen_blaze := 0.0
 var is_dead := false           ## Whether the station has lost its power for good.
 var _needles: Array[Node3D] = []
 var _second_hand: Node3D
-var _parts: Array[Part] = []
-var _moving: Array[Node3D] = []  ## Merged separately, so they can turn.
-var _mats := {}
-var _plain := {}  ## The materials in _mats, to look them up by.
-var _grains := {}
-var _papers: Array[Dictionary] = []
-var _sheets: Array[Dictionary] = []  ## How to draw each of them again.
-var _outdated := false
-var _reprinting := false
 var _exit: StandardMaterial3D  ## The face of the fire exit signs.
-var _blob: StandardMaterial3D
 var _crease_noise := FastNoiseLite.new()  ## For rumpled cloth.
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -446,22 +425,13 @@ var _way_out := PackedVector2Array()  ## Points along _road_out().
 
 
 func _ready() -> void:
+	super()
 	_rng.seed = 1420
-	_grains = {
-		"plaster": Shapes.grain(0.07, 0.035),
-		"speck": Shapes.grain(0.2, 0.35, 2),
-		"carpet": Shapes.grain(0.3, 0.5, 2),
-		"wood": Shapes.grain(0.02, 0.3),
-		"tiles": Shapes.tiles(8),
-	}
 	_quarters = Quarters.new(self)
 	for light: String in LIGHTS:
 		var on := not light in LEFT_OFF
 		# All of them start bright, and _dim() turns down those that are off.
 		_lights[light] = {"on": on, "level": 1.0, "flipped": -10.0, "lights": [], "glows": []}
-	_blob = _flat(Color.WHITE)
-	_blob.albedo_texture = Shapes.radial(Color(0, 0, 0, 0.62), Color(0, 0, 0, 0))
-	_blob.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	Grounds.dig(land_at)
 	_build_room()
 	enter_room("roof", Quarters.ROOF)  # the land behind the station goes with it
@@ -827,17 +797,6 @@ func _along_walls(profile: PackedVector2Array, y: float, m: Material) -> void:
 		_mesh(Shapes.moulding(profile, 5.4), m, Vector3(side * 2.6, y, 1.95)).rotation.y = -side * PI * 0.5
 
 
-## Four mouldings with mitred corners around an opening, facing +Z. The profile's y runs
-## from the opening outwards.
-func _frame(opening: Vector2, at: Vector3, profile: PackedVector2Array, m: Material, parent: Node3D = null) -> void:
-	for i in 4:
-		var across := opening.x if i % 2 == 0 else opening.y
-		var out := Vector2.from_angle((i + 1) * PI * 0.5)
-		var bar := _mesh(Shapes.moulding(profile, across, Vector2.ONE), m,
-			at + Vector3(out.x * opening.x, out.y * opening.y, 0) * 0.5, parent)
-		bar.rotation.z = i * PI * 0.5
-
-
 func _build_window(film: Material) -> void:
 	var trim := _mat(Color("6b6250"), 0.6)
 	var paint := _mat(Color("8b8370"), 0.5)
@@ -981,18 +940,6 @@ func _build_trunking() -> void:
 	var plug := Vector3(0.6985, Y, -0.6985)
 	_mesh(Shapes.lathe([[0.0165, 0.0], [0.0175, 0.003], [0.017, 0.012], [0.012, 0.018], [0.0, 0.019]], 20), _mat(BLACK, 0.4), plug).rotation.x = PI * 0.5
 	_mesh(Shapes.tube([plug + Vector3(0, -0.01, 0.012), plug + Vector3(0.001, -0.03, 0.012), plug + Vector3(0.006, -0.09, 0.006), plug + Vector3(-0.004, -0.26, 0.004)], 0.0035, 5), _mat(BLACK, 0.6))
-
-
-## A square plate with a round socket sunk into a collar, facing +Z.
-func _socket(at: Vector3, parent: Node3D) -> void:
-	var plate := _mat(Color("bdb89f"), 0.5)
-	_box(Vector3(0.074, 0.07, 0.008), at + Vector3(0, 0, 0.003), plate, parent, 0.0025)
-	_mesh(Shapes.lathe([[0.0235, 0.0], [0.0235, 0.003], [0.0225, 0.004], [0.0205, 0.004], [0.019, 0.0006]], 24), plate, at + Vector3(0, 0, 0.007), parent).rotation.x = PI * 0.5
-	_mesh(Shapes.lathe([[0.0195, 0.0], [0.0, 0.0]], 24), _mat(Color("8f8b77"), 0.5), at + Vector3(0, 0, 0.0078), parent).rotation.x = PI * 0.5
-	for x in [-0.0075, 0.0075]:
-		_cylinder(0.0024, 0.001, at + Vector3(x, 0, 0.0083), _mat(BLACK, 0.6), parent, -1.0, 8).rotation.x = PI * 0.5
-	for y in [-0.0165, 0.0165]:
-		_box(Vector3(0.005, 0.005, 0.0024), at + Vector3(0, y, 0.0088), _mat(Color("a4a6a6"), 0.25), parent, 0.0)
 
 
 ## Carpet tiles, laid with the nap turned a quarter from one to the next.
@@ -3257,25 +3204,11 @@ func _rack_top(rack: Node3D, sheet: Material) -> void:
 
 # --- small parts for the rack ---
 
-## A turned part that faces you: a list of [radius, height above the panel].
-func _turned(profile: Array, at: Vector3, m: Material, parent: Node3D, segs := 16) -> void:
-	_mesh(Shapes.lathe(profile, segs), m, at, parent).rotation.x = PI * 0.5
-
-
 ## A raised frame around a window `dims` wide.
 func _bezel(dims: Vector2, r: float, border: float, height: float, at: Vector3, m: Material, parent: Node3D) -> void:
 	var full := dims + Vector2(border, border) * 2.0
 	_mesh(Shapes.loft([[dims.x, dims.y, r, 0.0005], [dims.x + 0.001, dims.y + 0.001, r, height], [full.x - 0.002, full.y - 0.002, r + border, height], [full.x, full.y, r + border, height - 0.0015],
 		[full.x, full.y, r + border, 0.0]], false, false), m, at, parent)
-
-
-## An upright label, showing the part of a drawn sheet inside `cut` (pixels).
-func _facing(dims: Vector2, at: Vector3, m: Material, cut: Rect2, whole: Vector2i, parent: Node3D) -> void:
-	var label := _quad(dims, at, m, parent)
-	var uvs: PackedVector2Array = label.arrays[Mesh.ARRAY_TEX_UV]
-	for i in uvs.size():
-		uvs[i] = (cut.position + uvs[i] * cut.size) / Vector2(whole)
-	label.arrays[Mesh.ARRAY_TEX_UV] = uvs
 
 
 ## The part of the printed sheet with the lettering for a unit.
@@ -4119,28 +4052,8 @@ func enter_room(which: String, layer: int) -> void:
 		_rooms[which] = _here
 
 
-## Something flat against a wall: +Z leads away from the wall, and y is up.
-func _on_wall(at: Vector3, turn: float) -> Node3D:
-	var n := Node3D.new()
-	_here.add_child(n)
-	n.position = at
-	n.rotation.y = turn
-	return n
-
-
 func _level(_x: float, _y: float) -> float:
 	return 0.0
-
-
-## A piece of a drawn sheet, from pixels to texture coordinates.
-func _portion(r: Rect2, whole: Vector2i) -> Rect2:
-	return Rect2(r.position / Vector2(whole), r.size / Vector2(whole))
-
-
-func _screw(at: Vector3, r: float, parent: Node3D) -> void:
-	_mesh(Shapes.lathe([[r, 0.0], [r * 0.85, r * 0.35], [0.0, r * 0.5]], 10), _mat(Color("b4b8ba"), 0.3), at, parent).rotation.x = PI * 0.5
-	var slot := _box(Vector3(r * 1.5, r * 0.3, r * 0.2), at + Vector3(0, 0, r * 0.45), _mat(Color("4d4b44")), parent, 0.0)
-	slot.rotation.z = at.x * 41.0 + at.y * 67.0  # no two alike
 
 
 func _build_corkboard(board: Node3D) -> void:
@@ -4398,64 +4311,6 @@ func _switched(light: String, source: Light3D) -> void:
 
 
 # --- things drawn on paper, dials and the moon ---
-
-## A material showing what `draw` paints, rendered once. `draw` gets the canvas.
-## `density` is how many pixels there are to each of those that `draw` counts in.
-func _drawn(px: Vector2i, draw: Callable, opaque := true, density := 1) -> StandardMaterial3D:
-	var m := _mat(Color.WHITE).duplicate() as StandardMaterial3D
-	_sheets.append({"px": px, "draw": draw, "density": density, "mat": m})
-	m.albedo_texture = _print_sheet(_sheets[-1]).get_texture()
-	if not opaque:
-		_unshade(m)
-	return m
-
-
-## The same for materials with their own shaders, where the picture goes into `slot`: this one, and
-## `others` that need it too.
-func draw_into(m: ShaderMaterial, slot: String, px: Vector2i, draw: Callable, others: Array[ShaderMaterial] = []) -> void:
-	var view := _print_sheet({"px": px, "draw": draw, "density": 1, "mat": m})
-	_papers[-1].merge({"slot": slot, "others": others})
-	for each: ShaderMaterial in [m] + others:
-		each.set_shader_parameter(slot, view.get_texture())
-
-
-func _print_sheet(sheet: Dictionary) -> SubViewport:
-	var view := SubViewport.new()
-	view.size = sheet.px * sheet.density
-	view.disable_3d = true
-	view.transparent_bg = true
-	view.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(view)
-	var c := Control.new()
-	c.size = sheet.px
-	c.scale = Vector2.ONE * sheet.density
-	c.draw.connect((sheet.draw as Callable).bind(c))
-	view.add_child(c)
-	_papers.append({"view": view, "mat": sheet.mat})
-	return view
-
-
-## Draws everything again, in the language that was just chosen. The lettering that is made of
-## Label3D follows by itself.
-func reprint() -> void:
-	_outdated = true
-	if _reprinting or DisplayServer.get_name() == "headless":
-		return
-	_reprinting = true
-	while not warm:
-		await get_tree().process_frame
-	while _outdated:
-		_outdated = false
-		for sheet in _sheets:
-			_print_sheet(sheet)
-		await _settle_papers()
-	_reprinting = false
-
-
-## In the language of the player, if locale/ has it. So do _centred() and scrawl().
-func _write(c: Control, s: String, at: Vector2, fs: int, col: Color) -> void:
-	c.draw_string(c.get_theme_default_font(), at, tr(s), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-
 
 func _draw_note(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("e8d45c"))
@@ -4792,10 +4647,6 @@ func _draw_paper_sheet(c: Control) -> void:
 		c.draw_rect(Rect2(r.position, Vector2(r.size.x, 14)), Color(0, 0, 0, 0.05))  # the glued strip lies flat
 		for i in 3:
 			scrawl(c, note[2][i], r.position + Vector2(8, 32 + i * 22), note[3], PEN)
-
-
-func _centred(c: Control, s: String, y: float, w: float, fs: int, col: Color, x := 0.0) -> void:
-	c.draw_string(c.get_theme_default_font(), Vector2(x, y), tr(s), HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
 
 
 func _draw_rota(c: Control, d: Vector2) -> void:
@@ -5553,22 +5404,6 @@ func _crumple(at: Vector3, r: float, dice: int) -> void:
 	ball.rotation = Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU
 
 
-## A round knob on a skirt, turned `aim` from straight up.
-func _knob(at: Vector3, r: float, parent: Node3D, aim := 0.0) -> void:
-	var black := _mat(BLACK, 0.4)
-	_turned([[r * 1.35, 0.0], [r * 1.35, 0.0018], [r, 0.0045], [r * 0.93, r * 0.9 + 0.004], [r * 0.82, r + 0.005]], at, black, parent, 22)
-	_turned([[r * 0.82, r + 0.005], [0.0, r + 0.0051]], at, _mat(Color("8c9192"), 0.3), parent, 22)
-	var out := Vector3(sin(aim), cos(aim), 0)
-	_box(Vector3(0.0018, r * 0.62, 0.0008), at + out * r * 0.42 + Vector3(0, 0, r + 0.0052), _mat(Color("2c2e31"), 0.4), parent, 0.0).rotation.z = -aim
-	_box(Vector3(0.0018, r * 0.30, 0.0010), at + out * r * 1.18 + Vector3(0, 0, 0.0035), _mat(Color("e4e2d4")), parent, 0.0).rotation.z = -aim
-
-
-## A push button in a dark ring, facing you.
-func _round_button(at: Vector3, r: float, m: Material, gap: Material, parent: Node3D) -> void:
-	_mesh(Shapes.lathe([[r * 1.15, 0.0], [r * 1.15, 0.0006], [0.0, 0.0006]], 24), gap, at, parent).rotation.x = PI * 0.5
-	_mesh(Shapes.lathe([[r, 0.0], [r, 0.003], [r * 0.85, 0.004], [0.0, 0.004]], 24), m, at, parent).rotation.x = PI * 0.5
-
-
 func _omni(at: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = at
@@ -5578,62 +5413,6 @@ func _omni(at: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
 	l.light_cull_mask = (1 | OVERHEAD) if _layer == 1 else _layer
 	_here.add_child(l)
 	return l
-
-
-## Every distinct set of material features is another shader to compile, which
-## holds up the first frame. So all plain surfaces carry vertex colours (used by
-## the landscape) and emission (used by the lamps), whether they need them or not.
-func _share(m: StandardMaterial3D) -> void:
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.emission_enabled = true
-
-
-## A plain surface. The same colour and roughness always give the same material.
-func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
-	var key := "%s/%.2f" % [c.to_html(), rough]
-	if not _mats.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = rough
-		_share(m)
-		_mats[key] = m
-		_plain[m] = true
-	return _mats[key]
-
-
-## A surface with grain from _grains, laid on from all sides so nothing needs UVs.
-func _grained(c: Color, kind: String, density: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.albedo_texture = _grains[kind]
-	m.roughness = 0.92
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3.ONE * density
-	return m
-
-
-func _flat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	_unshade(m)
-	return m
-
-
-func _unshade(m: StandardMaterial3D) -> void:
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.disable_fog = true
-
-
-func _glow(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c * 0.3
-	_share(m)
-	m.emission = c
-	return m
 
 
 func _led(at: Vector3, c: Color, rate: float, parent: Node3D) -> void:
@@ -5647,109 +5426,10 @@ func _led_off(at: Vector3, c: Color, parent: Node3D) -> void:
 	_box(Vector3(0.009, 0.007, 0.005), at, _mat(c.darkened(0.75), 0.4), parent)
 
 
-## Printed lettering, `h` metres tall.
-func _text(s: String, at: Vector3, h: float, c: Color, parent: Node3D) -> Label3D:
-	var l := Label3D.new()
-	l.text = s
-	l.font_size = 48
-	l.pixel_size = h / 48.0
-	l.outline_size = 0
-	l.modulate = c
-	l.shaded = true
-	l.double_sided = false
-	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	l.position = at
-	l.layers = _layer
-	parent.add_child(l)
-	return l
-
-
-func _mesh(arrays: Array, m: Material, at := Vector3.ZERO, parent: Node3D = null) -> Part:
-	var part := Part.new()
-	part.arrays = arrays
-	part.material = m
-	part.position = at
-	part.layers = _layer
-	(parent if parent else _here).add_child(part)
-	_parts.append(part)
-	return part
-
-
-func _box(dims: Vector3, at: Vector3, m: Material, parent: Node3D = null, bevel := -1.0) -> Part:
-	return _mesh(Shapes.box(dims, bevel), m, at, parent)
-
-
-func _quad(dims: Vector2, at: Vector3, m: Material, parent: Node3D = null) -> Part:
-	var mesh := QuadMesh.new()
-	mesh.size = dims
-	return _mesh(mesh.get_mesh_arrays(), m, at, parent)
-
-
-func _ball(r: float, at: Vector3, m: Material, parent: Node3D = null, segs := 20) -> Part:
-	var mesh := SphereMesh.new()
-	mesh.radius = r
-	mesh.height = r * 2.0
-	mesh.radial_segments = segs
-	mesh.rings = maxi(3, segs / 2)
-	return _mesh(mesh.get_mesh_arrays(), m, at, parent)
-
-
-func _cylinder(r: float, h: float, at: Vector3, m: Material, parent: Node3D = null, r_top := -1.0, segs := 24) -> Part:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = r_top if r_top >= 0.0 else r
-	mesh.bottom_radius = r
-	mesh.height = h
-	mesh.radial_segments = segs
-	mesh.rings = 0
-	return _mesh(mesh.get_mesh_arrays(), m, at, parent)
-
-
-## A round bar from a to b, `r_a` thick, or tapering to `r_b` at b.
-func _rod(a: Vector3, b: Vector3, r_a: float, m: Material, parent: Node3D = null, r_b := -1.0) -> Part:
-	var bar := _cylinder(r_a, a.distance_to(b), (a + b) * 0.5, m, parent, r_b, 8)
-	bar.quaternion = Quaternion(Vector3.UP, (b - a).normalized())
-	return bar
-
-
-## Joins all parts that share a kind of surface and layer into one mesh.
-func _merge() -> void:
-	var groups := {}
-	for part in _parts:
-		var root: Node3D = self
-		# What moves inside a room comes after the room itself, and wins.
-		for m in _moving:
-			if m.is_ancestor_of(part):
-				root = m
-		var xf := part.transform
-		var up := part.get_parent()
-		while up != root:
-			xf = (up as Node3D).transform * xf
-			up = up.get_parent()
-		# Plain surfaces that differ only in colour become one: the colour moves
-		# from the material to the mesh.
-		var material := part.material as StandardMaterial3D
-		var color := Color.WHITE
-		if material and _plain.has(material) and part.arrays[Mesh.ARRAY_COLOR] == null:
-			color = material.albedo_color
-			material = _mat(Color.WHITE, material.roughness)
-		var key := [root, material if material else part.material, part.layers]
-		if not groups.has(key):
-			groups[key] = []
-		groups[key].append([part.arrays, xf, color])
-	for key in groups:
-		var joined := MeshInstance3D.new()
-		joined.mesh = Shapes.join(groups[key])
-		joined.material_override = key[1]
-		joined.layers = key[2]
-		# A lamp redraws all its shadows whenever something that casts one moves.
-		# The needles never stop, and their shadows are too small to see.
-		# The chair turns as you sit down, and its shadow is hardly in view.
-		if not key[0] in [self, _handset, _rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers():
-			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		key[0].add_child(joined)
-	for part in _parts:
-		part.queue_free()
-	_parts.clear()
+## The needles never stop, and their shadows are too small to see. The chair turns as you sit down,
+## and its shadow is hardly in view.
+func _casts_shadow(root: Node3D) -> bool:
+	return root in [self, _handset, _rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers()
 
 
 ## Shaders are compiled the first time something is drawn with them, and the
@@ -5786,21 +5466,3 @@ func _warm_up() -> void:
 	swing_doors(0.0, Vector2.INF)
 	_show_handset()
 	warm = true
-
-
-## Swaps the drawn papers for copies with mipmaps, so small print doesn't shimmer.
-func _settle_papers() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	await RenderingServer.frame_post_draw
-	for p in _papers:
-		var img: Image = p.view.get_texture().get_image()
-		img.generate_mipmaps()
-		var picture := ImageTexture.create_from_image(img)
-		if p.has("slot"):
-			for m: ShaderMaterial in [p.mat] + p.others:
-				m.set_shader_parameter(p.slot, picture)
-		else:
-			p.mat.albedo_texture = picture
-		p.view.queue_free()
-	_papers.clear()

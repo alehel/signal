@@ -1147,7 +1147,7 @@ func _build_tank_jacket(tank: Node3D, prints: Material) -> void:
 
 
 ## A part of the sheet on the jacket. `at` is measured from the axis of the tank, and out from the enamel.
-func _tank_print(what: String, at: Vector3, parent: Node3D, prints: Material) -> Station.Part:
+func _tank_print(what: String, at: Vector3, parent: Node3D, prints: Material) -> Workshop.Part:
 	var cut: Rect2 = TANK_PRINT[what]
 	var d := cut.size / TANK_PX
 	var bend := func(x: float, _y: float) -> float:

@@ -9,52 +9,86 @@ extends RefCounted
 ##
 ## They are made as left boots, with the toes towards +Z and the back of the heel at z = 0.
 
+enum {RUBBER, LEATHER}
+
 const AROUND := 32  ## Points in a ring.
 const FINE := 3     ## Rings for each one that is listed.
 
 ## [front z, front y, back z, back y, how far it is a leg rather than a foot, half the width of the leg]
-const RUBBER := [
+const RUBBER_RINGS := [
 	[0.286, 0.027, 0.004, 0.027, 0.0, 0.040], [0.2855, 0.042, 0.000, 0.037, 0.0, 0.040], [0.279, 0.060, 0.000, 0.047, 0.0, 0.040],
 	[0.262, 0.075, 0.002, 0.057, 0.0, 0.040], [0.235, 0.085, 0.005, 0.069, 0.0, 0.040], [0.201, 0.095, 0.008, 0.081, 0.10, 0.040],
 	[0.169, 0.111, 0.011, 0.095, 0.35, 0.040], [0.145, 0.134, 0.013, 0.112, 0.68, 0.041], [0.132, 0.161, 0.013, 0.135, 0.92, 0.043],
 	[0.127, 0.190, 0.010, 0.165, 1.0, 0.046], [0.128, 0.225, 0.004, 0.203, 1.0, 0.050], [0.132, 0.268, -0.003, 0.256, 1.0, 0.055],
 	[0.136, 0.312, -0.008, 0.306, 1.0, 0.059], [0.139, 0.345, -0.011, 0.345, 1.0, 0.061]]
-const LEATHER := [
+const LEATHER_RINGS := [
 	[0.286, 0.032, 0.006, 0.034, 0.0, 0.038], [0.285, 0.048, 0.001, 0.044, 0.0, 0.038], [0.276, 0.066, 0.000, 0.054, 0.0, 0.038],
 	[0.256, 0.079, 0.001, 0.064, 0.0, 0.038], [0.228, 0.088, 0.004, 0.075, 0.0, 0.038], [0.197, 0.099, 0.008, 0.087, 0.10, 0.038],
 	[0.168, 0.115, 0.011, 0.100, 0.35, 0.038], [0.146, 0.135, 0.013, 0.115, 0.65, 0.039], [0.132, 0.157, 0.012, 0.134, 0.90, 0.040],
 	[0.126, 0.180, 0.008, 0.156, 1.0, 0.042], [0.124, 0.201, 0.003, 0.178, 1.0, 0.045], [0.125, 0.214, 0.001, 0.193, 1.0, 0.046]]
 
-var _st: Station
+var _ws: Workshop
+var _kind: int
 var _rings: Array = []
 var _skin: Array[PackedVector3Array] = []
 var _ups: Array[PackedVector3Array] = []
 var _pieces: Array = []  ## [arrays, material] of the boot being made.
 
 
-func _init(station: Station) -> void:
-	_st = station
+func _init(workshop: Workshop, kind: int) -> void:
+	_ws = workshop
+	_kind = kind
+
+
+## The pair, standing side by side with the backs of their heels to z = 0.
+func build(n: Node3D) -> void:
+	if _kind == RUBBER:
+		_make_rubber()
+	else:
+		_make_leather()
+	# Right boot, then left. [x, z, turn]
+	var stand := [[-0.064, 0.046, -0.10], [0.064, 0.040, 0.05]] if _kind == RUBBER else [[-0.0675, 0.042, -0.06], [0.0675, 0.050, 0.27]]
+	for i in 2:
+		var q: Array = stand[i]
+		var side := i * 2.0 - 1.0
+		var boot := Node3D.new()
+		n.add_child(boot)
+		boot.position = Vector3(q[0], 0, q[1])
+		boot.rotation.y = q[2]
+		_place(boot, side)
+		_ws._quad(Vector2(0.15, 0.36), Vector3(0, 0.0012, 0.142), _ws._blob, boot).rotation.x = -PI * 0.5
+		if _kind == LEATHER:
+			_lace(boot, side, _lace_ends(side))
 
 
 ## Puts down what has been made, `side` being 1 for the left boot and -1 for the right.
-func place(n: Node3D, side: float) -> void:
+func _place(n: Node3D, side: float) -> void:
 	for p: Array in _pieces:
-		_st._mesh(p[0] if side > 0.0 else _mirrored(p[0]), p[1], Vector3.ZERO, n)
+		_ws._mesh(p[0] if side > 0.0 else _mirrored(p[0]), p[1], Vector3.ZERO, n)
+
+
+## Where the two ends of the laces hang, down the outer side and down the inner side of a boot.
+func _lace_ends(side: float) -> Array:
+	if side > 0.0:
+		return [[Vector3(0.058, 0.110, 0.140), Vector3(0.066, 0.040, 0.150), Vector3(0.075, 0.004, 0.175), Vector3(0.068, 0.0025, 0.215), Vector3(0.084, 0.0025, 0.235)],
+			[Vector3(-0.045, 0.112, 0.165), Vector3(-0.052, 0.050, 0.195), Vector3(-0.060, 0.004, 0.220), Vector3(-0.074, 0.0025, 0.250)]]
+	return [[Vector3(-0.056, 0.110, 0.150), Vector3(-0.064, 0.045, 0.170), Vector3(-0.074, 0.004, 0.200), Vector3(-0.066, 0.0025, 0.240), Vector3(-0.080, 0.0025, 0.262)],
+		[Vector3(0.030, 0.118, 0.172), Vector3(0.046, 0.085, 0.190), Vector3(0.053, 0.040, 0.215), Vector3(0.060, 0.004, 0.240), Vector3(0.066, 0.0025, 0.262)]]
 
 
 # --- the green ones ---
 
-func make_rubber() -> void:
+func _make_rubber() -> void:
 	var green := Color("4d573e")
 	var pale := Color("a3946c")
-	var rubber := _st._mat(Color.WHITE, 0.4)
+	var rubber := _ws._mat(Color.WHITE, 0.4)
 	# The rubber folds where the foot bends, and sags a little above the ankle.
-	_shape(RUBBER, func(s: float, a: float) -> float:
+	_shape(RUBBER_RINGS, func(s: float, a: float) -> float:
 		var front := maxf(0.0, 0.25 - 0.75 * cos(a))
 		var behind := pow(maxf(0.0, cos(a)), 1.5)
 		return front * (_wave(s, 7.7, 0.5) * -0.0055 + _wave(s, 6.8, 0.5) * 0.0020 + _wave(s, 8.7, 0.55) * 0.0022) \
 			+ behind * (_wave(s, 9.4, 0.7) * -0.0035 + _wave(s, 8.3, 0.5) * 0.0015))
-	var top := RUBBER.size() - 1.0
+	var top := RUBBER_RINGS.size() - 1.0
 	# Up the outside, over the rim and down into the leg. A step in the list is a [ring, lift, colour].
 	var steps := []
 	var guard := green.darkened(0.16)
@@ -73,20 +107,20 @@ func make_rubber() -> void:
 		# Darker further down, where hardly any light comes.
 		steps.append([top - i * 1.7, -0.0042, lining.darkened(0.10 + i * 0.185)])
 	_pieces.append([_layers(steps, true), rubber])
-	_make_sole(pale, _st._mat(Color.WHITE), 0.0046, 0.010, [[0.0, 0.30], [0.44, 0.52], [0.545, 0.625], [0.65, 0.73], [0.755, 0.835], [0.86, 1.0]])
+	_make_sole(pale, _ws._mat(Color.WHITE), 0.0046, 0.010, [[0.0, 0.30], [0.44, 0.52], [0.545, 0.625], [0.65, 0.73], [0.755, 0.835], [0.86, 1.0]])
 	# A line moulded into the edge of the sole.
-	_pieces.append([_band(0.0050, 0.0165, 0.0195), _st._mat(Color("7d7152"))])
+	_pieces.append([_band(0.0050, 0.0165, 0.0195), _ws._mat(Color("7d7152"))])
 	# The seam up the back.
 	_patch(func(u: float, v: float) -> Vector2: return Vector2(lerpf(2.1, 12.4, v), lerpf(-0.17, 0.17, u)), 2, 14, Vector2(0.3, 0.012), 0.0014, green.darkened(0.08), rubber)
 	# The strap at the top, on the outer side: a tab, the strap with its holes, a keeper and a buckle.
 	var strap := green.darkened(0.30)
-	var steel := _st._mat(Color("b4b8ba"), 0.25)
+	var steel := _ws._mat(Color("b4b8ba"), 0.25)
 	_patch(func(u: float, v: float) -> Vector2: return Vector2(lerpf(11.50, 12.02, v), lerpf(2.15, 2.58, u)), 4, 3, Vector2(0.08, 0.12), 0.0020, strap, rubber)
 	_patch(func(u: float, v: float) -> Vector2: return Vector2(lerpf(11.56, 11.96, v), lerpf(0.62, 2.30, u)), 9, 2, Vector2(0.02, 0.14), 0.0040, strap, rubber)
 	_patch(func(u: float, v: float) -> Vector2: return Vector2(lerpf(11.52, 12.00, v), lerpf(1.16, 1.28, u)), 2, 2, Vector2(0.2, 0.12), 0.0060, strap, rubber)
 	_add(Shapes.turned([[0.0036, 0.0], [0.0030, 0.0012], [0.0, 0.0018]], 10), steel, on(11.76, 2.44, 0.0019), up(11.76, 2.44))
 	for a: float in [0.74, 0.88, 1.02, 1.42]:
-		_add(Shapes.turned([[0.0016, 0.0], [0.0, 0.0002]], 8), _st._mat(Color("17130f")), on(11.76, a, 0.0042), up(11.76, a))
+		_add(Shapes.turned([[0.0016, 0.0], [0.0, 0.0002]], 8), _ws._mat(Color("17130f")), on(11.76, a, 0.0042), up(11.76, a))
 	var frame := []
 	for q: Vector2 in [Vector2(0, 1), Vector2(0.75, 1), Vector2(1, 0.8), Vector2(1, 0), Vector2(1, -0.8), Vector2(0.75, -1), Vector2(0, -1),
 		Vector2(-0.75, -1), Vector2(-1, -0.8), Vector2(-1, 0), Vector2(-1, 0.8), Vector2(-0.75, 1), Vector2(0, 1)]:
@@ -97,17 +131,17 @@ func make_rubber() -> void:
 
 # --- the brown ones ---
 
-func make_leather() -> void:
+func _make_leather() -> void:
 	var brown := Color("674428")
 	var dark := Color("452c1b")
 	var thread := Color("b08a55")
-	var hide := _st._mat(Color.WHITE, 0.5)
-	var dull := _st._mat(Color.WHITE)
-	_shape(LEATHER, func(s: float, a: float) -> float:
+	var hide := _ws._mat(Color.WHITE, 0.5)
+	var dull := _ws._mat(Color.WHITE)
+	_shape(LEATHER_RINGS, func(s: float, a: float) -> float:
 		var front := pow(maxf(0.0, -cos(a)), 1.2)
 		var padded := smoothstep(9.3, 10.0, s) * (1.0 - smoothstep(2.35, 2.65, absf(angle_difference(a, 0.0))))
 		return front * (_wave(s, 4.5, 0.35) * -0.0022 + _wave(s, 5.1, 0.35) * 0.0012) + padded * 0.0046 * sqrt(maxf(0.0, 1.0 - pow((s - 10.2) / 0.95, 2.0))))
-	var top := LEATHER.size() - 1.0
+	var top := LEATHER_RINGS.size() - 1.0
 	var steps := []
 	for i in int(top) * FINE + 1:
 		steps.append([i / float(FINE), 0.0, brown])
@@ -131,7 +165,7 @@ func make_leather() -> void:
 	_pieces.append([skin, hide])
 	_make_sole(Color("2b2622"), dull, 0.0062, 0.012, [[0.0, 0.10], [0.125, 0.205], [0.23, 0.31], [0.44, 0.50], [0.53, 0.59], [0.62, 0.68], [0.71, 0.77], [0.80, 0.86], [0.89, 1.0]])
 	# The welt between the sole and the leather, sewn on with thick thread.
-	_pieces.append([_band(0.0066, 0.0262, 0.0330, 1.0), _st._mat(Color("8a6238"), 0.5)])
+	_pieces.append([_band(0.0066, 0.0262, 0.0330, 1.0), _ws._mat(Color("8a6238"), 0.5)])
 	_pieces.append([_welt_stitches(0.0040, 46, thread), dull])
 	# Toe cap and heel counter, laid over the rest.
 	var cap := func(u: float, v: float) -> Vector2:
@@ -146,7 +180,7 @@ func make_leather() -> void:
 	_stitch(func(k: float) -> Vector2: return counter.call(lerpf(0.05, 0.95, k), 0.92), 26, 0.0022, thread, dull)
 	# The strip up the back, with a loop to pull the boot on by.
 	_patch(func(u: float, v: float) -> Vector2: return Vector2(lerpf(7.2, 10.9, v), lerpf(-0.20, 0.20, u)), 2, 6, Vector2(0.25, 0.03), 0.0020, brown, hide)
-	_pieces.append([_loop(on(10.0, 0.0, 0.002), on(10.7, 0.0, -0.009)), _st._mat(dark, 0.5)])
+	_pieces.append([_loop(on(10.0, 0.0, 0.002), on(10.7, 0.0, -0.009)), _ws._mat(dark, 0.5)])
 	# The seam that parts the front of the boot from its sides, and the sides with the eyelets, open at the front.
 	for side: float in [-1.0, 1.0]:
 		var facing := func(u: float, v: float) -> Vector2:
@@ -155,7 +189,7 @@ func make_leather() -> void:
 			return Vector2(lerpf(4.7, 10.95, v), PI + side * lerpf(inner, outer, u if side > 0.0 else 1.0 - u))
 		_patch(facing, 3, 13, Vector2(0.10, 0.03), 0.0030, brown.darkened(0.05), hide)
 		_stitch(func(k: float) -> Vector2: return facing.call(0.86 if side > 0.0 else 0.14, lerpf(0.05, 0.97, k)), 20, 0.0036, thread, dull)
-	var brass := _st._mat(Color("a58a52"), 0.25)
+	var brass := _ws._mat(Color("a58a52"), 0.25)
 	for i in 7:
 		for side: float in [-1.0, 1.0]:
 			var p := _eyelet(i, side)
@@ -163,7 +197,7 @@ func make_leather() -> void:
 			var at := on(p.x, p.y, 0.0030)
 			if i < 4:
 				_add(Shapes.turned([[0.0040, 0.0], [0.0038, 0.0010], [0.0026, 0.0013], [0.0020, 0.0004]], 9), brass, at, out)
-				_add(Shapes.turned([[0.0021, 0.0003], [0.0, 0.0004]], 6), _st._mat(Color("17130f")), at, out)
+				_add(Shapes.turned([[0.0021, 0.0003], [0.0, 0.0004]], 6), _ws._mat(Color("17130f")), at, out)
 			else:
 				# A hook: a plate, and a tongue of brass bent back over it.
 				_add(Shapes.turned([[0.0040, 0.0], [0.0036, 0.0012], [0.0, 0.0014]], 8), brass, at, out)
@@ -180,28 +214,28 @@ func _eyelet(i: int, side: float) -> Vector2:
 
 ## The laces: crossed as far as the hooks, which they have been pulled off, with both ends hanging down
 ## to the mat. `ends` holds the points that each end goes by, in the boot's own space.
-func lace(n: Node3D, side: float, ends: Array) -> void:
-	var cord := _st._mat(Color("8f7b56"))
-	var tips := _st._mat(Color("a58a52"), 0.25)
+func _lace(n: Node3D, side: float, ends: Array) -> void:
+	var cord := _ws._mat(Color("8f7b56"))
+	var tips := _ws._mat(Color("a58a52"), 0.25)
 	var flip := Vector3(side, 1, 1)
 	var through := func(i: int, s: float, lift: float) -> Vector3:
 		var p := _eyelet(i, s)
 		return on(p.x, p.y, lift) * flip
 	var across := [through.call(0, -1.0, 0.0030), through.call(0, -0.7, 0.0050), through.call(0, 0.7, 0.0050), through.call(0, 1.0, 0.0030)]
-	_st._mesh(Shapes.tube(across, 0.0016, 1, 5), cord, Vector3.ZERO, n)
+	_ws._mesh(Shapes.tube(across, 0.0016, 1, 5), cord, Vector3.ZERO, n)
 	for i in 3:
 		for s: float in [-1.0, 1.0]:
 			# One passes over the other in the middle.
 			var middle: Vector3 = (through.call(i, 0.0, 0.0) + through.call(i + 1, 0.0, 0.0)) * 0.5
 			middle += up((_eyelet(i, 0).x + _eyelet(i + 1, 0).x) * 0.5, PI) * flip * (0.0048 if s > 0.0 else 0.0082)
-			_st._mesh(Shapes.tube([through.call(i, s, 0.0036), through.call(i, s * 0.6, 0.0060), middle, through.call(i + 1, -s * 0.6, 0.0060), through.call(i + 1, -s, 0.0036)], 0.0016, 2, 5),
+			_ws._mesh(Shapes.tube([through.call(i, s, 0.0036), through.call(i, s * 0.6, 0.0060), middle, through.call(i + 1, -s * 0.6, 0.0060), through.call(i + 1, -s, 0.0036)], 0.0016, 2, 5),
 				cord, Vector3.ZERO, n)
 	for k in 2:
 		var s := -1.0 if k == 0 else 1.0  # the outer one first
 		var path := [through.call(3, s, 0.0030), through.call(3, s * 1.25, 0.0085)]
 		path.append_array(ends[k])
-		_st._mesh(Shapes.tube(path, 0.0016, 4, 5), cord, Vector3.ZERO, n)
-		_st._mesh(Shapes.tube([path[-1], path[-1] + (path[-1] - path[-2]).normalized() * 0.014], 0.0017, 1, 6), tips, Vector3.ZERO, n)
+		_ws._mesh(Shapes.tube(path, 0.0016, 4, 5), cord, Vector3.ZERO, n)
+		_ws._mesh(Shapes.tube([path[-1], path[-1] + (path[-1] - path[-2]).normalized() * 0.014], 0.0017, 1, 6), tips, Vector3.ZERO, n)
 
 
 ## The end of the tongue, which stands up out of the boot and leans forward.

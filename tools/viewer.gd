@@ -1,0 +1,228 @@
+extends Node3D
+## Shows the things in scripts/models/ one at a time, without building the station around them:
+##
+##   godot --path . --windowed tools/viewer.tscn
+##
+## In the editor, open tools/viewer.tscn and press F6. After `--`:
+##
+##   --model=NAME    Which of MODELS to begin with.
+##   --light=NAME    Which of LIGHTS.
+##   --shot=FILE     Saves a picture of it, without the panel, and quits.
+##   --turn=DEGREES  How far round it the camera is, for the picture.
+##
+## Each is made in a workshop of its own, and merged as in the game. A new model needs a line in MODELS.
+
+const LIGHTS := ["studio", "room", "even"]  ## "room" is like the ceiling lights in the game.
+const TURN := 30.0    ## Degrees round the thing, and
+const PITCH := -18.0  ## how far down you look at it.
+const LENS := 35.0
+
+## How to make each of them, on a node at the origin.
+var MODELS := {
+	"toilet": func(ws: Workshop, n: Node3D) -> void: Toilet.new(ws).build(n),
+	"toilet paper": func(ws: Workshop, n: Node3D) -> void: ToiletPaper.new(ws).build(n),
+	"washing machine": func(ws: Workshop, n: Node3D) -> void: Washer.new(ws).build(n),
+	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
+	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
+}
+
+var _workshop: Workshop
+var _box: AABB  ## Around the thing, without the shadow painted under it.
+var _camera := Camera3D.new()
+var _env := Environment.new()
+var _rigs := {}  ## The lamps of each of LIGHTS.
+var _floor := MeshInstance3D.new()
+var _panel := PanelContainer.new()
+var _list := ItemList.new()
+var _light := OptionButton.new()
+var _facts := Label.new()
+
+var _turn := deg_to_rad(TURN)
+var _pitch := deg_to_rad(PITCH)
+var _away := 2.0
+var _target := Vector3.ZERO
+
+
+func _ready() -> void:
+	_build_stage()
+	_build_panel()
+	var model: String = MODELS.keys()[0]
+	var light: String = LIGHTS[0]
+	var shot := ""
+	for a in OS.get_cmdline_user_args():
+		var value := a.get_slice("=", 1)
+		if a.begins_with("--model="):
+			model = value
+		elif a.begins_with("--light="):
+			light = value
+		elif a.begins_with("--shot="):
+			shot = value
+		elif a.begins_with("--turn="):
+			_turn = deg_to_rad(float(value))
+	if not MODELS.has(model) or not light in LIGHTS:
+		printerr("There are the models %s and the lights %s." % [", ".join(MODELS.keys()), ", ".join(LIGHTS)])
+		get_tree().quit(1)
+		return
+	_list.select(MODELS.keys().find(model))
+	_light.select(LIGHTS.find(light))
+	_set_light(LIGHTS.find(light))
+	show_model(model)
+	if shot:
+		_shoot(shot)
+
+
+func show_model(model: String) -> void:
+	if _workshop:
+		_workshop.queue_free()
+	var began := Time.get_ticks_usec()
+	_workshop = Workshop.new()
+	add_child(_workshop)
+	var n := Node3D.new()
+	_workshop.add_child(n)
+	MODELS[model].call(_workshop, n)
+	_workshop._merge()
+	_workshop._settle_papers()
+	_workshop.warm = true
+	var took := (Time.get_ticks_usec() - began) / 1000.0
+
+	var triangles := 0
+	var meshes := 0
+	_box = AABB()
+	for m: MeshInstance3D in _workshop.find_children("*", "MeshInstance3D", true, false):
+		meshes += 1
+		triangles += m.mesh.get_faces().size() / 3
+		if m.material_override != _workshop._blob:
+			var around := m.global_transform * m.get_aabb()
+			_box = _box.merge(around) if _box.has_volume() else around
+	# What hangs on a wall has nothing under it.
+	_floor.visible = _box.position.y > -0.01
+	_facts.text = "%d triangles\n%d meshes\n%.0f x %.0f x %.0f cm\nmade in %.0f ms" % [triangles, meshes, _box.size.x * 100.0, _box.size.y * 100.0, _box.size.z * 100.0, took]
+	print("%s: %s" % [model, _facts.text.replace("\n", ", ")])
+	_frame_it()
+
+
+## Puts all of it in view.
+func _frame_it() -> void:
+	_target = _box.get_center()
+	_away = _box.size.length() * 0.5 / sin(deg_to_rad(LENS * 0.5)) * 1.05
+	_place_camera()
+
+
+func _place_camera() -> void:
+	var way := Basis.from_euler(Vector3(_pitch, _turn, 0))
+	_camera.transform = Transform3D(way, _target + way.z * _away)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		if event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE) or event.button_mask & MOUSE_BUTTON_MASK_LEFT and event.shift_pressed:
+			var per_pixel := 2.0 * _away * tan(deg_to_rad(LENS * 0.5)) / get_viewport().get_visible_rect().size.y
+			_target += (_camera.basis.y * event.relative.y - _camera.basis.x * event.relative.x) * per_pixel
+		elif event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_turn -= event.relative.x * 0.008
+			_pitch = clampf(_pitch - event.relative.y * 0.008, -1.55, 1.55)
+		else:
+			return
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_zoom(0.92 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 0.92)
+	elif event is InputEventMagnifyGesture:
+		_zoom(1.0 / event.factor)
+	elif event is InputEventPanGesture:
+		_zoom(1.0 + event.delta.y * 0.03)
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_F:
+		_turn = deg_to_rad(TURN)
+		_pitch = deg_to_rad(PITCH)
+		_frame_it()
+	else:
+		return
+	_place_camera()
+
+
+func _zoom(by: float) -> void:
+	_away = clampf(_away * by, 0.05, 40.0)
+
+
+func _set_light(which: int) -> void:
+	for light: String in _rigs:
+		_rigs[light].visible = light == LIGHTS[which]
+	_env.ambient_light_energy = [0.25, 0.2, 1.0][which]
+	_env.ambient_light_color = [Color.WHITE, Color("7f93a0"), Color.WHITE][which]
+	_env.background_color = [Color("3b4045"), Color("15181a"), Color("6d7276")][which]
+
+
+func _build_stage() -> void:
+	_env.background_mode = Environment.BG_COLOR
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	var around := WorldEnvironment.new()
+	around.environment = _env
+	add_child(around)
+	for light: String in LIGHTS:
+		_rigs[light] = Node3D.new()
+		add_child(_rigs[light])
+	# A strong lamp from the left, a weak one from the right, and one from behind for the edges. [aim in degrees, energy]
+	for q: Array in [[Vector3(-45, -40, 0), 0.5], [Vector3(-15, 60, 0), 0.12], [Vector3(-30, 170, 0), 0.2]]:
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = q[0]
+		sun.light_energy = q[1]
+		sun.shadow_enabled = q[1] == 0.5
+		sun.directional_shadow_max_distance = 12.0
+		_rigs.studio.add_child(sun)
+	# As in Quarters._batten() and Station._build_lights().
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0, 2.3, 0.9)
+	lamp.light_color = Color("dce6d2")
+	lamp.light_energy = 0.62
+	lamp.omni_range = 4.0
+	lamp.shadow_enabled = true
+	lamp.shadow_blur = 2.0
+	lamp.shadow_opacity = 0.65
+	_rigs.room.add_child(lamp)
+
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(8, 8)
+	_floor.mesh = ground
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color("63676a")
+	_floor.material_override = paint
+	add_child(_floor)
+	_camera.fov = LENS
+	_camera.near = 0.01
+	add_child(_camera)
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+
+
+func _build_panel() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(_panel)
+	_panel.position = Vector2(12, 12)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	_panel.add_child(column)
+	_list.custom_minimum_size = Vector2(200, 0)
+	_list.auto_height = true
+	for model: String in MODELS:
+		_list.add_item(model)
+	_list.item_selected.connect(func(i: int) -> void: show_model(_list.get_item_text(i)))
+	column.add_child(_list)
+	for light: String in LIGHTS:
+		_light.add_item(light + " light")
+	_light.item_selected.connect(_set_light)
+	column.add_child(_light)
+	column.add_child(_facts)
+	var keys := Label.new()
+	keys.text = "Drag: turn\nShift or right drag: move\nWheel: zoom\nF: all in view"
+	keys.modulate.a = 0.6
+	column.add_child(keys)
+
+
+func _shoot(path: String) -> void:
+	_panel.visible = false
+	for i in 4:
+		await get_tree().process_frame
+		# By hand, as macOS doesn't draw a window that is covered.
+		RenderingServer.force_draw()
+	var error := get_viewport().get_texture().get_image().save_png(path)
+	if error:
+		printerr("Can't save %s: %s" % [path, error_string(error)])
+	get_tree().quit(1 if error else 0)

@@ -39,6 +39,22 @@ To see how something in the station looks, before and after a change, take pictu
 godot --path . --windowed --resolution 64x64 --fixed-fps 10 --disable-vsync --script tools/shoot.gd -- --out=shots --only=washer,basin
 ```
 
+## Looking at the models
+
+There are no model files: everything in the station is built in code when the game starts. Things in `scripts/models/` can be looked at one at a time, without the station around them:
+
+```sh
+godot --path . --windowed tools/viewer.tscn
+```
+
+In the editor, open `tools/viewer.tscn` and press F6. Drag to turn it, hold Shift or use the right button to move it, and zoom with the wheel. **F** puts all of it in view. The panel also has three kinds of light, of which **room** is like the ceiling lights in the game, and says how many triangles and meshes the model has. To save a picture instead:
+
+```sh
+godot --path . --windowed tools/viewer.tscn -- --model=toilet --light=room --turn=30 --shot=toilet.png
+```
+
+A model gets a `Workshop` in `_init()`, and `build(n)` makes it on the node `n`, around its own origin: on the floor at y = 0, and with its back to a wall at z = 0 if it stands against one. The script of the room says where it goes. For a new one, add a line to `MODELS` in `tools/viewer.gd`. Most things haven't been moved to a script of their own yet, and are still built in the script of their room.
+
 ## Window and controls
 
 The layout has a 1280×720 design size and stretches to fill the window. The game itself is played on the monitor's 4:3 screen, which is nearly as high as the window, with a little of the bezel above and below (`FILL` in `scripts/glass.gd` says how much). On a wider window you see the monitor's bezel and speakers beside it, and on a very wide one the wall behind. On a window narrower than 4:3 the screen is nearly as wide as the window instead. On desktop the game starts in fullscreen, unless you turned that off in the settings; the window is then three quarters of the screen. In the browser it starts in the page, because browsers only allow fullscreen after a key press or a click.
@@ -286,9 +302,8 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/quarters.gd` | The rooms around the control room: their walls, doors and lamps, the hall, and the archive with its star charts. |
 | `scripts/bedroom.gd` | The bedroom: the wardrobe, the chest of drawers with the radio, and the curtains. The bed is in `station.gd`. |
-| `scripts/bathroom.gd` | The bathroom: the toilet, the basin, the shower and the washing machine. |
+| `scripts/bathroom.gd` | The bathroom: the basin and the shower, and where the toilet and the washing machine stand. |
 | `scripts/entrance.gd` | The entrance: the front door, the coat rail and the boots. |
-| `scripts/boots.gd` | The two pairs of boots there, and how a boot is made from rings. |
 | `scripts/outhouse.gd` | The garage, and the utility room with the fuse box and the tank for hot water. |
 | `scripts/lounge.gd` | The back of the control room: the sofa, the coffee and the books. |
 | `scripts/photos.gd` | The photos on the walls, how they are framed, what there is to read about them, and their credits. |
@@ -307,7 +322,9 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/skyline.gd` | The fjord, the mountains and the lights beyond the plain. |
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |
 | `scripts/stars.gd` | The stars, from Wikidata. Made by `tools/make_stars.py`; don't edit it by hand. |
-| `scripts/shapes.gd` | Mesh and texture recipes for that room. |
+| `scripts/workshop.gd` | What things are made with: the materials, the parts, the printed sheets, and the merging at the end. The station is a workshop too. |
+| `scripts/models/` | Things with a script of their own: the toilet, the toilet paper, the washing machine and the boots. |
+| `scripts/shapes.gd` | Mesh and texture recipes for the station and what is in it. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
 | `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |
 | `scripts/receiver.gd` | The telescope readout along the bottom edge. |
