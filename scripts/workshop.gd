@@ -16,6 +16,9 @@ class Part extends Node3D:
 	var layers := 1
 
 const BLACK := Color("1b1c1e")
+const GREEN := Color("5cff7a")
+const AMBER := Color("ffa63d")
+const RED := Color("ff5a3c")
 const PAPER := Color("dcdac8")
 const SIGN_WHITE := Color("dcd8c8")
 const PRINT := Color("33363a")
@@ -360,6 +363,13 @@ func _switched(_light: String, _source: Light3D) -> void:
 
 ## The same for a glowing material. `_off` is its colour then.
 func _shine(_light: String, m: StandardMaterial3D, _off: Color) -> StandardMaterial3D:
+	return m
+
+
+## A small light on a panel. The station makes it blink `_rate` times faster or slower: here it is steady.
+func _led(at: Vector3, c: Color, _rate: float, parent: Node3D) -> StandardMaterial3D:
+	var m := _glow(c)
+	_box(Vector3(0.009, 0.007, 0.005), at, m, parent)
 	return m
 
 

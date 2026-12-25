@@ -117,9 +117,6 @@ const WELLS: Array[Rect2] = [
 
 const BEIGE := Color("d3c8aa")
 const BEIGE_DARK := Color("a99e82")
-const GREEN := Color("5cff7a")
-const AMBER := Color("ffa63d")
-const RED := Color("ff5a3c")
 
 const PAGE_OUT := 0.37    ## How far the printed page comes out of the printer.
 const PAGE_EDGE := 0.014  ## And how far the paper sticks out when there is nothing on it.
@@ -5012,10 +5009,10 @@ func _omni(at: Vector3, c: Color, energy: float, reach: float, parent: Node3D = 
 	return l
 
 
-func _led(at: Vector3, c: Color, rate: float, parent: Node3D) -> void:
-	var m := _glow(c)
-	_box(Vector3(0.009, 0.007, 0.005), at, m, parent)
+func _led(at: Vector3, c: Color, rate: float, parent: Node3D) -> StandardMaterial3D:
+	var m := super(at, c, rate, parent)
 	_leds.append({"mat": m, "rate": rate, "phase": _rng.randf() * PI * 0.5})
+	return m
 
 
 ## The same kind of light, not lit.

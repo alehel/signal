@@ -618,6 +618,19 @@ static func printed(place: Callable, cells: Vector2i, cut: Rect2, disc := false)
 	return out
 
 
+## For printed: around something turned, whose `profile` is [radius, y] going up. The middle
+## of the print is at the angle `mid`, where a quarter of a turn is straight ahead, and is `span` wide.
+static func around(profile: Array, mid: float, span: float, low: float, high: float) -> Callable:
+	return func(p: Vector2) -> Vector3:
+		var a := mid - (p.x - 0.5) * span
+		var y := lerpf(high, low, p.y)
+		var r: float = profile[-1][0]
+		for k in range(profile.size() - 1, 0, -1):
+			if y <= profile[k][1]:
+				r = remap(y, profile[k - 1][1], profile[k][1], profile[k - 1][0], profile[k][0])
+		return Vector3(cos(a) * r, y, sin(a) * r)
+
+
 ## A strip of paper along `path`, which runs across the X axis. It shows on both
 ## sides, with the last point at the top of `cut`, the part of the texture it carries.
 static func ribbon(path: PackedVector3Array, width: float, cut: Rect2) -> Array:
