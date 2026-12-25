@@ -1,6 +1,6 @@
 class_name CoffeeRing
 extends RefCounted
-## The ring that a mug left: a thin line of dried coffee, broken in two places and darkest in one. It lies flat
+## The dry ring that a mug left: a thin line of dried coffee, broken in two places and darkest in one. It lies flat
 ## and is the same all the way across, or it would look like a dent.
 
 var _ws: Workshop

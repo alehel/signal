@@ -73,10 +73,25 @@ var MODELS := {
 	"mug, banded": func(ws: Workshop, n: Node3D) -> void: Mug.new(ws, Mug.BANDED).build(n),
 	"mug, night shift": func(ws: Workshop, n: Node3D) -> void: Mug.new(ws, Mug.NIGHT).build(n),
 	"mug, blue": func(ws: Workshop, n: Node3D) -> void: Mug.new(ws, Mug.BLUE).build(n),
+	"mug, badge": func(ws: Workshop, n: Node3D) -> void: Mug.new(ws, Mug.BADGE).build(n),
 	"coffee ring": func(ws: Workshop, n: Node3D) -> void: CoffeeRing.new(ws).build(n),
 	"saucer": func(ws: Workshop, n: Node3D) -> void: Saucer.new(ws).build(n),
 	"bookcase": func(ws: Workshop, n: Node3D) -> void: Bookcase.new(ws).build(n),
 	"model of the dish": func(ws: Workshop, n: Node3D) -> void: DishModel.new(ws).build(n),
+	"coffee stain": func(ws: Workshop, n: Node3D) -> void: CoffeeStain.new(ws).build(n),
+	"printout": func(ws: Workshop, n: Node3D) -> void: Printout.new(ws).build(n),
+	"manuals": func(ws: Workshop, n: Node3D) -> void: Manuals.new(ws).build(n),
+	"notebook": func(ws: Workshop, n: Node3D) -> void: Notebook.new(ws).build(n),
+	"floppy disks": func(ws: Workshop, n: Node3D) -> void: Floppies.new(ws).build(n),
+	"calculator": func(ws: Workshop, n: Node3D) -> void: Calculator.new(ws).build(n),
+	"pen cup": func(ws: Workshop, n: Node3D) -> void: PenCup.new(ws).build(n),
+	"pen, capped": func(ws: Workshop, n: Node3D) -> void: Pen.new(ws, Pen.CAPPED, Color("8f3a32")).build(n),
+	"pen, click": func(ws: Workshop, n: Node3D) -> void: Pen.new(ws, Pen.CLICK, Color("23262b")).build(n),
+	"pencil": func(ws: Workshop, n: Node3D) -> void: Pencil.new(ws, Color("c79a33"), 0.166, true).build(n),
+	"eraser": func(ws: Workshop, n: Node3D) -> void: Eraser.new(ws).build(n),
+	"paper clip": func(ws: Workshop, n: Node3D) -> void: PaperClip.new(ws).build(n),
+	"desk lamp": func(ws: Workshop, n: Node3D) -> void: DeskLamp.new(ws).build(n),
+	"cactus": func(ws: Workshop, n: Node3D) -> void: Cactus.new(ws).build(n),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
 	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
 }
@@ -143,12 +158,17 @@ func show_model(model: String) -> void:
 	var triangles := 0
 	var meshes := 0
 	_box = AABB()
+	var shade := AABB()
 	for m: MeshInstance3D in _workshop.find_children("*", "MeshInstance3D", true, false):
 		meshes += 1
 		triangles += m.mesh.get_faces().size() / 3
-		if m.material_override != _workshop._blob:
-			var around := m.global_transform * m.get_aabb()
+		var around := m.global_transform * m.get_aabb()
+		if m.material_override == _workshop._blob:
+			shade = around
+		else:
 			_box = _box.merge(around) if _box.has_volume() else around
+	if _box == AABB():  # it is only a stain
+		_box = shade
 	# What hangs on a wall has nothing under it.
 	_floor.visible = _box.position.y > -0.01
 	_facts.text = "%d triangles\n%d meshes\n%.0f x %.0f x %.0f cm\nmade in %.0f ms" % [triangles, meshes, _box.size.x * 100.0, _box.size.y * 100.0, _box.size.z * 100.0, took]

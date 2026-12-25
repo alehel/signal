@@ -20,6 +20,7 @@ const GREEN := Color("5cff7a")
 const AMBER := Color("ffa63d")
 const RED := Color("ff5a3c")
 const PAPER := Color("dcdac8")
+const DESK_PAPER := Color("b9b5a2")  ## Darker than PAPER, for what lies close to the lamp on the desk.
 const SIGN_WHITE := Color("dcd8c8")
 const PRINT := Color("33363a")
 const PEN := Color("27345a")
@@ -69,6 +70,16 @@ func _on_wall(at: Vector3, turn: float) -> Node3D:
 	n.position = at
 	n.rotation.y = turn
 	return n
+
+
+## Something of its own that stands along `up`, with its X axis turned towards `side`.
+func _stand(at: Vector3, up: Vector3, side := Vector3.RIGHT, parent: Node3D = null) -> Node3D:
+	var node := Node3D.new()
+	(parent if parent else _here).add_child(node)
+	var y := up.normalized()
+	var x := (side - y * side.dot(y)).normalized()
+	node.transform = Transform3D(Basis(x, y, x.cross(y)), at)
+	return node
 
 
 ## A place for something that stands on `under`.
@@ -216,6 +227,16 @@ func _frame(opening: Vector2, at: Vector3, profile: PackedVector2Array, m: Mater
 		var bar := _mesh(Shapes.moulding(profile, across, Vector2.ONE), m,
 			at + Vector3(out.x * opening.x, out.y * opening.y, 0) * 0.5, parent)
 		bar.rotation.z = i * PI * 0.5
+
+
+## A label lying flat, face up, showing the part of a drawn sheet inside `cut` (pixels).
+func _sticker(dims: Vector2, at: Vector3, m: StandardMaterial3D, cut: Rect2, parent: Node3D, whole: Vector2i) -> void:
+	var label := _quad(dims, at, m, parent)
+	label.rotation.x = -PI * 0.5
+	var uvs: PackedVector2Array = label.arrays[Mesh.ARRAY_TEX_UV]
+	for i in uvs.size():
+		uvs[i] = (cut.position + uvs[i] * cut.size) / Vector2(whole)
+	label.arrays[Mesh.ARRAY_TEX_UV] = uvs
 
 
 ## An upright label, showing the part of a drawn sheet inside `cut` (pixels).
