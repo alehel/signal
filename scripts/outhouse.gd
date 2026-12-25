@@ -51,4 +51,4 @@ func build_utility() -> void:
 		Bag.new(_st, Bag.GRIT).build(_st._on_wall(Vector3(8.75, i * 0.115, 6.79 + 0.015 * sin(i * 2.3)), 0.03 * sin(i * 1.7)))
 	for i in 3:
 		Bag.new(_st, Bag.SALT).build(_st._on_wall(Vector3(9.23, i * 0.115, 6.79 + 0.015 * sin(i * 1.9 + 1.0)), 0.04 * sin(i * 2.9 + 0.6)))
-	_st._shadow(Vector2(1.14, 0.86), Vector3(8.99, 0.003 - Station.TOP, 6.79))
+	_st._quad(Vector2(1.14, 0.86), Vector3(8.99, 0.0042, 6.79), _st._blob).rotation.x = -PI * 0.5

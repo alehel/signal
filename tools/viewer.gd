@@ -115,6 +115,10 @@ var MODELS := {
 	"quiet sign": func(ws: Workshop, n: Node3D) -> void: QuietSign.new(ws).build(n),
 	"light switch": func(ws: Workshop, n: Node3D) -> void: LightSwitch.new(ws).build(n),
 	"exit sign": func(ws: Workshop, n: Node3D) -> void: ExitSign.new(ws).build(n),
+	"desk": func(ws: Workshop, n: Node3D) -> void: Desk.new(ws).build(n),
+	"waste bin": func(ws: Workshop, n: Node3D) -> void: WasteBin.new(ws).build(n),
+	"power strip": func(ws: Workshop, n: Node3D) -> void: PowerStrip.new(ws).build(n),
+	"radiator": func(ws: Workshop, n: Node3D) -> void: Radiator.new(ws).build(n),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
 	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
 }

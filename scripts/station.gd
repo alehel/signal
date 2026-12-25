@@ -48,11 +48,10 @@ const CUSHION := AABB(Vector3(-1.70, 0.0, 10.04), Vector3(0.42, 0.12, 0.42))
 
 const OUTSIDE := 2  ## Render layer of the world beyond the window.
 const OVERHEAD := 4  ## Render layer of the ceiling, which the tube doesn't light directly.
-const TOP := 0.74   ## Height of the desk.
+const TOP := Desk.HEIGHT
 
 const PHONE_AT := Vector3(-0.52, TOP, -0.01)
 const PHONE_TURN := PI * 16.0 / 180.0
-const DRAWER_SHEET := Vector2i(272, 376)  ## Pixels in the sheet for the cards and the tag on the desk.
 
 const SHELF := 1.737  ## Height of the shelf above the filing cabinet.
 
@@ -238,6 +237,7 @@ func _ready() -> void:
 	DesktopComputer.new(self).build(_on_wall(Vector3(0, TOP, -0.142), 0.0))
 	_build_phone()
 	_build_clutter()
+	_quad(Vector2(0.86, 0.86), Vector3(0, 0.0036, 0.98), _blob).rotation.x = -PI * 0.5  # stays when the chair turns
 	chair = _on_wall(Vector3(0, 0, 0.98), 0.0)
 	_moving.append(chair)
 	OfficeChair.new(self).build(chair)
@@ -521,7 +521,7 @@ func _build_room() -> void:
 	_build_ceiling(film)
 	for i in range(first, _parts.size()):
 		_parts[i].layers = OVERHEAD
-	_build_radiator(_on_wall(Vector3(-0.08, 0, -0.75), 0.0))
+	Radiator.new(self).build(_on_wall(Vector3(-0.08, 0, -0.75), 0.0))
 
 
 ## Skirting: a board with a moulded top.
@@ -847,38 +847,6 @@ func _water_stain(at: Vector3, m: Material) -> void:
 	stain[Mesh.ARRAY_VERTEX] = verts
 	stain[Mesh.ARRAY_COLOR] = colors
 	_mesh(stain, m, at).rotation.x = PI
-
-
-## A steel panel radiator under the window, with its valve and pipes.
-func _build_radiator(n: Node3D) -> void:
-	var enamel := _mat(Color("b9b5a2"), 0.5)
-	var shade := _mat(Color("8f8b7a"), 0.5)
-	var chrome := _mat(Color("a4a6a6"), 0.25)
-	var at := Vector3(0, 0.33, 0.095)
-	# Flutes are pressed into the panel, fading out towards the flat rim.
-	var rows: Array[PackedVector3Array] = []
-	for r in [[-0.21, -0.012, 0.0], [-0.206, -0.002, 0.0], [-0.178, 0.0, 0.0], [-0.16, 0.0, 1.0],
-			[0.16, 0.0, 1.0], [0.178, 0.0, 0.0], [0.206, -0.002, 0.0], [0.21, -0.012, 0.0]]:
-		var row := PackedVector3Array()
-		for i in 18 * 4 + 1:
-			var wave := 1.0 if i % 4 > 1 else 0.0
-			row.append(Vector3(-0.48 + i / 72.0 * 0.96, float(r[1]) - 0.009 * wave * float(r[2]), r[0]))
-		rows.append(row)
-	_mesh(Shapes.grid(rows), enamel, at, n).rotation.x = PI * 0.5
-	_box(Vector3(0.958, 0.41, 0.012), at + Vector3(0, 0, -0.056), shade, n)
-	# Covers at the sides.
-	for side in [-1.0, 1.0]:
-		_box(Vector3(0.004, 0.4, 0.066), at + Vector3(side * 0.481, 0, -0.033), enamel, n, 0.0015)
-	# Valve with a numbered head on the left, bleed screw on the right, pipes into the floor.
-	for side in [-1.0, 1.0]:
-		var x: float = at.x + side * 0.51
-		_rod(Vector3(at.x + side * 0.48, 0.15, at.z - 0.03), Vector3(x, 0.15, at.z - 0.03), 0.009, chrome, n)
-		_rod(Vector3(x, 0.0, at.z - 0.03), Vector3(x, 0.165, at.z - 0.03), 0.0075, enamel, n)
-		_cylinder(0.013, 0.026, Vector3(x, 0.15, at.z - 0.03), chrome, n, -1.0, 6)
-		_mesh(Shapes.lathe([[0.02, 0.0], [0.019, 0.004], [0.009, 0.006]], 16), enamel, Vector3(x, 0.0, at.z - 0.03), n)
-	_mesh(Shapes.lathe([[0.012, 0.0], [0.017, 0.004], [0.019, 0.01], [0.019, 0.042], [0.016, 0.047], [0.0, 0.048]], 20), _mat(PAPER, 0.5), Vector3(at.x - 0.51, 0.165, at.z - 0.03), n)
-	_cylinder(0.0194, 0.003, Vector3(at.x - 0.51, 0.18, at.z - 0.03), _mat(Color("4d4b44"), 0.6), n, -1.0, 20)
-	_cylinder(0.006, 0.012, at + Vector3(0.49, 0.18, -0.03), chrome, n, -1.0, 6).rotation.z = PI * 0.5
 
 
 # --- beyond the window ---
@@ -1213,167 +1181,16 @@ func _road_from_station() -> PackedVector2Array:
 
 # --- the desk and what is on it ---
 
+## The desk, and what is on the floor under it.
 func _build_desk() -> void:
-	# 1.1 m deep: a tube monitor needs that much to stand at a comfortable distance.
-	# The laminate lies in a band of dark plastic that goes round the edge.
-	var laminate := _grained(Color("966844"), "wood", 1.0)
-	laminate.albedo_texture = Shapes.laminate()
-	laminate.roughness = 0.5
-	laminate.uv1_scale = Vector3(1 / 2.4, 1 / 1.2, 1 / 1.2)
-	laminate.uv1_offset = Vector3(0.5, 0.5, 0.6)
-	var steel := _mat(Color("605d52"), 0.5)
-	var fold := _mat(Color("716d60"), 0.5)
-	var chrome := _mat(Color("a4a6a6"), 0.25)
-	var edge := _mat(Color("38281c"), 0.6)
-	var flat := Vector3(-PI * 0.5, 0, 0)
-	_mesh(Shapes.loft([[2.293, 1.105, 0.0165, 0.0], [2.293, 1.105, 0.0165, -0.004]], true, false), laminate, Vector3(0, TOP, -0.119)).rotation = flat
-	_mesh(Shapes.loft([[2.293, 1.105, 0.0165, -0.0006], [2.297, 1.109, 0.0185, -0.0006], [2.300, 1.112, 0.020, -0.0028], [2.300, 1.112, 0.020, -0.0365],
-		[2.296, 1.108, 0.018, -0.0395]], false), edge, Vector3(0, TOP, -0.119)).rotation = flat
-
-	# Steel under it: a panel at each end, between two posts on levelling feet.
-	for x: float in [-1.1, 1.1]:
-		for z: float in [-0.6, 0.35]:
-			_box(Vector3(0.05, 0.673, 0.05), Vector3(x, 0.3635, z), steel, null, 0.009)
-			_mesh(Shapes.lathe([[0.021, 0.0], [0.021, 0.006], [0.017, 0.011], [0.006, 0.012]], 14), _mat(BLACK, 0.5), Vector3(x, 0, z))
-			_cylinder(0.006, 0.02, Vector3(x, 0.02, z), chrome, null, -1.0, 10)
-		_box(Vector3(0.026, 0.60, 0.91), Vector3(x, 0.375, -0.125), steel)
-		_box(Vector3(0.042, 0.05, 0.91), Vector3(x, 0.075, -0.125), fold, null, 0.005)
-		_box(Vector3(0.042, 0.04, 0.91), Vector3(x, 0.679, -0.125), fold, null, 0.005)
-	# The rail under the front, and the modesty panel with its folded lower edge.
-	_box(Vector3(1.735, 0.04, 0.022), Vector3(-0.2125, 0.679, 0.352), fold)
-	_box(Vector3(2.15, 0.35, 0.014), Vector3(0, 0.525, -0.555), steel, null, 0.002)
-	_box(Vector3(2.15, 0.014, 0.03), Vector3(0, 0.352, -0.545), fold, null, 0.003)
-	for x: float in [-0.72, 0.0, 0.52]:
-		_box(Vector3(0.05, 0.32, 0.012), Vector3(x, 0.525, -0.546), fold, null, 0.004)
-		for y: float in [0.40, 0.65]:
-			_mesh(Shapes.lathe([[0.006, 0.0], [0.005, 0.002], [0.0, 0.0026]], 10), chrome, Vector3(x, y, -0.540)).rotation.x = PI * 0.5
-	_build_pedestal(steel, fold, chrome)
-	_build_grommet()
-	_build_bin()
-	_build_power_strip()
-	# Nothing casts a shadow right at the floor, so the feet get a soft one of their own.
-	for s in [[-1.1, 0.35, 0.16, 0.16], [0.86, -0.12, 0.62, 1.16], [-0.82, 0.1, 0.36, 0.36], [0.25, -0.45, 0.48, 0.18], [0.0, 0.98, 0.86, 0.86]]:
-		_shadow(Vector2(s[2], s[3]), Vector3(s[0], 0.0024 - TOP, s[1]))
-
-
-## The drawers: a steel case with the fronts set back a little inside it.
-func _build_pedestal(steel: Material, fold: Material, chrome: Material) -> void:
-	var putty := _mat(Color("b6ab8c"), 0.5)
-	var pale := _mat(Color("c2b89a"), 0.5)
-	var dark := _mat(Color("24231f"))
-	var sheet := _drawn(DRAWER_SHEET, _draw_drawer_sheet)
-	_box(Vector3(0.36, 0.05, 0.88), Vector3(0.86, 0.025, -0.14), dark, null, 0.0)
-	_box(Vector3(0.40, 0.64, 0.92), Vector3(0.86, 0.37, -0.13), dark, null, 0.0)
-	for x: float in [-0.204, 0.204]:
-		_box(Vector3(0.012, 0.65, 0.97), Vector3(0.86 + x, 0.37, -0.113), steel, null, 0.003)
-	_box(Vector3(0.40, 0.012, 0.95), Vector3(0.86, 0.051, -0.105), steel, null, 0.003)
-	_box(Vector3(0.40, 0.012, 0.95), Vector3(0.86, 0.689, -0.105), steel, null, 0.003)
-	# A pressed panel in the side towards your knees.
-	_box(Vector3(0.004, 0.53, 0.78), Vector3(0.6495, 0.37, -0.12), fold, null, 0.0015)
-	var y := 0.6805
-	for i in 3:
-		var h: float = [0.148, 0.148, 0.312][i]
-		y -= h * 0.5
-		_mesh(Shapes.loft([[0.378, h - 0.010, 0.004, 0.0], [0.386, h - 0.002, 0.006, -0.006], [0.386, h - 0.002, 0.006, -0.024]], true, false),
-			putty, Vector3(0.86, y, 0.367))
-		var top := y + h * 0.5
-		# A cup to pull it by, in a shallow pressing, and a card in a frame.
-		_mesh(Shapes.loft([[0.128, 0.040, 0.010, 0.0012], [0.132, 0.044, 0.012, 0.0]], true, false), pale, Vector3(0.86, top - 0.093, 0.367))
-		_mesh(_cup_pull(), _mat(Color("85867f"), 0.25), Vector3(0.86, top - 0.103, 0.368))
-		_box(Vector3(0.076, 0.028, 0.004), Vector3(0.86, top - 0.036, 0.367), chrome, null, 0.0015)
-		_card(Vector2(0.068, 0.020), Vector3(0.86, top - 0.036, 0.3702), 0.0, sheet, Rect2(0, i * 80, 272, 80))
-		y -= h * 0.5 + 0.005
-	# The lock, with its key left in.
-	var lock := Vector3(1.012, 0.642, 0.367)
-	_mesh(Shapes.lathe([[0.0125, 0.0], [0.0125, 0.002], [0.0105, 0.004], [0.008, 0.004], [0.008, 0.0032], [0.0, 0.0032]], 20), chrome, lock).rotation.x = PI * 0.5
-	_box(Vector3(0.0022, 0.007, 0.012), lock + Vector3(0, 0, 0.009), chrome).rotation.z = 0.7
-	_box(Vector3(0.0030, 0.019, 0.015), lock + Vector3(0, 0, 0.021), chrome, null, 0.0013).rotation.z = 0.7
-	_card(Vector2(0.068, 0.034), Vector3(0.647, 0.60, 0.21), -PI * 0.5, sheet, Rect2(0, 240, 272, 136))
-
-
-## A card standing up, showing the part of a drawn sheet inside `cut`. It faces you, or
-## to the side when turned by `yaw`.
-func _card(dims: Vector2, at: Vector3, yaw: float, sheet: StandardMaterial3D, cut: Rect2) -> void:
-	var stand := Node3D.new()
-	add_child(stand)
-	stand.position = at
-	stand.rotation = Vector3(PI * 0.5, yaw, 0)
-	_sticker(dims, Vector3.ZERO, sheet, cut, stand, DRAWER_SHEET)
-
-
-## The hole in the desk behind the computer, where its cables go down.
-func _build_grommet() -> void:
-	var plastic := _mat(Color("2c231c"), 0.5)
-	var at := Vector3(0.40, TOP, -0.50)
-	_mesh(Shapes.lathe([[0.037, 0.0], [0.037, 0.0015], [0.0345, 0.0032], [0.030, 0.0032], [0.028, 0.0012]], 24), plastic, at)
-	_mesh(Shapes.lathe([[0.029, 0.0011], [0.0, 0.0011]], 24), _mat(Color("0c0b0a")), at)
-	# The lid covers all but a slot at the back.
-	var lid := _mesh(Shapes.loft([[0.053, 0.036, 0.012, 0.0032], [0.055, 0.038, 0.013, 0.0014]], true, false), _mat(Color("3a3027"), 0.5), at + Vector3(0, 0, 0.0075))
-	lid.rotation.x = -PI * 0.5
+	Desk.new(self).build(_on_wall(Vector3.ZERO, 0.0))
+	# Two cables from the computer, to the hole in the desk.
 	for i in 2:
 		_mesh(Shapes.tube([Vector3(0.10 + i * 0.05, 0.80, -0.55), Vector3(0.14 + i * 0.05, 0.775, -0.60), Vector3(0.25 + i * 0.03, TOP + 0.005, -0.605 + i * 0.02),
 			Vector3(0.355 + i * 0.015, TOP + 0.006, -0.565 + i * 0.01), Vector3(0.394 + i * 0.012, TOP + 0.013, -0.527), Vector3(0.396 + i * 0.012, TOP - 0.01, -0.517)], 0.0036, 4, 5),
 			_mat([BLACK, Color("8f8a7a")][i], 0.6))
-
-
-## The cards on the three drawers, and below them the tag with the desk's number.
-func _draw_drawer_sheet(c: Control) -> void:
-	var font := c.get_theme_default_font()
-	var ink := Color("27345a")
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), PAPER)
-	for i in 3:
-		c.draw_string(font, Vector2(0, 56 + i * 80), tr(["FORMS", "TAPE LOGS", "MANUALS"][i]), HORIZONTAL_ALIGNMENT_CENTER, 272, 42, ink)
-	c.draw_rect(Rect2(0, 240, 272, 136), Color("a9aba6"))
-	c.draw_rect(Rect2(8, 248, 256, 120), Color("4b4f50"), false, 3.0)
-	c.draw_string(font, Vector2(0, 288), tr("R.R.O. PROPERTY"), HORIZONTAL_ALIGNMENT_CENTER, 272, 23, Color("33373a"))
-	c.draw_string(font, Vector2(0, 340), tr("No. 0417"), HORIZONTAL_ALIGNMENT_CENTER, 272, 42, Color("33373a"))
-
-
-## A waste bin with a rolled rim, and paper that was thrown at it.
-func _build_bin() -> void:
-	var tin := _mat(Color("3a4148"), 0.5)
-	var at := Vector3(-0.82, 0, 0.1)
-	_mesh(Shapes.lathe([[0.096, 0.0], [0.1, 0.004], [0.1, 0.012], [0.098, 0.016], [0.1245, 0.225], [0.1275, 0.228], [0.130, 0.272]], 36), tin, at)
-	_mesh(Shapes.lathe([[0.130, 0.271], [0.1335, 0.272], [0.1355, 0.2755], [0.1345, 0.280], [0.131, 0.282], [0.1270, 0.2795], [0.1262, 0.272]], 36), _mat(Color("525a62"), 0.4), at)
-	_mesh(Shapes.lathe([[0.1272, 0.276], [0.095, 0.01], [0.0, 0.01]], 36), _mat(Color("2a2f35"), 0.6), at)
-	for i in 5:
-		var out := Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * (0.045 if i < 4 else 0.01)
-		_crumple(at + out + Vector3(_rng.randf_range(-0.01, 0.01), 0.215 + i * 0.013, _rng.randf_range(-0.01, 0.01)), 0.043, i)
-	_crumple(Vector3(-0.58, 0.033, 0.34), 0.037, 5)
-
-
-## Sockets on the floor for the computer, the monitor, the phone and the lamp. One is free.
-func _build_power_strip() -> void:
-	var white := _mat(Color("c9c0a6"), 0.5)
-	var grey := _mat(BEIGE_DARK, 0.5)
-	var black := _mat(BLACK, 0.5)
-	var hole := _mat(Color("0c0b0a"))
-	var strip := Node3D.new()
-	add_child(strip)
-	strip.position = Vector3(0.25, 0, -0.45)
-	var flat := Vector3(-PI * 0.5, 0, 0)
-	_mesh(Shapes.loft([[0.352, 0.052, 0.010, 0.038], [0.358, 0.058, 0.012, 0.035], [0.362, 0.062, 0.013, 0.016]], true, false), white, Vector3.ZERO, strip).rotation = flat
-	_mesh(Shapes.loft([[0.358, 0.058, 0.012, 0.016], [0.358, 0.058, 0.012, 0.0]], false, false), grey, Vector3.ZERO, strip).rotation = flat
-	# The switch, tipped to "on".
-	_box(Vector3(0.024, 0.003, 0.034), Vector3(-0.152, 0.0385, 0), black, strip, 0.001)
-	_box(Vector3(0.017, 0.008, 0.027), Vector3(-0.152, 0.040, 0), _mat(Color("a23b32"), 0.4), strip, 0.0015).rotation.x = 0.14
-	for i in 5:
-		var x := -0.105 + i * 0.058
-		_mesh(Shapes.lathe([[0.0245, 0.037], [0.0235, 0.0402], [0.020, 0.0385]], 18), grey, Vector3(x, 0, 0), strip)
-		_mesh(Shapes.lathe([[0.0205, 0.0386], [0.0, 0.0386]], 14), hole, Vector3(x, 0, 0), strip)
-		if i == 2:
-			continue
-		_mesh(Shapes.lathe([[0.0185, 0.0385], [0.0185, 0.048], [0.0155, 0.052], [0.0145, 0.066], [0.0075, 0.074], [0.0055, 0.086]], 14), black, Vector3(x, 0, 0), strip)
-		# The cables gather behind the strip and go up together to the hole in the desk.
-		var o := Vector3((i % 3 - 1) * 0.0085, 0, (i / 3) * 0.0085)
-		_mesh(Shapes.tube([Vector3(0.25 + x, 0.082, -0.45), Vector3(0.25 + x, 0.125, -0.455), Vector3(lerpf(0.25 + x, 0.36, 0.55), 0.185 + i * 0.006, -0.49),
-			Vector3(0.36, 0.27, -0.525) + o, Vector3(0.375, 0.45, -0.525) + o, Vector3(0.395, 0.62, -0.515) + o, Vector3(0.40, 0.705, -0.50) + o], 0.004, 4, 5), _mat(BLACK, 0.6))
-	for p: Vector3 in [Vector3(0.3605, 0.285, -0.521), Vector3(0.379, 0.50, -0.519)]:
-		_mesh(Shapes.loft([[0.029, 0.021, 0.008, 0.003], [0.029, 0.021, 0.008, -0.003]]), _mat(Color("c9c0a6"), 0.5), p).rotation = flat
-	# Its own cable, to the socket in the wall.
-	_mesh(Shapes.tube([Vector3(0.428, 0.018, -0.45), Vector3(0.475, 0.012, -0.45), Vector3(0.545, 0.0065, -0.49), Vector3(0.53, 0.0065, -0.60),
-		Vector3(0.59, 0.03, -0.69), Vector3(0.62, 0.17, -0.708), Vector3(0.62, 0.285, -0.712)], 0.0045, 5, 5), _mat(BLACK, 0.6))
-	_mesh(Shapes.loft([[0.030, 0.034, 0.012, 0.0], [0.036, 0.042, 0.014, -0.005], [0.036, 0.042, 0.014, -0.028]], true, false), black, Vector3(0.62, 0.305, -0.71))
+	WasteBin.new(self).build(_on_wall(Vector3(-0.82, 0, 0.1), 0.0), _rng)
+	PowerStrip.new(self).build(_on_wall(Vector3(0.25, 0, -0.45), 0.0))
 
 
 ## The cable of the monitor goes down behind the desk.
@@ -1556,20 +1373,7 @@ func _switched(light: String, source: Light3D) -> void:
 	_lights[light].lights.append([source, source.light_energy])
 
 
-# --- things drawn on paper, dials and the moon ---
-
-## Everything pinned to the corkboard is on one sheet, in pixels.
 # --- pieces ---
-
-## A soft dark patch under something on the desk. `at.y` is above the desk top.
-func _shadow(dims: Vector2, at: Vector3) -> void:
-	_quad(dims, Vector3(at.x, TOP + 0.0012 + at.y, at.z), _blob).rotation.x = -PI * 0.5
-
-
-func _crumple(at: Vector3, r: float, dice: int) -> void:
-	var ball := _mesh(Shapes.crumple(r, PAPER.darkened([0.04, 0.14, 0.08][dice % 3]), dice), _mat(Color.WHITE), at)
-	ball.rotation = Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU
-
 
 ## In the control room, they light the ceiling too.
 func _omni(at: Vector3, c: Color, energy: float, reach: float, parent: Node3D = null) -> OmniLight3D:

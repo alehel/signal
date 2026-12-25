@@ -25,7 +25,7 @@ func build() -> void:
 	Bookcase.new(_st).build(_st._on_wall(Vector3(right, 0, BOOKS_AT), -PI * 0.5))
 	var radiator := _st._on_wall(Vector3(-0.03, 0, back), PI)
 	radiator.scale.x = 0.85
-	_st._build_radiator(radiator)
+	Radiator.new(_st).build(radiator)
 
 	Photos.hang(_st, "jupiter", 1.20, _st._mat(Color("26282b"), 0.4), _st._on_wall(Vector3(left, 1.62, SOFA_AT), PI * 0.5))
 	var wood := _st._mat(Color("7d5a3a"), 0.5)
