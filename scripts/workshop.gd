@@ -16,6 +16,12 @@ class Part extends Node3D:
 	var layers := 1
 
 const BLACK := Color("1b1c1e")
+const PAPER := Color("dcdac8")
+const SIGN_WHITE := Color("dcd8c8")
+const PRINT := Color("33363a")
+const PEN := Color("27345a")
+const RED_PEN := Color("b3261e")
+
 ## Real handwriting, traced from paper. The font has up to eight versions of each of these characters,
 ## as they never come out quite the same twice: they are at U+E000 + 8 * its place in HAND, and on.
 const HANDWRITING: FontFile = preload("res://fonts/hand.ttf")
@@ -57,6 +63,15 @@ func _ready() -> void:
 func _on_wall(at: Vector3, turn: float) -> Node3D:
 	var n := Node3D.new()
 	_here.add_child(n)
+	n.position = at
+	n.rotation.y = turn
+	return n
+
+
+## A place for something that stands on `under`.
+func _on(under: Node3D, at: Vector3, turn := 0.0) -> Node3D:
+	var n := Node3D.new()
+	under.add_child(n)
 	n.position = at
 	n.rotation.y = turn
 	return n
@@ -230,6 +245,15 @@ func _screw(at: Vector3, r: float, parent: Node3D) -> void:
 	_mesh(Shapes.lathe([[r, 0.0], [r * 0.85, r * 0.35], [0.0, r * 0.5]], 10), _mat(Color("b4b8ba"), 0.3), at, parent).rotation.x = PI * 0.5
 	var slot := _box(Vector3(r * 1.5, r * 0.3, r * 0.2), at + Vector3(0, 0, r * 0.45), _mat(Color("4d4b44")), parent, 0.0)
 	slot.rotation.z = at.x * 41.0 + at.y * 67.0  # no two alike
+
+
+## The head of a screw that is sunk into what it holds, facing +Z.
+func _countersunk(at: Vector3, parent: Node3D) -> void:
+	var s := Node3D.new()
+	parent.add_child(s)
+	s.position = at
+	_mesh(Shapes.lathe([[0.0052, 0.0], [0.0044, 0.0012], [0.0, 0.0014]], 10), _mat(Color("8d9294"), 0.25), Vector3.ZERO, s).rotation.x = PI * 0.5
+	_box(Vector3(0.0070, 0.0016, 0.0006), Vector3(0, 0, 0.0015), _mat(Color("2a2d2f"), 0.25), s, 0.0).rotation.z = fmod(at.x * 37.0 + at.y * 53.0, PI)
 
 
 ## A square plate with a round socket sunk into a collar, facing +Z.

@@ -117,7 +117,6 @@ const WELLS: Array[Rect2] = [
 
 const BEIGE := Color("d3c8aa")
 const BEIGE_DARK := Color("a99e82")
-const PAPER := Color("dcdac8")
 const GREEN := Color("5cff7a")
 const AMBER := Color("ffa63d")
 const RED := Color("ff5a3c")
@@ -393,7 +392,7 @@ var _woods := Marshalls.base64_to_raw(Valley.WOODS)
 var sky := NightSky.new()  ## What is up there, and where.
 var grounds := Grounds.new(self)  ## The way to the big dish,
 var power := Power.new(self)      ## and where that gets its power.
-var entrance: Entrance
+var front_door: FrontDoor
 var wilds := Wilds.new(self)  ## The ground close by, and what grows on it.
 var skyline := Skyline.new(sky)  ## The land against it.
 var _moon: DirectionalLight3D
@@ -490,7 +489,7 @@ func swing_doors(delta: float, you: Vector2) -> Array[String]:
 		if _leaves[door].rotation.y != turn:  # or its lamps would draw their shadows again
 			_leaves[door].rotation.y = turn
 			if door == "front door":
-				entrance.move_closer(plan.angle(door))
+				front_door.move_closer(plan.angle(door))
 	return shut
 
 
@@ -4279,9 +4278,6 @@ const PAPERS := {
 	"coffee": Rect2(406, 416, 88, 88),
 	"people": Rect2(498, 410, 146, 88),
 }
-const PEN := Color("27345a")
-const RED_PEN := Color("b3261e")
-const PRINT := Color("33363a")
 
 
 func _draw_paper_sheet(c: Control) -> void:
@@ -4649,7 +4645,6 @@ func _draw_exit_sign(c: Control) -> void:
 const BACK_SHEET := Vector2i(764, 340)
 const SIGN := Rect2(0, 0, 400, 336)
 const CLOCK_FACE := Rect2(424, 0, 340, 340)
-const SIGN_WHITE := Color("dcd8c8")
 
 
 func _draw_back_sheet(c: Control) -> void:

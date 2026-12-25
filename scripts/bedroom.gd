@@ -32,23 +32,14 @@ func build() -> void:
 	# At the foot of the bed.
 	var wardrobe := _st._on_wall(Vector3(r.position.x, 0, 7.80), PI * 0.5)
 	Wardrobe.new(_st).build(wardrobe)
-	Suitcase.new(_st).build(_on(wardrobe, Vector3(0, 1.960, 0.300)))
+	Suitcase.new(_st).build(_st._on(wardrobe, Vector3(0, 1.960, 0.300)))
 
 	var chest := _st._on_wall(Vector3(r.end.x, 0, 9.575), -PI * 0.5)
 	ChestOfDrawers.new(_st).build(chest)
-	Runner.new(_st).build(_on(chest, Vector3(-0.215, 0.814, 0.222)))
-	Radio.new(_st).build(_on(chest, Vector3(-0.215, 0.8165, 0.212), 0.09))
-	Books.new(_st).build(_on(chest, Vector3(0.245, 0.8142, 0.215)))
-	RadioNote.new(_st).build(_on(chest, Vector3(0.074, 0.8142, 0.292), 0.13))
+	Runner.new(_st).build(_st._on(chest, Vector3(-0.215, 0.814, 0.222)))
+	Radio.new(_st).build(_st._on(chest, Vector3(-0.215, 0.8165, 0.212), 0.09))
+	Books.new(_st).build(_st._on(chest, Vector3(0.245, 0.8142, 0.215)))
+	RadioNote.new(_st).build(_st._on(chest, Vector3(0.074, 0.8142, 0.292), 0.13))
 	_q._mirror(Vector2(0.50, 0.70), Vector3(0, 1.52, 0), chest, _q._wood[2])
 
 	Curtains.new(_st).build(_st._on_wall(Vector3(-0.62, 0, r.end.y), PI))
-
-
-## A place for something that stands on `under`.
-func _on(under: Node3D, at: Vector3, turn := 0.0) -> Node3D:
-	var n := Node3D.new()
-	under.add_child(n)
-	n.position = at
-	n.rotation.y = turn
-	return n

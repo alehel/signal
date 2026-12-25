@@ -39,6 +39,13 @@ var MODELS := {
 	"note by the radio": func(ws: Workshop, n: Node3D) -> void: RadioNote.new(ws).build(n),
 	"books": func(ws: Workshop, n: Node3D) -> void: Books.new(ws).build(n),
 	"curtains": func(ws: Workshop, n: Node3D) -> void: Curtains.new(ws).build(n),
+	"front door": func(ws: Workshop, n: Node3D) -> void: _hang_door(FrontDoor.new(ws), n, 0.0),
+	"front door, open": func(ws: Workshop, n: Node3D) -> void: _hang_door(FrontDoor.new(ws), n, 1.2),
+	"notices by the door": func(ws: Workshop, n: Node3D) -> void: DoorNotices.new(ws).build(n),
+	"door mat": func(ws: Workshop, n: Node3D) -> void: DoorMat.new(ws).build(n),
+	"bench": func(ws: Workshop, n: Node3D) -> void: Bench.new(ws).build(n),
+	"coat rail": func(ws: Workshop, n: Node3D) -> void: CoatRail.new(ws).build(n),
+	"boot mat": func(ws: Workshop, n: Node3D) -> void: BootMat.new(ws).build(n),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
 	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
 }
@@ -122,6 +129,15 @@ func _make_bed(bed: Bed, n: Node3D) -> void:
 	bed.build(n)
 	bed.make(1.0)
 	bed.make(1.0)
+
+
+func _hang_door(door: FrontDoor, n: Node3D, open: float) -> void:
+	var hung := Node3D.new()
+	n.add_child(hung)
+	hung.position = FrontDoor.HINGE
+	hung.rotation.y = open
+	door.build(n, hung)
+	door.move_closer(open)
 
 
 ## Puts all of it in view.

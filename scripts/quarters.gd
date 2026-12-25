@@ -59,8 +59,7 @@ func build() -> void:
 	_st.enter_room("archive", ARCHIVE)
 	_build_archive()
 	_st.enter_room("entrance", ENTRANCE)
-	_st.entrance = Entrance.new(self)
-	_st.entrance.build()
+	Entrance.new(self).build()
 	_st.enter_room("garage", GARAGE)
 	var outhouse := Outhouse.new(self)
 	outhouse.build_garage()
@@ -137,7 +136,7 @@ func _build_doors() -> void:
 		"entrance door": "ENTRANCE", "garage door": "GARAGE", "utility door": "UTILITY"}
 	for door: String in FloorPlan.DOORS:
 		if door == "front door":
-			continue  # that is another kind; see entrance.gd
+			continue  # that is another kind; see models/front_door.gd
 		var d: Dictionary = FloorPlan.DOORS[door]
 		var layers: int = LAYERS[FloorPlan.sides(door)[0]] | LAYERS[d.room]
 		_st.enter_room(door, layers)
@@ -206,7 +205,7 @@ func _build_hall() -> void:
 	_st._exit_sign(_st._on_wall(Vector3(r.end.x, 0, FloorPlan.DOORS["entrance door"].z), -PI * 0.5))
 
 	_build_lockers()
-	_build_bench(Vector3(1.5, 0, r.position.y), 0.0)
+	Bench.new(_st).build(_st._on_wall(Vector3(1.5, 0, r.position.y), 0.0))
 	var black := _st._mat(Color("26282b"), 0.4)
 	Photos.hang(_st, "mars", 0.42, black, _st._on_wall(Vector3(0.98, 1.60, r.position.y), 0.0))
 	Photos.hang(_st, "earthrise", 0.42, black, _st._on_wall(Vector3(1.50, 1.60, r.position.y), 0.0))
@@ -531,52 +530,6 @@ func _draw_locker_sheet(c: Control) -> void:
 	c.draw_string(font, HAT_BADGE.position + Vector2(0, 42), "R.R.O.", HORIZONTAL_ALIGNMENT_CENTER, HAT_BADGE.size.x, 34, card)
 	c.draw_rect(MAKER.grow(4), Color("3a3b3a"))
 	c.draw_string(font, MAKER.position + Vector2(0, 30), "CORVAL", HORIZONTAL_ALIGNMENT_CENTER, MAKER.size.x, 28, Color("c9c7b8"))
-
-
-## A bench to sit on while you tie your boots: slats screwed to a frame of bent steel tube, with
-## bars to put the boots on.
-func _build_bench(at: Vector3, turn: float) -> void:
-	var enamel := _st._mat(Color("4a5551"), 0.5)
-	var rubber := _st._mat(Color("1b1d1e"))
-	var n := _st._on_wall(at, turn)
-	const TUBE := 0.0135
-	var under_slats := 0.432
-	for i in 4:
-		var slat := [[0.0710, 0.0220, 0.005, 0.650], [0.0760, 0.0265, 0.007, 0.6475], [0.0780, 0.0280, 0.0075, 0.644],
-			[0.0780, 0.0280, 0.0075, -0.644], [0.0760, 0.0265, 0.007, -0.6475], [0.0710, 0.0220, 0.005, -0.650]]
-		# The grain runs along the slat, whichever way the bench stands.
-		_st._mesh(Shapes.loft(slat), _wood[0 if turn == 0.0 else 2], Vector3(0, under_slats + 0.014, 0.070 + i * 0.0900), n).rotation.y = PI * 0.5
-		for x: float in [-0.52, 0.52]:
-			for side: float in [-0.020, 0.020]:
-				var screw := Node3D.new()
-				n.add_child(screw)
-				screw.position = Vector3(x, under_slats + 0.0282, 0.070 + i * 0.0900 + side)
-				screw.rotation.x = -PI * 0.5
-				_st._turned([[0.0062, 0.0], [0.0062, 0.0002], [0.0, 0.0002]], Vector3.ZERO, _st._mat(Color("2a1a10")), screw, 12)
-				_st._turned([[0.0052, 0.0004], [0.0, 0.0010]], Vector3.ZERO, _st._mat(Color("83888a"), 0.25), screw, 10)
-				_st._box(Vector3(0.0080, 0.0016, 0.0004), Vector3(0, 0, 0.0012), rubber, screw, 0.0).rotation.z = x * 3.0 + i * 1.9 + side * 40.0
-	for x: float in [-0.52, 0.52]:
-		# Each end is one tube, bent twice.
-		var top := under_slats - TUBE
-		var bend := 0.050
-		var tube := [Vector3(x, 0.012, 0.052)]
-		for q in Shapes.arc(Vector2(0.052 + bend, top - bend), bend, 2.0, 1.0, 6):
-			tube.append(Vector3(x, q.y, q.x))
-		for q in Shapes.arc(Vector2(0.358 - bend, top - bend), bend, 1.0, 0.0, 6):
-			tube.append(Vector3(x, q.y, q.x))
-		tube.append(Vector3(x, 0.012, 0.358))
-		_st._mesh(Shapes.tube(tube, TUBE, 1, 12), enamel, Vector3.ZERO, n)
-		_st._rod(Vector3(x, 0.130, 0.052), Vector3(x, 0.130, 0.358), 0.0095, enamel, n)
-		for z: float in [0.052, 0.358]:
-			_st._mesh(Shapes.lathe([[0.0, 0.0], [0.0175, 0.0], [0.0185, 0.004], [0.0165, 0.034], [0.0145, 0.036], [0.0130, 0.036]], 14), rubber, Vector3(x, 0, z), n)
-			# A bead of weld where the bar meets the leg.
-			_st._mesh(Shapes.lathe([[0.0125, -0.004], [0.0110, 0.0], [0.0095, 0.004]], 10), enamel, Vector3(x, 0.130, z + (TUBE if z < 0.2 else -TUBE)), n).rotation.x = PI * 0.5 if z < 0.2 else -PI * 0.5
-	for z: float in [0.100, 0.1525, 0.205, 0.2575, 0.310]:
-		_st._rod(Vector3(-0.535, 0.1435, z), Vector3(0.535, 0.1435, z), 0.0050, enamel, n)
-	# A stay under the slats keeps the ends upright.
-	_st._rod(Vector3(-0.52, 0.360, 0.052), Vector3(0.52, 0.360, 0.052), 0.0095, enamel, n)
-	var under := at + Vector3(0, 0.003 - Station.TOP, 0.20).rotated(Vector3.UP, turn)
-	_st._shadow(Vector2(1.44, 0.52) if turn == 0.0 else Vector2(0.52, 1.44), under)
 
 
 ## A framed mirror. It shows no reflection, only a sheen like that of the window.
