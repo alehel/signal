@@ -789,6 +789,24 @@ static func rounded_bar(a: Vector3, b: Vector3, r: float, sides: int) -> Array:
 	return bar
 
 
+## Something flat or round along a path, such as a strap, seen from all sides. `section` gives the
+## outline for how far along you are (0 to 1) and how far round (0 to 1, from the back): x across, y out.
+static func swept(points: Array, steps: int, around: int, section: Callable) -> Array:
+	var path := PackedVector3Array()
+	for i in points.size() - 1:
+		for k in steps:
+			path.append((points[i] as Vector3).cubic_interpolate(points[i + 1], points[maxi(i - 1, 0)], points[mini(i + 2, points.size() - 1)], float(k) / steps))
+	path.append(points[-1])
+	var last := path.size() - 1
+	var place := func(q: Vector2) -> Vector3:
+		var i := roundi(q.y * last)
+		var dir := (path[mini(i + 1, last)] - path[maxi(i - 1, 0)]).normalized()
+		var across := (Vector3.RIGHT - dir * dir.x).normalized()
+		var s: Vector2 = section.call(q.y, q.x)
+		return path[i] + across * s.x + dir.cross(across) * s.y
+	return printed(place, Vector2i(around, last), Rect2())
+
+
 ## One mesh from many: `parts` is a list of [arrays, transform, colour]. The parts
 ## may differ in what they carry (indices, UVs, colours); gaps are filled in, with
 ## `colour` where a part has no colours of its own.

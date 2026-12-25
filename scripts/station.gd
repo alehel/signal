@@ -1599,20 +1599,6 @@ func _build_pedestal(steel: Material, fold: Material, chrome: Material) -> void:
 	_card(Vector2(0.068, 0.034), Vector3(0.647, 0.60, 0.21), -PI * 0.5, sheet, Rect2(0, 240, 272, 136))
 
 
-## Half a shell, open below.
-func _cup_pull() -> Array:
-	var rows: Array[PackedVector3Array] = []
-	for j in 6:
-		var a := j / 5.0 * PI * 0.55
-		var row := PackedVector3Array()
-		for i in 13:
-			var k := sin((i / 6.0 - 1.0) * PI * 0.5)
-			var bulge := pow(1.0 - pow(absf(k), 3.0), 0.5)
-			row.append(Vector3(k * 0.053, cos(a) * 0.024 * bulge, sin(a) * 0.021 * bulge))
-		rows.append(row)
-	return Shapes.grid(rows)
-
-
 ## A card standing up, showing the part of a drawn sheet inside `cut`. It faces you, or
 ## to the side when turned by `yaw`.
 func _card(dims: Vector2, at: Vector3, yaw: float, sheet: StandardMaterial3D, cut: Rect2) -> void:

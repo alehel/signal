@@ -16,7 +16,7 @@ func build() -> void:
 	_q._shell("bedroom", _st._grained(Color("b5ab90"), "plaster", 5.0), _st._grained(Color("5d5a50"), "carpet", 3.4))
 	_q._batten("bedroom light", Vector2(-0.9, 8.85), 1.24, false, 0.70, 5.0)
 	_st._build_switch("bedroom light")
-	Photos.hang(_st, "orion", 0.52, _q._wood[1], _st._on_wall(Vector3(r.position.x, 1.62, 9.70), PI * 0.5))
+	Photos.hang(_st, "orion", 0.52, _st._pines(1), _st._on_wall(Vector3(r.position.x, 1.62, 9.70), PI * 0.5))
 	# What the lamp by the bed throws back off the walls. Without it, the pillows lose
 	# their colour as they are turned away from the lamp.
 	var bounce := _st._omni(Vector3(-1.4, 1.3, 8.6), Color("ffbe80"), 0.36, 2.8)
@@ -40,6 +40,6 @@ func build() -> void:
 	Radio.new(_st).build(_st._on(chest, Vector3(-0.215, 0.8165, 0.212), 0.09))
 	Books.new(_st).build(_st._on(chest, Vector3(0.245, 0.8142, 0.215)))
 	RadioNote.new(_st).build(_st._on(chest, Vector3(0.074, 0.8142, 0.292), 0.13))
-	_q._mirror(Vector2(0.50, 0.70), Vector3(0, 1.52, 0), chest, _q._wood[2])
+	Mirror.new(_st).build(_st._on(chest, Vector3(0, 1.52, 0)))
 
 	Curtains.new(_st).build(_st._on_wall(Vector3(-0.62, 0, r.end.y), PI))

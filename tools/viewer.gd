@@ -46,6 +46,16 @@ var MODELS := {
 	"bench": func(ws: Workshop, n: Node3D) -> void: Bench.new(ws).build(n),
 	"coat rail": func(ws: Workshop, n: Node3D) -> void: CoatRail.new(ws).build(n),
 	"boot mat": func(ws: Workshop, n: Node3D) -> void: BootMat.new(ws).build(n),
+	"lockers": func(ws: Workshop, n: Node3D) -> void: Lockers.new(ws).build(n),
+	"hard hat": func(ws: Workshop, n: Node3D) -> void: HardHat.new(ws).build(n),
+	"rucksack": func(ws: Workshop, n: Node3D) -> void: Rucksack.new(ws).build(n),
+	"mirror": func(ws: Workshop, n: Node3D) -> void: Mirror.new(ws).build(n),
+	"shelves of boxes": func(ws: Workshop, n: Node3D) -> void: BoxShelves.new(ws).build(n),
+	"rack of charts": func(ws: Workshop, n: Node3D) -> void: ChartRack.new(ws).build(n),
+	"rolled chart": func(ws: Workshop, n: Node3D) -> void: RolledChart.new(ws, 0.036, 0.80).build(n),
+	"chart cabinet": func(ws: Workshop, n: Node3D) -> void: ChartCabinet.new(ws).build(n),
+	"chart cabinet, open": func(ws: Workshop, n: Node3D) -> void: _open_drawer(ChartCabinet.new(ws), n),
+	"chart table": func(ws: Workshop, n: Node3D) -> void: ChartTable.new(ws).build(n),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
 	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
 }
@@ -129,6 +139,11 @@ func _make_bed(bed: Bed, n: Node3D) -> void:
 	bed.build(n)
 	bed.make(1.0)
 	bed.make(1.0)
+
+
+func _open_drawer(cabinet: ChartCabinet, n: Node3D) -> void:
+	cabinet.build(n)
+	cabinet.drawers[3].position.z = Charts.DRAWER_OUT
 
 
 func _hang_door(door: FrontDoor, n: Node3D, open: float) -> void:

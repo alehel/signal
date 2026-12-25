@@ -256,6 +256,20 @@ func _countersunk(at: Vector3, parent: Node3D) -> void:
 	_box(Vector3(0.0070, 0.0016, 0.0006), Vector3(0, 0, 0.0015), _mat(Color("2a2d2f"), 0.25), s, 0.0).rotation.z = fmod(at.x * 37.0 + at.y * 53.0, PI)
 
 
+## Half a shell, open below.
+func _cup_pull() -> Array:
+	var rows: Array[PackedVector3Array] = []
+	for j in 6:
+		var a := j / 5.0 * PI * 0.55
+		var row := PackedVector3Array()
+		for i in 13:
+			var k := sin((i / 6.0 - 1.0) * PI * 0.5)
+			var bulge := pow(1.0 - pow(absf(k), 3.0), 0.5)
+			row.append(Vector3(k * 0.053, cos(a) * 0.024 * bulge, sin(a) * 0.021 * bulge))
+		rows.append(row)
+	return Shapes.grid(rows)
+
+
 ## A square plate with a round socket sunk into a collar, facing +Z.
 func _socket(at: Vector3, parent: Node3D) -> void:
 	var plate := _mat(Color("bdb89f"), 0.5)

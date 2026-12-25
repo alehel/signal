@@ -300,7 +300,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/glass.gd` | The part of the window that is the monitor's screen. The game is laid out inside it. |
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
-| `scripts/quarters.gd` | The rooms around the control room: their walls, doors and lamps, the hall, and the archive with its star charts. |
+| `scripts/quarters.gd` | The rooms around the control room: their walls, doors and lamps, and where things stand in the hall and the archive. |
 | `scripts/bedroom.gd` | The bedroom: its walls, its lamps, and where things stand. The things are in `scripts/models/`. |
 | `scripts/bathroom.gd` | The bathroom: its tiles, its lamp, and where things stand. The things are in `scripts/models/`. |
 | `scripts/entrance.gd` | The entrance: its walls, its lamp, and where things stand. The things are in `scripts/models/`. |
@@ -323,7 +323,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |
 | `scripts/stars.gd` | The stars, from Wikidata. Made by `tools/make_stars.py`; don't edit it by hand. |
 | `scripts/workshop.gd` | What things are made with: the materials, the parts, the printed sheets, and the merging at the end. The station is a workshop too. |
-| `scripts/models/` | Things with a script of their own: everything in the bathroom, the bedroom and the entrance. |
+| `scripts/models/` | Things with a script of their own: everything in the bathroom, the bedroom, the entrance, the hall and the archive. |
 | `scripts/shapes.gd` | Mesh and texture recipes for the station and what is in it. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
 | `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |
