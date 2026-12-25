@@ -4815,40 +4815,6 @@ func _draw_people(c: Control, d: Vector2) -> void:
 		scrawl(c, ["12", "31", "40"][i], Vector2(118, 38 + i * 20), 11.0, PEN)
 
 
-## Real handwriting, traced from paper. The font has up to eight versions of each of these characters,
-## as they never come out quite the same twice: they are at U+E000 + 8 * its place in HAND, and on.
-const HANDWRITING: FontFile = preload("res://fonts/hand.ttf")
-const HAND := "ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅabcdefghijklmnopqrstuvwxyzæøå0123456789.,:;!?'\"-()/+=&%"
-const HAND_CAPITAL := 0.74  ## How high a capital is, of the size of the font.
-
-
-## Writes `s` by hand from `at` on the baseline; `h` is the height of a capital, and the line rises by
-## `slope` along the way. Only the first `count` letters, if that is given. Returns how wide it all is.
-static func scrawl(c: CanvasItem, s: String, at: Vector2, h: float, col: Color, count := 999, slope := 0.0) -> float:
-	s = TranslationServer.translate(s)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = s.hash()
-	var fs := roundi(h / HAND_CAPITAL)
-	var x := at.x
-	var used := {}  # the version of each letter that was written last
-	for n in s.length():
-		var code := s.unicode_at(n)
-		var place := HAND.find(s[n])
-		if place >= 0:
-			var first := 0xE000 + place * 8
-			var versions := 1
-			while versions < 8 and HANDWRITING.has_char(first + versions):
-				versions += 1
-			var v := rng.randi_range(0, versions - 1)
-			if versions > 1 and used.get(place, -1) == v:
-				v = (v + 1) % versions
-			used[place] = v
-			code = first + v
-		var foot := at.y - slope * (x - at.x) + rng.randf_range(-0.01, 0.01) * h
-		if n < count:
-			HANDWRITING.draw_char(c.get_canvas_item(), Vector2(x, foot), code, fs, col)
-		x += HANDWRITING.get_char_size(code, fs).x
-	return x - at.x
 
 
 ## The prints on the right wall: the whiteboard, the star chart and the fire signs.

@@ -234,7 +234,7 @@ Then the dish turns back to the signal. Sit down at the computer again, and the 
 | --- | --- |
 | When it happens | `OUTAGE_AT` in `scripts/transmission.gd` |
 | The river, the fences and the gates | `COURSE`, `fence()` and `ring()` in `scripts/grounds.gd`. Where you can walk follows from them, in `outline()` and `blocks()` |
-| The code | `CODE` in `scripts/grounds.gd`. The e-mail is in `MAIL` in `scripts/console.gd`, and the note by the radio in `scripts/bedroom.gd` |
+| The code | `CODE` in `scripts/grounds.gd`. The e-mail is in `MAIL` in `scripts/console.gd`, and the note by the radio in `scripts/models/radio_note.gd` |
 | What hangs on each fuse, and the spares | `LOADS` and `SPARES` in `scripts/power.gd` |
 | The order of the levers | `ORDER` in `scripts/power.gd`. The rules on the card are in `_draw_sheet()` there |
 
@@ -301,7 +301,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/room.gd` | The room around the monitor during the game, as a still, and how dim it is. |
 | `scripts/station.gd` | The 1990s control room the intro takes place in, built from 3D meshes in code. |
 | `scripts/quarters.gd` | The rooms around the control room: their walls, doors and lamps, the hall, and the archive with its star charts. |
-| `scripts/bedroom.gd` | The bedroom: the wardrobe, the chest of drawers with the radio, and the curtains. The bed is in `station.gd`. |
+| `scripts/bedroom.gd` | The bedroom: its walls, its lamps, and where things stand. The things are in `scripts/models/`, except for the bed and the night stand, which are in `station.gd`. |
 | `scripts/bathroom.gd` | The bathroom: its tiles, its lamp, and where things stand. The things are in `scripts/models/`. |
 | `scripts/entrance.gd` | The entrance: the front door, the coat rail and the boots. |
 | `scripts/outhouse.gd` | The garage, and the utility room with the fuse box and the tank for hot water. |
@@ -323,7 +323,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |
 | `scripts/stars.gd` | The stars, from Wikidata. Made by `tools/make_stars.py`; don't edit it by hand. |
 | `scripts/workshop.gd` | What things are made with: the materials, the parts, the printed sheets, and the merging at the end. The station is a workshop too. |
-| `scripts/models/` | Things with a script of their own: everything in the bathroom, and the boots. |
+| `scripts/models/` | Things with a script of their own: everything in the bathroom, most of the bedroom, and the boots. |
 | `scripts/shapes.gd` | Mesh and texture recipes for the station and what is in it. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
 | `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |

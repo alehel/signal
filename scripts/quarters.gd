@@ -47,10 +47,7 @@ func _init(station: Station) -> void:
 
 func build() -> void:
 	for along in 3:
-		var m := _st._grained(Color("85583a"), "plaster", 9.0)
-		m.roughness = 0.5
-		m.uv1_scale[along] = 0.45
-		_wood.append(m)
+		_wood.append(_st._pines(along))
 	_paper = _st._drawn(SHEET, _draw_sheet)
 	_build_doors()
 	_st.enter_room("hall", HALL)

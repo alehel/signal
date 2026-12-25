@@ -16,6 +16,11 @@ class Part extends Node3D:
 	var layers := 1
 
 const BLACK := Color("1b1c1e")
+## Real handwriting, traced from paper. The font has up to eight versions of each of these characters,
+## as they never come out quite the same twice: they are at U+E000 + 8 * its place in HAND, and on.
+const HANDWRITING: FontFile = preload("res://fonts/hand.ttf")
+const HAND := "ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅabcdefghijklmnopqrstuvwxyzæøå0123456789.,:;!?'\"-()/+=&%"
+const HAND_CAPITAL := 0.74  ## How high a capital is, of the size of the font.
 
 ## True once every shader has been compiled and everything can be shown.
 var warm := false
@@ -27,6 +32,7 @@ var _moving: Array[Node3D] = []  ## Merged separately, so they can turn.
 var _mats := {}
 var _plain := {}  ## The materials in _mats, to look them up by.
 var _grains := {}
+var _boards: Array[StandardMaterial3D] = []  ## The stained pine; see _pines().
 var _papers: Array[Dictionary] = []
 var _sheets: Array[Dictionary] = []  ## How to draw each of them again.
 var _outdated := false
@@ -90,6 +96,21 @@ func _grained(c: Color, kind: String, density: float) -> StandardMaterial3D:
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE * density
 	return m
+
+
+## Stained pine, with its grain along the x (0), y (1) or z (2) of the room.
+func _pines(along: int) -> StandardMaterial3D:
+	while _boards.size() < 3:
+		var m := _grained(Color("85583a"), "plaster", 9.0)
+		m.roughness = 0.5
+		m.uv1_scale[_boards.size()] = 0.45
+		_boards.append(m)
+	return _boards[along]
+
+
+## The same for a part of `n`, with its grain along `way` as that is turned, to the nearest of the three.
+func _pine(n: Node3D, way: Vector3) -> StandardMaterial3D:
+	return _pines((n.global_basis * way).abs().max_axis_index())
 
 
 func _flat(c: Color) -> StandardMaterial3D:
@@ -346,6 +367,35 @@ func _write(c: Control, s: String, at: Vector2, fs: int, col: Color) -> void:
 
 func _centred(c: Control, s: String, y: float, w: float, fs: int, col: Color, x := 0.0) -> void:
 	c.draw_string(c.get_theme_default_font(), Vector2(x, y), tr(s), HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
+
+
+## Writes `s` by hand from `at` on the baseline; `h` is the height of a capital, and the line rises by
+## `slope` along the way. Only the first `count` letters, if that is given. Returns how wide it all is.
+static func scrawl(c: CanvasItem, s: String, at: Vector2, h: float, col: Color, count := 999, slope := 0.0) -> float:
+	s = TranslationServer.translate(s)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = s.hash()
+	var fs := roundi(h / HAND_CAPITAL)
+	var x := at.x
+	var used := {}  # the version of each letter that was written last
+	for n in s.length():
+		var code := s.unicode_at(n)
+		var place := HAND.find(s[n])
+		if place >= 0:
+			var first := 0xE000 + place * 8
+			var versions := 1
+			while versions < 8 and HANDWRITING.has_char(first + versions):
+				versions += 1
+			var v := rng.randi_range(0, versions - 1)
+			if versions > 1 and used.get(place, -1) == v:
+				v = (v + 1) % versions
+			used[place] = v
+			code = first + v
+		var foot := at.y - slope * (x - at.x) + rng.randf_range(-0.01, 0.01) * h
+		if n < count:
+			HANDWRITING.draw_char(c.get_canvas_item(), Vector2(x, foot), code, fs, col)
+		x += HANDWRITING.get_char_size(code, fs).x
+	return x - at.x
 
 
 # --- joining it all ---
