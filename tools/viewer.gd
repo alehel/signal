@@ -19,6 +19,11 @@ const LENS := 35.0
 
 ## How to make each of them, on a node at the origin.
 var MODELS := {
+	"basin": func(ws: Workshop, n: Node3D) -> void: Basin.new(ws).build(n),
+	"basin shelf": func(ws: Workshop, n: Node3D) -> void: BasinShelf.new(ws).build(n),
+	"towel": func(ws: Workshop, n: Node3D) -> void: Towel.new(ws).build(n),
+	"shower": func(ws: Workshop, n: Node3D) -> void: Shower.new(ws).build(n),
+	"bath mat": func(ws: Workshop, n: Node3D) -> void: BathMat.new(ws).build(n),
 	"toilet": func(ws: Workshop, n: Node3D) -> void: Toilet.new(ws).build(n),
 	"toilet paper": func(ws: Workshop, n: Node3D) -> void: ToiletPaper.new(ws).build(n),
 	"washing machine": func(ws: Workshop, n: Node3D) -> void: Washer.new(ws).build(n),

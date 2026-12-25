@@ -233,6 +233,23 @@ func _knob(at: Vector3, r: float, parent: Node3D, aim := 0.0) -> void:
 	_box(Vector3(0.0018, r * 0.30, 0.0010), at + out * r * 1.18 + Vector3(0, 0, 0.0035), _mat(Color("e4e2d4")), parent, 0.0).rotation.z = -aim
 
 
+## Something chromed on the wall of `n`. Nothing in the station reflects, so each point gets the
+## brightness of what it would show to someone standing in front: the lamp, the tiles or the floor.
+func _chrome(arrays: Array, at: Vector3, n: Node3D, turn := Basis.IDENTITY) -> Part:
+	var eye := Vector3(0.0, 0.5, 1.0).normalized()
+	var shine := PackedColorArray()
+	for v: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
+		var up := (turn * v).normalized()
+		var to := up * up.dot(eye) * 2.0 - eye
+		var k := to.y + 0.25 * to.x
+		var c := Color("4b5655").lerp(Color("8f9897"), smoothstep(-0.55, -0.05, k))
+		shine.append(c.lerp(Color("cdd2cf"), smoothstep(0.25, 0.75, k)))
+	arrays[Mesh.ARRAY_COLOR] = shine
+	var part := _mesh(arrays, _mat(Color.WHITE, 0.2), at, n)
+	part.basis = turn
+	return part
+
+
 ## A push button in a dark ring, facing you.
 func _round_button(at: Vector3, r: float, m: Material, gap: Material, parent: Node3D) -> void:
 	_mesh(Shapes.lathe([[r * 1.15, 0.0], [r * 1.15, 0.0006], [0.0, 0.0006]], 24), gap, at, parent).rotation.x = PI * 0.5
@@ -315,6 +332,11 @@ func _settle_papers() -> void:
 ## A piece of a drawn sheet, from pixels to texture coordinates.
 func _portion(r: Rect2, whole: Vector2i) -> Rect2:
 	return Rect2(r.position / Vector2(whole), r.size / Vector2(whole))
+
+
+## For Shapes.sheet(), when the sheet is flat.
+func _level(_x: float, _y: float) -> float:
+	return 0.0
 
 
 ## In the language of the player, if locale/ has it. So do _centred() and scrawl().

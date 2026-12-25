@@ -4052,10 +4052,6 @@ func enter_room(which: String, layer: int) -> void:
 		_rooms[which] = _here
 
 
-func _level(_x: float, _y: float) -> float:
-	return 0.0
-
-
 func _build_corkboard(board: Node3D) -> void:
 	var size := Vector2(1.36, 0.96)
 	var rng := RandomNumberGenerator.new()

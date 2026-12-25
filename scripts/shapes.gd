@@ -705,6 +705,90 @@ static func coil(a: Vector3, b: Vector3, turns: int, r: float, sag: float) -> Ar
 	return pts
 
 
+## The outline of a basin, seen from above: rounded in front and squarer behind. `s` is its width,
+## where its back and its front are, where it is widest, how square the back is (2 is an ellipse),
+## its height, and how square the front is if it isn't nearly an ellipse. The points are evenly spaced.
+static func plan(s: Array, count: int) -> PackedVector3Array:
+	const FINE := 720
+	var fine := PackedVector2Array()
+	var length := PackedFloat32Array([0.0])
+	for i in FINE + 1:
+		var a := Vector2.from_angle((0.25 + float(i) / FINE) * TAU)
+		var e: float = 2.0 / (s[4] if a.y < 0.0 else (s[6] if s.size() > 6 else 2.2))
+		var deep: float = s[3] - s[1] if a.y < 0.0 else s[2] - s[3]
+		fine.append(Vector2(signf(a.x) * pow(absf(a.x), e) * s[0] * 0.5, s[3] + signf(a.y) * pow(absf(a.y), e) * deep))
+		if i > 0:
+			length.append(length[-1] + fine[i].distance_to(fine[i - 1]))
+	var ring := PackedVector3Array()
+	var k := 0
+	for i in count:
+		var want := length[-1] * i / count
+		while length[k + 1] < want:
+			k += 1
+		var p := fine[k].lerp(fine[k + 1], inverse_lerp(length[k], length[k + 1], want))
+		ring.append(Vector3(p.x, s[5], p.y))
+	return ring
+
+
+## A closed surface through rings with the same number of points, which run from X to Z as seen
+## from the first to the last going up. It is shaded as one curved surface, but for an edge at
+## the rings in `crisp`. `tints` colours each stretch, from its ring to the next.
+static func hull(rings: Array[PackedVector3Array], crisp: Array[int] = [], tints: Array[Color] = []) -> Array:
+	var st := _begin()
+	var group := 0
+	st.set_smooth_group(group)
+	for k in rings.size() - 1:
+		if k in crisp:
+			group += 1
+			st.set_smooth_group(group)
+		if tints:
+			st.set_color(tints[k])
+		var count := rings[k].size()
+		for i in count:
+			var j := (i + 1) % count
+			for v: Vector3 in [rings[k][i], rings[k][j], rings[k + 1][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]]:
+				st.add_vertex(v)
+	for end in [0, rings.size() - 1]:
+		if tints:
+			st.set_color(tints[end])
+		st.set_smooth_group(100 + end)
+		var ring := rings[end]
+		# In strips across, since the end of a cloth is long and bent.
+		var count := ring.size()
+		for i in count / 2 - 1:
+			var a := ring[i]
+			var b := ring[i + 1]
+			var c := ring[count - 1 - i]
+			var d := ring[count - 2 - i]
+			for v: Vector3 in ([a, c, b, b, c, d] if end == 0 else [a, b, c, b, d, c]):
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit_to_arrays()
+
+
+## A knob with `lobes` to grip it by, from a list of [radius, y] going up.
+static func lobed(profile: Array, lobes: int, depth: float, count: int) -> Array:
+	var rings: Array[PackedVector3Array] = []
+	for s: Array in profile:
+		var ring := PackedVector3Array()
+		for i in count:
+			var a := i * TAU / count
+			var r: float = s[0] * (1.0 - depth * (0.5 - 0.5 * cos(a * lobes)))
+			ring.append(Vector3(cos(a) * r, s[1], sin(a) * r))
+		rings.append(ring)
+	return hull(rings)
+
+
+## A round bar from a to b, with flat ends.
+static func rounded_bar(a: Vector3, b: Vector3, r: float, sides: int) -> Array:
+	var h := a.distance_to(b)
+	var bar := turned([[0.0, 0.0], [r * 0.85, 0.0], [r, r * 0.15], [r, h - r * 0.15], [r * 0.85, h], [0.0, h]], sides)
+	var turn := Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), a)
+	bar[Mesh.ARRAY_VERTEX] = turn * (bar[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	bar[Mesh.ARRAY_NORMAL] = Transform3D(turn.basis, Vector3.ZERO) * (bar[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+	return bar
+
+
 ## One mesh from many: `parts` is a list of [arrays, transform, colour]. The parts
 ## may differ in what they carry (indices, UVs, colours); gaps are filled in, with
 ## `colour` where a part has no colours of its own.
