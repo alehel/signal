@@ -323,7 +323,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |
 | `scripts/stars.gd` | The stars, from Wikidata. Made by `tools/make_stars.py`; don't edit it by hand. |
 | `scripts/workshop.gd` | What things are made with: the materials, the parts, the printed sheets, and the merging at the end. The station is a workshop too. |
-| `scripts/models/` | Things with a script of their own: everything in the bathroom, the bedroom, the entrance, the hall, the archive, the garage and the utility room, at the back of the control room, and the computer, the phone and the small things on the desk. |
+| `scripts/models/` | Things with a script of their own: everything in the bathroom, the bedroom, the entrance, the hall, the archive, the garage and the utility room, at the back of the control room, and the chair, the rack, the computer, the phone and the small things on the desk. |
 | `scripts/shapes.gd` | Mesh and texture recipes for the station and what is in it. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
 | `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |

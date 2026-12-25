@@ -97,6 +97,8 @@ var MODELS := {
 	"computer mouse": func(ws: Workshop, n: Node3D) -> void: ComputerMouse.new(ws).build(n),
 	"computer": func(ws: Workshop, n: Node3D) -> void: DesktopComputer.new(ws).build(n),
 	"telephone": func(ws: Workshop, n: Node3D) -> void: Telephone.new(ws).build(n),
+	"office chair": func(ws: Workshop, n: Node3D) -> void: OfficeChair.new(ws).build(n),
+	"receiver rack": func(ws: Workshop, n: Node3D) -> void: ReceiverRack.new(ws).build(n),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),
 	"leather boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.LEATHER).build(n),
 }
