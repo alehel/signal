@@ -609,15 +609,6 @@ func _enter(phase: String) -> void:
 			sky.set_mode("hint", 1.5)
 
 
-## The click of the switch by the door, and the tube when it catches (see Station.strike()).
-func _click_switch(on: bool) -> void:
-	synth.tone(1568.0 if on else 1318.5, 0.03, "tri", 0.12)
-	synth.tone(392.0 if on else 329.6, 0.04, "tri", 0.12, 0.02)
-	if on:
-		synth.tone(2637.0, 0.05, "sin", 0.03, 0.15)
-		synth.tone(2637.0, 0.05, "sin", 0.04, 0.6)
-
-
 func _process(delta: float) -> void:
 	_t += delta
 	_clock += delta
@@ -1645,11 +1636,12 @@ func _wear_goggles() -> void:
 
 func _flip(light: String) -> void:
 	var on := _station.flip(light)
-	if Station.SWITCHES.has(light):
-		_click_switch(on)
+	synth.click(light if light in ["desk lamp", "bed lamp"] else "wall", on)
+	var tube := _station.tube_length(light)
+	if on and tube:
+		synth.strike(light, tube)
 	else:
-		# A smaller switch than the one on the wall.
-		synth.tone(1760.0 if on else 1480.0, 0.025, "tri", 0.07)
+		synth.end_strike(light)
 
 
 func _middle(thing: String) -> Vector3:

@@ -1,6 +1,6 @@
 class_name Synth
 extends Node
-## All of Signal's sound, made from sine and triangle waves.
+## All of Signal's sound, made from sine and triangle waves, and noise.
 ##
 ## Each sound is rendered once into a small WAV and then replayed from a pool
 ## of players, so nothing heavy runs per audio frame. Sounds are pre-rendered on
@@ -12,11 +12,13 @@ extends Node
 
 const RATE := 22050
 const BOOST := 1.6          ## overall loudness
+const TUBES := [0.64, 1.06, 1.24, 1.54]  ## The lengths of the ceiling lights, so that their sounds are ready in time.
 const LN_FLOOR := -9.2103   ## log(0.0001): where exponential decays end
 
 var _sample: AudioStreamPlayer  ## Lets you hear the music's volume, from the settings.
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
+var _strikes := {}          ## light -> the player with the sound of its tube
 var _streams := {}          ## key -> {"s": AudioStreamWAV, "scale": float}
 var _jobs: Array[Dictionary] = []
 var _drone: AudioStreamPlayer
@@ -81,6 +83,11 @@ func _ready() -> void:
 	_queue(_tone_key(2093.0, 0.6, "sin"), _spec_tone(2093.0, 0.6, "sin"))
 	_queue("ring", _spec_ring())
 	_queue("ring far", _spec_ring("sin"))
+	for on: bool in [true, false]:
+		for which in ["wall", "desk lamp", "bed lamp"]:
+			_queue(_click_key(which, on), _spec_click(which, on))
+	for long: float in TUBES:
+		_queue(_strike_key(long), _spec_strike(long))
 	for i in 4:
 		_queue("boom%d" % i, _spec_boom(i))
 	_queue("roar", _spec_roar())
@@ -263,6 +270,28 @@ func ring(v := 0.12, is_far := false) -> void:
 		_play("ring", _spec_ring(), v, 0.0)
 
 
+## A light switch: "wall", "desk lamp" or "bed lamp".
+func click(which: String, on: bool) -> void:
+	# No two presses are quite the same.
+	_play(_click_key(which, on), _spec_click(which, on), 0.9, 0.0).pitch_scale = randf_range(0.97, 1.03)
+
+
+## The tube of a ceiling light, `long` metres, from the click of its switch until it is steady (see Station.strike()).
+func strike(light: String, long: float) -> void:
+	end_strike(light)
+	_strikes[light] = _play(_strike_key(long), _spec_strike(long), 1.0, 0.0)
+	_strikes[light].set_meta("strikes", light)
+
+
+## For when it is switched off again before that.
+func end_strike(light: String) -> void:
+	var p: AudioStreamPlayer = _strikes.get(light)
+	_strikes.erase(light)
+	# By now the player may have moved on to something else.
+	if p and p.get_meta("strikes", "") == light:
+		p.stop()
+
+
 func swell() -> void:
 	_play("swell", _spec_swell(), 1.0, 0.0)
 
@@ -292,6 +321,44 @@ func _spec_ring(kind := "tri") -> Dictionary:
 	for i in 16:
 		parts.append([[1046.5, 1318.5][i % 2], kind, 1.0, 0.004, 0.13, i * 0.065])
 	return {"length": 1.15, "scale": 0.6, "parts": parts}
+
+
+## First your finger takes up the slack, and then the contacts snap over: one burst, nearly all of it within 3 ms and
+## between 2 and 6 kHz, and then a little of the room. That is how a real one measures. If it lasts any longer, or has
+## more bass, it sounds soft. It is all noise, since notes sound like an instrument. Off is a bit duller than on.
+func _spec_click(which: String, on: bool) -> Dictionary:
+	var k := 1.0 if on else 0.85
+	var parts := []
+	match which:
+		"wall":  # a big rocker, with a box in the wall behind it
+			parts = [[4500.0 * k, "snap", 0.10, 0.0, 0.02],
+				[0.0, "noise", 0.8, 0.0, 0.008, 0.014], [3300.0 * k, "snap", 1.0, 0.0, 0.026, 0.014], [5800.0 * k, "snap", 0.8, 0.0, 0.024, 0.014],
+				[1150.0 * k, "snap", 0.30, 0.0, 0.090, 0.014], [330.0, "snap", 0.10, 0.0, 0.070, 0.014],
+				[4800.0, "snap", 0.07, 0.001, 0.26, 0.016], [1300.0, "snap", 0.07, 0.001, 0.26, 0.016]]
+		"desk lamp":  # a small knob to turn, on a shade of thin steel
+			parts = [[5000.0 * k, "snap", 0.12, 0.0, 0.015],
+				[0.0, "noise", 0.6, 0.0, 0.006, 0.022], [4600.0 * k, "snap", 0.7, 0.0, 0.020, 0.022], [7200.0 * k, "snap", 0.5, 0.0, 0.016, 0.022],
+				[2100.0 * k, "snap", 0.25, 0.0, 0.035, 0.022], [3900.0, "snap", 0.06, 0.001, 0.16, 0.023]]
+		"bed lamp":  # a little one of plastic, on the flex
+			parts = [[2600.0 * k, "snap", 0.08, 0.0, 0.015],
+				[0.0, "noise", 0.5, 0.0, 0.006, 0.012], [2300.0 * k, "snap", 0.9, 0.0, 0.026, 0.012], [4200.0 * k, "snap", 0.4, 0.0, 0.018, 0.012],
+				[900.0 * k, "snap", 0.30, 0.0, 0.050, 0.012], [1500.0, "snap", 0.03, 0.001, 0.16, 0.013]]
+	return {"length": 0.3, "scale": 0.9, "parts": parts}
+
+
+## The ballast hums for as long as the tube tries, with a tick when it flashes. When it catches there is a sharper
+## tick, the fitting rings with it, and the hum is over. That is how a real one measures. It rings at one pitch and only
+## once: with more of them, it sounds like a melody. A longer tube sounds lower, and hums more.
+func _spec_strike(long: float) -> Dictionary:
+	var k := pow(1.24 / long, 0.6)
+	var heavy := sqrt(long / 1.24)
+	var on := Station.CATCH
+	var parts := [[100.0, "hum", 0.028 * heavy, 0.012, on - 0.11, 0.11], [1475.0 * k, "sin", 0.038, 0.002, 0.75, on],
+		[2099.0 * k, "sin", 0.010, 0.002, 0.25, on], [2950.0 * k, "sin", 0.008, 0.002, 0.20, on], [330.0 * k, "snap", 0.05 * heavy, 0.0, 0.10, on]]
+	for tick: Array in [[Station.FLASH[0], 0.45], [Station.FLASH[1], 0.15], [on, 1.0]]:
+		parts += [[0.0, "noise", 0.28 * tick[1], 0.0, 0.006, tick[0]], [6200.0, "snap", 0.50 * tick[1], 0.0, 0.022, tick[0]],
+			[2800.0 * k, "snap", 0.22 * tick[1], 0.0, 0.045, tick[0]], [5000.0, "snap", 0.03 * tick[1], 0.001, 0.20, tick[0] + 0.002]]
+	return {"length": on + 0.8, "scale": 0.9, "parts": parts}
 
 
 func _spec_hiss() -> Dictionary:
@@ -369,6 +436,14 @@ func _bell_key(f: float) -> String:
 	return "bell%.2f" % f
 
 
+func _click_key(which: String, on: bool) -> String:
+	return "click %s %s" % [which, "on" if on else "off"]
+
+
+func _strike_key(long: float) -> String:
+	return "strike%.2f" % long
+
+
 func _tone_key(f: float, d: float, kind: String) -> String:
 	return "tone%s%.2f/%.2f" % [kind, f, d]
 
@@ -414,6 +489,12 @@ func _render_some(job: Dictionary, count: int) -> bool:
 		var p: Array = spec.parts[which]
 		if p[1] in ["drop", "blast"]:
 			_render_blast(job, which, start, stop, mix)
+			continue
+		if p[1] == "snap":
+			_render_snap(job, which, start, stop, mix)
+			continue
+		if p[1] == "hum":
+			_render_hum(p, start, stop, mix)
 			continue
 		var f: float = p[0]
 		var is_sin: bool = p[1] == "sin"
@@ -502,6 +583,49 @@ func _render_blast(job: Dictionary, which: int, start: int, stop: int, mix: Pack
 	state[2] = towards
 
 
+## Noise from around one pitch, too wide to be heard as a note. "snap" is
+## what two hard things make when they meet.
+func _render_snap(job: Dictionary, which: int, start: int, stop: int, mix: PackedFloat32Array) -> void:
+	const WIDTH := 1.0  # of the band, as a part of its pitch
+	var p: Array = job.spec.parts[which]
+	var from := int(p[5] * RATE) if p.size() > 5 else 0
+	var end := mini(stop, from + ceili(p[4] * RATE))
+	var state: Array = job.get_or_add("snap%d" % which, [0.0, 0.0, 0.0, 0.0])  # goes on from where the last piece ended
+	var noise := RandomNumberGenerator.new()
+	noise.seed = start * 31 + which
+	var turn: float = TAU * p[0] / RATE
+	var alpha := sin(turn) * 0.5 * WIDTH
+	var gain := 0.5 / sqrt(PI * p[0] * WIDTH / RATE) * alpha / (1.0 + alpha)  # as loud whatever its pitch
+	var b1 := 2.0 * cos(turn) / (1.0 + alpha)
+	var b2 := (1.0 - alpha) / (1.0 + alpha)
+	var x1: float = state[0]
+	var x2: float = state[1]
+	var y1: float = state[2]
+	var y2: float = state[3]
+	for i in range(maxi(start, from), end):
+		var t := float(i - from) / RATE
+		var e: float = p[2] * (t / p[3] if t < p[3] else exp(LN_FLOOR * (t - p[3]) / (p[4] - p[3])))
+		var x := noise.randf_range(-1.0, 1.0)
+		var y := gain * (x - x2) + b1 * y1 - b2 * y2
+		x2 = x1
+		x1 = x
+		y2 = y1
+		y1 = y
+		mix[i - start] += e * y
+	job["snap%d" % which] = [x1, x2, y1, y2]
+
+
+## "hum" is the iron in a ballast, at twice the pitch of the mains and what goes with that. It stays as loud from beginning to end.
+func _render_hum(p: Array, start: int, stop: int, mix: PackedFloat32Array) -> void:
+	const NOTES := [[2, 0.6], [3, 1.0], [4, 0.3], [5, 0.45], [8, 0.07]]  # as multiples of its pitch, and how loud
+	var from := int(p[5] * RATE)
+	for i in range(maxi(start, from), mini(stop, from + ceili(p[4] * RATE))):
+		var t := float(i - from) / RATE
+		var e: float = p[2] * minf(1.0, minf(t, p[4] - t) / p[3])
+		for n: Array in NOTES:
+			mix[i - start] += e * n[1] * sin(TAU * fposmod(t * p[0] * n[0], 1.0))
+
+
 ## The finished sound. If it isn't ready yet, renders it here and now.
 func _stream_for(key: String, spec: Dictionary) -> Dictionary:
 	var job := {}
@@ -538,6 +662,8 @@ func _play(key: String, spec: Dictionary, gain: float, delay: float) -> AudioStr
 	p.stream_paused = false
 	_next = (_next + 1) % _players.size()
 	p.stream = st.s
+	p.pitch_scale = 1.0
+	p.remove_meta("strikes")
 	p.bus = "Music" if key == "swell" else "Effects"
 	p.volume_db = linear_to_db(maxf(gain * 0.8 * BOOST / st.scale, 0.00001))
 	p.play()

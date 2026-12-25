@@ -37,7 +37,9 @@ const SWITCHES := {
 	"bedroom light": [Vector3(-1.06, 1.2, 7.25), 0.0], "bathroom light": [Vector3(1.56, 1.2, 7.25), 0.0],
 	"archive light": [Vector3(3.46, 1.2, 7.25), 0.0], "entrance light": [Vector3(5.0, 1.2, 5.85), PI],
 	"garage light": [Vector3(5.8, 1.2, 2.32), PI * 0.5], "utility light": [Vector3(11.26, 1.2, 5.95), 0.0]}
-const STRIKE_SEC := 1.2    ## From the click of the switch to a steady ceiling light.
+const FLASH := [0.15, 0.24]  ## From when to when a tube flashes before it catches, in seconds from the click of the switch,
+const CATCH := 0.6         ## when it catches,
+const STRIKE_SEC := 1.2    ## and when it is steady. Synth.strike() is how it sounds.
 const REST_COLOR := Color("8fb0d8")
 const REST := 0.42         ## How bright the light from the rest of the sky is,
 const HAZE := Color("23465a")  ## and the colour of the haze in it.
@@ -337,9 +339,14 @@ func _show_rooms() -> void:
 ## before it catches: one dim flash, dark again, and then on. No faster: flicker can
 ## trigger seizures.
 static func strike(t: float) -> float:
-	if t < 0.6:
-		return 0.45 if t > 0.15 and t < 0.24 else 0.0
-	return lerpf(0.65, 1.0, smoothstep(0.6, STRIKE_SEC, t))
+	if t < CATCH:
+		return 0.45 if t > FLASH[0] and t < FLASH[1] else 0.0
+	return lerpf(0.65, 1.0, smoothstep(CATCH, STRIKE_SEC, t))
+
+
+## How long the tube of one of LIGHTS is, in metres. 0 if it has a bulb.
+func tube_length(light: String) -> float:
+	return _lights[light].get("tube", 0.0)
 
 
 ## Brings the lights to where they were switched. They are dimmed to nothing and not
@@ -629,6 +636,7 @@ func _light_fitting(at: Vector3, works: bool) -> void:
 	const TUBE_X := 0.135
 	const TUBE_Z := -0.082
 	const TUBE_LONG := 1.06
+	_lights["ceiling light"].tube = TUBE_LONG
 	var fit := Node3D.new()
 	add_child(fit)
 	fit.position = at
