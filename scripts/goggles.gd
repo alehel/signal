@@ -105,7 +105,7 @@ func build() -> void:
 
 ## Every figure they know: the name, and the lines through its stars.
 static func all_figures() -> Dictionary:
-	var all := FIGURES.merged(Station.FIGURES)
+	var all := FIGURES.merged(Charts.AROUND)
 	for figure: String in Charts.FIGURES:
 		all[figure] = Charts.FIGURES[figure].slice(1)  # without the place for the name
 	return all

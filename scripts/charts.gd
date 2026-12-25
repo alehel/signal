@@ -31,7 +31,15 @@ const DRAWER_SEC := 0.55
 const LEAVE := 1.7                  ## This far from the cabinet, it closes.
 const FAINTEST := 5.0               ## The faintest stars on them, in magnitudes.
 
-## The figures, besides Station.FIGURES: where the name goes, and then the lines through its stars.
+## The figures around the signal, on the charts and on the small map on the corkboard, as lines through stars: right ascension
+## in hours, declination. The people on the bulletin board go by these; see Console.POSTS.
+const AROUND := {
+	"THE SWAN": [[20.69, 45.3, 20.37, 40.3, 19.94, 35.1, 19.51, 28.0], [21.22, 30.2, 20.77, 34.0, 20.37, 40.3, 19.75, 45.1, 19.28, 53.4]],
+	"THE HARP": [[18.62, 38.8, 18.75, 37.6, 18.83, 33.4, 18.98, 32.7, 18.90, 36.9, 18.75, 37.6]],
+	"THE EAGLE": [[19.77, 10.6, 19.85, 8.9, 19.92, 6.4], [19.09, 13.9, 19.85, 8.9, 19.42, 3.1, 19.10, -4.9], [19.42, 3.1, 20.19, -0.8]],
+	"THE ARROW": [[19.67, 18.0, 19.79, 18.5, 19.98, 19.5], [19.68, 17.5, 19.79, 18.5]],
+}
+## The other figures: where the name goes, and then the lines through its stars.
 ## A chart only shows a figure if all of it is on there.
 const FIGURES := {
 	"PEGASUS": [[23.6, 21.5], [0.14, 29.1, 23.06, 28.1, 23.08, 15.2, 0.22, 15.2, 0.14, 29.1], [23.08, 15.2, 22.69, 10.8, 22.17, 6.2, 21.74, 9.9]],
@@ -51,7 +59,7 @@ const FIGURES := {
 	"CEPHEUS": [[22.1, 74.0], [21.31, 62.6, 21.48, 70.6, 23.66, 77.6, 22.83, 66.2, 21.31, 62.6]],
 	"THE DRAGON": [[17.6, 71.5], [11.50, 69.3, 12.56, 69.8, 14.07, 64.4], [16.40, 61.5, 17.15, 65.7, 19.21, 67.7]],
 }
-## Where the names of Station.FIGURES go. The beak is where the signal is.
+## Where the names of AROUND go. The beak is where the signal is.
 const WORDS := {"THE SWAN": [20.55, 52.0], "THE HARP": [18.0, 33.5], "THE ARROW": [20.68, 18.0], "THE EAGLE": [18.4, 2.0]}
 const BEAK := [19.88, 26.6]
 const TRIANGLE := ["Vega", "Deneb", "Altair"]
@@ -328,8 +336,8 @@ func _draw_blank(c: Control, name_: String) -> void:
 ## ascension and declination.
 func _draw_sky(c: Control, chart: int, at: Callable) -> void:
 	var figures := FIGURES.duplicate()
-	for figure: String in Station.FIGURES:
-		figures[figure] = [WORDS[figure]] + Station.FIGURES[figure]
+	for figure: String in AROUND:
+		figures[figure] = [WORDS[figure]] + AROUND[figure]
 	var words := {}
 	for figure: String in figures:
 		var lines: Array[PackedVector2Array] = []
@@ -396,12 +404,17 @@ func _draw_hours(c: Control, chart: int) -> void:
 	_draw_sky(c, chart, at)
 
 
+## Where a star falls on a map with the pole at `pole`, east to the left as in the sky.
+static func sky_at(ra: float, dec: float, pole: Vector2, per_degree: float, turn: float) -> Vector2:
+	return pole + Vector2.from_angle(turn - ra * TAU / 24.0) * (90.0 - dec) * per_degree
+
+
 ## The sky around the pole.
 func _draw_polar(c: Control, chart: int) -> void:
 	const PER_DEGREE := 7.2
 	var pole := FRAME.get_center()
 	var at := func(ra: float, dec: float) -> Vector2:
-		return _st._sky_at(ra, dec, pole, PER_DEGREE, 0.0)
+		return sky_at(ra, dec, pole, PER_DEGREE, 0.0)
 	for h in range(0, 24, 2):
 		c.draw_line(at.call(h, 85.0), at.call(h, 60.0), Color(INK, 0.4), 1.4, true)
 		var p: Vector2 = at.call(h, 57.3)

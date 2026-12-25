@@ -177,7 +177,7 @@ var _leds: Array[Dictionary] = []
 ## `flipped`, its `lights` with their full energy, and the things that glow (see _shine()).
 var _lights := {}
 var _lit := 1.0  ## How bright the light from everywhere is.
-var _rockers := {}  ## Of the switches.
+var _switches := {}  ## For the ceiling lights, by the names in LIGHTS.
 var _env: Environment
 var plan := FloorPlan.new()  ## Where the rooms are, and which doors are open.
 ## The room you are in. Only what can be in view from there is drawn.
@@ -211,8 +211,8 @@ var blaze := 0.0               ## And how much light there is from the fires the
 var _seen_blaze := 0.0
 var is_dead := false           ## Whether the station has lost its power for good.
 var _rack: ReceiverRack
-var _second_hand: Node3D
-var _exit: StandardMaterial3D  ## The face of the fire exit signs.
+var _clock: WallClock
+var _exits := ExitSign.new(self)  ## All of the fire exit signs.
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _way_out := PackedVector2Array()  ## Points along _road_out().
@@ -285,8 +285,8 @@ func flip(light: String) -> bool:
 		return false
 	l.on = not l.on
 	l.flipped = _t
-	if _rockers.has(light):
-		_rockers[light].rotation.x = 0.09 if l.on else -0.09
+	if _switches.has(light):
+		_switches[light].press(l.on)
 	return l.on
 
 
@@ -351,7 +351,7 @@ func _dim(delta: float) -> void:
 	for light in LIGHTS:
 		var l: Dictionary = _lights[light]
 		var level: float = move_toward(l.level, float(l.on), delta * 12.0)
-		if _rockers.has(light) and l.on:
+		if _switches.has(light) and l.on:
 			level = strike(_t - l.flipped)
 		if level == l.level:
 			continue
@@ -473,7 +473,7 @@ func black_out() -> void:
 		var m := part.material_override as StandardMaterial3D
 		if m and m.emission_enabled:
 			m.emission_energy_multiplier = 0.0
-	_exit.albedo_color = Color.BLACK
+	_exits.face.albedo_color = Color.BLACK
 
 
 func set_glass_fade(v: float) -> void:
@@ -492,7 +492,7 @@ func _process(delta: float) -> void:
 		var is_off: bool = is_dead or led.has("needs_power") and not power.is_on
 		led.mat.emission_energy_multiplier = 0.0 if is_off else 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
 	_rack.sway(maxf(0.15, beat), _t, delta)
-	_second_hand.rotation.z = -floorf(_t) * TAU / 60.0
+	_clock.tick(_t)
 
 
 # --- the room ---
@@ -1211,13 +1211,6 @@ func _road_from_station() -> PackedVector2Array:
 	return points
 
 
-func _oval(at: Vector2, size: Vector2, turn := 0.0) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in 20:
-		pts.append(at + (Vector2.from_angle(i * TAU / 20.0) * size).rotated(turn))
-	return pts
-
-
 # --- the desk and what is on it ---
 
 func _build_desk() -> void:
@@ -1427,42 +1420,29 @@ func _build_clutter() -> void:
 
 func _build_walls() -> void:
 	# Each group is built facing +Z with the wall at z = 0, and then turned.
-	_build_corkboard(_on_wall(Vector3(-2.6, 1.6, 1.0), PI * 0.5))
-	var prints := _drawn(RIGHT_SHEET, _draw_right_sheet, true, 2)  # sharp enough to read the chart
-	_build_chart_hook(_on_wall(Vector3(2.6, 1.6, 0.75), -PI * 0.5), prints)
-	_build_whiteboard(_on_wall(Vector3(2.6, 1.6, 2.0), -PI * 0.5), prints)
-	_build_extinguisher(_on_wall(Vector3(2.6, 1.08, -0.18), -PI * 0.5), prints)
-	var signs := _drawn(BACK_SHEET, _draw_back_sheet)
-	_build_clock(_on_wall(Vector3(-1.62, 2.4, -0.75), 0.0), signs)
-
-	# The notice: an enamelled plate held by four screws.
-	var notice := _on_wall(Vector3(-1.385, 1.615, -0.75), 0.0)
-	var plate := _mat(SIGN_WHITE)
-	_mesh(Shapes.halo(Vector2(0.196, 0.166), 0.012, 0.7), _blob, Vector3(0.002, -0.005, 0.0012), notice)
-	_mesh(Shapes.loft([[0.197, 0.167, 0.0085, 0.0045], [0.2, 0.17, 0.01, 0.003], [0.2, 0.17, 0.01, 0.0]], true, false), plate, Vector3.ZERO, notice)
-	_mesh(Shapes.sheet(Vector2(0.188, 0.158), _portion(SIGN, BACK_SHEET), _level, 1), signs, Vector3(0, 0, 0.0055), notice)
-	for x in [-0.091, 0.091]:
-		for y in [-0.076, 0.076]:
-			_screw(Vector3(x, y, 0.0055), 0.0034, notice)
-
+	var corkboard := Corkboard.new(self)
+	var board := _on_wall(Vector3(-2.6, 1.6, 1.0), PI * 0.5)
+	corkboard.build(board)
+	for photo: String in corkboard.photos:
+		Photos.note(self, photo, board.transform * corkboard.photos[photo][0], corkboard.photos[photo][1])
+	var spot := _on_wall(Vector3(2.6, 1.6, 0.75), -PI * 0.5)
+	ChartSpot.new(self).build(spot)
+	charts.add_hook(Charts.HOOK, spot, 1)
+	Whiteboard.new(self).build(_on_wall(Vector3(2.6, 1.6, 2.0), -PI * 0.5))
+	FireExtinguisher.new(self).build(_on_wall(Vector3(2.6, 1.08, -0.18), -PI * 0.5))
+	_clock = WallClock.new(self)
+	_clock.build(_on_wall(Vector3(-1.62, 2.4, -0.75), 0.0))
+	QuietSign.new(self).build(_on_wall(Vector3(-1.385, 1.615, -0.75), 0.0))
 	_exit_sign(_on_wall(Vector3(FloorPlan.DOORS["control door"].x, 0, 4.65), PI))
 	_build_switch("ceiling light")
 
 
-## The switch for a ceiling light, by the handle of the door: a plate with a rocker in a recess.
+## The switch for a ceiling light, by the handle of the door.
 func _build_switch(light: String) -> void:
-	var sw := _on_wall(SWITCHES[light][0], SWITCHES[light][1])
-	_mesh(Shapes.loft([[0.074, 0.114, 0.007, 0.009], [0.08, 0.12, 0.009, 0.006], [0.08, 0.12, 0.009, 0.0]], true, false), _mat(BEIGE, 0.5), Vector3.ZERO, sw)
-	_box(Vector3(0.034, 0.058, 0.002), Vector3(0, 0, 0.0088), _mat(Color("6d654f")), sw, 0.0)
-	var rocker := Node3D.new()
-	sw.add_child(rocker)
-	_moving.append(rocker)
-	_rockers[light] = rocker
-	rocker.position.z = 0.0105
-	rocker.rotation.x = 0.09 if _lights[light].on else -0.09
-	_box(Vector3(0.03, 0.054, 0.007), Vector3.ZERO, _mat(Color("e0d8c0"), 0.4), rocker, 0.002)
-	for y in [-0.045, 0.045]:
-		_screw(Vector3(0, y, 0.009), 0.0032, sw)
+	var switch := LightSwitch.new(self)
+	switch.build(_on_wall(SWITCHES[light][0], SWITCHES[light][1]))
+	switch.press(_lights[light].on)
+	_switches[light] = switch
 
 
 ## What is on one side of a door, whose surface is at z = 0.014: two panels, a kick plate, and
@@ -1486,13 +1466,10 @@ func _door_face(n: Node3D, side: float) -> void:
 	_box(Vector3(0.006, 0.016, 0.001), hand + Vector3(0, -0.07, 0.0064), _mat(BLACK), n, 0.0)
 
 
-## The fire exit sign over a door, always lit from inside, and what it casts on the wall and the floor.
+## The fire exit sign over a door, and what it casts on the wall and the floor.
 func _exit_sign(n: Node3D) -> void:
-	if not _exit:
-		_exit = _drawn(EXIT_SHEET, _draw_exit_sign, false)
 	var sign_at := Vector3(0, FloorPlan.DOORWAY.y + 0.205, 0.0)
-	_box(Vector3(0.40, 0.17, 0.040), sign_at + Vector3(0, 0, 0.020), _mat(Color("d5d3c6"), 0.5), n, 0.005)
-	_mesh(Shapes.sheet(Vector2(0.38, 0.15), Rect2(0, 0, 1, 1), _level, 1), _exit, sign_at + Vector3(0, 0, 0.0405), n)
+	_exits.build(_on(n, sign_at))
 	_omni(n.transform * (sign_at + Vector3(0, -0.10, 0.30)), Color("5fe0a0"), 0.08, 2.2)
 
 
@@ -1520,203 +1497,6 @@ func enter_room(which: String, layer: int) -> void:
 		add_child(_here)
 		_moving.append(_here)
 		_rooms[which] = _here
-
-
-func _build_corkboard(board: Node3D) -> void:
-	var size := Vector2(1.36, 0.96)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1994
-	_mesh(Shapes.halo(size - Vector2(0.01, 0.01), 0.035), _blob, Vector3(0, -0.012, 0.0012), board)
-	_box(Vector3(1.29, 0.89, 0.016), Vector3(0, 0, 0.009), _grained(Color("b98a5a"), "speck", 9.0), board, 0.0)
-	# The frame: moulded, and mitred at the corners.
-	var wood := _mat(Color("7d5a3a"), 0.5)
-	_mesh(Shapes.loft([[1.288, 0.888, 0.0, 0.017], [1.288, 0.888, 0.0, 0.024], [1.294, 0.894, 0.0, 0.026]], false, false), _mat(Color("4f3823"), 0.5), Vector3.ZERO, board)
-	_mesh(Shapes.loft([[1.294, 0.894, 0.0, 0.026], [1.302, 0.902, 0.0, 0.0315], [1.318, 0.918, 0.0, 0.034], [1.338, 0.938, 0.0, 0.034],
-		[1.352, 0.952, 0.0, 0.031], [1.36, 0.96, 0.0, 0.025], [1.36, 0.96, 0.0, 0.0]], false, false), wood, Vector3.ZERO, board)
-	for x in [-1.0, 1.0]:
-		for y in [-1.0, 1.0]:
-			_box(Vector3(0.044, 0.0009, 0.0008), Vector3(x * 0.663, y * 0.463, 0.0341), _mat(Color("3b2918")), board, 0.0).rotation.z = x * y * PI * 0.25
-	# Darker and lighter crumbs in the cork.
-	var tones := [Color("7c5530"), Color("8d6337"), Color("cda272")]
-	for i in 120:
-		var at := Vector3(rng.randf_range(-0.635, 0.635), rng.randf_range(-0.435, 0.435), 0.0174)
-		_quad(Vector2(rng.randf_range(0.003, 0.008), rng.randf_range(0.002, 0.005)), at, _mat(tones[i % 3]), board).rotation.z = rng.randf() * PI
-
-	# All the papers come from one drawn sheet. Only the right third shows from the door.
-	var sheet := _drawn(PAPER_SHEET, _draw_paper_sheet, true, 2)
-	var red := Color("b8392d")
-	var blue := Color("3767a8")
-	var yellow := Color("d0a02c")
-	var white := Color("dcdac8")
-	for p in [
-		# [which, width, x, y, tilt, curl, pin]
-		["rota", 0.21, 0.455, 0.215, -0.025, 0.013, red],
-		["spectrum", 0.268, 0.452, -0.12, 0.03, 0.011, yellow],
-		["horn", 0.076, 0.555, -0.335, -0.06, 0.012, null],
-		["postcard", 0.15, 0.40, -0.345, -0.05, 0.006, blue],
-		["schedule", 0.21, 0.185, 0.2, 0.02, 0.016, blue],
-		["photo", 0.152, 0.165, -0.055, -0.045, 0.006, white],
-		["again", 0.076, 0.235, -0.215, 0.07, 0.014, null],
-		["sky", 0.225, -0.09, 0.265, 0.035, 0.010, red],
-		["people", 0.13, -0.06, 0.06, -0.03, 0.005, yellow],
-		["calendar", 0.24, -0.40, 0.165, 0.0, 0.008, red],
-		["coffee", 0.076, -0.06, -0.085, -0.05, 0.013, null],
-		["strip", 0.37, -0.27, -0.27, 0.02, 0.009, blue],
-	]:
-		var cut: Rect2 = PAPERS[p[0]]
-		var dims: Vector2 = cut.size * (p[1] / cut.size.x)
-		var paper := Node3D.new()
-		board.add_child(paper)
-		paper.position = Vector3(p[2], p[3], 0.0185)
-		paper.rotation.z = p[4]
-		var photo: String = {"photo": "crescent", "postcard": "earth"}.get(p[0], "")
-		if photo:
-			Photos.note(self, photo, board.transform * paper.transform, dims)
-		var curl: float = p[5]
-		var lean := rng.randf_range(-0.5, 0.5)
-		# Held at the top: the bottom comes forward, its corners most of all.
-		var lift := func(x: float, y: float) -> float:
-			var t := (1.0 - y) * 0.5
-			return curl * (t * t * (0.35 + 0.65 * x * x) * (1.0 + lean * x) + 0.12 * absf(x * x * x))
-		_mesh(Shapes.halo(dims - Vector2(0.006, 0.006), 0.012 + curl * 0.6, 0.75), _blob, Vector3(0.002, -0.004 - curl * 0.5, 0), paper)
-		_mesh(Shapes.sheet(dims, _portion(cut, PAPER_SHEET), lift), sheet, Vector3(0, 0, 0.0016), paper)
-		if p[6] == null:
-			continue  # sticky notes need no pin
-		var places := {"strip": [-0.45, 0.45], "people": [0.36], "spectrum": [0.33]}  # clear of the lettering
-		for x in places.get(p[0], [0.0]):
-			_push_pin(Vector3(x * dims.x + rng.randf_range(-0.004, 0.004), dims.y * 0.5 - 0.011, 0.0014), p[6], paper, rng)
-	# Two spare pins, stuck in where there is room.
-	for at in [Vector3(0.61, 0.395, 0.017), Vector3(0.592, 0.402, 0.017)]:
-		_push_pin(at, white, board, rng)
-
-
-func _push_pin(at: Vector3, c: Color, parent: Node3D, rng: RandomNumberGenerator) -> void:
-	var pin := _mesh(Shapes.lathe([[0.0056, 0.0], [0.0060, 0.0016], [0.0034, 0.0030], [0.0030, 0.0085], [0.0052, 0.0102], [0.0050, 0.0122], [0.0, 0.0130]], 9),
-		_mat(c, 0.3), at, parent)
-	pin.rotation = Vector3(PI * 0.5 + rng.randf_range(-0.12, 0.2), 0, rng.randf_range(-0.15, 0.15))
-
-
-## Where the star chart belongs. It is empty: the wall has kept its colour behind it, and
-## there is a note.
-func _build_chart_hook(n: Node3D, prints: Material) -> void:
-	_quad(Vector2(0.9, 1.0), Vector3(0, 0, 0.0008), _mat(Color("c4c1a6")), n)
-	var curl := func(_x: float, y: float) -> float:
-		return 0.0015 + 0.006 * pow(0.5 - y * 0.5, 2.0)
-	var note := _mesh(Shapes.sheet(Vector2(0.21, 0.16), _portion(CHART_NOTE, RIGHT_SHEET), curl), prints, Vector3(0.02, 0.10, 0), n)
-	note.rotation.z = 0.05
-	charts.add_hook(Charts.HOOK, n, 1)
-
-
-func _build_whiteboard(n: Node3D, prints: Material) -> void:
-	var metal := _mat(Color("b4b8ba"), 0.3)
-	var plastic := _mat(Color("8b8e8f"), 0.5)
-	_mesh(Shapes.halo(Vector2(1.19, 0.79), 0.035), _blob, Vector3(0, -0.014, 0.0012), n)
-	_mesh(Shapes.sheet(Vector2(1.164, 0.764), _portion(BOARD, RIGHT_SHEET), _level, 1), prints, Vector3(0, 0, 0.012), n)
-	_mesh(Shapes.loft([[1.156, 0.756, 0.0, 0.0125], [1.158, 0.758, 0.0, 0.018], [1.164, 0.764, 0.0, 0.020], [1.192, 0.792, 0.004, 0.020],
-		[1.2, 0.8, 0.006, 0.016], [1.2, 0.8, 0.006, 0.0]], false, false), metal, Vector3.ZERO, n)
-	for x in [-0.585, 0.585]:
-		for y in [-0.385, 0.385]:
-			_box(Vector3(0.036, 0.036, 0.022), Vector3(x, y, 0.0115), plastic, n, 0.004)
-			_screw(Vector3(x, y, 0.0225), 0.004, n)
-	# The tray, with a lip, four pens and the eraser.
-	var y := -0.408
-	_box(Vector3(0.62, 0.004, 0.062), Vector3(0.1, y, 0.032), metal, n, 0.0015)
-	_box(Vector3(0.62, 0.014, 0.004), Vector3(0.1, y + 0.005, 0.063), metal, n, 0.0015)
-	for x in [-0.211, 0.411]:
-		_box(Vector3(0.005, 0.016, 0.064), Vector3(x, y + 0.005, 0.033), plastic, n, 0.0015)
-	var inks := [Color("2b4a9a"), Color("a8322a"), Color("2c2e31"), Color("2f6b45")]
-	for i in 4:
-		var x: float = -0.13 + i * 0.125 + (0.02 if i == 2 else 0.0)
-		var at := Vector3(x, y + 0.010, 0.027 + (i % 2) * 0.016)
-		var pen := Node3D.new()
-		n.add_child(pen)
-		pen.position = at
-		pen.rotation = Vector3(0, [0.03, -0.06, 0.05, -0.02][i], PI * 0.5)
-		_mesh(Shapes.lathe([[0.0, -0.058], [0.0065, -0.057], [0.0078, -0.055], [0.0078, 0.022]], 12), _mat(Color("d5d3c6"), 0.5), Vector3.ZERO, pen)
-		_mesh(Shapes.lathe([[0.0082, 0.022], [0.0085, 0.055], [0.0075, 0.060], [0.0, 0.0605]], 12), _mat(inks[i], 0.5), Vector3.ZERO, pen)
-		_mesh(Shapes.lathe([[0.0080, -0.045], [0.0080, -0.030]], 12), _mat(inks[i], 0.5), Vector3.ZERO, pen)
-	_box(Vector3(0.13, 0.014, 0.046), Vector3(0.335, y + 0.010, 0.032), _mat(Color("55585a")), n, 0.002)
-	_box(Vector3(0.13, 0.022, 0.048), Vector3(0.335, y + 0.027, 0.032), _mat(Color("2f4a66"), 0.5), n, 0.005)
-
-
-func _build_clock(clock: Node3D, signs: Material) -> void:
-	_mesh(Shapes.halo(Vector2(0.17, 0.17), 0.075, 0.6), _blob, Vector3(-0.006, -0.018, 0.0012), clock)
-	var rim := _mat(Color("2b2d2f"), 0.4)
-	_mesh(Shapes.lathe([[0.139, 0.0], [0.147, 0.003], [0.1505, 0.010], [0.1510, 0.018], [0.1495, 0.026], [0.1455, 0.0325], [0.1405, 0.0360],
-		[0.1365, 0.0365], [0.1335, 0.0345], [0.1322, 0.0300], [0.1320, 0.0150]], 56), rim, Vector3.ZERO, clock).rotation.x = PI * 0.5
-	_mesh(Shapes.lathe([[0.1320, 0.0180], [0.1308, 0.0192], [0.1290, 0.0170]], 56), _mat(Color("8f938c"), 0.3), Vector3.ZERO, clock).rotation.x = PI * 0.5
-	_mesh(Shapes.disc(0.1315, _portion(CLOCK_FACE, BACK_SHEET), 56), signs, Vector3(0, 0, 0.0165), clock)
-	# Seven minutes past ten in the evening. The signal is up at that hour in October; see Console.POSTS.
-	var ink := _mat(Color("202224"), 0.4)
-	_clock_hand([[0.0052, 0.072], [0.0100, 0.062], [0.0088, 0.0], [0.0100, -0.022]], 7.0 / 60.0 + 10.0, 12.0, 0.0205, ink, clock)
-	_clock_hand([[0.0030, 0.108], [0.0066, 0.098], [0.0060, 0.0], [0.0076, -0.026]], 7.0, 60.0, 0.0235, ink, clock)
-	_mesh(Shapes.lathe([[0.0085, 0.0165], [0.0085, 0.0250], [0.0, 0.0250]], 20), ink, Vector3.ZERO, clock).rotation.x = PI * 0.5
-	_second_hand = Node3D.new()
-	clock.add_child(_second_hand)
-	_moving.append(_second_hand)
-	var red := _mat(Color("a92f25"), 0.4)
-	_clock_hand([[0.0012, 0.114], [0.0018, 0.0], [0.0024, -0.012], [0.0056, -0.018], [0.0056, -0.036]], 0.0, 60.0, 0.0270, red, _second_hand)
-	_mesh(Shapes.lathe([[0.0056, 0.0255], [0.0056, 0.0285], [0.0044, 0.0295], [0.0, 0.0298]], 20), red, Vector3.ZERO, _second_hand).rotation.x = PI * 0.5
-
-
-## A flat hand from a list of [width, distance from the centre], tip first, pointing
-## at `value` on a dial that has `of` steps.
-func _clock_hand(shape: Array, value: float, of: float, z: float, m: Material, parent: Node3D) -> void:
-	var a := value / of * TAU
-	var along := Vector3(sin(a), cos(a), 0)
-	var hand := _mesh(Shapes.loft(shape.map(func(s): return [s[0], 0.0012, 0.0004, s[1]])), m, Vector3(0, 0, z), parent)
-	hand.basis = Basis(Vector3.BACK.cross(along), Vector3.BACK, along)
-
-
-func _build_extinguisher(n: Node3D, prints: Material) -> void:
-	# A dry powder extinguisher on its bracket, under a sign.
-	var red := _mat(Color("862a20"), 0.3)
-	var black := _mat(Color("26282b"), 0.4)
-	var metal := _mat(Color("b4b8ba"), 0.3)
-	var r := 0.064
-	var z := 0.082
-	# The bottle is turned a little, with its label towards the door.
-	var bottle := Node3D.new()
-	n.add_child(bottle)
-	bottle.position.z = z
-	bottle.rotation.y = 0.55
-	_mesh(Shapes.halo(Vector2(0.09, 0.44), 0.05, 0.8), _blob, Vector3(0.0, -0.02, 0.0012), n)
-	_box(Vector3(0.04, 0.30, 0.006), Vector3(0, 0.0, 0.004), black, n)
-	_box(Vector3(0.040, 0.022, z), Vector3(0, -0.101, z * 0.5), black, n)
-	_mesh(Shapes.lathe([[0.0, -0.232], [0.058, -0.232], [0.0625, -0.226], [0.0625, -0.200], [r, -0.198]], 32), black, Vector3.ZERO, bottle)
-	_mesh(Shapes.lathe([[r, -0.200], [r, 0.150]], 32), red, Vector3.ZERO, bottle)
-	var shoulder := [[0.019, 0.216], [0.020, 0.210], [0.030, 0.206], [0.044, 0.197], [0.055, 0.184], [0.0615, 0.168], [r, 0.151], [r, 0.150]]
-	_mesh(Shapes.loft(shoulder.map(func(q): return [q[0] * 1.98, q[0] * 1.98, q[0] * 0.94, q[1]]), false, false, true), red, Vector3.ZERO, bottle).rotation.x = -PI * 0.5
-	# The strap that holds it, with a buckle.
-	_mesh(Shapes.lathe([[r, -0.111], [r + 0.0022, -0.110], [r + 0.0022, -0.092], [r, -0.091]], 28), black, Vector3.ZERO, bottle)
-	_box(Vector3(0.020, 0.024, 0.003), Vector3(-0.030, -0.101, 0.0595), metal, bottle).rotation.y = -0.46
-	# The printed label follows the curve.
-	var bend := func(x: float, _y: float) -> float:
-		return sqrt(1.0 - x * x * 0.64) * (r + 0.0012)
-	_mesh(Shapes.sheet(Vector2(r * 1.6, 0.150), _portion(FIRE_LABEL, RIGHT_SHEET), bend, 10), prints, Vector3(0, 0.045, 0.0), bottle)
-	# Valve, pressure gauge, carrying handle and lever.
-	_mesh(Shapes.lathe([[0.017, 0.212], [0.017, 0.222], [0.0135, 0.224], [0.0135, 0.246], [0.0, 0.247]], 20), metal, Vector3.ZERO, bottle)
-	_box(Vector3(0.026, 0.024, 0.040), Vector3(0, 0.236, 0.0), metal, bottle, 0.004)
-	_mesh(Shapes.lathe([[0.0125, 0.0], [0.0130, 0.006], [0.0115, 0.008], [0.0, 0.008]], 20), metal, Vector3(0, 0.236, 0.019), bottle).rotation.x = PI * 0.5
-	_mesh(Shapes.lathe([[0.0100, 0.0084], [0.0, 0.0085]], 16), _mat(SIGN_WHITE), Vector3(0, 0.236, 0.019), bottle).rotation.x = PI * 0.5
-	_box(Vector3(0.0014, 0.008, 0.0008), Vector3(0.0015, 0.2385, 0.0282), _mat(Color("2f6b45")), bottle, 0.0).rotation.z = -0.4
-	var grip := [[0.017, 0.004, 0.0015, 0.050], [0.020, 0.006, 0.002, 0.044], [0.020, 0.006, 0.002, -0.030], [0.017, 0.005, 0.002, -0.036]]
-	var handle := _mesh(Shapes.loft(grip), black, Vector3(-0.040, 0.244, 0.0), bottle)
-	handle.rotation = Vector3(0.10, -PI * 0.5, 0)
-	var lever := _mesh(Shapes.loft(grip), red, Vector3(-0.036, 0.270, 0.0), bottle)
-	lever.rotation = Vector3(-0.22, -PI * 0.5, 0)
-	_box(Vector3(0.012, 0.030, 0.016), Vector3(0.004, 0.256, 0.0), black, bottle, 0.002)
-	_mesh(Shapes.tube([Vector3(0.012, 0.257, 0.010), Vector3(0.022, 0.248, 0.013), Vector3(0.014, 0.238, 0.013), Vector3(0.006, 0.247, 0.012), Vector3(0.012, 0.257, 0.010)], 0.0012, 4, 5),
-		_mat(Color("d0a02c"), 0.4), Vector3.ZERO, bottle)
-	# The hose, clipped to the side.
-	_mesh(Shapes.tube([Vector3(0.010, 0.236, 0.0), Vector3(0.050, 0.232, 0.006), Vector3(0.083, 0.185, 0.012), Vector3(0.081, 0.08, 0.010), Vector3(0.077, -0.04, 0.008)], 0.0075, 5, 10),
-		black, Vector3.ZERO, bottle)
-	_mesh(Shapes.lathe([[0.0, -0.110], [0.0125, -0.110], [0.0120, -0.090], [0.0090, -0.060], [0.0095, -0.036], [0.0, -0.034]], 16), black, Vector3(0.077, 0, 0.008), bottle)
-	_box(Vector3(0.020, 0.012, 0.022), Vector3(0.069, -0.02, 0.006), metal, bottle, 0.002)
-	# The sign.
-	_mesh(Shapes.halo(Vector2(0.146, 0.196), 0.012, 0.7), _blob, Vector3(0.002, 0.475, 0.0012), n)
-	_box(Vector3(0.15, 0.2, 0.003), Vector3(0, 0.48, 0.0015), _mat(SIGN_WHITE), n, 0.001)
-	_mesh(Shapes.sheet(Vector2(0.144, 0.194), _portion(FIRE_SIGN, RIGHT_SHEET), _level, 1), prints, Vector3(0, 0.48, 0.0042), n)
 
 
 func _build_lights() -> void:
@@ -1779,437 +1559,6 @@ func _switched(light: String, source: Light3D) -> void:
 # --- things drawn on paper, dials and the moon ---
 
 ## Everything pinned to the corkboard is on one sheet, in pixels.
-const PAPER_SHEET := Vector2i(1024, 640)
-const PAPERS := {
-	"rota": Rect2(0, 0, 240, 320),
-	"schedule": Rect2(244, 0, 240, 320),
-	"calendar": Rect2(488, 0, 270, 405),
-	"sky": Rect2(762, 0, 262, 230),
-	"photo": Rect2(762, 234, 174, 120),
-	"postcard": Rect2(762, 358, 174, 120),
-	"spectrum": Rect2(0, 324, 310, 230),
-	"strip": Rect2(0, 558, 412, 80),
-	"again": Rect2(314, 324, 88, 88),
-	"horn": Rect2(314, 416, 88, 88),
-	"coffee": Rect2(406, 416, 88, 88),
-	"people": Rect2(498, 410, 146, 88),
-}
-
-
-func _draw_paper_sheet(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), PAPER)
-	var drawers := {
-		"rota": _draw_rota, "schedule": _draw_schedule, "calendar": _draw_calendar, "sky": _draw_sky_map, "photo": _draw_snapshot,
-		"postcard": _draw_postcard, "spectrum": _draw_spectrum, "strip": _draw_strip, "people": _draw_people,
-	}
-	for kind in drawers:
-		var r: Rect2 = PAPERS[kind]
-		c.draw_set_transform(r.position)
-		drawers[kind].call(c, r.size)
-	c.draw_set_transform(Vector2.ZERO)
-	for note in [["again", Color("e0cc5a"), ["dish 2", "slow in", "the cold"], 13.0], ["horn", Color("e2a9a0"), ["horn B", "loose!", "tell Moe"], 13.0],
-		["coffee", Color("a9cbb0"), ["buy", "coffee", "(real)"], 13.0]]:
-		var r: Rect2 = PAPERS[note[0]]
-		c.draw_rect(r, note[1])
-		c.draw_rect(Rect2(r.position, Vector2(r.size.x, 14)), Color(0, 0, 0, 0.05))  # the glued strip lies flat
-		for i in 3:
-			scrawl(c, note[2][i], r.position + Vector2(8, 32 + i * 22), note[3], PEN)
-
-
-func _draw_rota(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), PAPER)
-	_centred(c, "NIGHT SHIFT", 36, d.x, 27, PRINT)
-	_centred(c, "R.R.O.  10 - 16 October", 58, d.x, 15, PRINT)
-	var line := Color(PRINT, 0.75)
-	var rows := ["Mon", "Moe", "Tue", "Lind", "Wed", "Okoro", "Thu", "Vance", "Fri", "Lind", "Sat", "Moe", "Sun", "Okoro"]
-	c.draw_rect(Rect2(18, 70, 60, 224), Color("c5cdc6"))
-	for i in 8:
-		c.draw_line(Vector2(18, 70 + i * 32), Vector2(222, 70 + i * 32), line, 1.6)
-	for x in [18, 78, 222]:
-		c.draw_line(Vector2(x, 70), Vector2(x, 294), line, 1.6)
-	for i in 7:
-		_write(c, rows[i * 2], Vector2(26, 93 + i * 32), 19, PRINT)
-		scrawl(c, rows[i * 2 + 1], Vector2(92, 94 + i * 32), 16.0, PEN)
-	# Tonight.
-	var ring := PackedVector2Array()
-	for i in 34:
-		var a := 0.4 + i * TAU / 30.0
-		ring.append(Vector2(122 + cos(a) * (52 + i * 0.12), 214 + sin(a) * (17 + i * 0.05)))
-	c.draw_polyline(ring, RED_PEN, 2.4, true)
-
-
-func _draw_schedule(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Color("d5d6ca"))
-	c.draw_rect(Rect2(0, 0, d.x, 40), Color("41586b"))
-	_write(c, "OBSERVING", Vector2(12, 28), 22, Color("dfe3dc"))
-	_write(c, "14/15", Vector2(180, 28), 18, Color("dfe3dc"))
-	var plan := ["18:00", "Cas A", "18:45", "W51", "19:30", "HI survey 7", "20:30", "M31 map", "22:15", "SKY 07", "01:00", "3C 48", "05:30", "Stow dish"]
-	for i in 7:
-		var y := 66 + i * 28
-		if i % 2 == 0:
-			c.draw_rect(Rect2(8, y - 19, d.x - 16, 27), Color("c6cdc6"))
-		_write(c, plan[i * 2], Vector2(16, y), 17, PRINT)
-		_write(c, plan[i * 2 + 1], Vector2(82, y), 17, PRINT)
-	c.draw_line(Vector2(79, 230), Vector2(160, 226), RED_PEN, 2.4, true)
-	scrawl(c, "stay on it!", Vector2(100, 282), 17.0, RED_PEN)
-	c.draw_polyline(PackedVector2Array([Vector2(90, 280), Vector2(70, 268), Vector2(66, 246)]), RED_PEN, 2.2, true)
-	_write(c, "Wind limit 45 km/h", Vector2(16, 308), 13, Color(PRINT, 0.8))
-
-
-func _draw_calendar(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), PAPER)
-	# The picture for the month: hills at dusk.
-	var bands := [Color("5e7488"), Color("879293"), Color("b59f86"), Color("c9a578")]
-	for i in 4:
-		c.draw_rect(Rect2(10, 10 + i * 32, d.x - 20, 33), bands[i])
-	c.draw_circle(Vector2(188, 104), 13, Color("e6d3a4"), true, -1.0, true)
-	for hill in [[118.0, 16.0, 0.035, 0.6, Color("6d7a80")], [136.0, 10.0, 0.05, 2.1, Color("4c5f58")], [150.0, 6.0, 0.03, 4.0, Color("35473c")]]:
-		var pts := PackedVector2Array()
-		for i in 26:
-			var x: float = 10 + i * (d.x - 20) / 25.0
-			pts.append(Vector2(x, hill[0] - hill[1] * (sin(x * hill[2] + hill[3]) + 0.5 * sin(x * hill[2] * 2.7))))
-		pts.append(Vector2(d.x - 10, 166))
-		pts.append(Vector2(10, 166))
-		c.draw_colored_polygon(pts, hill[4])
-	# The wire it is bound with.
-	for i in 16:
-		c.draw_rect(Rect2(14 + i * 16, 172, 7, 10), Color("6f7173"))
-	_write(c, "OCTOBER", Vector2(14, 210), 25, Color("8c2f2a"))
-	_write(c, "1994", Vector2(200, 210), 25, Color("8c2f2a"))
-	for i in 7:
-		_centred(c, tr("SMTWTFS")[i], 232, 34, 15, Color("7a7467"), 16 + i * 34)
-	c.draw_line(Vector2(14, 238), Vector2(d.x - 14, 238), Color("7a7467"), 1.5)
-	# The first was a Saturday.
-	for day in 31:
-		var at := Vector2(16 + ((day + 6) % 7) * 34, 260 + ((day + 6) / 7) * 26)
-		_centred(c, str(day + 1), at.y, 34, 18, Color("8c2f2a") if (day + 6) % 7 == 0 else PRINT, at.x)
-		if day < 13:
-			c.draw_line(at + Vector2(5, 2), at + Vector2(28 + day % 3, -15 + day % 2), Color(RED_PEN, 0.8), 2.4, true)
-			c.draw_line(at + Vector2(6, -14 + day % 2), at + Vector2(28, 1 + day % 3), Color(RED_PEN, 0.8), 2.4, true)
-
-
-## The part of the sky the signal comes from, cut out of an atlas.
-func _draw_sky_map(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Color("d5d6cb"))
-	var frame := Rect2(12, 12, d.x - 24, d.y - 40)
-	c.draw_rect(frame, Color("e3e3d6"))
-	var pole := Vector2(131, -183)
-	var turn := PI * 0.5 + 19.5 * TAU / 24.0  # the target is in the middle
-	for i in 6:
-		var arc := PackedVector2Array()
-		for k in 40:
-			var at := _sky_at(16.5 + k * 0.15, 10.0 + i * 10.0, pole, 4.6, turn)
-			if frame.has_point(at):
-				arc.append(at)
-		if arc.size() > 1:
-			c.draw_polyline(arc, Color("8fa6ab"), 1.2, true)
-	for h in 6:
-		var a := _sky_at(17.0 + h, 62.0, pole, 4.6, turn)
-		var b := _sky_at(17.0 + h, 4.0, pole, 4.6, turn)
-		var line := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), PackedVector2Array([frame.position,
-			Vector2(frame.end.x, frame.position.y), frame.end, Vector2(frame.position.x, frame.end.y)]))
-		for piece in line:
-			c.draw_polyline(piece, Color("8fa6ab"), 1.2, true)
-	_draw_stars(c, frame.grow(-4), pole, 4.6, turn, Color("55708a"), Color("23262b"), 14)
-	c.draw_rect(frame, PRINT, false, 1.6)
-	_write(c, "SURVEY FIELD 7", Vector2(14, d.y - 10), 15, PRINT)
-
-
-func _draw_snapshot(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), PAPER)
-	Photos.paint(c, "crescent", Rect2(Vector2.ZERO, d).grow(-6))
-
-
-func _draw_postcard(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), PAPER)
-	var pic := Rect2(5, 5, d.x - 10, 92)
-	c.draw_rect(pic, Color.BLACK)
-	Photos.paint(c, "earth", Rect2(pic.position + Vector2((pic.size.x - 138) * 0.5, 0), Vector2(138, 92)))
-	scrawl(c, "wish you were here", Vector2(14, 112), 12.0, PEN)
-
-
-func _draw_spectrum(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Color("d3dcd6"))
-	var box := Rect2(42, 34, d.x - 72, d.y - 78)
-	c.draw_rect(box, Color("dfe5dd"))
-	for i in 11:
-		var x := box.position.x + i * box.size.x / 10.0
-		c.draw_line(Vector2(x, box.position.y), Vector2(x, box.end.y + (6 if i % 5 == 0 else 3)), Color("8fa9a7") if i % 5 else Color("5f7c7c"), 1.2)
-	for i in 6:
-		var y := box.position.y + i * box.size.y / 5.0
-		c.draw_line(Vector2(box.position.x - 4, y), Vector2(box.end.x, y), Color("8fa9a7"), 1.2)
-		_write(c, str(50 - i * 10), Vector2(18, y + 5), 13, PRINT)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 21
-	var pts := PackedVector2Array()
-	for i in 127:
-		var peak := exp(-pow((i - 72) / 4.2, 2)) + 0.14 * exp(-pow((i - 58) / 9.0, 2))
-		pts.append(Vector2(box.position.x + i * box.size.x / 126.0, box.end.y - 16 - 104 * peak + rng.randf_range(-5, 5)))
-	c.draw_polyline(pts, Color("2b3f7a"), 2.2, true)
-	c.draw_rect(box, PRINT, false, 1.8)
-	_write(c, "H I LINE   13 OCT 94", Vector2(42, 24), 16, PRINT)
-	_write(c, "dB", Vector2(12, 24), 14, PRINT)
-	for i in 3:
-		_centred(c, ["1420.0", "1420.4", "1420.8"][i], box.end.y + 20, 60, 13, PRINT, box.position.x - 30 + i * box.size.x * 0.5)
-	_centred(c, "MHz", d.y - 8, d.x + 26, 14, PRINT)
-	scrawl(c, "14 dB!", Vector2(208, 66), 17.0, RED_PEN)
-	c.draw_line(Vector2(204, 62), Vector2(191, 64), RED_PEN, 2.2, true)
-
-
-## A length of chart recorder paper, with a star passing through the beam.
-func _draw_strip(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Color("dad5c0"))
-	for i in 27:
-		c.draw_line(Vector2(8 + i * 15.2, 10), Vector2(8 + i * 15.2, d.y - 10), Color(Color("b9907f"), 0.5), 1.0)
-		c.draw_circle(Vector2(8 + i * 15.2, 4.5), 1.8, Color("8f8b78"))
-		c.draw_circle(Vector2(8 + i * 15.2, d.y - 4.5), 1.8, Color("8f8b78"))
-	for i in 5:
-		c.draw_line(Vector2(0, 12 + i * 14), Vector2(d.x, 12 + i * 14), Color(Color("b9907f"), 0.5), 1.0)
-	var pts := PackedVector2Array()
-	for i in 199:
-		var x := i * d.x / 198.0
-		var up := 0.0
-		for at in [188]:
-			up = maxf(up, exp(-pow((x - at) / 26.0, 2)))
-		pts.append(Vector2(x, 60 + sin(i * 2.3) * 1.6 + sin(i * 0.9) - up * 42))
-	c.draw_polyline(pts, Color("2a4f8f"), 2.0, true)
-	scrawl(c, "?", Vector2(350, 48), 26.0, RED_PEN)
-
-
-func _draw_people(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Color("dcd7c0"))
-	c.draw_line(Vector2(0, 22), Vector2(d.x, 22), RED_PEN, 1.4)
-	_write(c, "EMERGENCY", Vector2(8, 17), 13, PRINT)
-	for i in 3:
-		c.draw_line(Vector2(0, 42 + i * 20), Vector2(d.x, 42 + i * 20), Color("8fa6b4"), 1.0)
-		scrawl(c, ["Gate", "Power", "Dr. Moe"][i], Vector2(8, 38 + i * 20), 11.0, PEN)
-		scrawl(c, ["12", "31", "40"][i], Vector2(118, 38 + i * 20), 11.0, PEN)
-
-
-## The prints on the right wall: the whiteboard, the star chart and the fire signs.
-const RIGHT_SHEET := Vector2i(768, 740)
-const BOARD := Rect2(0, 0, 768, 504)
-const CHART_NOTE := Rect2(332, 508, 300, 228)
-const FIRE_SIGN := Rect2(4, 508, 156, 210)
-const FIRE_LABEL := Rect2(168, 508, 156, 229)
-## The figures around the signal, on the star charts (see charts.gd) and the small map, as lines through stars: right ascension
-## in hours, declination. The people on the bulletin board go by these; see Console.POSTS.
-const FIGURES := {
-	"THE SWAN": [[20.69, 45.3, 20.37, 40.3, 19.94, 35.1, 19.51, 28.0], [21.22, 30.2, 20.77, 34.0, 20.37, 40.3, 19.75, 45.1, 19.28, 53.4]],
-	"THE HARP": [[18.62, 38.8, 18.75, 37.6, 18.83, 33.4, 18.98, 32.7, 18.90, 36.9, 18.75, 37.6]],
-	"THE EAGLE": [[19.77, 10.6, 19.85, 8.9, 19.92, 6.4], [19.09, 13.9, 19.85, 8.9, 19.42, 3.1, 19.10, -4.9], [19.42, 3.1, 20.19, -0.8]],
-	"THE ARROW": [[19.67, 18.0, 19.79, 18.5, 19.98, 19.5], [19.68, 17.5, 19.79, 18.5]],
-}
-## Others nearby, which are only on the small map on the corkboard.
-const MORE_FIGURES := [
-	[21.31, 62.6, 21.48, 70.6, 23.66, 77.6, 22.83, 66.2, 22.18, 58.2, 21.31, 62.6],  # Cepheus
-	[17.94, 51.5, 17.51, 52.3, 17.54, 55.2, 17.89, 56.9, 17.94, 51.5], [17.89, 56.9, 19.21, 67.7, 17.15, 65.7, 16.40, 61.5],  # Draco
-	[16.71, 38.9, 16.69, 31.6, 17.00, 30.9, 17.25, 36.8, 16.71, 38.9],  # Hercules
-	[23.08, 15.2, 21.74, 9.9],  # Pegasus
-]
-## The brightest: right ascension, declination, and where the name goes beside the star.
-const BRIGHT := {"Vega": [18.62, 38.8, -34, -7], "Deneb": [20.69, 45.3, -20, -9], "Altair": [19.85, 8.9, 9, 5]}
-
-
-func _draw_right_sheet(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("16283f"))
-	c.draw_rect(BOARD.grow(3), Color("dfe3e0"))
-	c.draw_rect(Rect2(0, 507, 326, 233), SIGN_WHITE)
-	for part in [[BOARD, _draw_board], [CHART_NOTE, _draw_chart_note], [FIRE_SIGN, _draw_fire_sign], [FIRE_LABEL, _draw_fire_label]]:
-		c.draw_set_transform(part[0].position)
-		part[1].call(c, part[0].size)
-	c.draw_set_transform(Vector2.ZERO)
-
-
-func _draw_chart_note(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Color("e0cc5a"))
-	c.draw_rect(Rect2(0, 0, d.x, 26), Color(0, 0, 0, 0.05))
-	for i in 4:
-		scrawl(c, ["charts are in", "the archive", "catalogue has", "the numbers"][i], Vector2(24, 70 + i * 44), 24.0, PEN)
-
-
-## Where a star falls on a map with the pole at `pole`, east to the left as in the sky.
-func _sky_at(ra: float, dec: float, pole: Vector2, per_degree: float, turn: float) -> Vector2:
-	return pole + Vector2.from_angle(turn - ra * TAU / 24.0) * (90.0 - dec) * per_degree
-
-
-## The figures and bright stars that fall inside `frame`.
-func _draw_stars(c: Control, frame: Rect2, pole: Vector2, per_degree: float, turn: float, line: Color, star: Color, fs: int) -> void:
-	var figures := MORE_FIGURES.duplicate()
-	for figure_name: String in FIGURES:
-		figures.append_array(FIGURES[figure_name])
-	for figure: Array in figures:
-		var last := Vector2.INF
-		for i in range(0, figure.size(), 2):
-			var at := _sky_at(figure[i], figure[i + 1], pole, per_degree, turn)
-			if not frame.has_point(at):
-				last = Vector2.INF
-				continue
-			if last != Vector2.INF:
-				c.draw_line(last, at, line, 1.6, true)
-			c.draw_circle(at, 2.0 + 0.4 * (i % 3), star, true, -1.0, true)
-			last = at
-	for star_name in BRIGHT:
-		var b: Array = BRIGHT[star_name]
-		var at := _sky_at(b[0], b[1], pole, per_degree, turn)
-		if frame.has_point(at):
-			c.draw_circle(at, 4.2, star, true, -1.0, true)
-			_write(c, star_name, at + Vector2(b[2], b[3]), fs, line.lerp(star, 0.4))
-
-
-## The part of the sky that the thread is about, on a plain grid. It has the same names at
-## its edges as the receiver has for where the dish points, and nothing on it that you don't need.
-func _draw_board(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Color("dfe3e0"))
-	var blue := Color("2b4a9a")
-	var red := Color("b3261e")
-	var black := Color("33363a")
-	# What the eraser left behind.
-	for i in 7:
-		var y := 330.0 + i * 21
-		c.draw_polyline(PackedVector2Array([Vector2(480 + i * 23 % 37, y), Vector2(570, y - 9), Vector2(650, y - 3), Vector2(735 - i * 31 % 43, y - 13)]), Color(0.25, 0.32, 0.45, 0.03), 30.0, true)
-	scrawl(c, "feed B 21.4", Vector2(500, 372), 28.0, Color(blue, 0.07))
-	scrawl(c, "ask site 2", Vector2(530, 430), 28.0, Color(black, 0.06))
-	scrawl(c, "S/N = 14 dB ??", Vector2(42, 84), 44.0, blue)
-	c.draw_polyline(PackedVector2Array([Vector2(44, 103), Vector2(180, 99), Vector2(352, 101)]), blue, 4.0, true)
-	scrawl(c, "dish 2 slow - oil it", Vector2(42, 150), 28.0, black)
-	c.draw_polyline(PackedVector2Array([Vector2(462, 138), Vector2(472, 150), Vector2(494, 118)]), Color("2f6b45"), 4.5, true)
-	scrawl(c, "drift = 0", Vector2(42, 210), 34.0, red)
-	scrawl(c, "10 min late", Vector2(470, 262), 32.0, blue)
-	# How far the dish lags behind, against time.
-	c.draw_polyline(PackedVector2Array([Vector2(66, 262), Vector2(63, 350), Vector2(65, 446), Vector2(240, 443), Vector2(450, 447)]), blue, 4.0, true)
-	c.draw_polyline(PackedVector2Array([Vector2(438, 436), Vector2(452, 447), Vector2(437, 457)]), blue, 4.0, true)
-	c.draw_polyline(PackedVector2Array([Vector2(56, 276), Vector2(66, 260), Vector2(77, 275)]), blue, 4.0, true)
-	scrawl(c, "t", Vector2(462, 458), 26.0, blue)
-	var trace := PackedVector2Array([Vector2(70, 436)])
-	for i in 12:
-		trace.append(Vector2(96 + i * 28, 430 - pow(i / 11.0, 2.0) * 120 - (i * 5 % 3) * 3))
-	c.draw_polyline(trace, red, 4.4, true)
-	# The dish, and the waves arriving.
-	var bowl := PackedVector2Array()
-	for i in 13:
-		var k := i / 6.0 - 1.0
-		bowl.append(Vector2(590, 130) + Vector2(0.86, 0.5) * k * 52 + Vector2(0.5, -0.86) * k * k * 26)
-	c.draw_polyline(bowl, black, 4.0, true)
-	c.draw_polyline(PackedVector2Array([Vector2(576, 176), Vector2(589, 134), Vector2(606, 177), Vector2(572, 178)]), black, 3.6, true)
-	c.draw_line(Vector2(590, 130), Vector2(611, 94), black, 3.0, true)
-	for i in 3:
-		c.draw_arc(Vector2(720, -14), 60 + i * 17, 1.75, 2.75, 12, red, 3.6, true)
-
-
-func _draw_fire_sign(c: Control, d: Vector2) -> void:
-	var red := Color("a8322a")
-	c.draw_rect(Rect2(Vector2.ZERO, d), red)
-	c.draw_rect(Rect2(6, 6, d.x - 12, d.y - 12), SIGN_WHITE, false, 2.5)
-	# A little extinguisher with flames beside it.
-	c.draw_rect(Rect2(50, 58, 34, 76), SIGN_WHITE)
-	c.draw_circle(Vector2(67, 58), 17, SIGN_WHITE, true, -1.0, true)
-	c.draw_rect(Rect2(61, 32, 12, 12), SIGN_WHITE)
-	c.draw_line(Vector2(46, 28), Vector2(76, 34), SIGN_WHITE, 6.0, true)
-	c.draw_polyline(PackedVector2Array([Vector2(66, 38), Vector2(40, 42), Vector2(33, 60), Vector2(34, 96)]), SIGN_WHITE, 5.0, true)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(112, 134), Vector2(97, 118), Vector2(100, 98), Vector2(110, 104), Vector2(114, 76), Vector2(126, 100),
-		Vector2(131, 94), Vector2(133, 116), Vector2(125, 132)]), SIGN_WHITE)
-	_centred(c, "FIRE", 168, d.x, 32, SIGN_WHITE)
-	_centred(c, "EXTINGUISHER", 192, d.x, 17, SIGN_WHITE)
-
-
-func _draw_fire_label(c: Control, d: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, d), Color("dcd8ca"))
-	c.draw_rect(Rect2(0, 0, d.x, 52), Color("2f5d8a"))
-	_centred(c, "POWDER", 36, d.x, 30, Color("e4e2d6"))
-	for i in 3:
-		c.draw_circle(Vector2(30, 80 + i * 36), 13, Color("a8322a"), true, -1.0, true)
-		_centred(c, str(i + 1), 86 + i * 36, 26, 18, Color("e4e2d6"), 17)
-		_write(c, ["Pull pin", "Aim low", "Squeeze"][i], Vector2(52, 86 + i * 36), 21, PRINT)
-	c.draw_rect(Rect2(0, 176, d.x, 53), Color("c5c0ae"))
-	_centred(c, "A  B  C", 200, d.x, 22, PRINT)
-	_centred(c, "R.R.O.  06/94", 220, d.x, 14, PRINT)
-
-
-const EXIT_SHEET := Vector2i(760, 300)
-
-
-## A person running out through a doorway, and an arrow down at the door below. They are
-## white on green, and green where they are in the white doorway.
-func _draw_exit_sign(c: Control) -> void:
-	var green := Color("00864f")
-	var white := Color("f1f7ee")
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), green)
-	var doorway := Rect2(232, 32, 150, 236)
-	c.draw_rect(doorway, white)
-	var body: Array[PackedVector2Array] = [_oval(Vector2(281, 72), Vector2(21, 21))]
-	# The trunk, the arms and the legs: how thick they are, and their joints.
-	for limb: Array in [
-		[21.0, Vector2(259, 116), Vector2(232, 166)],
-		[9.5, Vector2(262, 108), Vector2(296, 142), Vector2(332, 124)],
-		[9.5, Vector2(254, 106), Vector2(204, 102), Vector2(180, 142)],
-		[13.0, Vector2(238, 172), Vector2(290, 194), Vector2(280, 254)],
-		[13.0, Vector2(228, 172), Vector2(202, 226), Vector2(136, 232)],
-	]:
-		body.append_array(Geometry2D.offset_polyline(PackedVector2Array(limb.slice(1)), limb[0], Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND))
-	var opening := PackedVector2Array([doorway.position, Vector2(doorway.end.x, doorway.position.y), doorway.end, Vector2(doorway.position.x, doorway.end.y)])
-	for part in body:
-		c.draw_colored_polygon(part, white)
-	for part in body:
-		for inside in Geometry2D.intersect_polygons(part, opening):
-			c.draw_colored_polygon(inside, green)
-	c.draw_rect(Rect2(545, 48, 50, 120), white)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(480, 146), Vector2(570, 252), Vector2(660, 146)]), white)
-
-
-## The notice and the face of the clock share a sheet.
-const BACK_SHEET := Vector2i(764, 340)
-const SIGN := Rect2(0, 0, 400, 336)
-const CLOCK_FACE := Rect2(424, 0, 340, 340)
-
-
-func _draw_back_sheet(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), SIGN_WHITE)
-	_draw_sign(c, SIGN.size)
-	c.draw_set_transform(CLOCK_FACE.position)
-	_draw_clock(c, CLOCK_FACE.size)
-	c.draw_set_transform(Vector2.ZERO)
-
-
-func _draw_sign(c: Control, d: Vector2) -> void:
-	var red := Color("a8322a")
-	c.draw_rect(Rect2(4, 4, d.x - 8, d.y - 8), red, false, 7.0)
-	c.draw_rect(Rect2(4, 4, d.x - 8, 84), red)
-	_centred(c, "QUIET ZONE", 66, d.x, 52, Color("f0ece0"))
-	for i in 3:
-		_write(c, ["No radios", "No microwave", "Door stays shut"][i], Vector2(28, 136 + i * 52), 37, PRINT)
-	# No transmitting: a mast sending waves, struck through.
-	var at := Vector2(337, 150)
-	c.draw_line(at + Vector2(0, -12), at + Vector2(0, 28), PRINT, 5.0, true)
-	c.draw_circle(at + Vector2(0, -12), 5.5, PRINT, true, -1.0, true)
-	for r in [14, 24]:
-		c.draw_arc(at + Vector2(0, -12), r, -0.7, 0.7, 12, PRINT, 4.0, true)
-		c.draw_arc(at + Vector2(0, -12), r, PI - 0.7, PI + 0.7, 12, PRINT, 4.0, true)
-	c.draw_arc(at, 38, 0, TAU, 48, red, 8.0, true)
-	c.draw_line(at + Vector2(-27, -27), at + Vector2(27, 27), red, 7.0, true)
-	c.draw_line(Vector2(28, 266), Vector2(d.x - 28, 266), Color(PRINT, 0.5), 2.0)
-	_centred(c, "R.R.O.  RECEIVERS IN USE", 300, d.x, 20, PRINT)
-
-
-func _draw_clock(c: Control, d: Vector2) -> void:
-	var o := d * 0.5
-	var ink := Color("2a2c2e")
-	c.draw_circle(o, 170, Color("dfdccd"))
-	c.draw_arc(o, 163, 0, TAU, 90, Color("c3c0b0"), 8.0, true)  # the shade under the rim
-	for i in 60:
-		var dir := Vector2.from_angle(i * TAU / 60.0)
-		c.draw_line(o + dir * (137 if i % 5 == 0 else 146), o + dir * 154, ink, 6.0 if i % 5 == 0 else 2.2, true)
-	var font := c.get_theme_default_font()
-	for h in range(1, 13):
-		var at := o + Vector2.from_angle(h * TAU / 12.0 - PI * 0.5) * 113
-		var w := font.get_string_size(str(h), HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
-		_write(c, str(h), at + Vector2(-w * 0.5, 14), 40, ink)
-	_centred(c, "CORVAL", o.y + 56, d.x, 15, ink)
-	_centred(c, "QUARTZ", o.y + 73, d.x, 12, Color(ink, 0.8))
-	# A reflection in the glass.
-	c.draw_colored_polygon(PackedVector2Array([o + Vector2(-118, 62), o + Vector2(-130, 26), o + Vector2(26, -130), o + Vector2(62, -118)]), Color(1, 1, 1, 0.10))
-
-
 # --- pieces ---
 
 ## A soft dark patch under something on the desk. `at.y` is above the desk top.

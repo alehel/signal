@@ -181,7 +181,7 @@ A pair of goggles lies on the table in the control room. Click them to take them
 
 The key is the action `goggles` in the Input Map. It goes by its place on the keyboard, and the line on screen shows the letter that is printed there.
 
-`scripts/goggles.gd` has all of it. The figures are those on the star charts, in `scripts/charts.gd` and `scripts/station.gd`, and some that don't fit on any chart, in `FIGURES` there. Each is a list of lines through stars: right ascension in hours, then declination. They are placed in the same sky as the stars, so they always match it.
+`scripts/goggles.gd` has all of it. The figures are those on the star charts, in `scripts/charts.gd`, and some that don't fit on any chart, in `FIGURES` there. Each is a list of lines through stars: right ascension in hours, then declination. They are placed in the same sky as the stars, so they always match it.
 
 ## Finding the signal
 
@@ -323,7 +323,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |
 | `scripts/stars.gd` | The stars, from Wikidata. Made by `tools/make_stars.py`; don't edit it by hand. |
 | `scripts/workshop.gd` | What things are made with: the materials, the parts, the printed sheets, and the merging at the end. The station is a workshop too. |
-| `scripts/models/` | Things with a script of their own: everything in the bathroom, the bedroom, the entrance, the hall, the archive, the garage and the utility room, at the back of the control room, and the chair, the rack, the filing cabinet, the printer, the shelf above it, the computer, the phone and the small things on the desk. |
+| `scripts/models/` | Things with a script of their own: everything in the bathroom, the bedroom, the entrance, the hall, the archive, the garage and the utility room, at the back of the control room and on its walls, the switches and the exit signs, and the chair, the rack, the filing cabinet, the printer, the shelf above it, the computer, the phone and the small things on the desk. |
 | `scripts/shapes.gd` | Mesh and texture recipes for the station and what is in it. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
 | `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |
@@ -351,7 +351,7 @@ The land close by is in `scripts/wilds.gd`. The trees, bushes, grass and stones 
 | To change | Look in `scripts/night_sky.gd` |
 | --- | --- |
 | How far north and east the station is, and which way the window faces | `LATITUDE`, `LONGITUDE`, `FACING` |
-| When it is. The clock and the calendar in the room are drawn separately, in `scripts/station.gd` | `WHEN` |
+| When it is. The clock and the calendar in the room are drawn separately, in `scripts/models/wall_clock.gd` and `scripts/models/corkboard.gd` | `WHEN` |
 | How many stars you see, and how clear the Milky Way is | `FAINTEST`, `EXTINCTION`, `MILKY_WAY` |
 
 The stars, the moon, the moonlight on the land and the dishes all follow from those. The terrace and the fjord are laid out for the way the window faces, so change `AHEAD` in `tools/make_valley.py` too if you change `FACING`.

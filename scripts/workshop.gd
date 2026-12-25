@@ -398,6 +398,13 @@ func _led(at: Vector3, c: Color, _rate: float, parent: Node3D) -> StandardMateri
 
 # --- what is printed on things ---
 
+func _oval(at: Vector2, size: Vector2, turn := 0.0) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 20:
+		pts.append(at + (Vector2.from_angle(i * TAU / 20.0) * size).rotated(turn))
+	return pts
+
+
 ## A material showing what `draw` paints, rendered once. `draw` gets the canvas.
 ## `density` is how many pixels there are to each of those that `draw` counts in.
 func _drawn(px: Vector2i, draw: Callable, opaque := true, density := 1) -> StandardMaterial3D:
