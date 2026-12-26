@@ -379,9 +379,6 @@ msgstr "SUKKER"
 msgid "IN LUMPS  500 g"
 msgstr "I BITER  500 g"
 
-msgid "10 A  LIGHTS   16 A  SOCKETS\n16 A  HOT WATER   25 A  DISH"
-msgstr "10 A  LYS   16 A  STIKK\n16 A  BEREDER   25 A  PARABOL"
-
 msgid "FORMS"
 msgstr "SKJEMAER"
 
