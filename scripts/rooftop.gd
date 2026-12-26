@@ -26,6 +26,7 @@ const WINGS: Array[Rect2] = [Rect2(-2.75, -0.85, 15.3, 8.2), Rect2(-2.75, 7.35, 
 ## and its corners.
 const EDGE: PackedVector2Array = [Vector2(-2.75, -0.85), Vector2(12.55, -0.85), Vector2(12.55, 7.35), Vector2(5.75, 7.35),
 	Vector2(5.75, 10.95), Vector2(-2.75, 10.95)]
+const MAST := Vector2(-2.49, 10.69)  ## Where the wind is measured.
 const PARAPET := Vector2(0.2, 0.95)  ## How thick and high it is.
 const CAP_OUT := 0.08      ## How far the metal on top of it sticks out from the wall.
 
@@ -192,10 +193,19 @@ func _build_roof() -> void:
 			for run in runs:
 				if run[3] - run[2] > 0.001:
 					_facet(n, Vector3(run[0], HEIGHT, run[2]), Vector3(run[1], HEIGHT, run[2]), Vector3(run[1], HEIGHT, run[3]), Vector3(run[0], HEIGHT, run[3]), Vector3.UP, felts[strip % 2])
-					if run[2] == z and z > EDGE[0].y:  # at the edge of the roof it would stick out through the wall
-						_st._box(Vector3(run[1] - run[0], 0.006, 0.05), Vector3((run[0] + run[1]) * 0.5, HEIGHT + 0.002, z), dark, n, 0.0)
+					if run[2] == z and z > EDGE[0].y:  # not at the wall, or it would stick out through it
+						_st._box(Vector3(run[1] - run[0], 0.006, [0.022, 0.034, 0.028][strip % 3]), Vector3((run[0] + run[1]) * 0.5, HEIGHT + 0.002, z), dark, n, 0.0)
 			z = to
 			strip += 1
+
+	# Where one length of felt ends and the next begins, and two drains, with a grating over each.
+	for i in 7:
+		_st._box(Vector3(0.03, 0.006, 0.96), Vector3(fmod(i * 4.7, 11.0) - 1.6, HEIGHT + 0.002, i + 0.15 + 0.5), dark, n, 0.0)
+	for at: Vector2 in [Vector2(9.6, 3.2), Vector2(0.4, 2.1)]:
+		_st._cylinder(0.16, 0.008, Vector3(at.x, HEIGHT + 0.004, at.y), dark, n, -1.0, 20)
+		for i in 6:
+			var way := Vector3.RIGHT.rotated(Vector3.UP, i * PI / 6.0)
+			_st._mesh(Shapes.tube([Vector3(at.x, HEIGHT + 0.01, at.y) - way * 0.09, Vector3(at.x, HEIGHT + 0.07, at.y), Vector3(at.x, HEIGHT + 0.01, at.y) + way * 0.09], 0.005, 2, 5), zinc, Vector3.ZERO, n)
 
 	# The parapet, under a metal cap, and the outside of the walls below it.
 	var thick := PARAPET.x
@@ -214,6 +224,13 @@ func _build_roof() -> void:
 		var long := from.distance_to(to)
 		var is_across := absf(along.x) > 0.5
 		_st._box(Vector3(long, tall + 0.4, thick) if is_across else Vector3(thick, tall + 0.4, long), Vector3(mid.x, HEIGHT + tall * 0.5 - 0.2, mid.y), brick, n, 0.0)
+		# The felt goes up it on the inside, under a strip of metal.
+		var foot_a := a + (Vector2(-before.y, before.x) + inward) * (thick + 0.006)
+		var foot_b := b + (inward + Vector2(-next.y, next.x)) * (thick + 0.006)
+		var foot := (foot_a + foot_b) * 0.5
+		var run_long := foot_a.distance_to(foot_b)
+		for piece: Array in [[0.20, 0.012, 0.10, dark], [0.03, 0.018, 0.20, zinc]]:
+			_st._box(Vector3(run_long, piece[0], piece[1]) if is_across else Vector3(piece[1], piece[0], run_long), Vector3(foot.x, HEIGHT + piece[2], foot.y), piece[3], n, 0.0)
 		# The cap sticks out a little on both sides, and is mitred at the corners.
 		var turned := Vector2(-before.y, before.x) + inward
 		var turning := inward + Vector2(-next.y, next.x)
@@ -265,23 +282,14 @@ func _build_roof() -> void:
 		_st._box(Vector3(0.05, 0.03, 2.2), Vector3(x, HEIGHT + 0.015, OUT + 1.2), wood, n, 0.0)
 	for i in 20:
 		_st._box(Vector3(1.1, 0.02, 0.085), Vector3(0, HEIGHT + 0.04, OUT + 0.15 + i * 0.111), wood, n, 0.003)
-	# Vents where the stairhouse begins, and a mast that measures the wind, in the corner.
+	# Vents where the stairhouse begins. The mast in the corner is in models/wind_gauge.gd.
 	for vent in [[-0.35, 0.5, 0.07], [0.25, 0.72, 0.09]]:
 		var at := Vector3(vent[0], HEIGHT, 1.9)
 		_st._cylinder(vent[2] * 1.5, 0.04, at + Vector3(0, 0.02, 0), dark, n)
 		_st._cylinder(vent[2], vent[1], at + Vector3(0, vent[1] * 0.5, 0), zinc, n)
 		_st._mesh(Shapes.lathe([[vent[2] * 1.7, 0.0], [vent[2] * 1.7, 0.03], [0.0, 0.11]], 20), zinc, at + Vector3(0, vent[1] + 0.04, 0), n)
 		_st._cylinder(vent[2] * 0.6, 0.06, at + Vector3(0, vent[1] + 0.02, 0), dark, n)
-	n = _st._here
-	var mast := Vector3(EDGE[5].x + 0.26, HEIGHT, EDGE[5].y - 0.26)
-	_st._rod(mast, mast + Vector3(0, 3.0, 0), 0.022, zinc, n, 0.014)
-	_st._rod(mast + Vector3(-0.3, 2.7, 0), mast + Vector3(0.3, 2.7, 0), 0.009, zinc, n)
-	_st._box(Vector3(0.18, 0.09, 0.006), mast + Vector3(0.36, 2.78, 0), dark, n, 0.0)
-	for i in 3:
-		var arm := Vector3(cos(i * TAU / 3.0), 0, sin(i * TAU / 3.0)) * 0.1
-		_st._rod(mast + Vector3(-0.3, 2.82, 0), mast + Vector3(-0.3, 2.82, 0) + arm, 0.004, zinc, n)
-		_st._ball(0.03, mast + Vector3(-0.3, 2.82, 0) + arm, dark, n, 10)
-	_st._rod(mast + Vector3(-0.3, 2.7, 0), mast + Vector3(-0.3, 2.83, 0), 0.006, zinc, n)
+	_st.wind_gauge.build(_st._on_wall(Vector3(MAST.x, HEIGHT, MAST.y), 0.0))
 	for i in range(front, after):
 		_st._parts[i].layers = Quarters.ROOF | Quarters.STAIRS
 	# What the red lamp throws out through the door.

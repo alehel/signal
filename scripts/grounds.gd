@@ -17,6 +17,7 @@ const HALF := 1.2          ## From the middle of the river to where its bed star
 const BANK := 4.8          ## and to where the bank is as high as the land.
 const DEEP := 0.5
 const LOW := 0.5           ## How far the water is below the land next to it, at least.
+const RIFFLES := 36.0      ## From one place where it is quick to the next.
 const REACH := 4.6         ## How close to the middle of it you can walk, but for BODY in floor_plan.gd.
 
 const LANDING := Rect2(3.2, -2.05, 1.9, 1.2)  ## In front of the door, as high as the floor.
@@ -51,16 +52,48 @@ void fragment() {
 	vec3 b = texture(grain, p * 2.3 + vec2(0.31, -TIME * 0.17)).rgb;
 	vec3 c = texture(grain, UV * vec2(0.9, 0.5) + vec2(0.0, -TIME * 0.42)).rgb;
 	vec2 wave = (a.rg - 0.5) * 0.55 + (b.gr - 0.5) * 0.35 + (c.rb - 0.5) * 0.16;
+	float riffle = COLOR.r;  // where it is quick and broken; between those it is smooth
+	wave *= mix(0.55, 1.5, riffle);
 	vec3 n = normalize(vec3(wave.x, 1.6, wave.y));
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - at);
 	float slant = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 4.0);
 	vec3 color = mix(vec3(0.004, 0.011, 0.016), vec3(0.045, 0.105, 0.150), slant);
+	// Over the edge of the bed you see the stones in it.
+	float shallow = exp(-COLOR.g * 4.2) * (1.0 - slant);
+	float bed = texture(grain, UV * 1.1 + wave * 0.05).g;
+	color = mix(color, mix(vec3(0.008, 0.010, 0.010), vec3(0.040, 0.045, 0.043), bed), shallow * 0.7);
 	// The moon in the ripples, and white water where it runs over stones.
 	float glint = pow(max(dot(reflect(-eye, n), moon), 0.0), 60.0);
 	color += vec3(0.62, 0.74, 0.86) * glint * 0.8;
-	float foam = smoothstep(0.62, 0.80, c.g * 0.5 + b.r * 0.5 + (a.b - 0.5) * 0.7) * (0.35 + 0.65 * middle);
+	float foam = smoothstep(0.78 - 0.22 * riffle, 0.92 - 0.14 * riffle, c.g * 0.5 + b.r * 0.5 + (a.b - 0.5) * 0.7) * (0.15 + 0.85 * riffle) * (0.35 + 0.65 * middle);
 	color = mix(color, vec3(0.16, 0.22, 0.27), foam * 0.55);
 	ALBEDO = color * light;
+}"
+
+## Sawn wood that has turned grey. UV is metres along it and across, and COLOR.a how high above the ground:
+## it has cracks and knots, lichen, and it is dark and green at the foot.
+const TIMBER := "shader_type spatial;
+render_mode diffuse_lambert;
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
+varying vec2 at;
+varying float high;
+void vertex() {
+	at = UV;
+	high = COLOR.a * 2.4 - 0.6;
+}
+void fragment() {
+	vec3 fibre = texture(grain, vec2(at.x * 0.13, at.y * 3.1)).rgb;
+	vec3 patchy = texture(grain, at * vec2(0.35, 0.9) + 0.4).rgb;
+	vec3 c = pow(COLOR.rgb, vec3(2.2)) * (0.55 + 0.9 * fibre.r);
+	c *= 1.0 - 0.55 * smoothstep(0.60, 0.72, fibre.b);
+	float cell = floor(at.x / 0.7);
+	vec2 who = fract(sin(vec2(cell * 12.99, cell * 78.23)) * 43758.5);
+	vec2 knot = vec2(at.x - (cell + 0.2 + 0.6 * who.x) * 0.7, at.y - (who.y - 0.5) * 0.07);
+	c *= mix(0.35, 1.0, smoothstep(0.008, 0.016, length(knot * vec2(0.6, 1.0))));
+	c = mix(c, vec3(0.20, 0.23, 0.17), 0.6 * smoothstep(0.56, 0.66, patchy.b));
+	c = mix(c, vec3(0.035, 0.045, 0.025), 0.8 * smoothstep(0.30, 0.0, high + (patchy.r - 0.5) * 0.3));
+	ALBEDO = c;
+	ROUGHNESS = 0.95;
 }"
 
 const CELLS := 260         ## The land around the station, in metres.
@@ -73,6 +106,7 @@ var dials := [0, 0, 0, 0]
 var small_car: Node3D
 
 var _st: Station
+var _dice := RandomNumberGenerator.new()
 var _root: Node3D        ## What moves, or changes.
 var _gate: Node3D
 var _part := 0.0         ## How far that has opened, 0 to 1.
@@ -85,6 +119,7 @@ var _lock_at: Node3D     ## Where that is.
 
 func _init(station: Station) -> void:
 	_st = station
+	_dice.seed = 23
 
 
 # --- the river ---
@@ -98,6 +133,19 @@ static func course() -> PackedVector2Array:
 			points.append(COURSE[i].cubic_interpolate(COURSE[i + 1], COURSE[maxi(i - 1, 0)], COURSE[mini(i + 2, last)], float(k) / PIECES))
 	points.append(COURSE[last])
 	return points
+
+
+## How far along it each of those points is.
+static func lengths(path: PackedVector2Array) -> PackedFloat32Array:
+	var all := PackedFloat32Array([0.0])
+	for i in path.size() - 1:
+		all.append(all[i] + path[i].distance_to(path[i + 1]))
+	return all
+
+
+## Whether the river is quick and shallow that far along it, 0 to 1. That comes every six widths or so.
+static func riffle(gone: float) -> float:
+	return pow(0.5 + 0.5 * sin(gone / RIFFLES * TAU), 3.0)
 
 
 ## The same, moved sideways: more than 0 is towards the road.
@@ -159,9 +207,18 @@ static func carve(at: Vector2, land: float) -> float:
 	var u := p.x - cell.x
 	var v := p.y - cell.y
 	var far := lerpf(lerpf(_channel[k], minf(_channel[k + 1], 9.0), u), lerpf(minf(_channel[k + CELLS], 9.0), minf(_channel[k + CELLS + 1], 9.0), u), v)
+	far += 0.30 * sin(at.x * 0.9 + at.y * 0.6) + 0.10 * sin(at.x * 2.1 - at.y * 1.7)  # so that the edge isn't even
 	if far >= BANK:
 		return land
 	return lerpf(_surface[k] - DEEP, land, smoothstep(HALF, BANK, far))
+
+
+## How far a place that is `high` lies above the water next to it: 1 is a metre, or no water near.
+static func above_water(at: Vector2, high: float) -> float:
+	var cell := Vector2i(at.round()) + Vector2i.ONE * (CELLS / 2)
+	if cell.x < 0 or cell.y < 0 or cell.x >= CELLS or cell.y >= CELLS or _channel[cell.y * CELLS + cell.x] > BANK + 1.0:
+		return 1.0
+	return clampf(high - _surface[cell.y * CELLS + cell.x], 0.0, 1.0)
 
 
 # --- where you can walk ---
@@ -237,6 +294,8 @@ static func blocks(is_open: bool) -> Array[PackedVector2Array]:
 	all.append(foot)
 	all.append(_turned(SMALL_CAR, SMALL_CAR_AT, SMALL_CAR_TURN))
 	all.append(_turned(Rect2(-PowerCabinet.SIZE.x * 0.5 - 0.1, -PowerCabinet.SIZE.z, PowerCabinet.SIZE.x + 0.2, PowerCabinet.SIZE.z), Power.AT, 0.0))
+	# The steps up to the door of the big dish.
+	all.append(_turned(Rect2(-0.9, 0.0, 1.8, 6.4), Station.DISH_AT, atan2(RadioTelescope.WAY_IN.x, RadioTelescope.WAY_IN.z)))
 	# The doors of the cabinet, when they are open.
 	for s: float in [-1.0, 1.0]:
 		var hinge := Power.AT + Vector2(s * PowerCabinet.SIZE.x * 0.5, 0)
@@ -308,7 +367,7 @@ func _park() -> void:
 
 func _build_water() -> void:
 	var levels := _levels(_st.land_at)
-	const ACROSS := [-4.2, -2.6, -1.3, 0.0, 1.3, 2.6, 4.2]
+	const ACROSS := [-4.2, -3.4, -3.0, -2.6, -1.3, 0.0, 1.3, 2.6, 3.0, 3.4, 4.2]
 	var lines: Array[PackedVector2Array] = []
 	for off: float in ACROSS:
 		lines.append(_along(off))
@@ -316,15 +375,15 @@ func _build_water() -> void:
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var path := lines[3]
-	var gone := 0.0
+	var colors := PackedColorArray()  # how quick the water is, and how deep
+	var path := course()
+	var gone := lengths(path)
 	for i in path.size():
-		if i > 0:
-			gone += path[i].distance_to(path[i - 1])
 		for k in ACROSS.size():
 			verts.append(Vector3(lines[k][i].x, levels[i], lines[k][i].y))
 			normals.append(Vector3.UP)
-			uvs.append(Vector2(ACROSS[k], gone))
+			uvs.append(Vector2(ACROSS[k], gone[i]))
+			colors.append(Color(riffle(gone[i]), clampf((levels[i] - _st.height_at(lines[k][i])) / 0.6, 0.0, 1.0), 0))
 			if i > 0 and k > 0:
 				var n := i * ACROSS.size() + k
 				var m := n - ACROSS.size()
@@ -334,6 +393,7 @@ func _build_water() -> void:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var shader := Shader.new()
 	shader.code = WATER
@@ -343,18 +403,6 @@ func _build_water() -> void:
 	m.set_shader_parameter("moon", _st.sky.moon)
 	water = m
 	_st._mesh(arrays, m)
-	# Stones along the edge of it, and some in the middle.
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 23
-	for i in 150:
-		var at := dice.randi_range(18, path.size() - 2)
-		var off := dice.randf_range(1.7, 3.3) * (1.0 if dice.randf() < 0.5 else -1.0) if i % 5 else dice.randf_range(-1.2, 1.2)
-		var side := path[at + 1] - path[at]
-		var p := path[at] + side * dice.randf() + Vector2(side.y, -side.x).normalized() * off
-		var r := dice.randf_range(0.14, 0.42)
-		var stone := _st._ball(r, Vector3(p.x, maxf(_st.height_at(p), levels[at] - r * 0.35), p.y), _st._mat([Color("6f7678"), Color("858b8a"), Color("5b6365")][i % 3]), null, 7)
-		stone.scale = Vector3(1.0, dice.randf_range(0.45, 0.7), dice.randf_range(0.7, 1.2))
-		stone.rotation = Vector3(dice.randf_range(-0.2, 0.2), dice.randf() * TAU, 0)
 
 
 ## Concrete steps with a rail on each side, and a lamp over the door.
@@ -375,63 +423,117 @@ func _build_steps() -> void:
 			_st._rod(Vector3(x, Station.DOORSTEP - 0.1 if post == end else -0.02, post.z), post, 0.019, steel)
 
 
-## Posts and three rails along a line, from its first point to its last.
+## Posts and three rails along a line, from its first point to its last. It has stood for a while: the wood
+## has gone grey, and the posts lean a little.
 func _rails(line: PackedVector2Array, wood: Material) -> void:
 	const APART := 2.3
 	const HIGH := 1.25
-	var last := Vector3.INF
+	var nail := _st._mat(Color("4a3a30"))
+	var last := []
 	for i in line.size() - 1:
-		var long := line[i].distance_to(line[i + 1])
-		var count := maxi(1, roundi(long / APART))
+		var way := (line[i + 1] - line[i]).normalized()
+		var count := maxi(1, roundi(line[i].distance_to(line[i + 1]) / APART))
 		for k in count + (1 if i == line.size() - 2 else 0):
+			var is_end := i == 0 and k == 0 or k == count
 			var post := _foot(line[i].lerp(line[i + 1], float(k) / count))
-			var turn := -(line[i + 1] - line[i]).angle()
-			_st._box(Vector3(0.10, HIGH + 0.35, 0.10), post + Vector3(0, HIGH * 0.5 - 0.175, 0), wood, null, 0.0).rotation.y = turn
-			if last.is_finite():
-				for y in [0.38, 0.76, 1.12]:
-					_plank(last + Vector3(0, y, 0), post + Vector3(0, y, 0), wood)
-			last = post
+			var up := Vector3(_dice.randfn(0.0, 0.018), 1.0, _dice.randfn(0.0, 0.018)) if not is_end else Vector3.UP
+			var along := Vector3(way.x, 0, way.y)
+			var road := Vector3(-way.y, 0, way.x)  # the side of it that the rails are on
+			_timber(post - up * 0.35, post + up * (HIGH + _dice.randf_range(-0.04, 0.04)), Vector2(0.10, 0.10), along, post.y, wood)
+			var marks := []
+			for y: float in [0.38, 0.76, 1.12]:
+				marks.append(post + up * (y + _dice.randf_range(-0.012, 0.012)) + road * 0.0625)
+				for s: float in [-0.03, 0.03]:
+					_st._box(Vector3(0.009, 0.009, 0.006), marks[-1] + Vector3(0, s, 0) + road * 0.014, nail, null, 0.0).rotation.y = atan2(road.x, road.z)
+			if last:
+				for y in 3:
+					var a: Vector3 = last[y]
+					var b: Vector3 = marks[y]
+					var gap := (b - a).normalized() * 0.003
+					if y == 0 and _dice.randf() < 0.08:
+						b.y -= 0.06  # it has come loose
+					_timber(a + gap, b - gap, Vector2(0.12, 0.025), Vector3.UP, (last[0].y + marks[0].y) * 0.5 - 0.38, wood)
+			last = marks
 
 
-func _plank(a: Vector3, b: Vector3, wood: Material) -> void:
-	var it := _st._box(Vector3(0.035, 0.12, a.distance_to(b) + 0.06), (a + b) * 0.5, wood, null, 0.0)
-	it.basis = Basis.looking_at(b - a)
+## A sawn piece of wood from a to b. `size` is along `side`, and across that. `low` is where the ground is.
+func _timber(a: Vector3, b: Vector3, size: Vector2, side: Vector3, low: float, m: Material) -> void:
+	var long := a.distance_to(b)
+	var z := (b - a).normalized()
+	var x := (side - z * side.dot(z)).normalized()
+	var arrays := Shapes.box(Vector3(size.x, size.y, long), 0.004)
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var shift := _dice.randf() * 90.0
+	var c := Color("77766c").lerp(Color("948f80"), _dice.randf())
+	for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		uvs.append(Vector2(v.z + shift, v.x + v.y))
+		c.a = clampf((lerpf(a.y, b.y, v.z / long + 0.5) - low + 0.6) / 2.4, 0.0, 1.0)
+		colors.append(c)
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_COLOR] = colors
+	_st._mesh(arrays, m, (a + b) * 0.5).basis = Basis(x, z.cross(x), z)
 
 
-## Steel posts with wire mesh between them.
-func _mesh_fence(line: PackedVector2Array) -> void:
+## Steel posts with caps, in collars of concrete, and chain link between them. The corners have struts.
+func _mesh_fence(line: PackedVector2Array, link: Material) -> void:
 	const APART := 2.6
 	const HIGH := 1.9
 	var steel := _st._mat(Color("8f999d"), 0.6)
 	var wire := _st._mat(Color("66717a"), 0.6)
+	var stone := _st._mat(Color("8b8c86"))
 	var last := Vector3.INF
 	for i in line.size() - 1:
 		var count := maxi(1, roundi(line[i].distance_to(line[i + 1]) / APART))
 		for k in count + (1 if i == line.size() - 2 else 0):
 			var post := _foot(line[i].lerp(line[i + 1], float(k) / count))
-			_st._rod(post - Vector3(0, 0.25, 0), post + Vector3(0, HIGH + 0.05, 0), 0.034, steel)
+			_st._rod(post - Vector3(0, 0.25, 0), post + Vector3(0, HIGH + 0.05, 0), 0.030, steel)
+			_st._cylinder(0.036, 0.03, post + Vector3(0, HIGH + 0.06, 0), steel, null, 0.02, 8)
+			_st._cylinder(0.11, 0.26, post - Vector3(0, 0.07, 0), stone, null, 0.10, 10)
 			if last.is_finite():
-				WireGate.wires(_st, last, post, HIGH, wire, null)
+				WireGate.wires(_st, last, post, HIGH, wire, link, null)
+				if k == 1 or count == 1:  # a strut from each corner
+					_st._rod(last + Vector3(0, HIGH * 0.85, 0), last.lerp(post, 0.55) + Vector3(0, 0.05, 0), 0.018, steel)
 			last = post
 
 
 func _build_fences() -> void:
-	var wood := _st._mat(Color("8b8574"))
+	var wood := ShaderMaterial.new()
+	wood.shader = Shader.new()
+	wood.shader.code = TIMBER
+	wood.set_shader_parameter("grain", _st.wilds.grain)
 	var line := fence()
 	var farm := farm_posts()
 	var cut := line.find(farm[0])
 	_rails(line.slice(0, cut + 1), wood)
 	_rails(line.slice(cut + 1), wood)
 	_rails(side_fence(), wood)
+	_build_poles()
+	var link := WireGate.link()
 	for part in ring():
-		_mesh_fence(part)
+		_mesh_fence(part, link)
 	# Two heavy posts for the farm gate.
 	for p in farm:
-		_st._box(Vector3(0.18, 1.9, 0.18), _foot(p, 0.55), wood, null, 0.01)
+		_timber(_foot(p, -0.4), _foot(p, 1.5), Vector2(0.18, 0.18), Vector3.RIGHT, _foot(p).y, wood)
 	var from := _foot(farm[0])
 	_farm = _st._on(_root, from, -(farm[1] - farm[0]).angle())
 	_st._moving.append(_farm)
 	FarmGate.new(_st).build(_farm, farm[0].distance_to(farm[1]), _foot(farm[1]).y - from.y)
+
+
+## Red poles along the road, for whoever has to clear the snow.
+func _build_poles() -> void:
+	const APART := 20.0
+	var red := _st._mat(Color("a8322a"), 0.6)
+	var pale := _st._mat(Color("cfd2cc"), 0.6)
+	for i in 5:
+		var k := 0.06 + i * APART / 100.0
+		var foot := _foot(_left_of(Station._road, k, -1.5))
+		if above_water(Vector2(foot.x, foot.z), foot.y) < 0.4:
+			continue
+		var up := Vector3(_dice.randfn(0.0, 0.035), 1.0, _dice.randfn(0.0, 0.035)).normalized()
+		_st._rod(foot - up * 0.2, foot + up * 2.0, 0.013, red)
+		_st._rod(foot + up * 1.72, foot + up * 1.82, 0.0145, pale)
 
 
 ## Two posts, the gate between them, and the lock on the post on the right.

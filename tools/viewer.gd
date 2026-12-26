@@ -386,6 +386,7 @@ var MODELS := {
 	"gate": func(ws: Workshop, n: Node3D) -> void: WireGate.new(ws).build(n, Grounds.GATE_HALF * 2.0, 0.0),
 	"gate lock": func(ws: Workshop, n: Node3D) -> void: GateLock.new(ws).build(n),
 	"farm gate": func(ws: Workshop, n: Node3D) -> void: FarmGate.new(ws).build(n, Grounds.BESIDE * 2.0, 0.0),
+	"wind gauge": func(ws: Workshop, n: Node3D) -> void: WindGauge.new(ws).build(n),
 	"power cabinet": func(ws: Workshop, n: Node3D) -> void: PowerCabinet.new(ws).build(n),
 	"power cabinet, open": func(ws: Workshop, n: Node3D) -> void: _open_cabinet(PowerCabinet.new(ws), n),
 	"rubber boots": func(ws: Workshop, n: Node3D) -> void: Boots.new(ws, Boots.RUBBER).build(n),

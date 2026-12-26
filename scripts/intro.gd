@@ -607,6 +607,7 @@ func _process(delta: float) -> void:
 		_station.outdoors = {"roof": 1.0, "stairs": smoothstep(5.95, Rooftop.EXIT, _at.x), "outside": smoothstep(FloorPlan.FRONT + 0.3, -3.0, _at.y)}.get(_station.room, 0.0)
 		_dark = move_toward(_dark, float(_leaving or not _station.warm or _phase == "over"), delta / (LEAVE_SEC if _leaving else STARS_SEC))
 		_shade.color.a = _dark
+		synth.wind(_station.outdoors * (1.0 - _dark), _station.wilds.gust(_at))
 		if _phase != "talk":
 			_box.modulate.a = move_toward(_box.modulate.a, 0.0, delta * 4.0)
 		_ring()

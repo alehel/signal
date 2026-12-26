@@ -17,6 +17,7 @@ uniform float high;
 uniform float tall;
 uniform float eye;
 uniform float facing;
+uniform vec2 downwind;  // on the map: east, north
 uniform vec3 nest;           // The dark at the end, as in night_sky.gd,
 uniform float eaten = -1.0;
 uniform float light = 1.0;   // what it has left of the light,
@@ -45,32 +46,44 @@ vec4 grains(vec2 p, float size) {
 	float a = exp2(floor(level));
 	return mix(noises(p / a), noises(p / (a * 2.0) + 17.0), fract(level));
 }
-// A wooded slope: rows of crowns, each in front of the next. `size` is how tall a tree looks, in
-// degrees, and `pointed` is 1 for spruce. Gives how light it is, and a number that differs from tree to tree.
-vec2 row_of_trees(vec2 p, float pointed) {
-	p.x += (noise(p * vec2(3.1, 4.3)) - 0.5) * 0.5;  // ragged edges
-	for (float k = -2.0; k <= 0.0; k++) {  // the nearest row first
+// A wood: rows of trees, the nearest in front. `firs` is how many of them are spruce. Gives how light
+// it is, a number that differs from tree to tree, and how much of it is spruce.
+vec3 row_of_trees(vec2 p, float firs) {
+	vec4 twigs = noises(p * vec2(15.0, 6.0));  // longer than they are wide
+	vec3 sum = vec3(0.0);
+	float left = 1.0;
+	for (float k = -2.0; k <= 0.0; k++) {
 		float row = floor(p.y) + k;
-		vec4 shift = hashes(vec2(row, 9.0));
-		float x = p.x * (0.85 + 0.3 * shift.r) + shift.g * 7.0;
+		float x = p.x * (0.87 + 0.26 * fract(row * 0.618)) + row * 7.31;
 		vec4 tree = hashes(vec2(x, row));
-		float who = tree.r;
-		float also = tree.g;
-		float y = (p.y - row - 0.9 * also) / (1.1 + 1.3 * tree.b);
-		float wide = mix(0.62 * sqrt(max(0.0, 1.0 - y * y)), 0.55 * (1.0 - y), pointed) * (0.65 + 0.5 * also);
-		if (y > 0.0 && y < 1.0 && abs(fract(x) - 0.5 + (who - 0.5) * 0.4) < wide) {
-			return vec2(0.25 + 0.75 * y * (0.6 + 0.6 * also), who);
+		float fir = step(1.0 - firs, tree.a);
+		float y = (p.y - row - 0.9 * tree.g) / (1.2 + 1.2 * tree.b);
+		if (y <= 0.0 || y >= 1.0) {
+			continue;
 		}
+		float away = abs(fract(x) - 0.5 + (tree.r - 0.5) * 0.4);
+		float wide = mix(1.25 * sqrt(y) * (1.0 - y), 0.40 * (1.0 - y), fir) * (0.6 + 0.8 * tree.g);
+		float grain = k < -1.5 ? twigs.r : k < -0.5 ? twigs.g : twigs.b;
+		float there = smoothstep(wide, wide * mix(0.1, 0.6, fir), away + (grain - 0.5) * mix(0.45, 0.25, fir)) * smoothstep(0.0, 0.4, y) * mix(0.75, 1.0, fir);
+		float stem = (1.0 - fir) * smoothstep(0.05, 0.02, away) * smoothstep(0.0, 0.2, y) * smoothstep(0.7, 0.3, y) * 0.7 * step(0.5, tree.b);
+		sum += left * max(there, stem) * vec3(mix(0.14 + 0.30 * y + 0.28 * grain, 0.60, stem), tree.r, fir);
+		left *= 1.0 - max(there, stem);
 	}
-	return vec2(0.2, 0.5);
+	return sum + left * vec3(0.08 + 0.12 * twigs.a, 0.5, firs);
 }
-vec2 trees(vec2 p, float size, float pointed) {
+vec3 trees(vec2 p, float size, float firs) {
 	float level = log2(size);
 	float a = exp2(floor(level));
 	float k = smoothstep(0.35, 0.65, fract(level));
-	vec2 one = k < 1.0 ? row_of_trees(p / (a * vec2(0.55, 0.42)), pointed) : vec2(0.0);
-	vec2 two = k > 0.0 ? row_of_trees(p / (a * vec2(1.10, 0.84)) + 17.0, pointed) : vec2(0.0);
+	vec3 one = k < 1.0 ? row_of_trees(p / (a * vec2(0.55, 0.42)), firs) : vec3(0.0);
+	vec3 two = k > 0.0 ? row_of_trees(p / (a * vec2(1.10, 0.84)) + 17.0, firs) : vec3(0.0);
 	return mix(one, two, k);
+}
+// Ribs and gullies, which run down the slope whichever way it leans: `s` metres from one to the next.
+vec4 gullies(vec2 at, float height, float s, float turned) {
+	vec2 a = vec2(at.y, height * 0.22) / s;
+	vec2 b = vec2(at.x + 900.0, height * 0.22) / s;
+	return mix(noises(b), noises(a), turned);
 }
 float ridge(float turn) {
 	float x = turn * float(textureSize(picture, 0).x) - 0.5;
@@ -97,57 +110,78 @@ void fragment() {
 	vec3 lean = vec3(what.gb * 255.0 / 126.0 - 1.0, 0.0);
 	lean.z = sqrt(max(0.05, 1.0 - dot(lean.xy, lean.xy)));
 	float height = eye + far * tan(radians(up)) + far * far * 6.8e-8;
-	vec2 p = vec2(turn * 360.0, up * 1.6);
-
-	vec2 place = far * vec2(sin(turn * 6.28318), cos(turn * 6.28318)) + height * 1.3;  // in metres
 	vec2 q0 = vec2(turn * 360.0, up);
+	vec2 look = vec2(sin(turn * 6.28318), cos(turn * 6.28318));
+	float torn = fwidth(far);  // metres to the next pixel, which is far across a ridge
+	vec3 hazy = vec3(0.120, 0.235, 0.315);
+	float haze = 1.0 - exp(-far / 14000.0);
+	float wet = smoothstep(0.35, 0.65, kind.b);
+	vec3 c = vec3(0.0);
+	if (wet < 1.0) {
+		vec2 at = far * look;  // in metres
+		vec4 broad = noises((at + height * 1.3) / 300.0);
+		// Ribs and gullies, large and small. Snow and scree lie in the gullies, and the ribs are bare.
+		float turned = smoothstep(0.3, 0.7, lean.x * lean.x / (dot(lean.xy, lean.xy) + 0.001));
+		vec2 bent = at + (broad.rg - 0.5) * 130.0;
+		vec4 big = mix(vec4(0.5), gullies(bent, height, 85.0, turned), smoothstep(80.0, 30.0, torn));
+		vec4 less = mix(vec4(0.5), gullies(bent + 400.0, height, 30.0, turned), smoothstep(28.0, 10.0, torn));
+		vec4 small = grains(vec2(q0.x * 1.3 + q0.y * 0.7, q0.y * 1.1 - q0.x * 0.7) + 9.0, 700.0 / far);
+		float steep = smoothstep(0.12, 0.42, 1.0 - lean.z);
+		float gully = big.r * 0.6 + less.r * 0.4;
+		float rough = gully * 0.6 + small.r * 0.4;
+		lean.xy += ((big.gb - 0.5) * 0.45 + (less.gb - 0.5) * 0.30) * (0.35 + 0.65 * steep);
+		lean = normalize(lean);
 
-	// The ground: heath and bog, then stones, then snow where it can lie.
-	vec4 small = grains(p * vec2(1.0, 1.4) + 9.0, 850.0 / far);
-	vec4 least = grains(p + 23.0, 330.0 / far);
-	float rough = grains(p, 5000.0 / far).r * 0.42 + grains(p * 1.7 + 5.0, 2200.0 / far).r * 0.26 + small.r * 0.19 + least.r * 0.13;
-	// Crags, that are too small for the picture.
-	lean.xy += (small.gb - 0.5) * 0.55 * smoothstep(0.98, 0.80, lean.z) + (least.gb - 0.5) * 0.28;
-	lean = normalize(lean);
-	vec3 c = mix(mix(vec3(0.27, 0.265, 0.215), vec3(0.20, 0.195, 0.18), smoothstep(0.45, 0.6, rough)), vec3(0.34, 0.36, 0.38), clamp(kind.g + smoothstep(350.0, 650.0, height), 0.0, 1.0));
-	c *= 0.72 + 0.5 * rough;
-	float snow = smoothstep(-90.0, 130.0, height - SNOW + (rough - 0.5) * 420.0 - (0.93 - lean.z) * 700.0);
-	c = mix(c, vec3(0.86, 0.92, 0.98), snow);
-	// Bare birch woods with some spruce. Where you can't tell the trees apart, only their mean is left.
-	float stand = noise(place / 330.0) * 0.6 + noise(place / 120.0 + 7.0) * 0.4;
-	vec2 tree = vec2(0.45, 0.5);
-	if (far < 9000.0 && kind.r > 0.0) {
-		tree = mix(trees(q0, clamp(460.0 / far, 0.12, 0.85), smoothstep(0.5, 0.6, stand)), tree, smoothstep(3500.0, 9000.0, far));
-		tree.x *= mix(1.0, 0.7 + 0.6 * noise(q0 * 22.0), smoothstep(1600.0, 500.0, far));  // twigs
+		// Heath, browner low down, then stones, then snow.
+		float high_up = smoothstep(300.0, 600.0, height);
+		c = mix(vec3(0.185, 0.165, 0.140), vec3(0.235, 0.240, 0.250), max(high_up, kind.g * 0.7));
+		c *= 0.55 + 0.9 * rough;
+		float lies = (height - SNOW) / 330.0 + (gully - 0.5) * (1.6 + 2.6 * steep) + (small.g - 0.5) * 0.7 - steep * 0.55 + (broad.b - 0.5) * 0.5;
+		float snow = 0.93 * smoothstep(-0.25, 0.75, lies);
+		c = mix(c, vec3(0.80, 0.86, 0.92), snow);
+
+		// Woods, thinner towards the tree line, and none where avalanches run.
+		float edge = kind.r + (gully - 0.5) * 0.9 * smoothstep(90.0, 300.0, height) + (small.b - 0.5) * 0.5;
+		edge = smoothstep(0.30, 0.70, edge);
+		if (edge > 0.0) {
+			float stand = broad.a * 0.65 + big.a * 0.35;
+			float firs = 0.85 * smoothstep(0.46, 0.62, stand) * smoothstep(260.0, 110.0, height);
+			float size = clamp(460.0 / far, 0.05, 0.85);
+			float seen = smoothstep(3.0, 7.0, size / soft);  // how many pixels tall a tree is
+			vec3 tree = vec3(0.34 + 0.22 * (small.a - 0.5), 0.5, firs);
+			if (seen > 0.0) {
+				tree = mix(tree, trees(q0, size, firs), seen);
+			}
+			vec3 wood = mix(vec3(0.060, 0.062, 0.068), vec3(0.330, 0.300, 0.290), tree.x * (0.8 + 0.4 * tree.y));
+			wood = mix(wood, mix(vec3(0.030, 0.045, 0.042), vec3(0.110, 0.150, 0.125), tree.x), tree.z);
+			wood *= 0.75 + 0.5 * broad.g;
+			c = mix(c, wood, edge * (1.0 - 0.6 * snow));
+			lean = mix(lean, normalize(lean + vec3(0.0, 0.0, 0.5)), edge);  // crowns are round
+		}
+		// The moon lights the slopes that lean towards it, and the sky what lies open to it.
+		float lit = max(0.0, dot(lean, moon));
+		c *= vec3(0.36, 0.45, 0.58) * (0.35 + 0.65 * lean.z) * (0.75 + 0.5 * gully) + vec3(0.72, 0.84, 0.98) * lit * 1.5;
+		c = mix(c, hazy, 0.16 + 0.68 * haze);
 	}
-	float spruce = smoothstep(0.54, 0.62, stand + (tree.y - 0.5) * 0.30) * smoothstep(320.0, 140.0, height);
-	vec3 wood = mix(vec3(0.080, 0.080, 0.085), vec3(0.330, 0.305, 0.300), tree.x * (0.8 + 0.4 * tree.y));
-	wood = mix(wood, mix(vec3(0.035, 0.055, 0.050), vec3(0.125, 0.175, 0.145), tree.x), spruce);
-	wood *= 0.80 + 0.40 * noise(place / 210.0 + 31.0);
-	float edge = smoothstep(0.35, 0.65, kind.r + (rough - 0.5) * 0.7 + (tree.y - 0.5) * 0.25);
-	c = mix(c, wood, edge * (1.0 - 0.75 * snow));
-	lean = mix(lean, normalize(lean + vec3(0.0, 0.0, 0.5)), edge);  // crowns are round
-
-	// The moon lights the slopes that lean towards it, and the sky what lies open to it.
-	float lit = max(0.0, dot(lean, moon));
-	c *= vec3(0.33, 0.44, 0.60) * (0.35 + 0.65 * lean.z) + vec3(0.72, 0.84, 0.98) * lit * 1.5;
-
-	// The fjord mirrors the mountains and the sky between them, and breaks the moon into glints.
-	float below = max(-up, 0.05);
-	vec2 q = vec2(turn * 360.0 * 1.57, below * 30.0);
-	float ripple = noise(q + vec2(TIME * 0.10, TIME * 0.35)) * 0.6 + noise(q * vec2(2.7, 2.1) - vec2(TIME * 0.22, 0.0)) * 0.4;
-	vec3 water = mix(vec3(0.060, 0.115, 0.165), vec3(0.135, 0.245, 0.325), smoothstep(top - 1.5, top + 2.5, below + 1.4 + ripple * 2.2));
-	water *= 0.86 + 0.28 * ripple;
-	float off = mod(turn * 360.0 - degrees(atan(moon.x, moon.y)) + 540.0, 360.0) - 180.0;
-	float wide = 1.7 + 0.45 * below;
-	float path = exp(-off * off / (wide * wide));
-	water += vec3(0.74, 0.82, 0.86) * path * (0.10 + 0.95 * smoothstep(0.56 - 0.10 * path, 0.74, ripple));
-
-	// Haze.
-	float haze = 1.0 - exp(-far / 9000.0);
-	c = mix(c, vec3(0.120, 0.235, 0.315), 0.22 + 0.62 * haze);
-	water = mix(water, vec3(0.120, 0.235, 0.315), 0.10 + 0.5 * haze);
-	c = mix(c, water, smoothstep(0.35, 0.65, kind.b));
+	if (wet > 0.0) {
+		// The fjord. The waves lean 7 degrees or so in this wind, so what it mirrors is smeared upwards:
+		// some sky even below the mountains. Gusts roughen it in patches, that go with the wind.
+		float below = max(-up, 0.05);
+		float off = mod(turn * 360.0 - degrees(atan(moon.x, moon.y)) + 540.0, 360.0) - 180.0;
+		float out_ = min(eye / tan(radians(below)), 9000.0);
+		vec2 on = look * out_ - downwind * 6.0 * TIME;
+		float gust = noise(vec2(dot(on, downwind) / 700.0, dot(on, vec2(-downwind.y, downwind.x)) / 190.0));
+		vec2 q = vec2(turn * 360.0 * 1.57, below * 30.0);
+		float ripple = noise(q + vec2(TIME * 0.10, TIME * 0.35)) * 0.6 + noise(q * vec2(2.7, 2.1) - vec2(TIME * 0.22, 0.0)) * 0.4;
+		float sky = 1.0 - smoothstep(-6.0, 15.0, top - below - (ripple - 0.5) * 9.0);
+		vec3 water = mix(vec3(0.045, 0.090, 0.130), vec3(0.140, 0.255, 0.335), sky);
+		water *= 0.70 + 0.25 * ripple + 0.40 * (1.0 - gust);
+		float wide = 9.7 * (moon.z + sin(radians(below)));
+		float path = exp(-off * off / (wide * wide));
+		water += vec3(0.74, 0.82, 0.86) * path * (0.10 + 0.95 * smoothstep(0.60 - 0.12 * path - 0.08 * gust, 0.76, ripple));
+		water = mix(water, hazy, 0.08 + 0.45 * haze);
+		c = mix(c, water, wet);
+	}
 	if (eaten > 0.0) {
 		float from = degrees(acos(clamp(dot(normalize(way), nest), -1.0, 1.0)));
 		c *= light * (1.0 - 0.96 * smoothstep(-9.0, 5.0, eaten - from + (noise(q0 * 0.6) - 0.5) * 8.0));
@@ -197,6 +231,8 @@ func _ready() -> void:
 	m.set_shader_parameter("tall", float(Valley.TALL))
 	m.set_shader_parameter("eye", Valley.EYE)
 	m.set_shader_parameter("facing", NightSky.FACING)
+	var wind := _to_map(Vector3(Wilds.DOWNWIND.x, 0, Wilds.DOWNWIND.y))
+	m.set_shader_parameter("downwind", Vector2(wind.x, wind.y))
 	var ring := CylinderMesh.new()
 	ring.top_radius = RADIUS
 	ring.bottom_radius = RADIUS
@@ -315,7 +351,7 @@ func _lay_roads() -> void:
 		var lean := absf(along.normalized().y)
 		var wide := rad_to_deg(WIDE / far) * lerpf(maxf(0.004, tan(deg_to_rad(-at.y))), 1.0, lean)
 		var side := (at - before).orthogonal().normalized() * maxf(wide, THIN) * 0.5
-		var haze := 0.22 + 0.62 * (1.0 - exp(-far / 9000.0))
+		var haze := 0.16 + 0.68 * (1.0 - exp(-far / 14000.0))  # as in LAND
 		var c := Color(0.36, 0.42, 0.45).lerp(Color(0.120, 0.235, 0.315), haze)
 		# Trees along it hide some of it, and all the more where you see it from the side.
 		c.a = clampf(wide / THIN, 0.2, 0.8) * (0.72 + 0.28 * sin(i * 0.9) * sin(i * 0.37 + 1.0))
