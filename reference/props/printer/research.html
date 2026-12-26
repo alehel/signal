@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The station's printer: Epson LQ or OKI Microline?</title>
+<style>
+:root{--bg:#f6f5ef;--ink:#23272b;--dim:#5f635f;--line:#d2cfc0;--card:#fffef9;--blue:#2f5f8f;--bar:#e3ebdf}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1e1f;--ink:#e4e2d8;--dim:#a3a59c;--line:#3c3f3d;--card:#25282a;--blue:#8fbbe6;--bar:#2c342d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif}
+main{max-width:50rem;margin:0 auto;padding:2.5rem 1.2rem 5rem}
+h1{font-size:2rem;line-height:1.2;margin:0 0 .5rem}h2{margin:3rem 0 .6rem;font-size:1.4rem}h3{margin:1.8rem 0 .4rem;font-size:1.08rem}
+p,ul,ol{margin:.6rem 0}a{color:var(--blue)}.dim{color:var(--dim)}
+code{font:.88em ui-monospace,Menlo,monospace;background:var(--bar);padding:.1em .3em;border-radius:3px;overflow-wrap:anywhere}
+.wrap{overflow-x:auto;margin:1rem 0}table{border-collapse:collapse;width:100%;font-size:.94rem}
+th,td{text-align:left;vertical-align:top;padding:.45rem .7rem;border-bottom:1px solid var(--line)}th{font-weight:600}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.8rem 1.1rem;margin:1.2rem 0}
+figure{margin:1.4rem 0}figure svg{width:100%;min-width:660px;display:block}figcaption{color:var(--dim);font-size:.9rem}
+.sw{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.2em;border:1px solid var(--line);border-radius:3px;margin-right:.4em}
+</style>
+</head>
+<body><main>
+<h1>The station's printer: Epson LQ or OKI Microline?</h1>
+<p class="dim">Research for the model in <code>scripts/models/printer.gd</code>, 26 December 2026. The game is set on 14 October 1994. This was written before the new model was built; <code>README.md</code> beside it says how that turned out.</p>
+
+<div class="box">
+<p><strong>Build the Epson LQ-570, from 1991.</strong> It is the right age and fits on the filing cabinet. It has a setting made for Norwegian text, and we have its full manual and photos of the front and back.</p>
+<p>The OKI Microline 390 would be just as believable. But I found no photo of one from before 1994, so we would have to guess what it looked like.</p>
+</div>
+
+<h2>What you need to know first</h2>
+<p>A <strong>matrix printer</strong> has a print head with a column of tiny pins. The head runs back and forth, and the pins hit an ink ribbon against the paper. Each letter is a pattern of dots. All the printers here have 24 pins; cheaper ones had 9.</p>
+<p>The paper is one long strip, folded like a fan. It has holes down both sides, and a <strong>tractor</strong>, a pair of toothed belts, pulls it along by those holes. You tear off a page where it is perforated. An "80-column" printer takes narrow paper, and a "136-column" one takes wide paper.</p>
+
+<h3>How our game uses it</h3>
+<ol>
+<li>At the computer, the player presses <strong>Print</strong>. <code>_print()</code> in <code>scripts/intro.gd</code> starts the sound.</li>
+<li><code>_feed()</code> moves the page up a line at a time, for 4.4 seconds. It ends up in <code>Printer.feed(part)</code>, where <code>part</code> goes from 0 to 1.</li>
+<li>The player clicks the printer to tear the page off. From then on they carry it (<code>scripts/sheet.gd</code>).</li>
+</ol>
+<p>The page matters: it is the only place that says how to tune the receiver. A new model must keep all of this working.</p>
+
+<h2>The two families</h2>
+<div class="wrap"><table>
+<tr><th></th><th>Epson LQ-570 (LQ-1070)</th><th>OKI Microline 390 (391)</th></tr>
+<tr><td>Age</td><td>Manual © 1991; service manual first issued 20 June 1991 [1, 2]</td><td>Launch date not found. The service guide's first edition is from April 1994, and covers the 390, 391 and the Plus versions [4]</td></tr>
+<tr><td>Width × depth × height</td><td>434 × 368 × 151 mm (LQ-1070: 609 mm wide) [1]</td><td>399 × 345 × 117 mm (391: 551 mm wide), without knob, cover and paper separator [4]</td></tr>
+<tr><td>Weight</td><td>6.1 kg (8.4 kg) [1]</td><td>8.4 kg (10.1 kg) [4]</td></tr>
+<tr><td>Widest fan-fold paper</td><td>254 mm (406 mm) [1]</td><td>254 mm (406 mm) [4]</td></tr>
+<tr><td>Speed, 10 letters per inch</td><td>Draft 210, best quality 70 letters a second [1]</td><td>Draft 225, best quality 75 letters a second [4]</td></tr>
+<tr><td>Noise</td><td>Not found</td><td>57 dBA, or 52 in quiet mode [4]</td></tr>
+<tr><td>Settings</td><td>12 tiny switches behind a small door in front [1]</td><td>A menu that it prints on paper [4, 5]</td></tr>
+<tr><td>Norwegian letters</td><td>Yes, a table named "PC 865 (Norway)" [1]</td><td>Yes in a later version, the 390 FB [5]</td></tr>
+<tr><td>Photos</td><td>Front and back of the exact model [6]</td><td>None found from before 1994</td></tr>
+</table></div>
+<p>The LQ-1070 and the 391 are the wide versions. The LQ-1070 is out: at 609 mm it is wider than our filing cabinet, which is 586 mm.</p>
+
+<h3>Others in the Epson LQ series</h3>
+<p>These dates are from Epson's own list, which appears to be for the American market [3]. The LQ-570 itself isn't on it.</p>
+<div class="wrap"><table>
+<tr><th>Model</th><th>Launched</th><th>Right for October 1994?</th></tr>
+<tr><td>LQ-500, 800, 850, 950, 1000, 1050, 1500</td><td>By about 1987 [8]</td><td>Yes, as an old machine</td></tr>
+<tr><td>LQ-2550</td><td>August 1988</td><td>Yes, but a big and costly one</td></tr>
+<tr><td>LQ-870 and 1170</td><td>June 1991</td><td>Yes</td></tr>
+<tr><td>LQ-570+</td><td>April 1993</td><td>Yes. Nearly the same as the LQ-570</td></tr>
+<tr><td>LQ-1070+</td><td>July 1993</td><td>Yes, but too wide for us</td></tr>
+<tr><td>LQ-300</td><td>November 1994</td><td><strong>No, a month too late</strong></td></tr>
+</table></div>
+
+<h2>The LQ-570 up close</h2>
+<figure><div class="wrap">
+<svg viewBox="0 0 900 230" role="img" aria-label="Drawing of the LQ-570's control panel" font-family="system-ui,sans-serif" font-size="11" fill="#33383c">
+<rect width="900" height="230" rx="8" fill="#d6d5ca"/>
+<rect x="14" y="40" width="96" height="140" fill="#cbc9bb" stroke="#8d8b7e"/><path d="M14 74H110" stroke="#8d8b7e"/><text x="62" y="200" text-anchor="middle">Door: DIP switches</text>
+<rect x="124" y="30" width="762" height="160" fill="#eef4f6" stroke="#aab"/>
+<rect x="130" y="36" width="190" height="148" fill="#b4cfe0"/>
+<g><path stroke="#222" stroke-width="3" d="M138 56h12M138 80h12M138 104h12M138 128h12M138 152h12M212 56h12M212 80h12M212 104h12M212 128h12M212 152h12"/>
+<text x="154" y="60">Draft</text><text x="154" y="84">Courier</text><text x="154" y="108">Roman</text><text x="154" y="132">Sans serif</text><text x="154" y="156">Prestige</text>
+<text x="228" y="60">Script</text><text x="228" y="84">Script C</text><text x="228" y="108">Orator</text><text x="228" y="132">Orator-S</text><text x="228" y="156">OCR-B</text></g>
+<text x="299" y="138" text-anchor="middle">FONT</text><rect x="282" y="146" width="34" height="24" rx="3" fill="#e6e4d8" stroke="#8d8b7e"/>
+<rect x="326" y="36" width="76" height="148" fill="#b4cfe0"/><path stroke="#222" stroke-width="3" d="M334 56h12"/><text x="364" y="138" text-anchor="middle" font-size="10">CONDENSED</text><rect x="347" y="146" width="34" height="24" rx="3" fill="#e6e4d8" stroke="#8d8b7e"/>
+<path stroke="#222" stroke-width="3" d="M412 50h12M412 72h12M412 104h12M412 128h12M412 152h12M500 50h12"/>
+<rect x="408" y="88" width="136" height="96" fill="#b4cfe0"/><path stroke="#222" stroke-width="3" d="M412 104h12M412 128h12M412 152h12"/>
+<text x="428" y="54">MULTI-PART</text><text x="428" y="76">PAPER OUT</text><text x="516" y="54">DATA</text><text x="428" y="108">BIN 1</text><text x="428" y="132">BIN 2</text><text x="428" y="156">TEAR OFF</text><rect x="500" y="146" width="34" height="24" rx="3" fill="#e6e4d8" stroke="#8d8b7e"/>
+<path d="M556 130V56H790V130" fill="none" stroke="#5a4a9a" stroke-width="4"/><rect x="620" y="44" width="110" height="18" fill="#5a4a9a"/><text x="675" y="57" text-anchor="middle" fill="#fff" font-size="10">BUFFER CLEAR</text>
+<text x="666" y="80" text-anchor="middle">MICRO FEED</text><text x="636" y="104" text-anchor="middle" font-size="15">↓</text><text x="700" y="104" text-anchor="middle" font-size="15">↑</text>
+<text x="577" y="138" text-anchor="middle">ALT</text><text x="636" y="138" text-anchor="middle">LF/FF</text><text x="702" y="138" text-anchor="middle" font-size="10">LOAD/EJECT</text><text x="766" y="138" text-anchor="middle">PAUSE</text><path stroke="#222" stroke-width="3" d="M760 112h12"/>
+<g fill="#e6e4d8" stroke="#8d8b7e"><rect x="560" y="146" width="34" height="24" rx="3"/><rect x="619" y="146" width="34" height="24" rx="3"/><rect x="685" y="146" width="34" height="24" rx="3"/><rect x="749" y="146" width="34" height="24" rx="3"/><rect x="804" y="118" width="70" height="58" rx="4"/></g>
+<rect x="798" y="36" width="82" height="76" fill="#b4cfe0"/><path stroke="#222" stroke-width="3" d="M833 56h12"/><text x="839" y="96" text-anchor="middle">OPERATE</text>
+</svg></div>
+<figcaption>Our own drawing of the panel, after photos of the LQ-570 and the LQ-570+ [6, 7]. The short black lines are lamps. Blurred names were checked against the list of fonts in the manual [1].</figcaption></figure>
+
+<h3>Lamps</h3>
+<div class="wrap"><table>
+<tr><th>Lamp</th><th>Colour</th><th>On when</th></tr>
+<tr><td>OPERATE</td><td>Green</td><td>The printer is switched on</td></tr>
+<tr><td>PAUSE</td><td>Orange</td><td>It isn't ready to print. It flickers when the head is too hot; printing goes on by itself once it has cooled</td></tr>
+<tr><td>DATA</td><td>Orange</td><td>Something is waiting to be printed</td></tr>
+<tr><td>MULTI-PART</td><td>Green</td><td>The lever is set for thick paper, which slows it down. Blinks when you can adjust the paper</td></tr>
+<tr><td>PAPER OUT</td><td>Red</td><td>There is no paper</td></tr>
+<tr><td>BIN 1, BIN 2</td><td>Green</td><td>That tray of an optional sheet feeder is in use</td></tr>
+<tr><td>TEAR OFF</td><td>Yellow</td><td>The paper has been moved up so you can tear it</td></tr>
+<tr><td>CONDENSED, fonts</td><td>Green</td><td>That one is chosen</td></tr>
+</table></div>
+<p>All from the user's guide [1]. A separate Epson guide calls PAUSE and DATA yellow.</p>
+
+<h3>Buttons</h3>
+<ul>
+<li><strong>PAUSE</strong> stops the printing, and starts it again.</li>
+<li><strong>LF/FF</strong> moves the paper one line when tapped, and to the next page when held.</li>
+<li><strong>LOAD/EJECT</strong> loads the paper, or backs it out.</li>
+<li><strong>TEAR OFF</strong> moves the page up to the edge where you tear it. Press again to take it back.</li>
+<li><strong>FONT</strong> steps through ten fonts, and <strong>CONDENSED</strong> makes the letters narrow.</li>
+<li><strong>ALT</strong> with LF/FF or LOAD/EJECT moves the paper 1/180 inch at a time. ALT with PAUSE empties the memory.</li>
+</ul>
+
+<h3>The case</h3>
+<ul>
+<li>A pale grey-beige box. The upper part juts out over a narrower base, and the front has a rounded ridge along it.</li>
+<li>In the middle of the base is a flap that folds down, for feeding single sheets from the front.</li>
+<li>On top is a smoked, see-through cover with a grid of ribs. Its back half is hinged and tips up.</li>
+<li>Behind that is a beige paper guide with two sliding edge guides. It lies flat when you use fan-fold paper.</li>
+<li>A round, sunken knob sits on the right side. The lever for the kind of paper is at the right of the cover.</li>
+<li>At the back, seen from behind: the printer cable on the left, two earth screws beside it, and the power cord on the right.</li>
+</ul>
+
+<h3>Sizes and colours for the model</h3>
+<p>Only the overall size is published. I estimated the rest from two photos taken at an angle, so it may be off by 8% or so.</p>
+<div class="wrap"><table>
+<tr><th>Part</th><th>Size</th></tr>
+<tr><td>Control panel</td><td>About 260 × 38 mm, ending 12 mm from the right edge</td></tr>
+<tr><td>Small door for the switches</td><td>About 37 × 38 mm, just left of the panel</td></tr>
+<tr><td>Flap in front</td><td>About 268 mm wide</td></tr>
+</table></div>
+<p>The light in the photos affects these samples, and old plastic yellows.</p>
+<p><span class="sw" style="background:#d5dbd8"></span><code>#D5DBD8</code> back · <span class="sw" style="background:#b7b9b3"></span><code>#B7B9B3</code> front · <span class="sw" style="background:#bed5e3"></span><code>#BED5E3</code> panel · <span class="sw" style="background:#41376d"></span><code>#41376D</code> frame round the buttons · <span class="sw" style="background:#7090ca"></span><code>#7090CA</code> lever at the left (LQ-570+)</p>
+
+<h2>What could become a puzzle</h2>
+<p>None of this is in the game. It is what the real one gives us to work with.</p>
+<ul>
+<li><strong>Letters that come out wrong.</strong> For Norwegian text, switches 1-1 to 1-4 must be off, on, on, on. That gives table PC 865 (Norway). They only take effect when the printer is next switched on.</li>
+<li><strong>Page length.</strong> For 12-inch paper, switch 2-1 is on and 2-2 off.</li>
+<li><strong>Self-test.</strong> Hold LF/FF or LOAD/EJECT while switching it on. It prints its own switch settings.</li>
+<li><strong>Data dump.</strong> Hold both. It then prints every code it receives as hexadecimal numbers, with the text beside it. That suits a game about decoding.</li>
+<li><strong>Beeps.</strong> Three short ones: no paper. Five long ones: the head is stuck [2].</li>
+<li><strong>A page left waiting.</strong> If PAUSE is on, the job sits in the memory (8 KB) until someone presses it.</li>
+</ul>
+
+<h2>What was wrong with the model we had</h2>
+<div class="wrap"><table>
+<tr><th>Now</th><th>The real thing</th></tr>
+<tr><td>The case is 501 mm wide</td><td>Narrow ones were 399–434 mm, and wide ones 551–609 mm. Ours is in between</td></tr>
+<tr><td>The page is 360 × 457 mm</td><td>Its shape is right for narrow 12-inch paper, 240 × 305 mm, but it is 1.5 times too big</td></tr>
+<tr><td>Letters of 5 × 7 dots</td><td>24 pins make finer letters: OKI's coarsest is 9 × 7. The game's font is shared with the computer, so I would leave it</td></tr>
+</table></div>
+<p>The timing is already good. At 210 letters a second, a full line of 80 takes 0.38 seconds, and our printer does one every 0.4.</p>
+
+<h2>What we don't know</h2>
+<ul>
+<li>Whether this printer was sold or used in Norway. The Norwegian table shows that Epson had the market in mind, but I found no Norwegian advert, price or owner.</li>
+<li>When the first Microline 390 came out, and what it looked like.</li>
+<li>How loud the LQ-570 is.</li>
+<li>What the left side and the underside look like. The left side is only known from the LQ-570+.</li>
+<li>Any recording of its sound.</li>
+</ul>
+
+<h2>Sources</h2>
+<p>The photos aren't ours, so they are only linked.</p>
+<ol>
+<li><a href="https://files.support.epson.com/pdf/lq570_/lq570_u1.pdf">Epson LQ-570/1070 User's Guide</a>, 1991. Drawings of all parts on page 4 of the introduction, lamps and buttons on 3-2 to 3-5, switches on 3-6 to 3-12, faults in chapter 6, measures on 7-7.</li>
+<li><a href="https://archive.org/stream/printermanual-epson-lq-570-lq1070-service-manual/epsonlq-570lq1070servicemanual_djvu.txt">Epson LQ-570/1070 Service Manual</a>, 1991, as scanned text. I used it for dates and beeps only; parts of it were hard to read.</li>
+<li><a href="https://files.support.epson.com/pdf/general/prodhist.pdf">Epson product history</a>, a list made in 2002.</li>
+<li><a href="http://www.fireballpc.com/Laser_Printer_Manuals/Okidata/MICROLINE%20ML390,%20ML391%20Service%20Manual.pdf">Okidata ML390/391 Service Guide</a>. Measures on page 7, noise on 9, the panel on 122 and 123.</li>
+<li><a href="https://printego.de/mediafiles/pdf/Nadeldrucker/OKI/Oki%20Microline%20390-handbuch.pdf">OKI Microline 390 FB handbook</a>, German. A later flatbed version.</li>
+<li><a href="https://recycledgoods.com/epson-lq-570-dot-matrix-printer/">Recycled Goods, LQ-570</a>. Photos of the exact model: front at an angle, back, badge and self-test. The best source for the look.</li>
+<li>LQ-570+, the sister model: <a href="https://www.tvfilmprops.co.uk/det/4681/Epson-LQ-570-Printer/">TV Film Props</a>, with the cover open and a readable panel, and <a href="https://commons.wikimedia.org/wiki/File:Epson_LQ570+_with_CSF.JPG">Wikimedia Commons</a>, from the left (by Corvair, CC BY-SA 4.0).</li>
+<li><a href="https://www.computerhistory.org/collections/catalog/102774508">Computer History Museum</a>, press photos of older LQ models, about 1987.</li>
+</ol>
+</main></body></html>

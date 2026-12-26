@@ -22,7 +22,7 @@ const USABLE := {
 	"computer": [AABB(Vector3(-0.29, 0.74, -0.65), Vector3(0.58, 0.69, 0.52)), AABB(Vector3(-0.24, 0.74, -0.13), Vector3(0.48, 0.05, 0.32))],
 	"desk lamp": [AABB(Vector3(-0.86, 1.15, -0.30), Vector3(0.22, 0.18, 0.23)), AABB(Vector3(-1.06, 0.74, -0.44), Vector3(0.20, 0.38, 0.18))],
 	"bed lamp": [AABB(Vector3(-1.59, 0.56, 10.57), Vector3(0.23, 0.33, 0.23))],
-	"printer": [AABB(Vector3(-2.12, 1.12, -0.56), Vector3(0.58, 0.40, 0.46))],
+	"printer": [AABB(Vector3(-2.10, 1.13, -0.58), Vector3(0.53, 0.45, 0.49))],
 }
 ## The lights. The first one of each room is on the ceiling and has a switch by the door.
 const ROOM_LIGHTS := {
@@ -430,6 +430,8 @@ func _aim(tower: Node3D, head: Node3D, at: Vector2) -> void:
 ## of the paper shows, ready for what comes next.
 func feed(part: float) -> void:
 	_printer.feed(part)
+	if is_dead:
+		_printer.show_state("off")
 
 
 ## You have sat down for good: the phone is quiet and on its hook, and the monitor
@@ -474,6 +476,7 @@ func black_out() -> void:
 		var m := part.material_override as StandardMaterial3D
 		if m and m.emission_enabled:
 			m.emission_energy_multiplier = 0.0
+	_printer.show_state("off")
 	_exits.face.albedo_color = Color.BLACK
 
 

@@ -35,6 +35,20 @@ const REPORTS := {
 		"display-call": ["telephone, off the hook", 0.0, -75.0, 2.1, Vector3(0.026, 0.040, -0.030)],
 		"off-the-hook": ["telephone, off the hook", 20.0, -45.0, 1.5, Vector3(0.0, 0.03, 0.01)],
 	},
+	"printer": {
+		"front": ["printer", 0.0, -15.0, 2.0, Vector3(0.0, 0.08, 0.0)],
+		"above": ["printer", 0.0, -89.0, 1.9, Vector3(0.0, 0.08, -0.03)],
+		"from-the-right": ["printer", 32.0, -28.0, 1.9, Vector3(0.0, 0.07, 0.0)],
+		"from-the-left": ["printer", -38.0, -30.0, 1.9, Vector3(0.0, 0.07, 0.0)],
+		"right-side": ["printer", 90.0, -6.0, 2.0, Vector3(0.0, 0.07, -0.04)],
+		"left-side": ["printer", -90.0, -6.0, 2.0, Vector3(0.0, 0.07, -0.04)],
+		"back": ["printer", 180.0, -25.0, 1.8, Vector3(0.0, 0.07, -0.1)],
+		"panel": ["printer", 0.0, 5.0, 4.2, Vector3(0.0745, 0.078, 0.18)],
+		"printing": ["printer, printing", 25.0, -22.0, 1.5, Vector3(0.0, 0.16, 0.0)],
+		"page-ready": ["printer, page ready", 25.0, -22.0, 1.3, Vector3(0.0, 0.20, 0.0)],
+		"panel-page-ready": ["printer, page ready", 0.0, 5.0, 4.2, Vector3(0.0745, 0.078, 0.18)],
+		"no-power": ["printer, no power", 0.0, 5.0, 4.2, Vector3(0.0745, 0.078, 0.18)],
+	},
 }
 const REPORT_SIZE := Vector2i(1200, 800)
 
@@ -123,10 +137,13 @@ var MODELS := {
 	"office chair": func(ws: Workshop, n: Node3D) -> void: OfficeChair.new(ws).build(n),
 	"receiver rack": func(ws: Workshop, n: Node3D) -> void: ReceiverRack.new(ws).build(n),
 	"filing cabinet": func(ws: Workshop, n: Node3D) -> void: FilingCabinet.new(ws).build(n),
-	"printer": func(ws: Workshop, n: Node3D) -> void:
+	"printer": func(ws: Workshop, n: Node3D) -> void: Printer.new(ws).build(n),
+	"printer, printing": func(ws: Workshop, n: Node3D) -> void: _run_printer(Printer.new(ws), n, 0.65),
+	"printer, page ready": func(ws: Workshop, n: Node3D) -> void: _run_printer(Printer.new(ws), n, 1.0),
+	"printer, no power": func(ws: Workshop, n: Node3D) -> void:
 		var printer := Printer.new(ws)
 		printer.build(n)
-		printer.feed(1.0),  # or the page would hang out below: it waits inside the cabinet
+		printer.show_state("off"),
 	"wall shelf": func(ws: Workshop, n: Node3D) -> void: WallShelf.new(ws).build(n),
 	"binders": func(ws: Workshop, n: Node3D) -> void: Binders.new(ws).build(n),
 	"globe": func(ws: Workshop, n: Node3D) -> void: Globe.new(ws).build(n),
@@ -273,6 +290,12 @@ func _ring_phone(phone: Telephone, n: Node3D, state: String) -> void:
 	phone.show_state(state)
 	if state == "call":  # you are out of view, up to the left, with the handset
 		phone.hold(Transform3D(Basis.IDENTITY, Vector3(-0.1, 0.55, 0.35)), 1.0)
+
+
+## Less than about half of the page would hang out below: in the game it waits inside the cabinet.
+func _run_printer(printer: Printer, n: Node3D, part: float) -> void:
+	printer.build(n)
+	printer.feed(part)
 
 
 func _tip_dish(telescope: RadioTelescope, n: Node3D) -> void:
