@@ -22,10 +22,11 @@ const REACH := 4.6         ## How close to the middle of it you can walk, but fo
 const LANDING := Rect2(3.2, -2.05, 1.9, 1.2)  ## In front of the door, as high as the floor.
 const STEP := 0.3          ## One more step leads down from there.
 const BESIDE := 1.75       ## From the middle of the road to the fence.
-const FARM_GATE := 0.28    ## How far along the road to the coast its gate is. That one stays shut.
+const FARM_GATE := 0.28    ## How far along the road to the coast its gate is. You can't open that one.
 const GATE := 0.9          ## The same for the gate to the dishes, on the road that leads there.
 const GATE_HALF := 1.95
 const GATE_FAR := 1.75     ## How far that one opens, in radians.
+const FARM_FAR := 1.6      ## And the farm gate, for the van.
 const SWING_SEC := 2.6
 const CODE := [1, 0, 2, 6]  ## NRK P3 is on 102,6 there. An e-mail hints at it (Console.MAIL). The radio in the bedroom (models/radio.gd) is on that channel, and the note by it has the number.
 const VAN := Rect2(-ServiceVan.SIZE.x * 0.5, -ServiceVan.SIZE.z * 0.5, ServiceVan.SIZE.x, ServiceVan.SIZE.z)  ## The van seen from above.
@@ -67,7 +68,7 @@ const CELLS := 260         ## The land around the station, in metres.
 static var _channel := PackedFloat32Array()  ## For each of those: how far it is from the middle of the river,
 static var _surface := PackedFloat32Array()  ## and how high the water is there.
 
-var gate_open := false
+var gate_open := false   ## Whether you have opened the one to the dishes.
 var water: ShaderMaterial
 var dials := [0, 0, 0, 0]
 var small_car: Node3D
@@ -76,6 +77,9 @@ var _st: Station
 var _root: Node3D        ## What moves, or changes.
 var _gate: Node3D
 var _part := 0.0         ## How far that has opened, 0 to 1.
+var _farm: Node3D        ## The gate across the road to the coast,
+var _farm_part := 0.0    ## and the same for that.
+var _propped := [false, false]  ## Whether each of them stands open for the van; see departure.gd.
 var _lock: GateLock
 var _lock_at: Node3D     ## Where that is.
 
@@ -427,7 +431,9 @@ func _build_fences() -> void:
 	for p in farm:
 		_st._box(Vector3(0.18, 1.9, 0.18), _foot(p, 0.55), wood, null, 0.01)
 	var from := _foot(farm[0])
-	FarmGate.new(_st).build(_st._on_wall(from, -(farm[1] - farm[0]).angle()), farm[0].distance_to(farm[1]), _foot(farm[1]).y - from.y)
+	_farm = _st._on(_root, from, -(farm[1] - farm[0]).angle())
+	_st._moving.append(_farm)
+	FarmGate.new(_st).build(_farm, farm[0].distance_to(farm[1]), _foot(farm[1]).y - from.y)
 
 
 ## Two posts, the gate between them, and the lock on the post on the right.
@@ -501,12 +507,25 @@ func use(thing: String) -> bool:
 	return false
 
 
-## Moves the gate that is on its way.
+## Lets the gate to the dishes and the farm gate stand open for the van, or fall shut. If the van isn't on its way,
+## that happens at once. You can't get through either: the lock is not open, and the van is gone before you are there.
+func prop_open(gate: bool, farm: bool) -> void:
+	_propped = [gate, farm]
+	if _st.departure.state != "driving":
+		swing(INF)
+
+
+## Moves the gates that are on their way.
 func swing(delta: float) -> void:
-	var to := float(gate_open)
+	var farm := float(_propped[1])
+	if _farm_part != farm:
+		_farm_part = move_toward(_farm_part, farm, delta / SWING_SEC)
+		var ends := farm_posts()
+		_farm.rotation.y = -(ends[1] - ends[0]).angle() + smoothstep(0.0, 1.0, _farm_part) * FARM_FAR
+	var to := float(gate_open or _propped[0])
 	if _part == to:
 		return
 	_part = move_toward(_part, to, delta / SWING_SEC)
-	_st.plan.is_gate_open = _part > 0.8  # or you would walk through it
+	_st.plan.is_gate_open = gate_open and _part > 0.8  # or you would walk through it
 	var posts := gate_posts()
 	_gate.rotation.y = -(posts[1] - posts[0]).angle() + smoothstep(0.0, 1.0, _part) * GATE_FAR

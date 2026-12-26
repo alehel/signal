@@ -1,7 +1,8 @@
 class_name FarmGate
 extends RefCounted
-## The gate across the road to the coast: steel bars and a chain. It is always shut. n is at the foot of the post
-## on the left, on the ground, and the gate goes along +X from there.
+## The gate across the road to the coast: steel bars and a chain. It is shut, but for when
+## the service van leaves at the start of the game (see departure.gd). n is at the foot of the post
+## on the left, on the ground, and the gate goes along +X from there, and swings with n.
 
 var _ws: Workshop
 

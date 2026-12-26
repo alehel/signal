@@ -116,6 +116,21 @@ func _place_tray() -> void:
 		_cabinet.tray.transform = Transform3D(Basis.IDENTITY, PowerCabinet.tray_place())
 
 
+## The tray and the spares go with the van when it drives away, and are back with it; see departure.gd.
+func show_tray(on: bool) -> void:
+	_cabinet.tray.visible = on
+	for spare in _cabinet.spares:
+		spare.visible = on
+
+
+## Puts them where the van is now.
+func follow_van() -> void:
+	if _root and tray == "van":
+		_place_tray()
+		for i in _cabinet.spares.size():
+			_cabinet.spares[i].transform = _cabinet.tray.transform.translated_local(PowerCabinet.in_tray(i))
+
+
 func _place_fuses() -> void:
 	_place_tray()
 	for i in _cabinet.spares.size():

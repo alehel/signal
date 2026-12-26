@@ -3,7 +3,8 @@ extends Control
 ## The opening. First there are only stars, behind the menu (menu.gd). Once a game starts, you
 ## lower your head, and it turns out that you are standing on the roof of the station, looking up. Then you are
 ## free to walk around, and somewhere below you a phone starts to ring. It is in the control room. Answer it, and
-## someone tells you what hobbyists are talking about. Use the computer, and you sit down
+## someone tells you that the dish has been mended and is yours for the night, and what hobbyists are
+## talking about. As you come down, the van of the one who mended it drives away outside (see departure.gd). Use the computer, and you sit down
 ## at it, and look for the signal (see console.gd). You can get up again at any time: to
 ## fetch what the printer has printed, and to find the right star chart in the archive and hang
 ## it up (see charts.gd). Once you have the
@@ -37,7 +38,10 @@ signal finished
 
 const SPEAKER := "DR. MOE"
 const LINES := [
-	"Are you up? Have you seen the board tonight?",
+	"Are you up? They have just finished with the big dish.",
+	"The repairs should be complete. Give it a test drive tonight.",
+	"Point it wherever you like.",
+	"And have you seen the board?",
 	"Amateurs. A handful of them, and they all hear the same thing.",
 	"It's probably nothing. But you're the one with the big dish.",
 	"Take a look, would you?",
@@ -251,6 +255,7 @@ func _ready() -> void:
 		_enter("cover")
 		return
 	_take_room()
+	_station.departure.prepare()
 	_station.chair.rotation.y = deg_to_rad(-65)
 	_station.plan.is_up = true
 	_station.plan.doors["stair door"] = {"open": true, "part": 1.0}  # you came up that way
@@ -285,6 +290,7 @@ func _leave_screen() -> void:
 	_station.chair.rotation.y = 0.0
 	_station.plan.is_up = false
 	_station.coffee.finish()  # hours have gone by
+	_station.departure.come_back()
 	if outage:
 		_station.power.fail()
 		_station.power.restored.connect(_on_power_restored)
@@ -573,6 +579,8 @@ func _enter(phase: String) -> void:
 			Room.face_glass(_camera, get_viewport_rect().size)
 			room.surround()
 			_station.aim_dish(Console.TARGET)
+			if not is_back():
+				_station.departure.finish()
 			_station.feed(0.0)
 			_station.goggles.remove_visor()
 			_station = null
@@ -622,6 +630,9 @@ func _process(delta: float) -> void:
 				_enter("over")
 				_dark = 1.0
 				_shade.color.a = 1.0
+		if _phase in ["talk", "sit"] or _station.room == "outside" or _station.room == "control" and _station.departure.in_sight(_camera.global_transform):
+			_station.departure.begin()
+		_station.departure.run(delta)
 		_station.grounds.swing(delta)
 		_brew(delta)
 		_show_pointer(delta)
@@ -774,6 +785,8 @@ func _talk(delta: float) -> void:
 	if now / 3 != before / 3 and now < total and line[now] != " ":
 		synth.phone_voice(now)
 	_more.modulate.a = 1.0 if now == total and fmod(_clock, 0.9) < 0.55 else 0.0
+	if autoplay and _line == 2:
+		assert(_station.departure.state != "ready")
 	if now == total and _line == 1:
 		_shot_at(0.0, "00b-intro-talk")
 	if autoplay:
@@ -845,6 +858,7 @@ func _stroll() -> void:
 ## What --autoplay does at the computer: prints the thread and gets up for it, and then
 ## finds the signal.
 func _work() -> void:
+	assert(_station.departure.state == "gone" and not _station.van.body.visible)
 	assert(_station.charts.spots[Charts.HOOK].chart == Charts.NEEDED)
 	while not _console.is_on():
 		await _pause(0.2)
@@ -934,10 +948,11 @@ func _rescue() -> void:
 	var plan := _station.plan
 	var grounds := _station.grounds
 	var power := _station.power
+	assert(_station.departure.state == "parked" and _station.van.body.visible)
 	await _pause(2.0)
 	_shot_once("04c-no-power")
 	await _click_glass(Console.LOST_TABS.mail)
-	for i in [2, 1, 0]:
+	for i in [3, 2, 1, 0]:
 		await _click_glass(Console._mail_at(i))
 		assert(_console.tab == "mail" and _console._mail == i)
 	await _pause(0.3)

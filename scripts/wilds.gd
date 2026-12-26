@@ -43,6 +43,9 @@ uniform sampler2D patches : filter_linear_mipmap, repeat_disable;
 uniform sampler2D trail : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D litter : filter_linear_mipmap, repeat_disable;
 uniform sampler2D shade : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 van = vec4(10000.0, 0.0, 1.0, 0.0);  // where it is, and the cosine and the sine of how far it is turned
+uniform vec2 van_fall;      // how far its shadow falls
+uniform float van_lit = 0.0;  // its lamps
 varying vec3 at;
 varying vec3 up;
 void vertex() {
@@ -58,6 +61,34 @@ float bumps(vec2 p) {
 	vec3 a = texture(grain, p / 6.1).rgb;
 	vec3 b = texture(grain, p.yx / 17.3 + 0.37).rgb;
 	return a.g * 0.42 + a.r * 0.30 + b.g * 0.55 + b.b * 0.35;
+}
+// A place as the van sees it: how far to its left, and how far ahead.
+vec2 from_van(vec2 p) {
+	return vec2(p.x * van.z - p.y * van.w, p.x * van.w + p.y * van.z);
+}
+// The shadow of the van, and the dark under it. It is the only one that moves.
+vec3 under_van(vec3 light, vec2 q) {
+	const vec2 HALF = vec2(VAN_HALF);
+	const vec3 DARK = vec3(0.07, 0.10, 0.15);
+	vec2 fall = from_van(van_fall);
+	fall += vec2(lessThan(abs(fall), vec2(0.001))) * 0.002;
+	vec2 a = (q - HALF) / fall;
+	vec2 b = (q + HALF) / fall;
+	float inside = min(1.0, min(max(a.x, b.x), max(a.y, b.y))) - max(0.0, max(min(a.x, b.x), min(a.y, b.y)));
+	light = mix(light, DARK, 0.4 * smoothstep(0.0, 0.25, inside * length(fall)));
+	vec2 gap = abs(q) - HALF;
+	return mix(light, DARK, 0.83 * smoothstep(0.15, -0.25, max(gap.x, gap.y)));
+}
+// What its lamps light up: two beams ahead of it, and a little red behind.
+vec3 by_lamps(vec2 q) {
+	float ahead = q.y - VAN_HALF.y;
+	float wide = 0.45 + 0.26 * max(ahead, 0.0);
+	float left = (q.x - 0.6) / wide;
+	float right = (q.x + 0.6) / wide;
+	float beam = (exp(-left * left) + exp(-right * right)) * smoothstep(0.3, 3.5, ahead) * smoothstep(26.0, 4.0, ahead);
+	float back = -q.y - VAN_HALF.y;
+	float red = exp(-q.x * q.x * 0.7) * smoothstep(-0.2, 0.5, back) * smoothstep(4.0, 0.3, back);
+	return (vec3(1.0, 0.84, 0.58) * beam * 0.55 + vec3(0.5, 0.03, 0.02) * red * 0.5) * van_lit;
 }
 void fragment() {
 	vec2 p = at.xz;
@@ -96,7 +127,13 @@ void fragment() {
 	c = mix(c, stones, gravel);
 	c = mix(c, grass * 0.9, comb * 0.85);
 	c *= 0.72 + 0.56 * wide.r;
-	ALBEDO = by_night(c) * max(texture(shade, map).rgb * 2.0, vec3(0.46, 0.48, 0.52)) * 2.1;
+	vec3 light = texture(shade, map).rgb;
+	vec2 q = from_van(p - van.xy);
+	if (dot(q, q) < 900.0) {
+		light = under_van(light, q);
+		EMISSION = c * by_lamps(q);
+	}
+	ALBEDO = by_night(c) * max(light * 2.0, vec3(0.46, 0.48, 0.52)) * 2.1;
 
 	float step_ = 0.05 + 0.0016 * length(VERTEX);
 	float rough = mix(1.0, 0.25, gravel) * 0.34;
@@ -310,7 +347,8 @@ func _place_scrub() -> void:
 
 func _build_ground() -> void:
 	var shader := Shader.new()
-	shader.code = GROUND.replace("//NIGHT", NIGHT).replace("MAP", "%.1f" % MAP).replace("VERGE", "%.2f" % VERGE)
+	shader.code = GROUND.replace("//NIGHT", NIGHT).replace("MAP", "%.1f" % MAP).replace("VAN_HALF.y", "%.3f" % (ServiceVan.SIZE.z * 0.5)) \
+		.replace("VAN_HALF", "%.3f, %.3f" % [ServiceVan.SIZE.x * 0.5, ServiceVan.SIZE.z * 0.5]).replace("VERGE", "%.2f" % VERGE)
 	var m := ShaderMaterial.new()
 	m.shader = shader
 	m.set_shader_parameter("grain", grain)
@@ -464,7 +502,7 @@ func _draw_shade(c: Control) -> void:
 		c.draw_texture_rect(soft, Rect2(-size, size * 2.0), false, Color(night, 0.42))
 		c.draw_set_transform(Vector2.ZERO)
 
-	# The station's own shadow, the dishes', and the shade under the van and the small car.
+	# The station's own shadow, the dishes', and the shade under the small car. That of the van moves; see shade_van().
 	for wing in Rooftop.WINGS:
 		var fall := away * (Rooftop.HEIGHT + 3.0) * stretch
 		var corners := PackedVector2Array([wing.position, Vector2(wing.end.x, wing.position.y), wing.end, Vector2(wing.position.x, wing.end.y)])
@@ -478,8 +516,17 @@ func _draw_shade(c: Control) -> void:
 			var at: Vector2 = Station.DISHES[i - 1] if i else Station.DISH_AT
 			var size: float = Station.SMALL[i - 1] if i else Station.DISH
 			_patch(c, _st._oval(at + away * 0.65 * size * stretch, Vector2(0.65 * stretch, 0.7) * size * r, away.angle()), Color(night, 0.2))
-	_shade_car(c, Grounds.VAN, Station.VAN_AT, Station.VAN_TURN, away * ServiceVan.SIZE.y * stretch, night)
 	_shade_car(c, Grounds.SMALL_CAR, Grounds.SMALL_CAR_AT, Grounds.SMALL_CAR_TURN, away * 1.35 * stretch, night)
+
+
+## Moves the shadow of the van, and the light of its lamps, to where it is. At INF there is none.
+func shade_van(at: Vector2, turn: float, lit: float) -> void:
+	var moon := _st.sky.moon
+	if not at.is_finite():
+		at = Vector2(10000.0, 0.0)
+	_ground.set_shader_parameter("van", Vector4(at.x, at.y, cos(turn), sin(turn)))
+	_ground.set_shader_parameter("van_fall", -Vector2(moon.x, moon.z).normalized() * ServiceVan.SIZE.y * minf(5.0, 1.0 / tan(asin(moon.y))))
+	_ground.set_shader_parameter("van_lit", lit)
 
 
 ## The shadow of a car, which falls as far as `fall`, and the dark under it.

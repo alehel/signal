@@ -46,6 +46,8 @@ const SCREEN_HOLE := Rect2(-1.0, 1.27, 2.0, 0.52)
 const HATCH_HOLE := Rect2(-0.97, 1.25, 1.94, 0.52)
 
 var is_open := {"van door left": false, "van door right": false}
+var body: Node3D                 ## All of it. It drives off at the start of the game: see departure.gd.
+var lights: Node3D               ## The glow of the lamps in front and behind, for when it drives.
 var lamp: OmniLight3D            ## In the ceiling of the hold. It is on while a door is open.
 
 static var _known: Array[Dictionary] = [{}, {}, {}]
@@ -61,6 +63,7 @@ var _black: Material
 var _rubber: Material
 var _steel: Material
 var _pane: StandardMaterial3D
+var _glare: StandardMaterial3D
 
 
 func _init(workshop: Workshop) -> void:
@@ -70,7 +73,11 @@ func _init(workshop: Workshop) -> void:
 
 
 func build(n: Node3D) -> void:
-	_root = n
+	_root = Node3D.new()  # n may be hidden with the rest of the land, and this by itself
+	n.add_child(_root)
+	n = _root
+	body = _root
+	_ws._moving.append(_root)
 	_body = _ws._mat(Color.WHITE, 0.45)
 	_matt = _ws._mat(Color.WHITE, 0.9)
 	_black = _ws._mat(BLACK, 0.7)
@@ -92,6 +99,7 @@ func build(n: Node3D) -> void:
 	_build_roof(n)
 	_build_load(n)
 	ServiceVanHold.new(_ws, self).build(n)
+	_build_lights(n)
 	lamp = _ws._omni(Vector3(0, 1.72, 0.15), Color("ffe6bd"), 0.6, 2.8, n)
 	lamp.light_specular = 0.2
 	lamp.shadow_enabled = true  # or it would shine through the floor
@@ -99,7 +107,7 @@ func build(n: Node3D) -> void:
 
 
 func nodes() -> Array[Node3D]:
-	return [_root]
+	return [_root.get_parent()]
 
 
 ## Where the tray with the spare fuses lies, in the world.
@@ -727,6 +735,30 @@ func _muddy(arrays: Array, c: Color, much: float, at: Transform3D) -> Array:
 		colors.append(dirty(c, clampf(much + _speck(at * p, 6.0) * 0.9, 0.0, 1.0)))
 	arrays[Mesh.ARRAY_COLOR] = colors
 	return arrays
+
+
+## What you see of its lamps from far away, when they are lit. Each only shows from the side that it shines to.
+func _build_lights(n: Node3D) -> void:
+	lights = _ws._on(n, Vector3.ZERO)
+	_ws._moving.append(lights)
+	_glare = _ws._flat(Color.WHITE)
+	_glare.albedo_texture = Shapes.radial(Color.WHITE, Color(1, 1, 1, 0), 0.25)
+	_glare.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for s: float in [-1.0, 1.0]:
+		for q: Array in [[Vector3(s * 0.60, 0.93, 2.42), 1.9, Color("fff0cc")], [Vector3(s * 0.70, 0.92, -2.46), 1.3, Color("ff2a1c")]]:
+			var glow := _ws._quad(Vector2.ONE * q[1], q[0], _glare, lights)
+			if q[0].z < 0.0:
+				glow.rotation.y = PI
+			var colors := PackedColorArray()
+			colors.resize((glow.arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+			colors.fill(q[2])
+			glow.arrays[Mesh.ARRAY_COLOR] = colors
+	lights.visible = false
+
+
+## How bright they are, 0 to 1.
+func dim(lit: float) -> void:
+	_glare.albedo_color.a = lit
 
 
 # --- the roof, and what is on it ---

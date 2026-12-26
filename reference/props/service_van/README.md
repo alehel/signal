@@ -34,6 +34,7 @@ Left and right are as you see them from the driver's seat, here and in the code.
 
 ## What it does in the game
 
+- At the start of a new game it drives away from the dish, with its lamps lit, and you can see it from the control room: [`scripts/departure.gd`](../../../scripts/departure.gd). Its wheels don't turn, as you are never close. It is gone until the dish loses its power, and then stands there again.
 - You get to it when the dish has lost its power: see "The dish without power" in the [main README](../../../README.md#the-dish-without-power).
 - Click a sliding door to open or shut it. Each side has one. A lamp in the ceiling is on while a door is open.
 - The tray with the four spare fuses lies on the bench against the bulkhead. You can see it through the windows, but only take it through a door that is open on your side.

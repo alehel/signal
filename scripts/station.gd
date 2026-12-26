@@ -202,6 +202,7 @@ var _woods := Marshalls.base64_to_raw(Valley.WOODS)
 var sky := NightSky.new()  ## What is up there, and where.
 var grounds := Grounds.new(self)  ## The way to the big dish,
 var van := ServiceVan.new(self)  ## The van that stands there,
+var departure := Departure.new(self)  ## how it drives away at the start,
 var power := Power.new(self)      ## and where that gets its power.
 var front_door: FrontDoor
 var terrain_car: TerrainCar  ## In the garage.
@@ -802,7 +803,8 @@ func _build_outside() -> void:
 	_moving.append(_dish_head)
 	for i in DISHES.size():
 		_build_dish(DISHES[i], SMALL[i], false)
-	van.build(_parked(VAN_AT, VAN_TURN))
+	van.build(_on_wall(Vector3.ZERO, 0.0))
+	settle_van(VAN_AT, VAN_TURN)
 	van.lamp.light_cull_mask = OUTSIDE
 	grounds.build()
 	power.build()
@@ -908,16 +910,19 @@ func _on_ground(at: Vector2, up := 0.0) -> Vector3:
 	return Vector3(at.x, _field(at.x, at.y) + up, at.y)
 
 
-## Where the van stands, with all of its wheels on the ground.
-func _parked(at: Vector2, turn: float) -> Node3D:
+## Puts the van somewhere, with all of its wheels on the ground. `lit` is how bright its lamps are.
+func settle_van(at: Vector2, turn: float, lit := 0.0) -> void:
 	var high := func(x: float, z: float) -> float:
 		var p := at + Vector2(x, z).rotated(-turn)
 		return _field(p.x, p.y)
-	var n := _on_wall(_on_ground(at), turn)
+	var n := van.body
+	n.position = _on_ground(at)
+	n.rotation.y = turn
 	n.position.y = (high.call(0.0, 1.2) + high.call(0.0, -1.2) + high.call(0.7, 0.0) + high.call(-0.7, 0.0)) / 4.0
 	n.rotation.x = atan2(high.call(0.0, -1.2) - high.call(0.0, 1.2), 2.4)
 	n.rotation.z = atan2(high.call(0.7, 0.0) - high.call(-0.7, 0.0), 1.4)
-	return n
+	wilds.shade_van(at, turn, lit)
+	power.follow_van()  # the tray in it
 
 
 ## A radio telescope with a dish of radius `r`. They all aim at the same spot in the sky. See
@@ -1173,9 +1178,9 @@ func _led(at: Vector3, c: Color, rate: float, parent: Node3D) -> StandardMateria
 
 
 ## The needles never stop, and their shadows are too small to see. The chair turns as you sit down,
-## and its shadow is hardly in view.
+## and its shadow is hardly in view. The van does, for the lamp in its ceiling, which is off when it drives.
 func _casts_shadow(root: Node3D) -> bool:
-	return root in [self, _telephone.handset, _telephone.rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers() + terrain_car.doors.values()
+	return root in [self, van.body, _telephone.handset, _telephone.rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers() + terrain_car.doors.values()
 
 
 ## Shaders are compiled the first time something is drawn with them, and the
