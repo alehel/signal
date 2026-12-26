@@ -38,8 +38,9 @@ func build() -> void:
 	ChestOfDrawers.new(_st).build(chest)
 	Runner.new(_st).build(_st._on(chest, Vector3(-0.215, 0.814, 0.222)))
 	Radio.new(_st).build(_st._on(chest, Vector3(-0.215, 0.8165, 0.212), 0.09))
-	Books.new(_st).build(_st._on(chest, Vector3(0.245, 0.8142, 0.215)))
+	Books.new(_st).build(_st._on(chest, Vector3(0.245, 0.8142, 0.165)))
 	RadioNote.new(_st).build(_st._on(chest, Vector3(0.074, 0.8142, 0.292), 0.13))
+	CassettePlayer.new(_st).build(_st._on(chest, Vector3(0.300, 0.8142, 0.325)))
 	Mirror.new(_st).build(_st._on(chest, Vector3(0, 1.52, 0)))
 
 	Curtains.new(_st).build(_st._on_wall(Vector3(-0.62, 0, r.end.y), PI))

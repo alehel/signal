@@ -62,6 +62,20 @@ const REPORTS := {
 		"seats": ["hatchback", 58.0, -30.0, 5.5, Vector3(0.15, 0.72, -0.25)],
 		"instruments": ["hatchback", 176.0, -12.0, 22.0, Vector3(0.305, 0.88, 0.45)],
 	},
+	"cassette_player": {
+		"front": ["cassette player", 0.0, -35.0, 1.6],
+		"above": ["cassette player", 0.0, -89.0, 1.6],
+		"from-the-right": ["cassette player", 40.0, -30.0, 1.6],
+		"from-the-left": ["cassette player", -40.0, -30.0, 1.6],
+		"right-side": ["cassette player", 80.0, -10.0, 1.8],
+		"back": ["cassette player", 180.0, -30.0, 1.6],
+		"lid": ["cassette player", 9.0, -89.0, 3.0, Vector3(-0.072, 0.03, 0.010)],
+		"keys": ["cassette player", 99.0, -20.0, 5.0, Vector3(-0.03, 0.02, 0.006)],
+		"controls": ["cassette player", 189.0, -25.0, 3.4, Vector3(-0.075, 0.02, -0.045)],
+		"lower-end": ["cassette player", 9.0, -12.0, 3.4, Vector3(-0.065, 0.02, 0.065)],
+		"headphones": ["cassette player", 50.0, -25.0, 2.4, Vector3(0.10, 0.02, 0.02)],
+		"turned-over": ["cassette player, turned over", 0.0, -80.0, 2.6],
+	},
 }
 const REPORT_SIZE := Vector2i(1200, 800)
 
@@ -86,6 +100,8 @@ var MODELS := {
 	"radio": func(ws: Workshop, n: Node3D) -> void: Radio.new(ws).build(n),
 	"note by the radio": func(ws: Workshop, n: Node3D) -> void: RadioNote.new(ws).build(n),
 	"books": func(ws: Workshop, n: Node3D) -> void: Books.new(ws).build(n),
+	"cassette player": func(ws: Workshop, n: Node3D) -> void: CassettePlayer.new(ws).build(n),
+	"cassette player, turned over": func(ws: Workshop, n: Node3D) -> void: _turn_over(CassettePlayer.new(ws), n),
 	"curtains": func(ws: Workshop, n: Node3D) -> void: Curtains.new(ws).build(n),
 	"front door": func(ws: Workshop, n: Node3D) -> void: _hang_door(FrontDoor.new(ws), n, 0.0),
 	"front door, open": func(ws: Workshop, n: Node3D) -> void: _hang_door(FrontDoor.new(ws), n, 1.2),
@@ -307,6 +323,15 @@ func _ring_phone(phone: Telephone, n: Node3D, state: String) -> void:
 
 
 ## Less than about half of the page would hang out below: in the game it waits inside the cabinet.
+## On its lid, to show the back.
+func _turn_over(player: CassettePlayer, n: Node3D) -> void:
+	var over := Node3D.new()
+	n.add_child(over)
+	over.position.y = CassettePlayer.LYING + CassettePlayer.DEEP
+	over.rotation.z = PI
+	player.build_player(over)
+
+
 func _run_printer(printer: Printer, n: Node3D, part: float) -> void:
 	printer.build(n)
 	printer.feed(part)

@@ -175,7 +175,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 | Entrance | The front door, on the side of the road. It stays shut until the dish loses its power: click it before that, and you remember that you are still on duty (`ON_DUTY` in `scripts/intro.gd`). An empty coat rail, boots and a bench. |
 | Garage | The car, a small red hatchback which you can look into but not open. The big door stays shut. The timer for the engine heater is on the wall beside it. |
 | Utility room | Behind the garage, under the top of the stairs: the fuse box, the tank for hot water, and bags of grit and salt. |
-| Bedroom | The bed, which you left unmade. |
+| Bedroom | The bed, which you left unmade. On the chest of drawers are a radio, some books, and a cassette player with headphones, which just lies there. |
 | Bathroom | Toilet, basin, shower and washing machine. |
 | Archive | Star charts: some on the walls, some rolled up in pigeonholes, and a cabinet with a drawer for each chart. Boxes of papers. |
 | Outside | The road to the dishes, between a river and a fence. You only get there when the dish has lost its power. |
