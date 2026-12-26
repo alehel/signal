@@ -103,12 +103,13 @@ func run(since: float, you: Vector2) -> void:
 
 
 ## Takes away all that is indoors, since you fall right through it. Not by hiding it: the station does that
-## itself, room by room, and would show it again.
+## itself, room by room, and would show it again. The sky stays: it is drawn like the rooms are.
 func empty() -> void:
 	_is_empty = true
 	for part: GeometryInstance3D in _st.find_children("*", "GeometryInstance3D", true, false):
-		if not part.layers & (Station.OUTSIDE | Quarters.ROOF):
-			part.layers = 0
+		if part.layers & (Station.OUTSIDE | Quarters.ROOF) or _st.is_sky(part):
+			continue
+		part.layers = 0
 
 
 ## How far you have fallen by then, in metres.

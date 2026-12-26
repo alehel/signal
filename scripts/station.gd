@@ -262,7 +262,7 @@ func _ready() -> void:
 	_merge()
 	for part in get_children():
 		if part is Node3D and not part is Part and not part is Light3D and not part in charts.nodes() + goggles.nodes() + grounds.nodes() + power.nodes() and not part in _rooms.values():
-			var is_land: bool = part == sky or part is Skyline or part in dishes or part is GeometryInstance3D and part.layers == OUTSIDE
+			var is_land: bool = part == sky or part is Skyline or part in dishes or part is GeometryInstance3D and (part.layers == OUTSIDE or is_sky(part))
 			(_land if is_land else _control).append(part)
 	_land.append_array(grounds.nodes() + power.nodes())
 	charts.settle()
@@ -469,6 +469,11 @@ func lose_star(star: String) -> void:
 func add_land(part: Node3D) -> void:
 	add_child(part)
 	_land.append(part)
+
+
+## Whether this is part of the sky, or of the land against it: the stars, the moon, the clouds, the hills.
+func is_sky(part: GeometryInstance3D) -> bool:
+	return sky.is_ancestor_of(part) or skyline.is_ancestor_of(part) or part.material_override == _clouds
 
 
 ## The end: the clouds go as the dark has spread `front` degrees; see nightfall.gd.
