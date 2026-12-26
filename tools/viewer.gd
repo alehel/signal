@@ -88,6 +88,19 @@ const REPORTS := {
 		"buttons": ["radio", 0.0, -55.0, 7.0, Vector3(-0.01, 0.18, -0.008)],
 		"sockets": ["radio", -90.0, -4.0, 6.5, Vector3(-0.135, 0.05, -0.010)],
 	},
+	"office_chair": {
+		"front": ["office chair", 0.0, -10.0, 1.2],
+		"above": ["office chair", 0.0, -89.0, 1.4],
+		"from-the-left": ["office chair", 38.0, -20.0, 1.2],
+		"from-the-right": ["office chair", -38.0, -20.0, 1.2],
+		"left-side": ["office chair", 90.0, -6.0, 1.2],
+		"right-side": ["office chair", -90.0, -6.0, 1.2],
+		"back": ["office chair", 212.0, -14.0, 1.2],
+		"left-levers": ["office chair", 70.0, -35.0, 5.5, Vector3(0.24, 0.42, 0.07)],
+		"right-lever": ["office chair", -70.0, -25.0, 5.5, Vector3(-0.24, 0.42, 0.04)],
+		"under-the-seat": ["office chair", -35.0, 10.0, 3.0, Vector3(0.0, 0.39, 0.02)],
+		"foot-support": ["office chair", 20.0, -35.0, 5.0, Vector3(0.0, 0.07, 0.24)],
+	},
 	"coffee_maker": {
 		"front": ["coffee maker", 0.0, -8.0, 1.25],
 		"above": ["coffee maker", 0.0, -89.0, 1.25],
@@ -190,7 +203,7 @@ var MODELS := {
 	"telephone": func(ws: Workshop, n: Node3D) -> void: Telephone.new(ws).build(n),
 	"telephone, ringing": func(ws: Workshop, n: Node3D) -> void: _ring_phone(Telephone.new(ws), n, "ringing"),
 	"telephone, off the hook": func(ws: Workshop, n: Node3D) -> void: _ring_phone(Telephone.new(ws), n, "call"),
-	"office chair": func(ws: Workshop, n: Node3D) -> void: OfficeChair.new(ws).build(n),
+	"office chair": func(ws: Workshop, n: Node3D) -> void: OfficeChair.new(ws).build(ws._on(n, Vector3.ZERO, PI)),  # it faces away otherwise
 	"receiver rack": func(ws: Workshop, n: Node3D) -> void: ReceiverRack.new(ws).build(n),
 	"filing cabinet": func(ws: Workshop, n: Node3D) -> void: FilingCabinet.new(ws).build(n),
 	"printer": func(ws: Workshop, n: Node3D) -> void: Printer.new(ws).build(n),

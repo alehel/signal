@@ -1,11 +1,11 @@
-# The office chair: research
+# The office chair in the control room
 
 | | |
 | --- | --- |
 | **Our model** | `OfficeChair` in [`scripts/models/office_chair.gd`](../../../scripts/models/office_chair.gd) |
 | **In the viewer** | `office chair` |
 | **Where it is** | In front of the desk in the control room: `chair` in [`scripts/station.gd`](../../../scripts/station.gd) |
-| **What you do with it** | [`scripts/intro.gd`](../../../scripts/intro.gd): you use the computer by sitting down. The chair turns to the desk as you sit, and away again as you get up. |
+| **What you do with it** | You sit down on it to use the computer: [`scripts/intro.gd`](../../../scripts/intro.gd) |
 | **Its sounds** | `sit` and `stand_up` in [`tools/sounds/station.gd`](../../../tools/sounds/station.gd): one short low tone each |
 | **The real one** | HÅG Credo 3000 with armrests, designed by Peter Opsvik, made by HÅG in Norway |
 | **Its time** | 1992 to 2002 or 2003. The game is set on 14 October 1994. |
@@ -13,19 +13,75 @@
 
 A cloth-covered office chair on five wheels. Seat and back are one stiff body that rocks freely, forwards as well as backwards. The levers under the seat have small raised markers of different colours and shapes, so you can tell them apart by touch.
 
+## Our model
+
+Take these again after a change to the model:
+
+```sh
+godot --path . --windowed tools/viewer.tscn -- --report=office_chair
+```
+
+| | |
+| --- | --- |
+| ![From the front](front.png) From the front | ![From behind](back.png) From behind |
+| ![From its left](from-the-left.png) From its left | ![From its right](from-the-right.png) From its right |
+| ![The left side](left-side.png) The left side | ![The right side](right-side.png) The right side |
+| ![From above](above.png) From above | ![Under the seat](under-the-seat.png) Under the seat |
+| ![The levers on the left](left-levers.png) The levers on the left | ![The lever on the right](right-lever.png) The lever on the right |
+| ![A foot support](foot-support.png) A foot support | |
+
+Left and right are as you sit, here and in the rest of the report.
+
+## What it does in the game
+
+- You use the computer by sitting down. The chair stands turned 65° away from the desk, turns to it as you sit, and away again as you get up. All of it turns, the legs too.
+- Sitting down and getting up make one short low tone each.
+- Nothing on it can be clicked. The levers and knobs don't move, and it doesn't lean, roll or change its height.
+- It has no names or numbers, and is no clue to anything.
+
+### Its height, and the space under our desk
+
+Body measures are the [middle values for American men and women](https://ergocenter.ncsu.edu/wp-content/uploads/sites/358/2026/02/01-Anthropometry-Summary-Tables.pdf), so they are only a guide. They ignore how far the cushion sinks.
+
+| | Height over the floor |
+| --- | --- |
+| Our seat, in the middle | 0.50 m |
+| Our arm pads, top | About 0.72 m |
+| Underside of the rail under the front of our desk | 0.66 m |
+| Underside of the desk top | 0.70 m |
+| Desk top | 0.74 m |
+| The player's eyes when seated (`SEAT`) | 1.40 m |
+
+- **The seat is within the real range**, and could go about 10 cm higher or 5 cm lower.
+- **The eyes are high for it.** From seat to eye is 80 cm for a middle man and 75 cm for a middle woman. Eyes at 1.40 m would need a seat at about 0.60 or 0.65 m. The first is the very top of the range. On our seat, a middle man's eyes would be at about 1.30 m. The height is chosen to see the dish over the monitor, and stays as it is.
+- **Thighs don't fit under the rail.** They need 18 cm for a middle man, so about 0.68 m on our seat. The rail is at 0.66 m. A seat at about 0.48 m would clear it.
+- So no single seat height gives both this view and room for your legs. The player can't see it, as there is no body, and the chair never goes under the desk.
+- **The arms can't go under either:** they would hit the rail. Nothing on the chair is more than about 40 cm from its middle, and the desk's edge is 54 cm away, so it touches nothing as it turns.
+- **If the height is to be adjustable**, 0.45 to 0.60 m is the range to use. The camera would have to follow, and the lowest setting could hide the dish behind the monitor.
+
+### Where it differs from the real one
+
+- It has no name and no labels. The real ones sit where only someone lying on the floor would see them.
+- The frame is warm grey, as on the Credo 3000s at auction. The one with arms on the designer's site has lighter legs, and the museum's is all black.
+- The cloth is smooth and one colour, without the fine grain.
+- The back is all cloth behind, as on the drop-shaped version. No photo shows the back of one with arms.
+- The markers are a little brighter than in the photos, or they couldn't be seen in the dark room.
+- The seat's sides are nearly straight, and it is slightly wider in front.
+- Not made: the small lever for the forward resistance, the holes in the mechanism, and anything that moves.
+
 ## Why this one
 
-HÅG was only a suggestion. It holds up:
+HÅG was the first suggestion, and it held up:
 
 - **It is Norwegian.** HÅG began in Oslo in 1943, and [production moved to Røros in 1957](https://digitaltmuseum.no/021108496093/hag-i-rorosmuseets-samlinger).
 - **It was common.** By the designer's account, the [millionth Credo went to a customer in Oslo in 1997](https://www.opsvik.no/works/industrial-design/hag-credo-3000), and it was among the best-selling office chairs in Europe by the late 1990s. That is his own site, and it says nothing about Norwegian offices alone.
 - **It fits the date.** The [Credo 3000 came in 1992](https://www.opsvik.no/works/industrial-design/hag-credo-3000).
 - **It is documented.** There are photos from all sides, a close-up of the levers, and a manual for the renamed version, the H04.
-- **It is close to our model:** cloth, a narrowing back, arms, a flat bar up the back, and a knob in front of the column.
+- **It is close to the chair we had before:** cloth, a narrowing back, arms, a flat bar up the back, and a knob in front of the column.
 
 ### The older Credo is the runner-up
 
-The first series, which the designer now calls [Credo 2000](https://www.opsvik.no/works/industrial-design/hag-credo-2000), ran until 1992. A two-year-old station chair and a ten-year-old one are equally believable. [A brochure photo](https://www.opsvik.no/sites/default/files/2022-03/Credo%20image%20brochure%20022.jpg) shows a low-backed one in wine red, with black arms, at a desk with a computer. In shape and colour it is the nearest thing to our model that I found. I put it second because I found no manual for it, and no clear photo of its levers.
+The first series, which the designer now calls [Credo 2000](https://www.opsvik.no/works/industrial-design/hag-credo-2000), ran until 1992. A two-year-old station chair and a ten-year-old one are equally believable. [A brochure photo](https://www.opsvik.no/sites/default/files/2022-03/Credo%20image%20brochure%20022.jpg) shows a low-backed one in wine red, with black arms, at a desk with a computer. In shape and colour it is the nearest I found to the chair we had before. I put it second because I found no manual for it, and no clear photo of its levers.
 
 ### Others I weighed
 
@@ -50,35 +106,6 @@ I found no figures for which chairs Norwegian offices really had. RH, Savo and K
 
 None of this matters for 1994.
 
-## Our model against the real one
-
-Our measures are read from the script.
-
-**What fits**
-
-- Cloth on both cushions, a front edge that curves down, and a back that narrows upwards
-- Black arms that rise from under the seat, and five legs with twin castors
-- A flat bar that bends up from under the seat to the back
-- A tension knob under the seat, in front of the column
-- The wine-red cloth. [A used Credo 3000](https://kontorplus.dk/kontorstole/haag1/hag-credo-3000-kontorstol) is nearly that colour.
-
-**What is wrong, if it is to be a Credo 3000**
-
-| Ours | The real one |
-| --- | --- |
-| One lever, for the height, on your **right** | Height is on your **left**. There are two flat levers on the left and one round one on the right. |
-| No markers on the lever | Yellow bar, pink disc, green disc |
-| The knob for the springs points forwards | It points **down**, and its end is red |
-| Piping sewn round the cushions | No piping. Two seams run lengthwise over the seat and up the back. |
-| Rubber bellows on the back bar | A smooth, slotted bar that goes into a grained plastic sleeve |
-| Pads on top of square arm frames | Each arm is one bent piece of soft black plastic, open at the back like a hook, on a steel tube |
-| Plain sloping legs | Each leg ends in a ridged plastic foot support over the castor |
-| Telescopic cover in three steps | A smooth tube, sometimes with one step |
-| About 66 cm wide over the arms | [60 cm](https://digitaltmuseum.no/021028496019/stol) |
-| Arm pads about 16 cm above the seat | About 21 cm (estimate, older Credo) |
-
-Piping, bellows and a stepped cover may well be right for some other chair. They don't belong on this one.
-
 ## How the real one works
 
 ### Controls
@@ -89,11 +116,13 @@ Left and right are as you sit. The instructions are from a [German manual for th
 | --- | --- | --- | --- |
 | Seat depth | Left, the front lever | Yellow, a raised bar | Pull it up, slide the seat with your body, let go |
 | Seat height | Left, the rear lever | Pink, a raised disc | Pull it up. Take your weight off to go up. |
-| Tilt lock | Right, a round rod with a flat grip, pointing back | Green disc | Lean back and push it forwards: the chair stays leaning back. Pull it back to free it (implied, not stated). |
+| Tilt lock | Right, a round rod with a flat grip, pointing straight out (see below) | Green disc | Lean back and push it forwards: the chair stays leaning back. Pull it back to free it (implied, not stated). |
 | Backward resistance | A ribbed knob under the seat, in front of the column | Red end | Right is softer, left is harder |
 | Forward resistance | A small lever on the right, under the seat | None seen | Lock the chair leaning back first. Then forwards is softer, back is harder. Unlock. |
 | Back height | A round knob on the sleeve behind the back | None | Pull it out, slide the back up or down |
 | Arm height | A button on the inside of each arm | None | Press and slide. On the H04; the Credo 3000's arms have a round knob at the same place. |
+
+The tilt lock looks as if it points backwards in [one photo](https://images.lauritz.com/images/4C33386644CBB994EEDC9650841F92C6) and forwards in [another](https://images.lauritz.com/images/98749036D4DCD59F67117EBF14D4DEEE). Both fit a rod of about 22 cm that points straight out to the side. That is worked out from the angles, and may be some degrees off.
 
 A dealer says the H04 [locks in three positions](https://gannonergonomics.com/product/hag-ho4-credo-4400/). The [forward resistance has three settings](https://www.opsvik.no/works/industrial-design/hag-credo-3000). It was new in 1992, and even the designer calls it not particularly simple to use.
 
@@ -118,27 +147,6 @@ A dealer says the H04 [locks in three positions](https://gannonergonomics.com/pr
 | Tilt, in degrees | Not found | |
 
 The two Credo figures look high next to the maker's own for the Creed. The sellers may have measured the unloaded cushion, or a taller lift.
-
-### Seat height, and the space under our desk
-
-This matters because the player sits here. Body measures are the [middle values for American men and women](https://ergocenter.ncsu.edu/wp-content/uploads/sites/358/2026/02/01-Anthropometry-Summary-Tables.pdf), so they are only a guide. They ignore how far the cushion sinks.
-
-| | Height over the floor |
-| --- | --- |
-| Our seat, in the middle | About 0.52 m |
-| Our arm pads, top | About 0.68 m |
-| Underside of the rail under the front of our desk | 0.66 m |
-| Underside of the desk top | 0.70 m |
-| Desk top | 0.74 m |
-| The player's eyes when seated (`SEAT`) | 1.40 m |
-
-- **The seat is within the real range**, and could go about 8 cm higher or 7 cm lower.
-- **The eyes are high for it.** From seat to eye is 80 cm for a middle man and 75 cm for a middle woman. Eyes at 1.40 m would need a seat at about 0.60 or 0.65 m. The first is the very top of the range. On our seat, a middle man's eyes would be at about 1.32 m. The script says the height is chosen to see the dish over the monitor.
-- **Thighs don't fit under the rail.** They need 18 cm for a middle man, so about 0.70 m on our seat. The rail is at 0.66 m. A seat at about 0.48 m would clear it.
-- So no single seat height gives both this view and room for your legs. The player can't see it, as there is no body, and the chair never goes under the desk.
-- **The arms can't go under either:** they would hit the rail. At rest, the front of the pads is 44 cm from the desk's edge, so nothing touches today.
-- **If the arms are raised** to the real one's height, they reach about 0.73 m. That still touches nothing where the chair stands.
-- **If the height is to be adjustable**, 0.45 to 0.60 m is the range to use. The camera would have to follow, and the lowest setting could hide the dish behind the monitor.
 
 ### Sounds
 
@@ -192,7 +200,7 @@ I found no recording and no description of a Credo. What is known is [where nois
 | Arm above the seat | About 21 cm | Estimate, Credo 2600, setting unknown |
 | Flat levers, width of the grip | About 3 cm | Guess |
 
-Ours is about 61 cm across the legs and about 1.05 m high.
+Ours is 0.99 m high, about 61 cm wide over the arms and 66 cm across the legs.
 
 ### Parts
 
@@ -231,7 +239,7 @@ Sampled from photos, so the light in them matters.
 | Yellow marker | `#B9A65E` | The same |
 | Pink marker | `#6A495D` in this light; a dusty mauve | The same |
 
-Our cloth is `#6F4350`, between the lit and the shaded brochure red. The frame of the Credo 3000 was black, warm grey or silver. Silver may belong to later years.
+Our cloth is `#6F4350`, between the lit and the shaded brochure red, and our frame is `#524E4F`. The frame of the Credo 3000 was black, warm grey or silver. Silver may belong to later years.
 
 **Fabric.** Wool-like, matt, with a fine grain you see only close up. The museum names the cloth of its 1987 chair ["Hallingdal red"](https://digitaltmuseum.no/021028496071/stol), and [Hallingdal](https://kvadrat.dk/en/hallingdal-65) is a Danish upholstery cloth from 1965. A dealer lists the wine-red one as ["Hal 694"](https://kontorplus.dk/kontorstole/haag1/hag-credo-3000-kontorstol), which is probably the same cloth. HÅG's blue Capisco from January 1993 is in ["Morgedal 730"](https://digitaltmuseum.no/021028496076/stol). Red, wine red, blue and black are the colours seen. I found no colour card from 1994.
 
@@ -250,21 +258,11 @@ Our cloth is `#6F4350`, between the lit and the shaded brochure red. The frame o
 | [Dealer, wine red](https://kontorplus.dk/image/cachewebp/catalog/produkter/894101_img_1542-resizeheight-533.webp) | Straight from the front, small | Yes, but silver legs | Colour, outline |
 | [Museum, Credo 3620](https://ems.dimu.org/image/02349SzNrmYc?dimension=1200x1200) | Special edition in fur and flowers, 1996 | Yes, in other clothes | Arms, legs, black frame |
 | [Museum, Credo 2600](https://ems.dimu.org/image/03349SzQHjC3?dimension=1200x1200) | Orange red, with arms, 1987 | No: older series | The plain legs without foot supports |
-| [Brochure](https://www.opsvik.no/sites/default/files/2022-03/Credo%20image%20brochure%20022.jpg) | Wine red, low back, at a computer desk | No: older series | Mood, colour, nearest to ours |
+| [Brochure](https://www.opsvik.no/sites/default/files/2022-03/Credo%20image%20brochure%20022.jpg) | Wine red, low back, at a computer desk | No: older series | Mood, colour |
 | [H04 manual](https://muckenthaler.de/web/assets/downloads/bediengunsanleitungen/7._HAG_H04_A4_Bedienungsanleitung.pdf) | Eight small photos with arrows | No: the renamed version | Where each control is |
 | [H04, black](https://www.opsvik.no/sites/default/files/2022-03/H04%20Black%20foto%20HAG.jpg) | From the front, with a headrest | No, later: other arms and feet | The mechanism only |
 
 I found no photo of a Credo 3000 **with arms** from behind, and none from below.
-
-## Decisions for you
-
-1. **Which chair?** The Credo 3000 with arms (my choice), or the older, low-backed Credo. The older one needs fewer changes: no foot supports, and the brochure's back has nearly the outline of ours.
-2. **Which colour?** Wine red as today fits both.
-3. **How much should work?** Now it only turns as you sit. Possible steps: nothing more; better sounds; leaning; a height lever; or every control, for a puzzle.
-4. **Seat height and view.** Keep the eyes at 1.40 m, which no body on this seat would have? I would leave the camera alone and set the seat at about 0.50 m, since nobody can see the difference.
-5. **Labels.** The name and logo should be made up. A production date is a number the player may take for a clue, so it has to be harmless, or meant.
-
-I found nothing in the script or the game code that ties the chair to the story, so nothing clashes there.
 
 ## What we don't know
 
