@@ -1,6 +1,6 @@
 class_name Power
 extends RefCounted
-## The cabinet at the foot of the big dish, where its power comes in. When that fails, you have to
+## The cabinet at the foot of the big dish, where its power comes in, from a supply that the station is not on. When that fails, you have to
 ## put it right: find a fuse for each of the three that blew, and then start everything up again,
 ## in the right order. All you need to know is on the two cards inside. The spare fuses are not there: the tray
 ## with them is on a shelf in the utility room of the station, next to the fuse box. You carry it here.

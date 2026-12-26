@@ -298,17 +298,11 @@ msgstr "Vaskemaskin"
 msgid "Engine heater, garage"
 msgstr "Motorvarmer, garasje"
 
-msgid "Dish 1, motors and heating"
-msgstr "Parabol 1, motorer og varme"
-
-msgid "Dish 2, motors and heating"
-msgstr "Parabol 2, motorer og varme"
-
 msgid "again!"
 msgstr "igjen!"
 
-msgid "MAIN FUSES  63 A"
-msgstr "HOVEDSIKRINGER  63 A"
+msgid "MAIN FUSES  35 A"
+msgstr "HOVEDSIKRINGER  35 A"
 
 msgid "OVER LIMIT"
 msgstr "OVERFORBRUK"

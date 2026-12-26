@@ -1,8 +1,9 @@
 class_name FuseBox
 extends RefCounted
-## A steel cabinet with its door open. In it are three rows of screw-in fuses in porcelain, two or three for each
+## A steel cabinet with its door open. In it are three rows of screw-in fuses in porcelain, two for each
 ## circuit, with the main fuses at the end of the last row. Below them are the meter and the main switch, and at
 ## the top the bar where all the earth wires meet. Its cables go up through the ceiling and down into the floor.
+## The dishes are not on it: they have a supply of their own.
 ## The wall is at z = 0. What the real ones are like is in reference/props/fuse_box/README.md.
 
 const HIGH := 1.46  ## The middle of it, over the floor.
@@ -28,10 +29,10 @@ const CIRCUITS := [
 	["Desk and computer", 10, 2], ["Receivers", 10, 2], ["Bedroom, bathroom, archive", 10, 2],
 	["Garage, stairs, roof", 10, 2], ["Radiators, control room", 10, 2], ["Radiators, other rooms", 16, 2],
 	["Hot water", 16, 2], ["Washing machine", 16, 2], ["Engine heater, garage", 10, 2],
-	["Dish 1, motors and heating", 16, 3], ["Dish 2, motors and heating", 25, 3], ["Not in use", 0, 2],
+	["Not in use", 0, 2],
 ]
 ## The colour of each size: of the dot on the fuse, and of the ring at the bottom of its socket.
-const COLORS := {10: Color("a02c20"), 16: Color("5c5a55"), 25: Color("c9a227"), 63: Color("a8522f")}
+const COLORS := {10: Color("a02c20"), 16: Color("5c5a55"), 35: Color("232527")}
 
 var _ws: Workshop
 
@@ -74,7 +75,7 @@ func build(wall: Node3D) -> void:
 			_print(Vector2(0.026, 0.008), at + Vector3(0, -0.0215, 0.0504), Rect2(Vector2(430, 0) + Vector2(i % 6, i / 6) * NUMBER, NUMBER), prints, n)
 		left += many * STEP + GAP
 	for i in 3:
-		_fuse(Vector3(0.219 + (i - 1) * 0.0515, ROWS[2], 0.039), MAIN_HOLDER, 63, false, n)
+		_fuse(Vector3(0.219 + (i - 1) * 0.0515, ROWS[2], 0.039), MAIN_HOLDER, 35, false, n)
 	_ws._box(Vector3(0.1545, 0.022, 0.014), Vector3(0.219, ROWS[2] - 0.0575, 0.070), paint, n, 0.002)
 	_print(Vector2(0.153, 0.020), Vector3(0.219, ROWS[2] - 0.0575, 0.0782), MAINS, prints, n)
 
@@ -117,8 +118,7 @@ func build(wall: Node3D) -> void:
 		if CIRCUITS[i][1] == 0:
 			continue
 		var x := _cable(i)
-		var r: float = 0.0085 if CIRCUITS[i][2] == 3 else 0.0065
-		_ws._cylinder(r, top - 0.392, Vector3(x, (top + 0.392) * 0.5, 0.022), sheath, n, -1.0, 8)
+		_ws._cylinder(0.0065, top - 0.392, Vector3(x, (top + 0.392) * 0.5, 0.022), sheath, n, -1.0, 8)
 		_ws._cylinder(0.0125, 0.014, Vector3(x, H * 0.5 + 0.007, 0.022), black, n, -1.0, 6)
 	_ws._box(Vector3(0.500, 0.018, 0.004), Vector3(0, H * 0.5 + 0.14, 0.032), _ws._mat(Color("b4b8ba"), 0.25), n, 0.001)
 	for x in [-0.244, 0.244]:
@@ -135,7 +135,7 @@ func build(wall: Node3D) -> void:
 
 ## How far to the side the cable of circuit `i` is.
 func _cable(i: int) -> float:
-	return (i - 6.5) * 0.036
+	return (i - 5.5) * 0.036
 
 
 ## A part of the sheet of print for the fuse box.
@@ -271,15 +271,17 @@ func _build_wiring(n: Node3D) -> void:
 	for x in [-0.155, 0.155]:
 		_ws._box(Vector3(0.022, 0.030, 0.024), Vector3(x, 0.385, 0.072), _ws._mat(Color("8d9089"), 0.5), n, 0.002)
 		_ws._box(Vector3(0.012, 0.026, 0.050), Vector3(x, 0.385, 0.035), _ws._mat(Color("b4b8ba"), 0.25), n, 0.001)
-	for i in 14:
-		var x := (i - 6.5) * 0.0195
+	for i in CIRCUITS.size():
+		if CIRCUITS[i][1] == 0:
+			continue
+		var x := (i - 5.5) * 0.0195
 		var out := _cable(i)
 		_ws._screw(Vector3(x, 0.385, 0.081), 0.0045, n)
 		_earth_wire([Vector3(x, 0.380, 0.074), Vector3(x, 0.364, 0.075), Vector3(lerpf(x, out, 0.5), 0.352, 0.056), Vector3(out, 0.362, 0.034), Vector3(out, 0.394, 0.024)], n, 2)
 		# The others go straight down behind the porcelain.
 		for k in CIRCUITS[i][2]:
 			var dx: float = (k - (CIRCUITS[i][2] - 1) * 0.5) * 0.0055
-			_wire([Vector3(out + dx * 0.6, 0.394, 0.020), Vector3(out + dx, 0.345, 0.024), Vector3(out + dx, 0.285, 0.020)], 0.0019, [BLACK, WHITE, BROWN][k], n, 2)
+			_wire([Vector3(out + dx * 0.6, 0.394, 0.020), Vector3(out + dx, 0.345, 0.024), Vector3(out + dx, 0.285, 0.020)], 0.0019, [BLACK, WHITE][k], n, 2)
 	# From the road into the meter, and from that to the main switch and the main fuses.
 	for i in 3:
 		var c: Color = [BLACK, WHITE, BROWN][i]
@@ -344,7 +346,7 @@ static func _draw_sheet(c: Control, ws: Workshop) -> void:
 	# Their numbers.
 	for i in CIRCUITS.size():
 		c.draw_string(font, Vector2(430, 27) + Vector2(i % 6, i / 6) * NUMBER, str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, NUMBER.x, 30, ink)
-	ws._centred(c, "MAIN FUSES  63 A", MAINS.position.y + 28, MAINS.size.x, 23, ink, MAINS.position.x)
+	ws._centred(c, "MAIN FUSES  35 A", MAINS.position.y + 28, MAINS.size.x, 23, ink, MAINS.position.x)
 	_draw_meter_face(c, ws, METER_FACE.position)
 	# The main switch: on when the grip points up.
 	var o := SWITCH_FACE.get_center()

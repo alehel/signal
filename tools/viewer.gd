@@ -137,7 +137,7 @@ const REPORTS := {
 		"left-side": ["fuse box", -90.0, -4.0, 1.6, Vector3(0.30, 1.30, 0.08)],
 		"fuses": ["fuse box", 0.0, -8.0, 4.6, Vector3(0.0, 1.62, 0.08)],
 		"blown": ["fuse box", -14.0, -10.0, 13.0, Vector3(0.255, 1.61, 0.11)],
-		"empty": ["fuse box", 6.0, -8.0, 13.0, Vector3(0.036, 1.495, 0.10)],
+		"empty": ["fuse box", 6.0, -8.0, 13.0, Vector3(-0.2525, 1.495, 0.10)],
 		"meter": ["fuse box", 14.0, -8.0, 7.0, Vector3(-0.12, 1.27, 0.12)],
 		"meter-face": ["fuse box", 0.0, 0.0, 17.0, Vector3(-0.12, 1.332, 0.12)],
 		"lower-end": ["fuse box", 10.0, -12.0, 5.0, Vector3(0.04, 1.22, 0.08)],

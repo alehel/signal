@@ -28,7 +28,7 @@ godot --path . --windowed tools/viewer.tscn -- --report=fuse_box
 | ![From the left](from-the-left.png) From the left | ![From the right](from-the-right.png) From the right |
 | ![The left side](left-side.png) The left side | ![The right side](right-side.png) The right side |
 | ![The fuses](fuses.png) The fuses | ![The lower end](lower-end.png) The lower end |
-| ![The blown one](blown.png) The first fuse of circuit 12 has blown | ![An empty socket](empty.png) The empty sockets of circuit 15 |
+| ![The blown one](blown.png) The first fuse of circuit 12 has blown | ![An empty socket](empty.png) The empty sockets of circuit 13 |
 | ![The meter](meter.png) The meter | ![Its face](meter-face.png) Its face |
 | ![The list](list.png) The list on the door | |
 
@@ -37,10 +37,11 @@ There is no picture from behind, as it hangs on a wall and has nothing there.
 ## What it does in the game
 
 - It stands still, with its door open. No part of it can be clicked, it makes no sound, and the disc doesn't turn.
-- Nothing in the station depends on it. When the power fails, it does so in [the cabinet at the dish](#the-puzzle-at-the-dish).
-- **Each fuse has the number of its circuit** in the slot of its cover, so there are two or three with the same number. The rows are the groups on the list. `CIRCUITS` in the script has both.
+- Nothing in the station depends on it.
+- **The dishes are not on it.** Several big dishes that turn would have a supply of their own, with a transformer (inferred). So when the power fails in [the cabinet at the dish](#the-puzzle-at-the-dish), the lights in the station stay on. The transformer isn't made.
+- **Each fuse has the number of its circuit** in the slot of its cover, so there are two with the same number. The rows are the groups on the list. `CIRCUITS` in the script has both.
 - **The first fuse of circuit 12, the engine heater, has blown.** Its dot has come off (`BLOWN`), and on the list someone wrote "again!". The other one is whole.
-- The rings at the bottom of the empty sockets of circuit 15 are red, for 10 A.
+- The rings at the bottom of the empty sockets of circuit 13 are red, for 10 A.
 - There is a carton with spares: two of 10 A, one of them lying beside the carton, and one of 16 A.
 - The meter stands at 48213.6 in all, and at 4374.0 over the limit. These numbers mean nothing.
 - The list, the warning, the main fuses and the counters are in the language of the game.
@@ -61,11 +62,9 @@ There is no picture from behind, as it hangs on a wall and has nothing there.
 | 10 | Hot water | 2 x 16 A |
 | 11 | Washing machine | 2 x 16 A |
 | 12 | Engine heater, garage | 2 x 10 A |
-| 13 | Dish 1, motors and heating | 3 x 16 A |
-| 14 | Dish 2, motors and heating | 3 x 25 A |
-| 15 | Not in use | two empty sockets |
+| 13 | Not in use | two empty sockets |
 
-The motors of the dishes use all three phases, and have three fuses each.
+The main fuses are 3 x 35 A. No circuit uses all three phases.
 
 ### The puzzle at the dish
 
@@ -76,8 +75,8 @@ This is about [`scripts/power.gd`](../../../scripts/power.gd) and [`scripts/mode
 | 10 A | Red | Red `#A02C20`: right | Red, the same value: right |
 | 16 A | Grey | Grey `#5C5A55`: right | Grey, the same value: right |
 | 20 A | Blue | Blue `#2F5D9A`: right | Not used |
-| 25 A | Yellow | Yellow `#C9A227`: right | Yellow, the same value: right |
-| 63 A | Copper | Not used | Copper: right |
+| 25 A | Yellow | Yellow `#C9A227`: right | Not used |
+| 35 A | Black | Not used | Black: right |
 
 The two places agree with each other and with the real code. All four sizes also use the same cap and thread (E27, size DII), so four spares that look alike and three sockets that look alike is right. What differs:
 
@@ -85,14 +84,12 @@ The two places agree with each other and with the real code. All four sizes also
 - **A real socket limits what fits.** A fuse that is too big won't go in. A smaller one will, and then blows. In the puzzle anything goes in anywhere, and the main lever drops if it is wrong.
 - **A real empty socket shows a ring in the colour of its size.** That would give the answer away. Don't add rings there. The fuse box has them.
 
-**Dish 2 has 25 A here because of the puzzle.** The loads on the cards there are 12, 9 and 17 A. If each of the three is between a pair of phases of its own, the most in one wire is about 25 A (worked out: √(12² + 17² + 12 × 17)), so a 25 A fuse just carries it. The 16 A that our list had for its motors would have been smaller than the 20 A fuse that comes after it. It also looked like an answer: there, the drives need 20 A, and 16 A is for the cooler.
-
 ### Where it differs from the real one
 
 - **The arrangement is ours.** No photo of a Norwegian cabinet with these fuses and a meter was found.
 - The list joins rooms that would often have had circuits of their own.
 - The maker of the meter, CORVAL, is made up. It has no type on it.
-- Its rating is 10 (60) A, not the AEG's 10(30) A, which is too small for main fuses of 63 A. It has 120 turns per kWh, not 240, and its limit is 8000 W, not 2500.
+- Its rating is 10 (60) A, not the AEG's 10(30) A, which is too small for main fuses of 35 A. It has 120 turns per kWh, not 240, and its limit is 8000 W, not 2500.
 - "Overforbruk" and "Totalforbruk" are OVER LIMIT and TOTAL in English, and "Innstillet" is LIMIT, or INNSTILT.
 - The dots are about 5 mm across, not 3, so that you can see their colours from the floor.
 - The lettering on the porcelain, "60A 500V", isn't made, nor is the glass in front of the meter, but for its reflection.
@@ -133,7 +130,7 @@ A lone station in the north could have had either, since its line may have been 
 
 The print "230 V" is safe for an old meter. [One that the Oslo power company probably bought in 1911](https://digitaltmuseum.no/021027004254/strommaler) and the AEG of 1968 both have 3 x 230 V. [A smaller Norwegian one](https://www.finn.no/recommerce/forsale/item/475291941) has 220 V, so both were used.
 
-Three main fuses of 63 A at 230 V are about 25 kW in all (inferred: √3 × 230 × 63).
+Three main fuses of 35 A at 230 V are about 14 kW in all (inferred: √3 × 230 × 35). That suits a small building with electric heating and hot water.
 
 ### A fuse
 
@@ -164,7 +161,7 @@ The colours from 10 to 63 A are from [a Norwegian lamp shop](https://www.lunelam
 
 Two sources use other words. [DinSide](https://dinside.dagbladet.no/a/61874722) calls 16 A silver, and an electrician on [a forum](https://www.byggebolig.no/oppgraderinger-oppussing/ikke-hovedsikring-i-skapet-sporsmal-om-inntaksikring/msg883374) calls 63 A copper or gold. The lamp shop also has orange for 63 A. An older Norwegian cabinet can have [15 A instead of 16](https://byggebolig.no/el-installasjon-teknisk-installasjon/eldre-sikringsskap). We found no colour for that.
 
-There were quick and slow ones. An old Norwegian pack says "5 SIKRINGER KVIKKE 10 A 500 V", and another "5 SIKRINGER TREGE FOR MOTORKRETSER 10 A 500 V" (slow, for motor circuits). That suits the motors of the dishes and the washing machine.
+There were quick and slow ones. An old Norwegian pack says "5 SIKRINGER KVIKKE 10 A 500 V", and another "5 SIKRINGER TREGE FOR MOTORKRETSER 10 A 500 V" (slow, for motor circuits). That suits the washing machine.
 
 ### States
 
