@@ -157,7 +157,7 @@ The regulations of the 1980s and of 1991 were not found. That the plug was allow
 
 - A 10 A fuse would also hold, with 2,300 W, but only just. 16 A is the better choice, and the socket is for 16 A.
 - The spare fuses in the box include one of 16 A.
-- **One or two fuses?** The meter says `3 x 230 V`, without a neutral. In Norwegian boxes with screw fuses, each circuit had two of them, one for each wire ([forum](https://byggebolig.no/el-installasjon-teknisk-installasjon/skiftet-sikring-men-ingen-strom-vanlig-at-en-kurs)). This goes for the whole box, not only for the tank, and it is only one forum user's word. See the [report on the fuse box](../fuse_box/).
+- **Two fuses:** ours has two of 16 A for the tank, one for each wire, as Norwegian boxes had. See the [report on the fuse box](../fuse_box/README.md).
 
 ### Faults
 

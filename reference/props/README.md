@@ -10,6 +10,16 @@ What the real things were like that our models are made after: how they look, ho
 | [Cassette player](cassette_player/README.md) | `scripts/models/cassette_player.gd` | Sony Walkman WM-EX102, 1994 |
 | [Coffee maker](coffee_maker/README.md) | `scripts/models/coffee_maker.gd` | Moccamaster KB 741, 1970s to today |
 | [Radio](radio/README.md) | `scripts/models/radio.gd` | Tandberg Portable 43, 1975 |
+| [Office chair](office_chair/README.md) | `scripts/models/office_chair.gd` | HÅG Credo 3000, 1992 |
+| [Desk lamp](desk_lamp/README.md) | `scripts/models/desk_lamp.gd` | Luxo L-1 with the stepped shade, about 1970–1990 |
+| [Computer and monitor](desktop_computer/README.md) | `scripts/models/desktop_computer.gd`, `scripts/models/monitor.gd`, `scripts/models/computer_speaker.gd` | IBM PS/ValuePoint 466DX2/D, 1993, with a Sony Multiscan 17sf and Yamaha YST-M10 speakers, 1994 |
+| [Computer keyboard](computer_keyboard/README.md) | `scripts/models/computer_keyboard.gd` | IBM Model M 1391409, Norwegian, late 1980s |
+| [Receiver rack](receiver_rack/README.md) | `scripts/models/receiver_rack.gd` | The racks at Jodrell Bank, with units by HP, Tektronix, Exabyte, Trompeter and K&L, 1976 to the early 1990s |
+| [Fuse box](fuse_box/README.md) | `scripts/models/fuse_box.gd` | Norwegian steel cabinet with UZ (Diazed) porcelain fuses and an AEG B11HS1 meter, 1968 |
+| [Hot water tank](water_heater/README.md) | `scripts/models/water_heater.gd` | OSO 16R 200, 1980s to 1991 |
+| [Washing machine](washer/README.md) | `scripts/models/washer.gd` | Miele W 723 Hydromatic, 1988 |
+| [Engine heater timer](engine_heater/README.md) | `scripts/models/engine_heater.gd` | Diehl day timer for damp rooms, Clas Ohlson 32-677, 1986–1995, with a cable of 1994 |
+| [Estate car](estate_car/README.md) | `scripts/models/estate_car.gd` | Volvo 240 GL estate, 1988 |
 
 There are two steps, which can be done in separate conversations: [research](#researching-a-prop), which ends in a report, and [building](#building-from-a-report), which ends in a model with its report here. "Research a fax machine for the game" or "build the prop from this report" is enough to ask for either.
 
