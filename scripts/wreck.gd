@@ -10,6 +10,7 @@ extends Node3D
 const SLAB := 1.7          ## Metres from the middle of one slab to the next, more or less.
 const FINE := 0.6          ## No side of a triangle is longer than this.
 const THICK := 0.28        ## Of the roof.
+const RIM_IN := 0.01       ## How far in from the edge of the roof the sides of its slabs stay.
 const HOLD_SEC := 1.7      ## How long the slab that you stand on holds,
 const FIRST_SEC := 0.4     ## and the ones furthest away.
 const FALL := 3.7          ## How fast it all falls: metres after one second. A bit slower than it really would.
@@ -161,6 +162,7 @@ static func _cut(whole: MeshInstance3D) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rims := {}
+	var edge := whole.mesh.get_aabb()
 	while todo:
 		var t: Array = todo.pop_back()
 		var sides := [t[0].distance_squared_to(t[1]), t[1].distance_squared_to(t[2]), t[2].distance_squared_to(t[0])]
@@ -194,7 +196,9 @@ static func _cut(whole: MeshInstance3D) -> ArrayMesh:
 		var down := Vector3(0, -THICK, 0)
 		var out: Vector3 = (rim[1] - rim[0]).cross(Vector3.UP).normalized()
 		for p: Vector3 in [rim[0], rim[1], rim[1] + down, rim[0], rim[1] + down, rim[0] + down]:
-			_point(st, p, out, Color(0.7, 0.7, 0.7), rim[2])
+			# Just inside the edge of the roof, or the ones along a wall would show through it.
+			var at := Vector3(clampf(p.x, edge.position.x + RIM_IN, edge.end.x - RIM_IN), p.y, clampf(p.z, edge.position.z + RIM_IN, edge.end.z - RIM_IN))
+			_point(st, at, out, Color(0.7, 0.7, 0.7), rim[2])
 	return st.commit()
 
 
