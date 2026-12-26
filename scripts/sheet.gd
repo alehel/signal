@@ -153,6 +153,8 @@ func revise(k: String) -> void:
 
 func open_sheet() -> void:
 	pinned = has_paper()
+	if pinned:
+		is_known = true
 
 
 func close_sheet() -> void:
