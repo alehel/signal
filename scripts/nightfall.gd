@@ -99,7 +99,7 @@ func run(delta: float, room: String, you: Vector2) -> void:
 	_st.daylight = lerpf(0.0, lerpf(0.35, 1.0, moon), 1.0 - smoothstep(0.1, 0.95, part))
 	_gone += _st.skyline.eat(_nest, front, lerpf(0.3, 1.0, _st.daylight))
 	_st.fade_clouds(front)
-	_st.goggles.front = front
+	_st.tracing.front = front
 	if has_begun():
 		_happen(room, you)
 		var fire := front + AHEAD * smoothstep(0.0, AHEAD_SEC, _t)

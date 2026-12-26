@@ -4,9 +4,9 @@ extends RefCounted
 ## own, and come out along z. The wall is at z = 0.
 
 const SIZE := FloorPlan.CABINET.size
-const STEP := 0.088  ## From one drawer to the next.
+const STEP := 0.056  ## From one drawer to the next.
 const LABEL := Vector2(302, 60)  ## The label of a drawer, in pixels: 4 in a row.
-const SHEET := Vector2i(1208, 180)
+const SHEET := Vector2i(1208, 240)
 
 var drawers: Array[Node3D] = []  ## From the top down.
 var _top := 0.12 + Charts.CHARTS.size() * STEP  ## Under the board on top.
@@ -43,10 +43,10 @@ func build(n: Node3D) -> void:
 		var floor_y := y - STEP * 0.5 + 0.009
 		_ws._box(Vector3(w - 0.05, 0.004, d - 0.04), Vector3(0, floor_y, d * 0.5 - 0.005), paint, drawer, 0.0)
 		for s in [-1.0, 1.0]:
-			_ws._box(Vector3(0.006, 0.05, d - 0.04), Vector3(s * (w * 0.5 - 0.027), floor_y + 0.025, d * 0.5 - 0.005), front, drawer, 0.0)
+			_ws._box(Vector3(0.006, 0.034, d - 0.04), Vector3(s * (w * 0.5 - 0.027), floor_y + 0.017, d * 0.5 - 0.005), front, drawer, 0.0)
 			_ws._mesh(_ws._cup_pull(), _ws._mat(Color("85867f"), 0.25), Vector3(s * 0.42, y - 0.012, z + 0.009), drawer)
-		_ws._box(Vector3(0.262, 0.056, 0.004), Vector3(0, y, z + 0.010), _ws._mat(Color("b4b8ba"), 0.25), drawer, 0.0015)
-		_ws._mesh(Shapes.sheet(Vector2(0.250, 0.0497), _ws._portion(Rect2(Vector2(i % 4, i / 4) * LABEL, LABEL), SHEET), _ws._level, 1),
+		_ws._box(Vector3(0.196, 0.042, 0.004), Vector3(0, y, z + 0.010), _ws._mat(Color("b4b8ba"), 0.25), drawer, 0.0015)
+		_ws._mesh(Shapes.sheet(Vector2(0.186, 0.0370), _ws._portion(Rect2(Vector2(i % 4, i / 4) * LABEL, LABEL), SHEET), _ws._level, 1),
 			paper, Vector3(0, y, z + 0.0126), drawer)
 	# Two weights to hold a chart down, and a magnifier.
 	for p in [Vector3(-0.22, _top + 0.028, 0.16), Vector3(0.52, _top + 0.028, 0.92)]:

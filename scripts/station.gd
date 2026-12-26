@@ -204,7 +204,7 @@ var plan := FloorPlan.new()  ## Where the rooms are, and which doors are open.
 ## The room you are in. Only what can be in view from there is drawn.
 var room := "control"
 var charts := Charts.new(self)
-var goggles := Goggles.new(self)
+var tracing := Tracing.new(self)
 var photos := {}  ## The boxes to click on for those on the walls, by their names in Photos.ALL.
 var _quarters: Quarters
 ## How much your eyes are used to the dark outside, 0 to 1.
@@ -282,12 +282,12 @@ func _ready() -> void:
 	_quarters.build()
 	Lounge.new(self).build()
 	charts.build()
-	goggles.build()
+	tracing.build()
 	Rooftop.new(self).build()
 	_build_lights()
 	_merge()
 	for part in get_children():
-		if part is Node3D and not part is Part and not part is Light3D and not part in charts.nodes() + goggles.nodes() + grounds.nodes() + van.nodes() + power.nodes() and not part in _rooms.values():
+		if part is Node3D and not part is Part and not part is Light3D and not part in charts.nodes() + grounds.nodes() + van.nodes() + power.nodes() and not part in _rooms.values():
 			var is_land: bool = part == sky or part is Skyline or part in dishes or part is GeometryInstance3D and (part.layers == OUTSIDE or is_sky(part))
 			(_land if is_land else _control).append(part)
 	_land.append_array(grounds.nodes() + van.nodes() + power.nodes())
@@ -599,17 +599,18 @@ func leave_be() -> void:
 	room = "control"
 	outdoors = 0.0
 	hold_handset(Transform3D.IDENTITY, 0.0)
+	charts.read(INF, Transform3D.IDENTITY, false)
 	charts.carry(Transform3D.IDENTITY, false)
-	goggles.carry(INF, Transform3D.IDENTITY, false)
+	tracing.run(INF, Charts.NONE, false, Transform3D.IDENTITY)
 	show_on_screen(null)
 
 
-## A star goes out, for the goggles too.
+## A star goes out, and you can't trace a line to it any more.
 func lose_star(star: String) -> void:
 	var way := sky.place(Charts.STARS[star][0], Charts.STARS[star][1])
 	var gone := sky.lose(way)
 	assert(gone > 0, "%s wasn't there" % star)
-	goggles.lose(way)
+	tracing.lose(star)
 
 
 ## Puts more outside, that you see from the same places as the rest of the land.

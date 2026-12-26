@@ -21,9 +21,6 @@ static func recipes() -> Dictionary:
 		"drawer_shut": SoundRenderer.tone(110.0, 0.06, "tri"),
 		# Things you take, use and look at.
 		"chart": SoundRenderer.notes([[1661.2, 0.03, "tri", 0.625], [415.3, 0.04, "tri", 1.0, 0.08]]),  # paper, and the wooden rail
-		"goggles_take": SoundRenderer.notes([[392.0, 0.04, "tri"], [1318.5, 0.05, "sin", 0.625, 0.12]]),  # off the table
-		"goggles_on": SoundRenderer.notes([[1318.5, 0.05, "sin"], [1760.0, 0.08, "sin", 1.0, 0.08]]),
-		"goggles_off": SoundRenderer.notes([[1760.0, 0.05, "sin"], [1318.5, 0.08, "sin", 1.0, 0.08]]),
 		"photo_open": SoundRenderer.tone(987.8, 0.05),
 		"photo_close": SoundRenderer.tone(659.3, 0.05),
 		"quilt": SoundRenderer.notes([[73.4, 0.12, "tri"], [65.4, 0.14, "tri", 0.833, 0.17]]),  # two pats, to smooth it out

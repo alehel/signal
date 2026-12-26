@@ -48,6 +48,9 @@ var clickable := false:
 		for p: Page in _pages.values():
 			p.mouse_filter = Control.MOUSE_FILTER_STOP if v else Control.MOUSE_FILTER_IGNORE
 
+## Whether you have something else to hold up instead: a star chart, out under the sky.
+var yields := false
+
 var _pages := {}       ## "thread" and "glyphs", once you have them.
 var _front := ""
 var _rows: Array[String] = []
@@ -94,6 +97,11 @@ static func hint(text: String, row: int) -> Label:
 	l.offset_top = -30.0 - row * 26.0
 	l.offset_bottom = -4.0 - row * 26.0
 	return l
+
+
+## Whether the key or the button is down that holds up what you carry.
+static func is_asked() -> bool:
+	return Input.is_key_pressed(KEY_SHIFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 
 
 func has_paper() -> bool:
@@ -191,12 +199,12 @@ func _on_page_input(event: InputEvent, kind: String) -> void:
 func _process(delta: float) -> void:
 	if not has_paper():
 		return
-	_held = Input.is_key_pressed(KEY_SHIFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	_held = is_asked() and not yields
 	_shown = maxf(0.0, _shown - delta)
 	if _held:
 		_shown = 0.0
 		is_known = true
-	_hint.modulate.a = move_toward(_hint.modulate.a, 0.0 if is_known else 1.0, delta * 3.0)
+	_hint.modulate.a = move_toward(_hint.modulate.a, 0.0 if is_known or yields else 1.0, delta * 3.0)
 	_raise = lerpf(_raise, 1.0 if is_open else 0.0, minf(1.0, delta * 9.0))
 	_nudge = move_toward(_nudge, 0.0, delta * 0.45)
 	var view := get_viewport_rect().size

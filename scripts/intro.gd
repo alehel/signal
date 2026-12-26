@@ -13,7 +13,7 @@ extends Control
 ## You can also make the bed, in two goes, turn the lights on and off, open and close the doors, and brew a pot of coffee.
 ## The one at the end of the hall leads to the stairs, and those to the roof, where you can look at the stars.
 ## A click on a photo on a wall shows it up close (see photo_view.gd).
-## On the table in the control room are goggles that show you the constellations there (see goggles.gd).
+## Take a star chart up there, and you can trace its figures in the sky (see tracing.gd).
 ##
 ## Later on, the dish loses its power, and all this happens again as an `outage`: you lean back from the
 ## monitor, and have to leave the station by the front door. The way to the dish is in grounds.gd, and
@@ -63,7 +63,7 @@ const STOPS := {               ## Where --autoplay stands to use things.
 	"control door": Vector2(-1.0, 4.1), "bedroom door": Vector2(-0.7, 8.5), "bathroom door": Vector2(1.0, 6.5), "archive door": Vector2(2.7, 6.5), "stair door": Vector2(2.9, 6.4),
 	"entrance door": Vector2(2.9, 5.4), "entrance light": Vector2(5.0, 5.2), "front door": Vector2(4.2, 0.3), "garage door": Vector2(4.9, 3.0), "garage light": Vector2(6.5, 2.2),
 	"utility door": Vector2(11.4, 5.2), "utility light": Vector2(10.8, 6.5),
-	Charts.HOOK: Vector2(1.5, 0.75), "goggles": Vector2(1.8, 3.45),
+	Charts.HOOK: Vector2(1.5, 0.75),
 	"orion": Vector2(-1.1, 9.4), "mars": Vector2(0.98, 6.0), "earthrise": Vector2(1.5, 6.0), "saturn": Vector2(2.02, 6.0),
 	"m83": Vector2(1.64, 3.2), "m27": Vector2(0.96, 3.2), "jupiter": Vector2(-1.2, 2.9), "crescent": Vector2(-1.7, 0.9), "earth": Vector2(-1.8, 0.8)}
 const AT_CABINET := Vector2(3.6, 9.3)  ## And for the drawers.
@@ -95,7 +95,8 @@ const GLANCE := Vector3(0.0, 0.017, 0.0)  ## From the glass to where you look on
 const SIT_SEC := 2.2
 const STAND_SEC := 1.0
 const PRINT_SEC := 4.4
-const HINT_SEC := 5.0          ## How long the line about the goggles shows.
+const THOUGHT := "That's not right."  ## When you see that a star is gone,
+const THOUGHT_SEC := 4.0       ## and how long it shows.
 const AWAY := 0.75             ## How far you must look away from the monitor for a click to mean you get up, in radians.
 const ZOOM_SEC := 3.2
 const REVEAL_SEC := 1.6
@@ -130,7 +131,7 @@ var _letters := 0.0
 var _shot_done := {}
 ## What is left for --autoplay to try.
 var _chores := ["bed lamp", "bedroom light", "bedroom light", "orion", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "drawer 7", "in drawer 7", Charts.HOOK, "drawer 6", "in drawer 6", Charts.HOOK, "hall light",
-	"hall light", "stair door", "mars", "earthrise", "saturn", "ceiling light", "desk lamp", "ceiling light", "coffee maker", "crescent", "earth", "jupiter", "m27", "m83", "goggles", "entrance door", "entrance door", "entrance light", "entrance light", "front door", "front door",
+	"hall light", "stair door", "mars", "earthrise", "saturn", "ceiling light", "desk lamp", "ceiling light", "coffee maker", "crescent", "earth", "jupiter", "m27", "m83", "entrance door", "entrance door", "entrance light", "entrance light", "front door", "front door",
 	"garage door", "garage light", "utility door", "utility light"]
 
 var _at := START
@@ -180,9 +181,9 @@ var _box: PanelContainer
 var _who: Label
 var _text: Label
 var _more: Label
-var _goggles_hint: Label    ## Says which key puts the goggles on, when you have just taken them.
-var _goggles_key := ""
-var _hint_left := HINT_SEC  ## Seconds that it still shows, unless you press the key before that.
+var _thought: Label
+var _thinking := -1.0       ## Seconds since you thought it, or -1.
+var _reading := false       ## Whether --autoplay holds up the chart.
 var _photo: PhotoView       ## The photo you look at up close, or null.
 var _pointer: Control      ## The dot in the middle of the view.
 
@@ -227,15 +228,9 @@ func _ready() -> void:
 		_by = _end_line("By Aleksander Helgaker", 24, 3, 28.0)
 
 	_build_dialog()
-	# What is printed on that key depends on the keyboard.
-	var event: InputEventKey = InputMap.action_get_events("goggles")[0]
-	var letter := event.physical_keycode
-	if OS.has_feature("pc") and DisplayServer.get_name() != "headless":  # a browser doesn't tell
-		letter = DisplayServer.keyboard_get_label_from_physical(letter)
-	_goggles_key = OS.get_keycode_string(letter)
-	_goggles_hint = Sheet.hint("", 1)  # over the one for the papers
-	_word_hint()
-	add_child(_goggles_hint)
+	_thought = Sheet.hint(THOUGHT, 1)  # over the one for the papers
+	_thought.add_theme_font_size_override("font_size", 22)
+	add_child(_thought)
 	_pointer = Control.new()
 	_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pointer.modulate.a = 0.0
@@ -266,8 +261,6 @@ func _take_room() -> void:
 	_station = room.station
 	apply_quality()
 	_station.show_on_screen(_scan_view.get_texture())
-	_station.goggles.add_visor(self)
-	move_child(_station.goggles._visor, _dimming.get_index() + 1)
 	_camera.make_current()
 
 
@@ -324,20 +317,10 @@ func leave() -> void:
 		await get_tree().process_frame
 	_station.chair.rotation.y = 0.0
 	_station.aim_dish(Console.TARGET)
-	_station.goggles.remove_visor()
 	_station.leave_be()
 	_station = null
 	crt.visible = true
 	queue_free()
-
-
-func _word_hint() -> void:
-	_goggles_hint.text = tr("Press %s to wear the star goggles") % _goggles_key
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSLATION_CHANGED and _goggles_hint:
-		_word_hint()
 
 
 func _exit_tree() -> void:
@@ -419,7 +402,7 @@ static func _has_mouse() -> bool:
 
 
 ## The mouse: moving it looks around, a click uses or walks. If it is free, a click only
-## takes it back. Also E, which uses what you point at, and the key for the goggles. Returns whether the event was for us.
+## takes it back. Also E, which uses what you point at. Returns whether the event was for us.
 func handle(event: InputEvent) -> bool:
 	if not _begun or _phase == "over":
 		return false
@@ -442,9 +425,6 @@ func handle(event: InputEvent) -> bool:
 		if _has_mouse() and (_can_walk() or _phase == "console" or _is_sinking()) and not _errand:
 			_by_keys = false
 			_turn(-motion.screen_relative.x * LOOK_SPEED, -motion.screen_relative.y * LOOK_SPEED)
-		return true
-	if _phase == "roam" and _can_walk() and event.is_action_pressed("goggles"):
-		_wear_goggles()
 		return true
 	if _phase == "look" and event.is_action_pressed("ui_cancel"):
 		tap()
@@ -548,8 +528,6 @@ func _enter(phase: String) -> void:
 					_rescue()
 				else:
 					_seek()
-		"over":
-			_station.goggles.worn = false
 		"stand":
 			_console.release()
 			_console.keys = Vector2.ZERO
@@ -559,7 +537,8 @@ func _enter(phase: String) -> void:
 			if outage:
 				_station.power.restored.disconnect(_on_power_restored)
 			_pointer.visible = false
-			_goggles_hint.visible = false
+			_thought.visible = false
+			main.sheet.yields = false
 			# The monitor is now nearly as high as the window. The room around it becomes a
 			# still, and the game's own monitor effect takes over.
 			_box.visible = false
@@ -573,7 +552,6 @@ func _enter(phase: String) -> void:
 			_station.aim_dish(Console.TARGET)
 			_station.departure.finish()
 			_station.feed(0.0)
-			_station.goggles.remove_visor()
 			_station = null
 			main.glass.whole = false
 			_scan_view.queue_free()
@@ -628,10 +606,6 @@ func _process(delta: float) -> void:
 		_station.grounds.swing(delta)
 		_brew(delta)
 		_show_pointer(delta)
-		var hinted := _station.goggles.held and _hint_left > 0.0 and _phase == "roam"
-		if hinted:
-			_hint_left -= delta
-		_goggles_hint.modulate.a = move_toward(_goggles_hint.modulate.a, float(hinted), delta * 3.0)
 	match _phase:
 		"menu":
 			if _begun and _dark == 0.0:
@@ -735,7 +709,7 @@ func _process(delta: float) -> void:
 				return
 	if _station:
 		_place_camera()
-		_station.goggles.carry(delta, _camera.transform, _phase in ["roam", "tidy"])
+		_read_chart(delta)
 		_station.power.run(delta, _camera.transform, _phase in ["roam", "tidy"])
 		_dimming.queue_redraw()
 	_layout()
@@ -836,12 +810,11 @@ func _stroll() -> void:
 		await _pause(0.5)
 		_shot_once(leg[3])
 		if leg[3] == "00b-roof-west":
-			_wear_goggles()
-			await _pause(2.0)
-			_shot_once("00b-roof-goggles")
-		elif leg[3] == "00b-roof-north":
-			_wear_goggles()
-	assert(_station.goggles.held and not _station.goggles.worn)
+			_reading = true
+			await _pause(4.0)
+			_shot_once("00b-roof-chart")
+			assert(_station.charts.held != Charts.NONE and _station.tracing._on == 1.0)
+			_reading = false
 	_use("stair door")
 	_strolling = false
 
@@ -1080,10 +1053,7 @@ func _seek() -> void:
 	_enter("stand")
 	while _phase != "roam":
 		await _pause(0.1)
-	if not _station.goggles.held:
-		_visit("goggles")
-		while not _station.goggles.held:
-			await _pause(0.1)
+	await _fetch_chart(Charts.NEEDED)
 	for door: String in ["control door", "stair door"]:
 		if not plan.doors[door].open:
 			_visit(door)
@@ -1101,14 +1071,19 @@ func _seek() -> void:
 		await _pause(0.05)
 	await _pause(0.5)
 	_shot_once("13c-sky")
-	_wear_goggles()
-	await _pause(Goggles.WEAR_SEC + Goggles.FADE_SEC + 0.6)
-	_shot_once("13c-drawing")
-	assert(_station.goggles.aimed == _station.goggles._broken and _station.goggles.aimed)
-	await _pause(1.6)
-	_shot_once("13c-error")
-	_wear_goggles()
+	_reading = true
+	await _pause(Charts.OPEN_SEC + 1.2)
+	_shot_once("13c-tracing")
+	assert(_station.tracing.aimed == "THE EAGLE" and _station.tracing._broken == "THE EAGLE")
+	assert(_thinking < 0.0)
+	await _pause(Tracing.BROKEN_SEC)
+	assert(_thinking >= 0.0)
+	_shot_once("13c-wrong")
+	_reading = false
 	await _pause(1.0)
+	_shot_once("13c-lowered")
+	await _pause(Tracing.LINGER_SEC + Tracing.FADE_SEC)
+	assert(_station.tracing._on == 0.0)
 	_visit("computer")
 	while _phase != "console":
 		await _pause(0.1)
@@ -1117,6 +1092,28 @@ func _seek() -> void:
 	assert(_console.state == "sent")
 	await _pause(Console.SENT_SEC + 1.2)
 	_shot_once("13d-yes")
+
+
+## What --autoplay does to get a chart, wherever that is.
+func _fetch_chart(chart: int) -> void:
+	var charts := _station.charts
+	for spot: String in charts.spots:
+		if charts.spots[spot].chart != chart:
+			continue
+		for door: String in ["control door", "archive door"] if spot != Charts.HOOK else []:
+			if not _station.plan.doors[door].open:
+				_visit(door)
+			while not _station.plan.is_passable(door):
+				await _pause(0.1)
+		if spot.begins_with("in "):
+			_visit(spot.trim_prefix("in "))
+			while not charts._is_usable(spot):
+				await _pause(0.1)
+			await _pause(Charts.DRAWER_SEC)
+		_visit(spot)
+		while charts.held != chart:
+			await _pause(0.1)
+		return
 
 
 ## What --autoplay does at the end: goes up to the roof, and watches.
@@ -1147,6 +1144,7 @@ func _watch() -> void:
 		while _nightfall.clock() < step[0]:
 			await _pause(0.05)
 		_shot_once(step[2])
+		_reading = step[2] == "18-moon"  # to see the lines go with their stars
 
 
 func _type(text: String) -> void:
@@ -1274,7 +1272,6 @@ func _knock_over(from: Vector3) -> void:
 	_goal = Vector2.INF
 	_gaze = Vector3.INF
 	_errand = ""
-	_station.goggles.worn = false
 	main.sheet.close_sheet()
 	main.sheet.hide()
 	_dropped = true
@@ -1512,8 +1509,6 @@ func _things() -> Array:
 		things.append("printer")
 	things.append("coffee maker")
 	things += _station.charts.things()
-	if not _station.goggles.held:
-		things.append("goggles")
 	things += _station.photos.keys()
 	return (things + Station.LIGHTS + FloorPlan.DOORS.keys()).filter(_in_reach)
 
@@ -1530,8 +1525,6 @@ func _boxes(thing: String) -> Array:
 		return [_station.grounds.box(thing)]
 	if _station.power.has(thing):
 		return [_station.power.box(thing)]
-	if thing == "goggles":
-		return [_station.goggles.box()]
 	if _station.photos.has(thing):
 		return [_station.photos[thing]]
 	var boxes: Array = Station.USABLE[thing]
@@ -1580,10 +1573,6 @@ func _use(thing: String) -> void:
 		return
 	if thing == "coffee maker":
 		synth.click(thing, _station.use_coffee())
-		return
-	if thing == "goggles":
-		_station.goggles.take()
-		synth.play("station/goggles_take", 0.08)
 		return
 	if thing == "printer":
 		_printing = INF
@@ -1638,13 +1627,21 @@ func _on_power_restored() -> void:
 	main.on_power_restored()
 
 
-## Puts the goggles on or takes them off, if you have them.
-func _wear_goggles() -> void:
-	if not _station.goggles.held:
-		return
-	_hint_left = 0.0
-	var on := _station.goggles.use()
-	synth.play("station/goggles_on" if on else "station/goggles_off", 0.06)
+## Under the open sky, what holds up your papers indoors unrolls the chart you carry.
+func _read_chart(delta: float) -> void:
+	var is_out := _station.room in ["roof", "outside"]
+	var can := is_out and _phase == "roam" and _can_walk() and _station.charts.held != Charts.NONE
+	main.sheet.yields = can
+	var asked_for := can and (_reading or Sheet.is_asked())
+	if asked_for and _station.charts._raised == 0.0:
+		synth.play("station/chart", 0.08)
+	var open := _station.charts.read(delta, _camera.transform, asked_for, tan(deg_to_rad(_camera.fov) * 0.5) * size.x / maxf(size.y, 1.0))
+	_station.tracing.run(delta, _station.charts.held if open else Charts.NONE, is_out, _camera.transform)
+	if _thinking < 0.0 and _station.tracing.is_wrong(_camera.transform):
+		_thinking = 0.0
+	if _thinking >= 0.0:
+		_thinking += delta
+		_thought.modulate.a = move_toward(_thought.modulate.a, float(_thinking < THOUGHT_SEC and _phase == "roam"), delta * 3.0)
 
 
 func _flip(light: String) -> void:
@@ -1777,7 +1774,7 @@ func _place_camera() -> void:
 		_camera.fov = lerpf(_camera.fov, 33.0, smoothstep(0.0, 1.0, _close))
 		_stagger()
 	_station.hold_handset(_camera.transform, _lifted())
-	_station.charts.carry(_camera.transform, _phase in ["roam", "talk", "tidy", "pick up", "hang up"] and not _station.goggles.worn)
+	_station.charts.carry(_camera.transform, _phase in ["roam", "talk", "tidy", "pick up", "hang up"])
 
 
 ## A dark sheet over the view, with a hole where the monitor's glass is, so that its light

@@ -93,7 +93,7 @@ Everything can be played with a mouse. On a keyboard:
 | --- | --- |
 | Space or Enter | Tap, the same as clicking the background. While a question is waiting, the first press moves onto the glyph keys. |
 | Arrow keys or Tab | Move between the glyph keys. |
-| Shift (hold) | Hold up your papers. Holding the right mouse button does the same. During the story, the arrow keys then turn to the other page, and you can also click the corner of the paper to raise and lower it. |
+| Shift (hold) | Hold up your papers, or the star chart you carry when you are under the open sky. Holding the right mouse button does the same. During the story, the arrow keys then turn to the other page, and you can also click the corner of the paper to raise and lower it. |
 | Esc | Pause and open the menu, or go back to the game. During the story, it lowers the paper first. |
 | F11 or Alt+Enter | Toggle fullscreen. On a Mac, Alt+Enter or Ctrl+Cmd+F. This is Godot's own shortcut: change its keys under `ui_toggle_fullscreen` in the Input Map. |
 
@@ -140,7 +140,7 @@ The settings are kept in `user://settings.cfg`, apart from the save, so starting
 
 ## Languages
 
-The English text in the code is the key, and `locale/nb.po` has the Norwegian for it. What isn't in that file stays in English. That is on purpose for the computer and what it prints, the equipment, and the star charts and the goggles, since the people on the bulletin board use the names on the charts as clues.
+The English text in the code is the key, and `locale/nb.po` has the Norwegian for it. What isn't in that file stays in English. That is on purpose for the computer and what it prints, the equipment, and the star charts, since the people on the bulletin board use the names on the charts as clues.
 
 Labels and buttons translate themselves. What is drawn in code goes through `tr()`: in the station, `_write()`, `_centred()` and `scrawl()` do that for you. The handwriting is a font, `fonts/hand.ttf`, traced from real handwriting. It has the characters in `HAND` in `scripts/station.gd`, with several versions of most of them.
 
@@ -158,7 +158,7 @@ A new game goes on from the sky in the menu. After a moment you lower your head,
 
 The big dish has been out of order, and has just been mended. That is why the phone rings: Dr. Moe tells you that it is running again, and that you can try it out tonight, since nothing is booked on it yet. The workmen drive home meanwhile: through the window you see the service van leave the dish and take the road to the coast. It sets off once you can see it from the control room, or at the latest when you are on the phone, sit down at the computer or go outside. The gates fall shut behind it. The way it takes is in `scripts/departure.gd`.
 
-There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it, and another shows for a few seconds when you take the star goggles, and says which key puts them on. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the coffee maker, the bed, a light, a door (the front door too), a drawer, a star chart or the star goggles.
+There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the coffee maker, the bed, a light, a door (the front door too), a drawer, or a star chart.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
@@ -174,8 +174,8 @@ The door at the end of the hall leads to the stairs, and those go up to the roof
 | --- | --- | --- |
 | Walk | Point at the floor and click | W A S D, or the up and down arrows |
 | Look around | Move it | Left and right arrows, Page Up and Page Down |
-| Use the phone, computer, printer, coffee maker, bed, lights, doors, drawers, star charts, star goggles, or the lock, the fuses and the levers outside | Point at it and click | Face it and press Space, Enter or E |
-| Put on the star goggles, or take them off | | G |
+| Use the phone, computer, printer, coffee maker, bed, lights, doors, drawers, star charts, or the lock, the fuses and the levers outside | Point at it and click | Face it and press Space, Enter or E |
+| Read the star chart you carry, on the roof or outside | Hold the right button | Hold Shift |
 
 The game holds the mouse while you are in the room. Esc frees it for the menu. In a browser, you may need to click the room before you can look around, at first and after the menu.
 
@@ -191,7 +191,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 
 | Room | What is in it |
 | --- | --- |
-| Control room | The desk with a copy of Doom on it, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee maker that brews a pot when you switch it on, a bookcase, and a table with some rolls and the star goggles on it. |
+| Control room | The desk with a copy of Doom on it, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee maker that brews a pot when you switch it on, a bookcase, and a table with some rolls on it. |
 | Hall | In the middle of the house, with doors to the control room, the bedroom, the bathroom, the archive, the entrance and the stairs. A bench and lockers. |
 | Entrance | The front door, on the side of the road. It opens like the others, and you can go out whenever you like; see [The dish without power](#the-dish-without-power) for what is out there. An empty coat rail, boots and a bench. |
 | Garage | The car, a cream four-wheel drive which you can look into but not open. The big door stays shut. The small red hatchback is parked outside, beside it. The timer for the engine heater is on the wall beside it. |
@@ -203,27 +203,27 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 | Stairs | Eighteen steps up to the roof. |
 | Roof | Where the game begins. Over the whole house, with the same outline. Nothing between you and the stars. |
 
-The charts show the real stars from `scripts/stars.gd`. Together they cover the whole way round the sky, and they overlap.
+The charts show the real stars from `scripts/stars.gd`. Together they cover the whole way round the sky, and they overlap. Some of the south never rises where the station is, but it is on the charts as well.
 
 `scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The roof lies over the rooms, so it has a navigation map of its own, and halfway up the stairs you go from one to the other. The outline of the roof is `EDGE` in `scripts/rooftop.gd`: change it when you move the outer walls. The bricks in `scripts/masonry.gd` are measured to fit the front, so look at its corners afterwards. The rooms themselves are built in `scripts/quarters.gd` and a file for each of the bigger ones, the back of the control room in `scripts/lounge.gd`, and the stairs and the roof in `scripts/rooftop.gd`. Only what can be in view from where you stand, through the open doors, is drawn (`in_sight()` in `scripts/floor_plan.gd`), and each room has its own render layer, so that its lamps don't shine through the walls.
 
 ### The star charts
 
-The hook for the star chart in the control room is empty at first, with a note that says where the charts are. There are nine, which only have numbers. The people on the bulletin board name three stars, Vega, Deneb and Altair. **Catalogue** on the computer says which charts a star is on, and only chart 7 has all three. For any two of them there is also another chart, so you have to look up all three. The catalogue doesn't say where a star is, and it is left to you to compare the numbers.
+The hook for the star chart in the control room is empty at first, with a note that says where the charts are. There are sixteen, which only have numbers. The people on the bulletin board name three stars, Vega, Deneb and Altair. **Catalogue** on the computer says which charts a star is on, and only chart 7 has all three. For any two of them there is also another chart, so you have to look up all three. The catalogue doesn't say where a star is, and it is left to you to compare the numbers.
 
 Any chart can go on the hook, and nothing tells you that you have the wrong one. But those with two of the stars don't show the Swan, and only one of the Harp and the Arrow, so the place that the people describe can't be found on them.
 
 Click the front of a drawer to open or close it, and click a chart to take it. You carry one at a time, rolled up, with its name on the outside. Click a hook, an open drawer or the top of the cabinet to put it there. If there is a chart already, the two change places. The signal can be found without a chart, by someone who knows where to point the dish.
 
-`scripts/charts.gd` has the part of the sky on each chart (`CHARTS`), which one is needed (`NEEDED`), where each is at first (`START`), and the stars in the catalogue (`STARS`). The catalogue works out the chart numbers from these, so they always match what is drawn.
+Chart 1 goes around the pole, and charts 2 to 9 around that. Chart 10 has the Great Bear, and 11 has Cassiopeia. Charts 12 to 16 go all the way round the south: the signs of the zodiac, the Whale, the whole of Orion, and Sirius.
 
-### The star goggles
+`scripts/charts.gd` has the part of the sky on each chart (`CHARTS`), the figures (`AROUND`, `FIGURES` and `WHOLE`; a chart shows those that are whole on it), which one is needed (`NEEDED`), where each is at first (`START`), and the stars in the catalogue (`STARS`). The catalogue works out the chart numbers from these, so they always match what is drawn.
 
-A pair of goggles lies on the table in the control room. Click them to take them. They are then out of sight, and **G** puts them on and takes them off, wherever you walk. A line on screen says so for a few seconds when you take them (`HINT_SEC` in `scripts/intro.gd`). Through them the constellations light up between the stars, and the one you look at is brighter and shows its name. The roof is the place for that. They come off by themselves when you sit down at the computer or pick up the phone.
+### Reading a chart under the sky
 
-The key is the action `goggles` in the Input Map. It goes by its place on the keyboard, and the line on screen shows the letter that is printed there.
+Take a chart up to the roof, or out on the road, and hold Shift or the right mouse button: what holds up your papers indoors unrolls the chart there. You read it by a red light, so your eyes stay used to the dark. Your eyes then trace its figures in the sky, from star to star: thin, pale lines, a little clearer in the figure you look at. They stay for a few seconds after you lower the chart (`LINGER_SEC`). Only the figures on that chart are drawn, and nothing in the sky says what they are called: that is on the chart.
 
-`scripts/goggles.gd` has all of it. The figures are those on the star charts, in `scripts/charts.gd`, and some that don't fit on any chart, in `FIGURES` there. Each is a list of lines through stars: right ascension in hours, then declination. They are placed in the same sky as the stars, so they always match it.
+`scripts/tracing.gd` draws the lines, from the same figures as on the charts, and places them in the same sky as the stars, so they always match. How the chart is held is `OPEN_AT` and the constants around it in `scripts/charts.gd`.
 
 ## Finding the signal
 
@@ -285,15 +285,16 @@ Then the dish turns back to the signal. Sit down at the computer again, and the 
 
 In chapter 7, the star next to yours goes dark, and the signal shows the glyph for what you don't know. You lean back from the monitor. The computer shows the chain with a gap in it, and **Send** under **Catalogue** sends the name of a star. The signal answers yes or no, in its own glyphs, and you can try as often as you like.
 
-The star is Altair, and it is really gone from the sky. Through the star goggles on the roof, the Eagle is drawn only part of the way, and then they report STAR NOT FOUND and try again. They don't say which star it is: its name is on the star charts. Nothing in the game tells you to go up there.
+The star is Altair, and it is really gone from the sky. Read chart 7 on the roof, and the line that you trace through the Eagle stops on its way to a star that isn't there. If you look at that place, you think "That's not right.", once, and no more than that. The star is on the chart in your hand, with its name. Only chart 7 has the whole Eagle. Nothing in the game tells you to go up there.
 
 Having sent it is saved, but the game goes on from the start of the chapter, as always.
 
 | To change | Look in |
 | --- | --- |
-| Which star it is | `MISSING` in `scripts/console.gd`. It must be up, clear of the mountains, and part of a figure in the goggles |
+| Which star it is | `MISSING` in `scripts/console.gd`. It must be up, clear of the mountains, and part of a figure that is whole on some chart |
 | When it happens | `_search()` in `scripts/transmission.gd` |
-| How the goggles fail | `ERROR`, `DRAW_SEC`, `FAIL_SEC` and `REACHED` in `scripts/goggles.gd` |
+| How the line stops | `BROKEN_SEC` and `REACHED` in `scripts/tracing.gd` |
+| What you think then | `THOUGHT` in `scripts/intro.gd` |
 
 ## The end
 
@@ -307,7 +308,7 @@ Twice, an eruption close to the house knocks you off your feet. The first one al
 
 Then the house goes. The lamps go out, the roof cracks and tilts, the ground opens under it, and it all falls into the pit, slab by slab, with you on it. The small car parked outside tips over the edge and goes down with it. The house that breaks is a copy of the outside, cut into slabs beforehand, so that nothing has to be made at that moment. It ends with a crash. After a few seconds of black and silence, the title fades in, and then who made the game. After that you can listen again.
 
-Through the star goggles, the figures that the dark has reached turn red: STAR NOT FOUND.
+If you read a star chart up there, the lines you trace fade as the dark reaches their stars.
 
 | To change | Look in |
 | --- | --- |
@@ -356,7 +357,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/lit_window.gd` | The window of the control room from outside. The room you see in it is a picture, `textures/control_room.webp`: take it again with `tools/make_window.gd` when the room has changed much. |
 | `scripts/floor_plan.gd` | Where the rooms, doors and furniture are, where you can walk, and what a wall hides. |
 | `scripts/charts.gd` | The star charts: where each one is, the one you carry, the drawers, and how they are drawn. |
-| `scripts/goggles.gd` | The star goggles, and the constellations they show on the sky. |
+| `scripts/tracing.gd` | The constellations you trace in the sky when you read a star chart outside. |
 | `scripts/nightfall.gd` | The end of the world: how the dark spreads, and what goes with it. |
 | `scripts/ruin.gd` | What it does to the land: the torn ground, the fire, and what falls and flies. |
 | `scripts/wreck.gd` | How the house breaks and falls at the end. |

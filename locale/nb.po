@@ -122,8 +122,8 @@ msgstr "Hold inne Shift for å se på papirene dine"
 msgid "Your papers (hold Shift)"
 msgstr "Papirene dine (hold inne Shift)"
 
-msgid "Press %s to wear the star goggles"
-msgstr "Trykk %s for å ta på stjernebrillene"
+msgid "That's not right."
+msgstr "Det stemmer ikke."
 
 msgid "By Aleksander Helgaker"
 msgstr "Av Aleksander Helgaker"
