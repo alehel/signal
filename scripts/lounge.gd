@@ -37,14 +37,15 @@ func build() -> void:
 func _build_coffee(n: Node3D) -> void:
 	const TOP_AT := CoffeeCupboard.TOP_AT
 	CoffeeCupboard.new(_st).build(n)
-	CoffeeMaker.new(_st).build(_st._on(n, Vector3(0.165, TOP_AT, 0.165), 0.05))
+	_st.coffee = CoffeeMaker.new(_st)
+	_st.coffee.build(_st._on(n, Vector3(0.158, TOP_AT, 0.170), 0.05))
 
 	# Its cable, to a socket on the wall.
 	var black := _st._mat(Station.BLACK, 0.4)
 	_st._socket(Vector3(-0.10, 1.06, 0.0), n)
 	_st._mesh(Shapes.lathe([[0.0165, 0.0], [0.0175, 0.003], [0.017, 0.012], [0.012, 0.018], [0.0, 0.019]], 20), black, Vector3(-0.10, 1.06, 0.010), n).rotation.x = PI * 0.5
-	_st._mesh(Shapes.tube([Vector3(-0.10, 1.05, 0.024), Vector3(-0.096, 1.02, 0.028), Vector3(-0.070, 0.95, 0.028), Vector3(-0.040, 0.885, 0.030), Vector3(-0.005, TOP_AT + 0.004, 0.040),
-		Vector3(0.035, TOP_AT + 0.004, 0.052), Vector3(0.060, TOP_AT + 0.014, 0.090)], 0.0035, 5), _st._mat(Station.BLACK, 0.6), Vector3.ZERO, n)
+	_st._mesh(Shapes.tube([Vector3(-0.10, 1.05, 0.024), Vector3(-0.096, 1.02, 0.028), Vector3(-0.070, 0.95, 0.028), Vector3(-0.040, 0.885, 0.030), Vector3(-0.030, TOP_AT + 0.004, 0.060),
+		Vector3(-0.036, TOP_AT + 0.004, 0.130), Vector3(-0.026, TOP_AT + 0.020, 0.170), Vector3(0.006, TOP_AT + 0.030, 0.178)], 0.0035, 5), _st._mat(Station.BLACK, 0.6), Vector3.ZERO, n)
 
 	CoffeeTin.new(_st).build(_st._on(n, Vector3(-0.272, TOP_AT, 0.090)))
 	CoffeeFilters.new(_st).build(_st._on(n, Vector3(-0.157, TOP_AT, 0.046), 0.03))

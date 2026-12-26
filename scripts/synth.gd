@@ -31,6 +31,7 @@ var _w_target := 0.0
 var _started := false
 var _hiss: AudioStreamPlayer  ## The receiver, when there is nothing to hear.
 var _hiss_lin := 0.0
+var _making := -1           ## The task that makes a sound beside the game, or -1.
 
 
 func _ready() -> void:
@@ -252,7 +253,24 @@ func ring(v := 0.12, is_far := false) -> void:
 	play("station/phone_ring_far" if is_far else "station/phone_ring", v)
 
 
-## A light switch: "wall", "desk lamp" or "bed lamp".
+## Hot water that comes up in the coffee maker. `part` is how much of it has done so, from 0 to 1.
+## Each burst takes so long to make that it would hold up the game, so that is done beside it.
+func coffee(v: float, part: float) -> void:
+	_end_making()
+	_making = WorkerThreadPool.add_task(func() -> void: _start.call_deferred(_wav(LiveSounds.coffee(part)), v))
+
+
+func _end_making() -> void:
+	if _making >= 0:
+		WorkerThreadPool.wait_for_task_completion(_making)
+		_making = -1
+
+
+func _exit_tree() -> void:
+	_end_making()
+
+
+## A switch: "wall", "desk lamp", "bed lamp" or "coffee maker".
 func click(which: String, on: bool) -> void:
 	# No two presses are quite the same.
 	play("station/switch_%s_%s" % [which.replace(" ", "_"), "on" if on else "off"], 0.9, 0.0, randf_range(0.97, 1.03))

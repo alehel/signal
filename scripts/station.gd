@@ -23,6 +23,7 @@ const USABLE := {
 	"desk lamp": [AABB(Vector3(-0.86, 1.15, -0.30), Vector3(0.22, 0.18, 0.23)), AABB(Vector3(-1.06, 0.74, -0.44), Vector3(0.20, 0.38, 0.18))],
 	"bed lamp": [AABB(Vector3(-1.59, 0.56, 10.57), Vector3(0.23, 0.33, 0.23))],
 	"printer": [AABB(Vector3(-2.10, 1.13, -0.58), Vector3(0.53, 0.45, 0.49))],
+	"coffee maker": [AABB(Vector3(-2.52, 0.86, 3.90), Vector3(0.18, 0.37, 0.35))],
 }
 ## The lights. The first one of each room is on the ceiling and has a switch by the door.
 const ROOM_LIGHTS := {
@@ -171,6 +172,7 @@ var beat := 0.0
 var dishes: Array[Node3D] = []  ## The towers of all three. The first is the big one.
 var _dish_head: Node3D  ## The part of the big one that tips.
 var _printer: Printer
+var coffee: CoffeeMaker     ## At the back of the room; see lounge.gd.
 var _telephone: Telephone
 var _leds: Array[Dictionary] = []
 ## Each of LIGHTS: whether it is `on`, how bright it is now (`level`), when it was last
@@ -289,6 +291,16 @@ func flip(light: String) -> bool:
 	if _switches.has(light):
 		_switches[light].press(l.on)
 	return l.on
+
+
+## The switch of the coffee maker. Returns whether it is on now.
+func use_coffee() -> bool:
+	return coffee.press()
+
+
+## Lets it brew. Returns true each time that more hot water comes up.
+func brew(delta: float) -> bool:
+	return coffee.run(delta)
 
 
 ## Opens or closes a door. Returns whether it is to be open now.
@@ -477,6 +489,8 @@ func black_out() -> void:
 		if m and m.emission_enabled:
 			m.emission_energy_multiplier = 0.0
 	_printer.show_state("off")
+	coffee.has_power = false
+	coffee.show_state()
 	_exits.face.albedo_color = Color.BLACK
 
 
@@ -1164,4 +1178,5 @@ func _warm_up() -> void:
 		g.extra_cull_margin = 0.0
 	swing_doors(0.0, Vector2.INF)
 	_telephone.show_handset()
+	coffee.show_state()
 	warm = true

@@ -137,7 +137,7 @@ Progress is saved at the start of each chapter. If you leave partway through, yo
 
 A new game goes on from the sky in the menu. After a moment you lower your head, and it turns out that you are standing on the roof of the station, seen through your own eyes. Then you can walk around, and a phone starts to ring, faintly, somewhere below. The way down is behind you, to the right: a doorway with a red light. The phone is in the control room, and gets louder and clearer as you come closer. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
-There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it, and another shows for a few seconds when you take the star goggles, and says which key puts them on. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the bed, a light, a door (the front door too), a drawer, a star chart or the star goggles.
+There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it, and another shows for a few seconds when you take the star goggles, and says which key puts them on. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the coffee maker, the bed, a light, a door (the front door too), a drawer, a star chart or the star goggles.
 
 You can also make the bed: the first click puts the pillows in place, the second the duvet.
 
@@ -153,7 +153,7 @@ The door at the end of the hall leads to the stairs, and those go up to the roof
 | --- | --- | --- |
 | Walk | Point at the floor and click | W A S D, or the up and down arrows |
 | Look around | Move it | Left and right arrows, Page Up and Page Down |
-| Use the phone, computer, printer, bed, lights, doors, drawers, star charts, star goggles, or the lock, fuses and levers outside | Point at it and click | Face it and press Space, Enter or E |
+| Use the phone, computer, printer, coffee maker, bed, lights, doors, drawers, star charts, star goggles, or the lock, fuses and levers outside | Point at it and click | Face it and press Space, Enter or E |
 | Put on the star goggles, or take them off | | G |
 
 The game holds the mouse while you are in the room. Esc frees it for the menu. In a browser, you may need to click the room before you can look around, at first and after the menu.
@@ -170,7 +170,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 
 | Room | What is in it |
 | --- | --- |
-| Control room | The desk with a copy of Doom on it, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee machine, a bookcase, and a table with some rolls and the star goggles on it. |
+| Control room | The desk with a copy of Doom on it, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee maker that brews a pot when you switch it on, a bookcase, and a table with some rolls and the star goggles on it. |
 | Hall | In the middle of the house, with doors to the control room, the bedroom, the bathroom, the archive, the entrance and the stairs. A bench and lockers. |
 | Entrance | The front door, on the side of the road. It stays shut until the dish loses its power: click it before that, and you remember that you are still on duty (`ON_DUTY` in `scripts/intro.gd`). An empty coat rail, boots and a bench. |
 | Garage | The car, a small red hatchback which you can look into but not open. The big door stays shut. The timer for the engine heater is on the wall beside it. |
@@ -400,7 +400,7 @@ Wikidata's data is in the public domain (CC0), so it doesn't have to be credited
 All sounds are made in code, in one of two ways:
 
 - **Always the same**, like a key or a door: made ahead of time, as the `.ogg` files in `sounds/`.
-- **Different with what happens in the game**, like footsteps, the motor of the dish or the notes that count: made while you play, from the recipes in `scripts/live_sounds.gd`. Every step on the gravel is a new one.
+- **Different with what happens in the game**, like footsteps, the coffee maker, the motor of the dish or the notes that count: made while you play, from the recipes in `scripts/live_sounds.gd`. Every step on the gravel is a new one.
 
 Each folder in `sounds/` has a script with the same name in `tools/sounds/`, with a recipe for each of its files: `sounds/computer/key.ogg` is `"key"` in `tools/sounds/computer.gd`.
 

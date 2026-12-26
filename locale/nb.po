@@ -364,6 +364,9 @@ msgstr "nytt element"
 msgid "FILTER GROUND  500 g"
 msgstr "FILTERMALT  500 g"
 
+msgid "APPROVED"
+msgstr "GODKJENT"
+
 msgid "COFFEE FILTERS"
 msgstr "KAFFEFILTER"
 

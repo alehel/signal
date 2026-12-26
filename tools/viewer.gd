@@ -76,6 +76,19 @@ const REPORTS := {
 		"headphones": ["cassette player", 50.0, -25.0, 2.4, Vector3(0.10, 0.02, 0.02)],
 		"turned-over": ["cassette player, turned over", 0.0, -80.0, 2.6],
 	},
+	"coffee_maker": {
+		"front": ["coffee maker", 0.0, -8.0, 1.25],
+		"above": ["coffee maker", 0.0, -89.0, 1.25],
+		"from-the-right": ["coffee maker", 38.0, -18.0, 1.05],
+		"from-the-left": ["coffee maker", -42.0, -18.0, 1.05],
+		"right-side": ["coffee maker", 90.0, -8.0, 1.05],
+		"left-side": ["coffee maker", -90.0, -8.0, 1.05],
+		"back": ["coffee maker", 180.0, -12.0, 1.25],
+		"switches": ["coffee maker, brewing", 0.0, -12.0, 4.0, Vector3(-0.06, 0.035, 0.06)],
+		"filter": ["coffee maker", 30.0, -35.0, 2.6, Vector3(0.055, 0.29, 0.0)],
+		"brewing": ["coffee maker, brewing", 20.0, -14.0, 1.1],
+		"done": ["coffee maker, done", 20.0, -14.0, 1.1],
+	},
 }
 const REPORT_SIZE := Vector2i(1200, 800)
 
@@ -131,6 +144,8 @@ var MODELS := {
 	"sofa": func(ws: Workshop, n: Node3D) -> void: Sofa.new(ws).build(n),
 	"coffee cupboard": func(ws: Workshop, n: Node3D) -> void: CoffeeCupboard.new(ws).build(n),
 	"coffee maker": func(ws: Workshop, n: Node3D) -> void: CoffeeMaker.new(ws).build(n),
+	"coffee maker, brewing": func(ws: Workshop, n: Node3D) -> void: _brew(CoffeeMaker.new(ws), n, 0.55),
+	"coffee maker, done": func(ws: Workshop, n: Node3D) -> void: _brew(CoffeeMaker.new(ws), n, 1.0),
 	"coffee tin": func(ws: Workshop, n: Node3D) -> void: CoffeeTin.new(ws).build(n),
 	"coffee filters": func(ws: Workshop, n: Node3D) -> void: CoffeeFilters.new(ws).build(n),
 	"sugar": func(ws: Workshop, n: Node3D) -> void: SugarBox.new(ws).build(n),
@@ -330,6 +345,11 @@ func _turn_over(player: CassettePlayer, n: Node3D) -> void:
 	over.position.y = CassettePlayer.LYING + CassettePlayer.DEEP
 	over.rotation.z = PI
 	player.build_player(over)
+
+
+func _brew(maker: CoffeeMaker, n: Node3D, part: float) -> void:
+	maker.build(n)
+	maker.show_brewed(part)
 
 
 func _run_printer(printer: Printer, n: Node3D, part: float) -> void:

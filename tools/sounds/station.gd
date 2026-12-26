@@ -33,7 +33,7 @@ static func recipes() -> Dictionary:
 		"fall": SoundRenderer.tone(41.0, 0.35, "tri")}
 	for i in 3:
 		all["pillow_%d" % i] = SoundRenderer.tone([73.4, 69.3, 82.4][i], 0.12, "tri")  # a soft pat as it lands
-	for which: String in ["wall", "desk_lamp", "bed_lamp"]:
+	for which: String in ["wall", "desk_lamp", "bed_lamp", "coffee_maker"]:
 		all["switch_%s_on" % which] = _switch(which, 1.0)
 		all["switch_%s_off" % which] = _switch(which, 0.85)  # a bit duller
 	for long: float in TUBES:
@@ -77,6 +77,10 @@ static func _switch(which: String, k: float) -> Dictionary:
 			parts = [[2600.0 * k, "snap", 0.08, 0.0, 0.015],
 				[0.0, "noise", 0.5, 0.0, 0.006, 0.012], [2300.0 * k, "snap", 0.9, 0.0, 0.026, 0.012], [4200.0 * k, "snap", 0.4, 0.0, 0.018, 0.012],
 				[900.0 * k, "snap", 0.30, 0.0, 0.050, 0.012], [1500.0, "snap", 0.03, 0.001, 0.16, 0.013]]
+		"coffee_maker":  # a small stiff rocker, in a long box of thin aluminium
+			parts = [[3600.0 * k, "snap", 0.08, 0.0, 0.015],
+				[0.0, "noise", 0.6, 0.0, 0.007, 0.016], [2900.0 * k, "snap", 0.9, 0.0, 0.024, 0.016], [5200.0 * k, "snap", 0.6, 0.0, 0.020, 0.016],
+				[760.0 * k, "snap", 0.28, 0.0, 0.070, 0.016], [2000.0, "snap", 0.05, 0.001, 0.18, 0.018]]
 	return {"length": 0.3, "parts": parts}
 
 

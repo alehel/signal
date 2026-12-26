@@ -46,3 +46,14 @@ static func take_away(i: int) -> Dictionary:
 ## A bit of a picture coming in, like slow-scan radio. `i` is 0 to 5.
 static func chirp(i: int) -> Dictionary:
 	return SoundRenderer.tone(1200.0 + i * 180.0, 0.05)
+
+
+## A burst of hot water in the coffee maker: bubbles that push their way up a narrow pipe. No two are the same.
+## `part` is how much of the water has come up, from 0 to 1. The last of it spits, as steam comes with it.
+static func coffee(part: float) -> Dictionary:
+	var spit := smoothstep(0.85, 1.0, part)
+	var parts := [[2600.0, "snap", 0.10 + 0.25 * spit, 0.10, 0.60, 0.0]]
+	for i in randi_range(5, 8) + roundi(4.0 * spit):
+		var pitch := randf_range(260.0, 620.0) * (1.0 + 0.8 * spit)
+		parts.append([pitch, "snap", randf_range(0.4, 1.0), 0.008, randf_range(0.05, 0.11), randf_range(0.0, 0.50)])
+	return {"length": 0.65, "parts": parts}

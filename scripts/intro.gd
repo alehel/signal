@@ -9,7 +9,7 @@ extends Control
 ## it up (see charts.gd). Once you have the
 ## signal, you lean into the screen, and the game begins on it.
 ##
-## You can also make the bed, in two goes, turn the lights on and off, and open and close the doors.
+## You can also make the bed, in two goes, turn the lights on and off, open and close the doors, and brew a pot of coffee.
 ## The one at the end of the hall leads to the stairs, and those to the roof, where you can look at the stars.
 ## A click on a photo on a wall shows it up close (see photo_view.gd).
 ## On the table in the control room are goggles that show you the constellations there (see goggles.gd).
@@ -56,7 +56,7 @@ const WARM_AT := Vector2(-0.75, 9.4)  ## Where the shaders are compiled from: in
                                ## game would stop for a moment when you come down to them.
 const REACH := 1.25            ## How close, along the floor, something must be for you to use it.
 const STOPS := {               ## Where --autoplay stands to use things.
-	"phone": Vector2(-0.66, 0.82), "bed": Vector2(-1.0, 8.95), "computer": Vector2(0.62, 1.35), "printer": Vector2(-1.7, 0.75),
+	"phone": Vector2(-0.66, 0.82), "bed": Vector2(-1.0, 8.95), "computer": Vector2(0.62, 1.35), "printer": Vector2(-1.7, 0.75), "coffee maker": Vector2(-1.7, 4.1),
 	"ceiling light": Vector2(-0.70, 3.95), "desk lamp": Vector2(-0.85, 0.75), "bed lamp": Vector2(-0.87, 10.10),
 	"hall light": Vector2(-1.0, 6.5), "bedroom light": Vector2(-1.0, 8.0), "bathroom light": Vector2(1.3, 8.0), "archive light": Vector2(3.4, 8.0),
 	"control door": Vector2(-1.0, 4.1), "bedroom door": Vector2(-0.7, 8.5), "bathroom door": Vector2(1.0, 6.5), "archive door": Vector2(2.7, 6.5), "stair door": Vector2(2.9, 6.4),
@@ -130,7 +130,7 @@ var _letters := 0.0
 var _shot_done := {}
 ## What is left for --autoplay to try.
 var _chores := ["bed lamp", "bedroom light", "bedroom light", "orion", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "drawer 7", "in drawer 7", Charts.HOOK, "drawer 6", "in drawer 6", Charts.HOOK, "hall light",
-	"hall light", "stair door", "mars", "earthrise", "saturn", "ceiling light", "desk lamp", "ceiling light", "crescent", "earth", "jupiter", "m27", "m83", "goggles", "entrance door", "entrance door", "entrance light", "entrance light", "front door",
+	"hall light", "stair door", "mars", "earthrise", "saturn", "ceiling light", "desk lamp", "ceiling light", "coffee maker", "crescent", "earth", "jupiter", "m27", "m83", "goggles", "entrance door", "entrance door", "entrance light", "entrance light", "front door",
 	"garage door", "garage light", "utility door", "utility light"]
 
 var _at := START
@@ -287,6 +287,7 @@ func _leave_screen() -> void:
 	_station.phone = "idle"
 	_station.chair.rotation.y = 0.0
 	_station.plan.is_up = false
+	_station.coffee.finish()  # hours have gone by
 	if outage:
 		_station.power.fail()
 		_station.power.restored.connect(_on_power_restored)
@@ -638,6 +639,7 @@ func _process(delta: float) -> void:
 				_dark = 1.0
 				_shade.color.a = 1.0
 		_station.grounds.swing(delta)
+		_brew(delta)
 		_show_pointer(delta)
 		var hinted := _station.goggles.held and _hint_left > 0.0 and _phase == "roam"
 		if hinted:
@@ -1189,6 +1191,16 @@ func _print() -> void:
 	synth.printer(PRINT_SEC)
 
 
+## The coffee maker bubbles, louder the closer you are. You only hear it in the same room, or a little in the next.
+func _brew(delta: float) -> void:
+	if not _station.brew(delta) or _phase in ["cover", "zoom", "reveal", "over"]:
+		return
+	var there := _middle("coffee maker")
+	var loud := {"control": 1.0, "hall": 0.3, "entrance": 0.3}.get(_station.room, 0.0) as float
+	if loud > 0.0:
+		synth.coffee(0.05 * loud / maxf(1.0, _at.distance_to(Vector2(there.x, there.z)) * 0.8), _station.coffee.brewed)
+
+
 ## The page rises out of the printer, a line at a time, until you tear it off.
 func _feed(delta: float) -> void:
 	if _printing < 0.0 or not is_finite(_printing):
@@ -1481,6 +1493,7 @@ func _things() -> Array:
 		things.append("bed")
 	if _printing > PRINT_SEC and is_finite(_printing):
 		things.append("printer")
+	things.append("coffee maker")
 	things += _station.charts.things()
 	if not _station.goggles.held:
 		things.append("goggles")
@@ -1550,6 +1563,9 @@ func _use(thing: String) -> void:
 			synth.play("station/drawer_open", 0.08)
 		else:
 			synth.play("station/chart", 0.08)
+		return
+	if thing == "coffee maker":
+		synth.click(thing, _station.use_coffee())
 		return
 	if thing == "goggles":
 		_station.goggles.take()
