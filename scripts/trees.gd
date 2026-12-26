@@ -22,30 +22,38 @@ const SPRAY_SHEET := Vector2i(1024, 256)
 const PICTURES := 8        ## Pictures of a whole birch.
 const PICTURE_SHEET := Vector2i(2560, 512)
 const PICTURE_WIDE := 0.625  ## How wide one is, for its height.
+const PICTURE_FILL := 0.85 ## How much of its height the stem takes: the twigs reach higher.
 const BOUGHS := 4          ## Pictures of a spruce bough: seen from above, and below them what hangs from it.
 const BOUGH_SHEET := Vector2i(1024, 512)
 
-const BARK := Color("cbc5bf")
+const BARK := Color("aca59c")
 const TWIG := Color("8a7672")
 const LEAF := Color("a8803c")
 
 ## Birch bark: pale where the stem is thick and dark brown where it is thin, with lenticels across it. Black
-## lichen grows on it, but only above where the snow lies in winter.
+## lichen grows on it, but only above where the snow lies in winter. The foot is dark and cracked, and
+## less light comes from the sides, so that the stem looks round.
 const BARK_LOOK := "vec3 big = texture(grain, vec2((spot.x * 0.8 + spot.z * 0.6) * 3.1, spot.y * 0.9) + own).rgb;
 	float dash = texture(grain, vec2((spot.x * 0.8 + spot.z * 0.6) * 1.6, spot.y * 7.0) + own).g;
-	vec3 bark = mix(vec3(0.115, 0.080, 0.066), vec3(0.42, 0.385, 0.35), smoothstep(0.010, 0.028, thick));
+	vec3 bark = mix(vec3(0.115, 0.080, 0.066), vec3(0.36, 0.33, 0.295), smoothstep(0.010, 0.028, thick));
 	bark *= 0.75 + 0.5 * big.r;
 	bark *= 1.0 - 0.55 * smoothstep(0.62, 0.78, dash);
 	float lichen = smoothstep(0.54, 0.64, big.b + (dash - 0.5) * 0.20) * smoothstep(-0.15, 0.25, spot.y - 0.5 - 0.5 * own + (big.r - 0.5) * 0.6);
 	bark = mix(bark, vec3(0.040, 0.032, 0.026), lichen * 0.85);
-	bark *= mix(0.30, 1.0, smoothstep(0.0, 0.22, spot.y + (big.r - 0.5) * 0.25));
+	float old = smoothstep(0.05, 0.95, spot.y / (0.6 + 0.8 * own) + (big.r - 0.5) * 0.9 + (dash - 0.5) * 0.5);
+	bark = mix(vec3(0.060, 0.050, 0.043) * (0.6 + 0.8 * big.g), bark, mix(1.0, old, smoothstep(0.012, 0.03, thick)));
+	bark *= mix(0.35, 1.0, smoothstep(0.0, 0.18, spot.y));
+	float facing = abs(dot(normalize(outwards), normalize(VERTEX)));
+	bark *= mix(1.0, 0.42 + 0.68 * smoothstep(0.0, 0.8, facing), smoothstep(0.008, 0.02, thick));
 	ALBEDO *= bark;"
-const BARK_VERTEX := "spot = mat3(MODEL_MATRIX) * VERTEX;
+const BARK_VERTEX := "outwards = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * NORMAL;
+	spot = mat3(MODEL_MATRIX) * VERTEX;
 	thick = UV.y * length(MODEL_MATRIX[0].xyz);
 	own = fract(dot(MODEL_MATRIX[3].xz, vec2(0.37, 0.71)));"
 const BARK_KNOWS := "uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 varying vec3 spot;  // from the foot of the tree, in metres
 varying float thick;
+varying vec3 outwards;
 varying float own;"
 
 ## A spray seen from its edge is only a line. It fades out before that.
@@ -100,15 +108,15 @@ static func _birch(how: Array, dice: RandomNumberGenerator) -> Skeleton:
 		# It is never quite straight: it grows a little to one side, and then to another.
 		var bends: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 		for i in 9:
-			bends.append(bends[-1] * 0.85 + Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU) * dice.randf_range(0.008, 0.020))
+			bends.append(bends[-1] * 0.85 + Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU) * dice.randf_range(0.010, 0.028))
 		var stem := func(k: float) -> Vector3:
 			var part := clampf(k, 0.0, 0.999) * 10.0
 			var bend := bends[int(part)].lerp(bends[int(part) + 1], fposmod(part, 1.0))
 			return (foot + out * sweep * (1.0 - exp(-3.0 * maxf(k, 0.0))) + bend + Vector3.UP * k) * tall
 		var thick := dice.randf_range(0.0105, 0.0135) * (1.0 if s == 0 else dice.randf_range(0.55, 0.85))
 		var rings := []
-		for k: float in [-0.02, 0.015, 0.04, 0.1, 0.2, 0.32, 0.45, 0.6, 0.78, 0.96] if s == 0 else [-0.02, 0.015, 0.1, 0.32, 0.45, 0.78, 0.96]:
-			rings.append([stem.call(k), (thick * pow(1.0 - k, 0.85) if k > 0.0 else thick) * (1.0 + 0.45 * exp(-maxf(k, 0.0) / 0.02)) + 0.0006])
+		for k: float in [-0.02, 0.003, 0.012, 0.03, 0.06, 0.12, 0.2, 0.32, 0.45, 0.6, 0.78, 0.96] if s == 0 else [-0.02, 0.003, 0.02, 0.05, 0.12, 0.32, 0.45, 0.78, 0.96]:
+			rings.append([stem.call(k), (thick * pow(1.0 - k, 0.85) if k > 0.0 else thick) * (1.0 + 1.0 * exp(-maxf(k, 0.0) / 0.016)) + 0.0006])
 		made.stems.append(rings)
 
 		var turn := dice.randf() * TAU
@@ -183,7 +191,7 @@ static func _bush(dice: RandomNumberGenerator) -> Skeleton:
 static func wood(bones: Skeleton) -> ArrayMesh:
 	var s := Sprout.new()
 	for i in bones.stems.size():
-		_stem(s, bones.stems[i], 6 if i == 0 else 5, i * 1.7)
+		_stem(s, bones.stems[i], 9 if i == 0 else 7, i * 1.7)
 	for limb in bones.limbs:
 		_limb(s, limb, 1.0 if bones.stems else 0.3)
 	return s.commit()
@@ -193,7 +201,7 @@ static func _stem(s: Sprout, rings: Array, sides: int, turn: float) -> void:
 	var rim := func(ring: Array, i: int) -> Vector3:
 		var a := i * TAU / sides
 		# The roots begin as ridges at the foot.
-		var ridge := 1.0 + 0.30 * exp(-maxf(ring[0].y, 0.0) / 0.02) * cos(3.0 * a + turn)
+		var ridge := 1.0 + 0.42 * exp(-maxf(ring[0].y, 0.0) / 0.016) * cos(3.0 * a + turn)
 		return Vector3(cos(a), 0, sin(a)) * ring[1] * ridge
 	for j in rings.size() - 1:
 		for i in sides:
@@ -355,7 +363,7 @@ static func draw_birches(c: Control) -> void:
 		var foot := Vector2((i + 0.5) * w, c.size.y)
 		var flat := func(at: Vector3) -> Vector2:
 			var turned := at.rotated(Vector3.UP, turn)
-			return foot + Vector2(turned.x, -turned.y) * c.size.y * 0.98
+			return foot + Vector2(turned.x, -turned.y) * c.size.y * PICTURE_FILL
 		for spray in bones.sprays:
 			var from: Vector2 = flat.call(spray[0])
 			var tip: Vector2 = flat.call(spray[0] + spray[1] * spray[2])
@@ -371,10 +379,12 @@ static func draw_birches(c: Control) -> void:
 					var thick: float = lerpf(rings[k][1], rings[k + 1][1], part)
 					var tone := TWIG.darkened(0.25).lerp(BARK, smoothstep(0.002, 0.0065, thick))
 					var high := (foot.y - a.lerp(b, part).y) / c.size.y
-					if high < 0.03:
-						tone = tone.darkened(0.5)  # the foot
+					tone = tone.darkened(0.75 * (1.0 - smoothstep(0.0, 0.05 + 0.10 * dice.randf(), high)))  # the foot
 					var wide := maxf(1.6, thick * 2.0 * c.size.y)
-					c.draw_line(a.lerp(b, n / 6.0), a.lerp(b, (n + 1) / 6.0), tone, wide, true)
+					# Darker to the sides, so that it looks round.
+					for layer: Array in [[1.0, 0.55], [0.72, 0.25], [0.42, 0.0]]:
+						if layer[0] == 1.0 or wide > 3.0:
+							c.draw_line(a.lerp(b, n / 6.0), a.lerp(b, (n + 1) / 6.0), tone.darkened(layer[1] if wide > 3.0 else 0.2), wide * layer[0], true)
 					if high > 0.12 and dice.randf() < 0.6:  # patches of lichen, to one side or the other
 						var patch := a.lerp(b, (n + dice.randf()) / 6.0) + Vector2(wide * dice.randf_range(-0.4, 0.4), 0)
 						c.draw_line(patch, patch + Vector2(0, dice.randf_range(2.0, 7.0)), tone.darkened(0.65), wide * dice.randf_range(0.3, 0.6), true)

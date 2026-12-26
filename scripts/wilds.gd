@@ -805,7 +805,7 @@ func _grow_trees() -> void:
 	twigs.set_shader_parameter("flutter", 1.0)
 	twigs.render_priority = -1
 	_st.draw_into(twigs, "tex", Trees.SPRAY_SHEET, Trees.draw_sprays)
-	var pictures := _plant_material(PICTURE, SEE_THROUGH, TURN)
+	var pictures := _plant_material(PICTURE + "\n	ALPHA *= smoothstep(0.0, 0.03, 1.0 - UV.y);  // no hard edge where it meets the ground", SEE_THROUGH, TURN)
 	pictures.set_shader_parameter("gain", 2.7)
 	pictures.render_priority = -2
 	_st.draw_into(pictures, "tex", Trees.PICTURE_SHEET, Trees.draw_birches)
@@ -856,7 +856,7 @@ func _grow_trees() -> void:
 		else:
 			var face := Basis(Vector3.UP, atan2(-tree.at.x, -tree.at.y))
 			var wide := tall * Trees.PICTURE_WIDE * _rng.randf_range(0.85, 1.15) * (1.0 if _rng.randf() < 0.5 else -1.0)
-			far.append([Transform3D(face * Basis.from_scale(Vector3(wide, tall, absf(wide))), tree.foot), tone, BIRCH, float(_rng.randi() % Trees.PICTURES) / Trees.PICTURES])
+			far.append([Transform3D(face * Basis.from_scale(Vector3(wide, tall, absf(wide)) / Trees.PICTURE_FILL), tree.foot), tone, BIRCH, float(_rng.randi() % Trees.PICTURES) / Trees.PICTURES])
 	for is_near: bool in spruce:
 		for shape: int in Trees.SPRUCES[is_near]:
 			_scatter(Trees.spruce(shape, is_near), spruce[is_near][shape], needles)
@@ -981,6 +981,13 @@ func _grow_heath() -> void:
 			continue
 		var is_close := _is_close(at)
 		_tuft(spots, at, _heather.get_noise_2dv(at) + _rng.randf_range(-0.1, 0.1) > 0.08, is_wood, 1.0 if is_close else 0.8 + at.length() / 55.0)
+	# It is thickest around the trees, where nothing treads on it, and hides where they come out of the ground.
+	for tree in _trees:
+		if tree.at.length() < TUFTS_FAR:
+			for i in 4:
+				var at: Vector2 = tree.at + Vector2.from_angle((i + _rng.randf()) * TAU / 4.0) * tree.tall * _rng.randf_range(0.02, 0.06)
+				if not _is_bare(at):
+					_tuft(spots, at, _rng.randf() < 0.4, true, 1.15 if _is_close(at) else 0.9 + at.length() / 55.0)
 	_grow_verge(spots)
 	var knees := {true: [Vector2(0.22, 0.50), Vector2(0.55, 0.72), 0.45], false: [Vector2(0.14, 0.65), Vector2(0.50, 0.88), 0.42]}
 	for is_close: bool in spots:
