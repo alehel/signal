@@ -23,6 +23,7 @@ var receiver: Receiver
 var focus := ""
 var params := {"damage": 0.0, "front": -0.3, "warn": 0.0, "target": 0.0}
 
+var _was := {}  ## `params` as they were when it was last drawn.
 var _old: _Layer
 var _new: _Layer
 var _fx: Control
@@ -48,6 +49,7 @@ class _Layer extends Control:
 	var scene := ""
 	var still: Control
 	var live: Control
+	var kept := {}  ## The numbers it was last shown with, once it is the old picture. Empty for the new one.
 	var _shown := []
 
 	func _ready() -> void:
@@ -66,12 +68,23 @@ class _Layer extends Control:
 			var k := pic.size.x / W
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 			var brush := Brush.new()
+			var theirs := _mine()
 			paint.call(c, brush)
+			pic.params = theirs
 			brush.draw(c))
 		return c
 
+	## Lets the picture draw with this layer's numbers. Returns the ones to put back afterwards.
+	func _mine() -> Dictionary:
+		var theirs := pic.params
+		if not kept.is_empty():
+			pic.params = kept
+		return theirs
+
 	func refresh() -> void:
+		var theirs := _mine()
 		var now := [scene, pic.size, pic.still_state(scene)]
+		pic.params = theirs
 		if now != _shown:
 			_shown = now
 			still.queue_redraw()
@@ -140,7 +153,9 @@ func _make_layer() -> _Layer:
 
 ## Starts receiving a picture. It paints down over whatever was there.
 func receive(scene: String, sec := 3.2) -> void:
+	# The old picture stays as it was while the new one comes in, whatever the numbers are set to for that.
 	_old.scene = _new.scene if visible else ""
+	_old.kept = _was.duplicate()
 	_new.scene = scene
 	_scan = 0.0
 	_scan_speed = 1.0 / sec
@@ -216,6 +231,7 @@ func _process(delta: float) -> void:
 	if _old.visible:
 		_old.refresh()
 	_new.refresh()
+	_was = params.duplicate()
 	# One more redraw after the last effect ends, to clear it away.
 	var busy := _scan < 1.0 or focus != "" or not _marks.is_empty()
 	if busy or _fx_busy:
