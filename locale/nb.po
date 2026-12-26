@@ -256,11 +256,11 @@ msgstr "SIKRINGSSKAP"
 msgid "Not in use"
 msgstr "Ikke i bruk"
 
-msgid "Hall, lights"
-msgstr "Gang, lys"
+msgid "Lights indoors, fire alarm"
+msgstr "Lys inne, brannalarm"
 
-msgid "Control room, lights"
-msgstr "Kontrollrom, lys"
+msgid "Lights outside, gate, mast"
+msgstr "Utelys, port, mast"
 
 msgid "Control room, sockets"
 msgstr "Kontrollrom, stikk"
@@ -271,35 +271,20 @@ msgstr "Pult og datamaskin"
 msgid "Receivers"
 msgstr "Mottakere"
 
-msgid "Bedroom"
-msgstr "Soverom"
-
-msgid "Bathroom"
-msgstr "Bad"
-
-msgid "Archive"
-msgstr "Arkiv"
-
-msgid "Entrance and stairs"
-msgstr "Inngang og trapp"
-
-msgid "Garage and utility room"
-msgstr "Garasje og teknisk rom"
-
-msgid "Lights outside"
-msgstr "Utelys"
-
 msgid "Hot water"
 msgstr "Varmtvann"
+
+msgid "Bedroom, bathroom, archive"
+msgstr "Soverom, bad, arkiv"
+
+msgid "Garage, stairs, roof"
+msgstr "Garasje, trapp, tak"
 
 msgid "Radiators, control room"
 msgstr "Ovner, kontrollrom"
 
-msgid "Radiators, hall"
-msgstr "Ovner, gang"
-
-msgid "Radiators, bedroom"
-msgstr "Ovner, soverom"
+msgid "Radiators, other rooms"
+msgstr "Ovner, andre rom"
 
 msgid "Washing machine"
 msgstr "Vaskemaskin"
@@ -307,32 +292,26 @@ msgstr "Vaskemaskin"
 msgid "Engine heater, garage"
 msgstr "Motorvarmer, garasje"
 
-msgid "Dish 1, motors"
-msgstr "Parabol 1, motorer"
+msgid "Dish 1, motors and heating"
+msgstr "Parabol 1, motorer og varme"
 
-msgid "Dish 1, heating"
-msgstr "Parabol 1, varme"
-
-msgid "Dish 2, motors"
-msgstr "Parabol 2, motorer"
-
-msgid "Dish 2, heating"
-msgstr "Parabol 2, varme"
-
-msgid "Fire alarm"
-msgstr "Brannalarm"
-
-msgid "Roof, sockets"
-msgstr "Tak, stikk"
-
-msgid "Weather mast"
-msgstr "Værmast"
+msgid "Dish 2, motors and heating"
+msgstr "Parabol 2, motorer og varme"
 
 msgid "again!"
 msgstr "igjen!"
 
 msgid "MAIN FUSES  63 A"
 msgstr "HOVEDSIKRINGER  63 A"
+
+msgid "OVER LIMIT"
+msgstr "OVERFORBRUK"
+
+msgid "TOTAL"
+msgstr "TOTALFORBRUK"
+
+msgid "LIMIT"
+msgstr "INNSTILT"
 
 msgid "Main switch off"
 msgstr "Slå av hovedbryteren"
