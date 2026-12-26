@@ -302,12 +302,20 @@ func way(from: Vector2, to: Vector2, up := is_up) -> Vector2:
 
 # --- looking ---
 
-## The room that a place is in, or "outside". A doorway counts as the hall.
+## The room that a place is in, or "outside". A doorway counts as the room its door leads from: the hall,
+## for most of them.
 static func room_at(p: Vector2) -> String:
 	for room: String in ROOMS:
 		if (ROOMS[room] as Rect2).has_point(p):
 			return room
-	return "outside" if p.y < FRONT else "entrance" if NOOK.has_point(p) else "hall"
+	if p.y < FRONT:
+		return "outside"
+	if NOOK.has_point(p):
+		return "entrance"
+	for door: String in DOORS:
+		if DOORS[door].has("from") and doorway(door).grow(0.001).has_point(p):
+			return DOORS[door].from
+	return "hall"
 
 
 ## The last place you can see from `from`, in the direction of `to`: that itself, or where a wall
