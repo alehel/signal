@@ -346,14 +346,38 @@ msgstr "STENGE-\nKRAN\nBEREDER"
 msgid "WATER HEATER  200 L"
 msgstr "BEREDER  200 L"
 
-msgid "HEATING"
-msgstr "VARMER"
+msgid "stainless"
+msgstr "rustfri"
 
-msgid "SWITCH OFF THE POWER"
-msgstr "SLÅ AV STRØMMEN"
+msgid "mixing valve"
+msgstr "blandeventil"
 
-msgid "BEFORE YOU OPEN THIS"
-msgstr "FØR DU ÅPNER"
+msgid "heating element"
+msgstr "varmeelement"
+
+msgid "outlet"
+msgstr "utløp"
+
+msgid "safety valve"
+msgstr "sikkerhetsventil"
+
+msgid "thermostat"
+msgstr "termostat"
+
+msgid "reset"
+msgstr "utkobler"
+
+msgid "leak hole"
+msgstr "lekkasjehull"
+
+msgid "WORKING PRESSURE"
+msgstr "DRIFTSTRYKK"
+
+msgid "TEST PRESSURE"
+msgstr "PRØVETRYKK"
+
+msgid "MAX. TEMPERATURE"
+msgstr "MAKS. TEMPERATUR"
 
 msgid "new element"
 msgstr "nytt element"

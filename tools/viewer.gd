@@ -125,6 +125,19 @@ const REPORTS := {
 		"brewing": ["coffee maker, brewing", 20.0, -14.0, 1.1],
 		"done": ["coffee maker, done", 20.0, -14.0, 1.1],
 	},
+	"water_heater": {
+		"front": ["water heater", -24.0, -10.0, 1.05],
+		"above": ["water heater", 0.0, -89.0, 1.5],
+		"from-the-right": ["water heater", 25.0, -18.0, 1.1],
+		"from-the-left": ["water heater", -62.0, -18.0, 1.1],
+		"right-side": ["water heater", 90.0, -8.0, 1.05],
+		"left-side": ["water heater", -90.0, -8.0, 1.05],
+		"back": ["water heater", 180.0, -10.0, 1.05],
+		"valves": ["water heater", -30.0, -30.0, 5.5, Vector3(0.0, 1.36, 0.36)],
+		"plate": ["water heater", -24.0, -70.0, 8.0, Vector3(-0.05, 1.27, 0.50)],
+		"label": ["water heater", -24.0, -8.0, 6.5, Vector3(-0.118, 0.88, 0.625)],
+		"cover": ["water heater", -24.0, -14.0, 4.5, Vector3(-0.118, 0.28, 0.625)],
+	},
 }
 const REPORT_SIZE := Vector2i(1200, 800)
 

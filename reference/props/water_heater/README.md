@@ -1,14 +1,14 @@
-# The hot water tank: research
+# The hot water tank
 
 | | |
 | --- | --- |
 | **Our model** | `WaterHeater` in [`scripts/models/water_heater.gd`](../../../scripts/models/water_heater.gd) |
 | **In the viewer** | `water heater`. The fuse box beside it is `fuse box`. |
 | **Where it is** | In the corner of the utility room, behind the garage and under the stairs: `build_utility()` in [`scripts/outhouse.gd`](../../../scripts/outhouse.gd) |
-| **What you do with it** | Nothing. It can't be clicked, and nothing else in the game refers to it. |
+| **What you do with it** | Nothing. It can't be clicked. The fuse box has a circuit for it. |
 | **The real one** | OSO 16R 200, made in Hokksund: 198 litres, 2 kW, stainless steel in a blue jacket. Its sister with a sleeved element is the 16RH 200. |
 | **Its time** | The 16 series from 1968 into the 1990s. The best photos are of a 16R 200 from 1991, and a 16RH 200 from 1982 is known. The game is set on 14 October 1994. |
-| **Report from** | 26 December 2026. Research only: nothing is built from it yet. |
+| **Report from** | 26 December 2026 |
 
 Norway's usual hot water tank was a tall blue cylinder with a small hatch low on the front. Behind the hatch are a black thermostat, a red reset button and the end of the element. One brass valve on top mixes hot and cold.
 
@@ -19,9 +19,53 @@ How sure each thing is:
 - **Forum:** somebody on a Norwegian building forum says so about their own tank.
 - **Estimate** or **guess:** ours.
 
+## Our model
+
+Take these again after a change to the model:
+
+```sh
+godot --path . --windowed tools/viewer.tscn -- --report=water_heater
+```
+
+| | |
+| --- | --- |
+| ![From the front](front.png) From the front | ![From behind](back.png) From behind |
+| ![From the left](from-the-left.png) From the left | ![From the right](from-the-right.png) From the right |
+| ![The left side](left-side.png) The left side | ![The right side](right-side.png) The right side |
+| ![From above](above.png) From above | ![The valves](valves.png) The valves |
+| ![The plate and the number on the lid](plate.png) The plate and the number on the lid | ![The label](label.png) The label |
+| ![The cover, the note and the cable](cover.png) The cover, the note and the cable | |
+
+It is a tank from 1984 with the older details, after the [SUPER '80](https://byggeboligblobstorage.blob.core.windows.net/imageoriginals/9a14ab6f1e9b415ab21fe8cbd2548364.jpg) in the photos: the label with a red and a blue band, the cable out of the corner of the hatch, and [the valves](https://byggeboligblobstorage.blob.core.windows.net/imageoriginals/9efde9406b3240f89e544f5a5ac453e6.jpg) with two black knobs and a blue one.
+
+## What it does in the game
+
+- It stands still. No part of it can be clicked or opened, it has no lamp, and it makes no sound.
+- It is plugged into a socket of its own.
+- [The fuse box](../../../scripts/models/fuse_box.gd) has a circuit for it: `Hot water`, 16 A.
+- A note says `new element 12/91`. Elements and thermostats were changed while the tank lived on: one element from a 1982 OSO was replaced and had run for 12 years ([forum](https://byggebolig.no/el-varmtvannsbereder/oso-bereder-termostattrobbel-1-2-3-bryter-mangler)).
+- The label, the note, the tag and most of the plate follow the language of the game.
+- The letters on the plate are those of the real one. They mean nothing in the game.
+
+### Where it differs from the real one
+
+| Ours | The real one |
+| --- | --- |
+| The maker, Torvang, and the type, T 200 S, are made up. A drop with a flame stands where OSO has its sign. | OSO, 16R 200 |
+| The number is 431507. | One known number is 625193, which also has six digits. |
+| The plate has the letters with their names, and the limits. | It also has long instructions, and faults with their remedies. |
+| The outlet of the safety valve runs into a pan of about 0.6 litres: a makeshift. | It should run to a drain. See [Safety valve](#safety-valve-and-expansion). |
+| The hot pipe goes to the left and the cold to the right, both up the wall in bare copper. There is a tap with a tag on the cold one. | On the older one both go to the right, painted white. The mixing valve is a stop tap too. |
+| The jacket is clean and whole. | Dust, scratches and rust |
+| The sheet around the hatch is flat. | It is pressed in a little. |
+
+Not made: what is behind the cover, and the marks for approval on the plate.
+
+**Its size:** 580 mm across and 1,234 mm high, on feet of 30 mm. That is between OSO's later 200-litre tanks: 580 × 1,220 mm (RX 200) and 580 × 1,255 mm (S 200). The valves stand 140 mm over the lid.
+
 ## Why this one
 
-- **It is the right thing.** The plate of a real one says `TYPE: 16R 200`, `VOLUM: 198 L`, `EFF: 2KW/230V`, `ÅR: 1991` ([photo](https://images.finncdn.no/dynamic/1280w/item/445869645/2d0e096e-aef6-4a69-a789-36676c5ae0a4)). That is ours almost line by line.
+- **It is the right thing.** The plate of a real one says `TYPE: 16R 200`, `VOLUM: 198 L`, `EFF: 2KW/230V`, `ÅR: 1991` ([photo](https://images.finncdn.no/dynamic/1280w/item/445869645/2d0e096e-aef6-4a69-a789-36676c5ae0a4)). Ours says nearly the same.
 - **It is Norwegian and common.** OSO had made a million tanks by 1985 ([Wikipedia](https://no.wikipedia.org/wiki/OSO_Hotwater)). The museum says about 200,000 of the 16 R were made from 1968 to 1976 ([Norsk Teknisk Museum](https://digitaltmuseum.no/011024223520/varmtvannsbereder)).
 - **It is well documented:** a museum's cut-open tank, photos of the opened hatch from 1980, 1986 and 1996, a wiring diagram, and parts lists that go back to 1968.
 - **The year on ours can stay.** Forum users have 200-litre OSO tanks from [1982](https://byggebolig.no/el-varmtvannsbereder/varmtvannstank-som-gradvis-har-blitt-mindre-effektiv/10), [1983 and 1985](https://byggebolig.no/el-varmtvannsbereder/gammel-varmtvannsbereder-forventet-forbruk). One from 1984 exactly wasn't found. The nearest are two years before and one year after.
@@ -36,35 +80,6 @@ How sure each thing is:
 | **OSO RS 200** | Sharp photos of its plate and hatch | The white successor. The one with photos is from April 1996, after the game. |
 
 So OSO is confirmed as the best choice for documentation. It isn't proof that Høiax was rarer.
-
-## Our model against the real one
-
-### What fits
-
-- **Size.** Ours is 580 mm across, and its jacket is 1,270 mm high. OSO's later 200-litre tanks are 580 × 1,220 mm (RX 200) and 580 × 1,255 mm (S 200).
-- **The shape:** a straight jacket, a loose lid with a rounded edge, and a hatch low on the front.
-- **Pipes at the top**, a mixing valve and a safety valve.
-- **The tap comes before the safety valve**, so it can't shut the tank off from it.
-- **A plug in a socket** is possible for the time. See [Electrical connection](#electrical-connection).
-- **An element changed after seven years** (`new element 12/91`). Elements and thermostats were changed while the tank lived on: one element from a 1982 OSO was replaced and had run for 12 years ([forum](https://byggebolig.no/el-varmtvannsbereder/oso-bereder-termostattrobbel-1-2-3-bryter-mangler)).
-
-### What is wrong
-
-| Ours | The real one | Weight |
-| --- | --- | --- |
-| **`1950 W`** | `2KW`. The 1,950 W rating came after a rule of 2010 that tanks of 2,000 W or more must be wired in permanently ([VVSforum](https://www.vvsforum.no/-hva-er-rett-og-hva-er-galt-ved-tilkobling-av-varmtvannsberedere-til-stroemnettet.6486243-568595.html)). It is an anachronism in 1984. | High |
-| **A white jacket** | Blue on every OSO found from the 1960s to 1991. White came after it ([forum](https://byggebolig.no/bad-vatrom-og-rorlegger/varmvannstank-produktanbefaling-onskes/msg64808)). A tank from 1990 sold as HOTWATER is white ([photo](https://byggeboligblobstorage.blob.core.windows.net/imageoriginals/49bc849107df43e7899b7eedb99625cf.jpg)), so the change overlapped. | High |
-| **A thermostat knob and a dial on the cover** | The cover is blank. The thermostat is a small screw behind it, with a scale from 55 to 85. | High |
-| **A red lamp for heating** | None on any OSO found | High |
-| **`40-80 °C`** as the tank's temperature | 55 to 85. The 45 to 80 in the parts list is for the mixing valve. | Medium |
-| **`MAX 9 BAR`** | The tank: working pressure 10 bar, test pressure 20. 9 bar is when the safety valve opens. | Medium |
-| **Two pipes through the lid**, 210 mm apart, and separate valves | One neck in the middle of the lid, with one brass valve on it that both pipes go to | Medium |
-| **A red knob on the safety valve** | Black ones, two on one valve. On the 1991 tank it is the mixing valve that has a red cap, and on the older one a blue. | Medium |
-| **Pipes of 22 mm** | 15 mm is standard on the parts list, but it also has a 22 mm valve | Low |
-| **Feet that lift it 85 mm** | Almost on the floor. The drawing on the plate shows two low feet, and a later manual has three screws with 0 to 40 mm of travel. | Medium |
-| **A small, stamped plate** | A large blue and white one with instructions, a drawing with letters, and faults with their remedies. The type is in a box at the bottom. | Medium |
-| **`62 KG`** | Unknown for the 16R 200. Later ones weigh 39 kg (S 200) and 45 kg (RX 200). Ours is probably too heavy. | Low |
-| **A pan of about 0.6 litres** under the overflow | It should run to a drain. See [Safety valve](#safety-valve-and-expansion). | A choice |
 
 ## How the real one works
 
@@ -113,9 +128,11 @@ It opens at 9 bar. OSO lists one kind for 1969 to 1980 and another for 1980 to 2
 
 **It drips while the tank heats**, if the pipe in has a reducing valve or a non-return valve, since the water has nowhere else to go. The plate says that this is normal, and warns in bold that the outlet must not be plugged: `OBS! Løpet L må ikke plugges! Sprengning kan da skje!`
 
-**Our pan is too small for that.** 198 litres from 5 to 75 °C grow by about 5 litres (our sum, from the usual densities of water). The pan holds about 0.6. A later manual wants a pipe of at least 18 mm that falls all the way to a drain ([OSO Super, 2010](https://www.tempevvs.no/sites/default/files/Montasjeanvisning_OSO_Super_Series_Norge2011_2.pdf)). There is a drain in the garage next door, but none in the utility room.
+**The pan in the game is too small for that.** 198 litres from 5 to 75 °C grow by about 5 litres (our sum, from the usual densities of water). The pan holds about 0.6. A later manual wants a pipe of at least 18 mm that falls all the way to a drain ([OSO Super, 2010](https://www.tempevvs.no/sites/default/files/Montasjeanvisning_OSO_Super_Series_Norge2011_2.pdf)). There is a drain in the garage next door, but none in the utility room.
 
 ### Electrical connection
+
+**2 kW is right for 1984.** The 1,950 W on later tanks came after a rule of 2010 that tanks of 2,000 W or more must be wired in permanently ([VVSforum](https://www.vvsforum.no/-hva-er-rett-og-hva-er-galt-ved-tilkobling-av-varmtvannsberedere-til-stroemnettet.6486243-568595.html)).
 
 **Both a plug and fixed wiring fit the time.**
 
@@ -131,17 +148,16 @@ The regulations of the 1980s and of 1991 were not found. That the plug was allow
 
 ### The fuse box
 
-**Yes, the circuit fits.** Fuse 14 in [`scripts/models/fuse_box.gd`](../../../scripts/models/fuse_box.gd) is `Hot water`, 16 A, with nothing else on it.
+**Yes, the circuit fits.** `Hot water` in [`scripts/models/fuse_box.gd`](../../../scripts/models/fuse_box.gd) is for 16 A, with nothing else on it.
 
 | | Current at 230 V | Share of 16 A |
 | --- | --- | --- |
-| 1,950 W, as ours says | 8.5 A | 53% |
-| 2,000 W, as the real one | 8.7 A | 54% |
+| 2,000 W, as ours and the real one | 8.7 A | 54% |
 | The most that 16 A gives, 3,680 W | 16 A | 100% |
 
 - A 10 A fuse would also hold, with 2,300 W, but only just. 16 A is the better choice, and the socket is for 16 A.
 - The spare fuses in the box include one of 16 A.
-- **One thing doesn't fit the network.** The meter says `3 x 230 V`, without a neutral. In Norwegian boxes with screw fuses, each circuit had two of them, one for each wire ([forum](https://byggebolig.no/el-installasjon-teknisk-installasjon/skiftet-sikring-men-ingen-strom-vanlig-at-en-kurs)). Ours has one. This goes for the whole box, not only for the tank, and it is only one forum user's word.
+- **One or two fuses?** The meter says `3 x 230 V`, without a neutral. In Norwegian boxes with screw fuses, each circuit had two of them, one for each wire ([forum](https://byggebolig.no/el-installasjon-teknisk-installasjon/skiftet-sikring-men-ingen-strom-vanlig-at-en-kurs)). This goes for the whole box, not only for the tank, and it is only one forum user's word. See the [report on the fuse box](../fuse_box/).
 
 ### Faults
 
@@ -243,13 +259,15 @@ Above them are round marks with N, S and FI, and a triangle with a drop in it. T
 | T | Thermostat | V | A hole at the bottom, where a leak shows |
 | U | Reset button | Kv, Vv | Cold in, hot out |
 
-Where the plate sits on the tank can't be seen. In 1996 it was on the lid. An older one has an embossed number, 625193, on a strip on its lid, so a number is right for ours, but not in our form `84-31507`.
+Where the plate of the 1991 tank sits can't be seen. In 1996 it was on the lid. The older one has an embossed number, 625193, on a strip on its lid, and beside it, at the edge of [the photo](https://byggeboligblobstorage.blob.core.windows.net/imageoriginals/9efde9406b3240f89e544f5a5ac453e6.jpg), the corner of something blue with a white border. That is probably its plate, so ours is there too.
 
 **The diagram, 1980:** blue print on paper, stained brown.
 
 > OSO 16RH og 18R | 230 V - 1 FAS - ~ | REG. BRYTER ULIKE ELEM.
 
 ### Colours
+
+**Blue is right for 1984.** It is the colour of every OSO found from the 1960s to 1991. White came after it ([forum](https://byggebolig.no/bad-vatrom-og-rorlegger/varmvannstank-produktanbefaling-onskes/msg64808)). A tank from 1990 sold as HOTWATER is white ([photo](https://byggeboligblobstorage.blob.core.windows.net/imageoriginals/49bc849107df43e7899b7eedb99625cf.jpg)), so the change overlapped.
 
 Sampled from photos, so the light in them matters.
 
@@ -263,7 +281,7 @@ Sampled from photos, so the light in them matters.
 | Brass, dull | | `#9D9074` |
 | Reset button | | `#AA5A53` |
 
-Start from the studio photo. The plate is about `#161C4E` in shadow. Dust gathers on the lid, the edges of the hatch rust, and the jacket gets scratches down to a pale undercoat.
+The plate is about `#161C4E` in shadow. Dust gathers on the lid, the edges of the hatch rust, and the jacket gets scratches down to a pale undercoat.
 
 ## Photos and drawings
 
@@ -284,28 +302,14 @@ Start from the studio photo. The plate is about `#161C4E` in shadow. Dust gather
 
 Not found: the back, the underside, and the whole tank straight from the front.
 
-## Decisions for the user
-
-1. **How old?** Keep 1984, and mix the older details (a label like SUPER '80, black and blue knobs). Or make it 1991, with the best photos. In that case the note `new element 12/91` has to go. We suggest 1984.
-2. **Blue or white?** Blue is right for 1984, and the biggest change to the look of the room.
-3. **1950 W to 2 kW?** We suggest it. The fuse is right for both.
-4. **The knob and the lamp on the cover.** The real one has neither. Taking them away removes the only light on it, and the only thing to turn. Behind a hatch that opens, there would be a switch, a red button and a screw instead.
-5. **What should work?** For example: open the hatch, press reset, turn the switch, pull the plug, or nothing.
-6. **Plug or fixed?** We suggest to keep the plug. Fixed wiring with a 0-1-2-3 switch on the wall is just as right, and gives something to turn that doesn't need the hatch.
-7. **The pan.** Keep it as a makeshift, or run the pipe to a drain.
-8. **The fuse box:** one fuse for each circuit, or two? It would change how many fit in its rows, and any puzzle that counts them.
-9. **The lamp when the power goes.** It is always lit now, and nothing in the model's script turns it off. If it stays, check it against the ending, when the station loses its power.
-
-There is no clash with the story or with a puzzle today, since nothing uses the tank.
-
 ## What we don't know
 
-- The height, weight and price of a 16R 200, and how much a tank from exactly 1984 differed
+- The height, weight and price of a 16R 200 (later ones weigh 39 kg, S 200, and 45 kg, RX 200), and how much a tank from exactly 1984 differed
 - When OSO went from blue to white, and from valves on top to one at the bottom
 - Whether the SUPER '80 tank is 200 litres, and from which year. Its label only suggests about 1980.
 - What the regulations of the 1980s said about plugs and fixed wiring
 - What Høiax and CTC sold in 1984, and how many
-- What the back and the underside look like, and where the plate sat
+- What the back and the underside look like, and where the plate sat on the 1991 tank
 - What it sounds like
 - The temperature at which the cut-out trips, other than one owner's 98 °C
 - Whether two fuses for each circuit was the rule everywhere on 230 V
