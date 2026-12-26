@@ -28,7 +28,7 @@ const GATE_HALF := 1.95
 const GATE_FAR := 1.75     ## How far that one opens, in radians.
 const SWING_SEC := 2.6
 const CODE := [1, 0, 2, 6]  ## NRK P3 is on 102,6 there. An e-mail hints at it (Console.MAIL). The radio in the bedroom (models/radio.gd) is on that channel, and the note by it has the number.
-const CAR := Rect2(-0.875, -2.425, 1.75, 4.85)  ## The estate car seen from above, without its mirrors.
+const VAN := Rect2(-ServiceVan.SIZE.x * 0.5, -ServiceVan.SIZE.z * 0.5, ServiceVan.SIZE.x, ServiceVan.SIZE.z)  ## The van seen from above.
 const SMALL_CAR := Rect2(-0.845, -2.015, 1.69, 4.03)  ## The same of the small one, which stands
 const SMALL_CAR_AT := Vector2(13.3, -4.6)  ## beside the way out of the garage,
 const SMALL_CAR_TURN := PI + 0.10          ## with its back to the station.
@@ -232,7 +232,7 @@ static func blocks(is_open: bool) -> Array[PackedVector2Array]:
 	for i in 24:
 		foot.append(Station.DISH_AT + Vector2.from_angle(i * TAU / 24.0) * (DISH_ROOM - FloorPlan.BODY))
 	all.append(foot)
-	all.append(_turned(CAR, Station.CAR_AT, Station.CAR_TURN))
+	all.append(_turned(VAN, Station.VAN_AT, Station.VAN_TURN))
 	all.append(_turned(SMALL_CAR, SMALL_CAR_AT, SMALL_CAR_TURN))
 	all.append(_turned(Rect2(-PowerCabinet.SIZE.x * 0.5 - 0.1, -PowerCabinet.SIZE.z, PowerCabinet.SIZE.x + 0.2, PowerCabinet.SIZE.z), Power.AT, 0.0))
 	# The doors of the cabinet, when they are open.

@@ -65,8 +65,8 @@ const DISH_AT := Vector2(-30.5, -99.5)  ## The big radio telescope, seen from ab
 const DISH := 11.5       ## The radius of its dish.
 const DISHES: Array[Vector2] = [Vector2(-12.7, -111), Vector2(-54, -98)]  ## The two small ones,
 const SMALL: Array[float] = [7.5, 6.5]  ## and their radii.
-const CAR_AT := Vector2(-20.0, -91.0)
-const CAR_TURN := 0.62
+const VAN_AT := Vector2(-20.0, -91.0)
+const VAN_TURN := 0.62
 const EYES := 1.64  ## As in intro.gd: from this height the outside is drawn as it really looks.
 const SCALE := 0.4  ## The land is drawn this small, so that all of the valley fits in the window. What stands on it is at full size.
 const TREES: Array[Vector2] = [Vector2(-39, -64), Vector2(-46, -76), Vector2(-49, -70), Vector2(22, -52), Vector2(27, -61)]  ## Birches that were left standing in the clearing, clear of the dishes and the fjord.
@@ -200,6 +200,7 @@ var _heights := Marshalls.base64_to_raw(Valley.GROUND)
 var _woods := Marshalls.base64_to_raw(Valley.WOODS)
 var sky := NightSky.new()  ## What is up there, and where.
 var grounds := Grounds.new(self)  ## The way to the big dish,
+var van := ServiceVan.new(self)  ## The van that stands there,
 var power := Power.new(self)      ## and where that gets its power.
 var front_door: FrontDoor
 var terrain_car: TerrainCar  ## In the garage.
@@ -262,10 +263,10 @@ func _ready() -> void:
 	_build_lights()
 	_merge()
 	for part in get_children():
-		if part is Node3D and not part is Part and not part is Light3D and not part in charts.nodes() + goggles.nodes() + grounds.nodes() + power.nodes() and not part in _rooms.values():
+		if part is Node3D and not part is Part and not part is Light3D and not part in charts.nodes() + goggles.nodes() + grounds.nodes() + van.nodes() + power.nodes() and not part in _rooms.values():
 			var is_land: bool = part == sky or part is Skyline or part in dishes or part is GeometryInstance3D and (part.layers == OUTSIDE or is_sky(part))
 			(_land if is_land else _control).append(part)
-	_land.append_array(grounds.nodes() + power.nodes())
+	_land.append_array(grounds.nodes() + van.nodes() + power.nodes())
 	charts.settle()
 	_settle_papers()
 	_warm_up()
@@ -800,9 +801,8 @@ func _build_outside() -> void:
 	_moving.append(_dish_head)
 	for i in DISHES.size():
 		_build_dish(DISHES[i], SMALL[i], false)
-	# The car stands on a slope.
-	var fall := Vector3(_field(CAR_AT.x - 1.2, CAR_AT.y) - _field(CAR_AT.x + 1.2, CAR_AT.y), 2.4, _field(CAR_AT.x, CAR_AT.y - 1.2) - _field(CAR_AT.x, CAR_AT.y + 1.2))
-	EstateCar.new(self).build(_stand(_on_ground(CAR_AT), fall, Basis(Vector3.UP, CAR_TURN).x))
+	van.build(_parked(VAN_AT, VAN_TURN))
+	van.lamp.light_cull_mask = OUTSIDE
 	grounds.build()
 	power.build()
 	for i in range(first, _parts.size()):
@@ -905,6 +905,18 @@ static func _unbend(at: Vector2) -> Vector2:
 
 func _on_ground(at: Vector2, up := 0.0) -> Vector3:
 	return Vector3(at.x, _field(at.x, at.y) + up, at.y)
+
+
+## Where the van stands, with all of its wheels on the ground.
+func _parked(at: Vector2, turn: float) -> Node3D:
+	var high := func(x: float, z: float) -> float:
+		var p := at + Vector2(x, z).rotated(-turn)
+		return _field(p.x, p.y)
+	var n := _on_wall(_on_ground(at), turn)
+	n.position.y = (high.call(0.0, 1.2) + high.call(0.0, -1.2) + high.call(0.7, 0.0) + high.call(-0.7, 0.0)) / 4.0
+	n.rotation.x = atan2(high.call(0.0, -1.2) - high.call(0.0, 1.2), 2.4)
+	n.rotation.z = atan2(high.call(0.7, 0.0) - high.call(-0.7, 0.0), 1.4)
+	return n
 
 
 ## A radio telescope with a dish of radius `r`. They all aim at the same spot in the sky. See

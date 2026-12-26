@@ -753,6 +753,7 @@ func _process(delta: float) -> void:
 	if _station:
 		_place_camera()
 		_station.goggles.carry(delta, _camera.transform, _phase in ["roam", "tidy"])
+		_station.van.run(delta)
 		_station.power.run(delta, _camera.transform)
 		_dimming.queue_redraw()
 	_layout()
@@ -1023,6 +1024,30 @@ func _rescue() -> void:
 	assert(power.up.is_empty())
 	await _pause(0.3)
 	_shot_once("04g-no-fuses")
+	await _do("tray place")  # it is in the van
+	assert(power.tray == "van")
+	for door: String in ["van door left", "van door right"]:
+		await _go(_station.van.stop(door), _middle(door), "04g-van")
+		assert(not "fuse tray" in _things())
+		await _do(door)
+		await _pause(1.2)
+		assert("fuse tray" in _things())
+	_shot_once("04g-van-open")
+	await _do("van door right")
+	await _pause(1.2)
+	assert(not "fuse tray" in _things())  # from this side
+	await _do("van door right")
+	await _pause(1.2)
+	await _do("fuse tray")
+	assert(power.tray == "hand")
+	await _pause(0.3)
+	_shot_once("04g-tray-in-hand")
+	await _go(Power.AT + Vector2(0, 0.95), _middle("tray place"), "04g-tray-at-cabinet")
+	await _do("socket 0")  # your hands are full
+	assert(power._cabinet.blown[0].visible)
+	await _do("tray place")
+	assert(power.tray == "cabinet")
+	_shot_once("04g-tray-in-place")
 	for wrong: Array in [["spare 3", "socket 0"], ["spare 0", "socket 1"], ["spare 2", "socket 2"]]:
 		await _do(wrong[0])
 		_shot_once("04g-in-hand")
@@ -1494,7 +1519,7 @@ func _things() -> Array:
 		return []
 	var things := [] if ending else ["computer"] if _answered else ["phone", "computer"]
 	if outage:
-		things += _station.grounds.things() + _station.power.things()
+		things += _station.grounds.things() + _station.van.things() + _station.power.things()
 	if _station.bed.made < 2:
 		things.append("bed")
 	if _printing > PRINT_SEC and is_finite(_printing):
@@ -1517,6 +1542,8 @@ func _boxes(thing: String) -> Array:
 		return [_station.charts.box(thing)]
 	if _station.grounds.has(thing):
 		return [_station.grounds.box(thing)]
+	if _station.van.has(thing):
+		return _station.van.boxes(thing)
 	if _station.power.has(thing):
 		return [_station.power.box(thing)]
 	if thing == "goggles":
@@ -1533,6 +1560,9 @@ func _in_reach(thing: String) -> bool:
 			return _at.distance_to(_phone_at) <= CORD_REACH  # or the cord would pull you in
 		"computer":
 			return _at.distance_to(FloorPlan.CHAIR) <= REACH  # you use it by sitting down
+		"fuse tray":
+			if not _station.van.lets_in(_at):
+				return false
 	var near := func(box: AABB) -> Vector2:
 		return _at.clamp(Vector2(box.position.x, box.position.z), Vector2(box.end.x, box.end.z))
 	if FloorPlan.DOORS.has(thing):
@@ -1554,6 +1584,9 @@ func _use(thing: String) -> void:
 		return
 	if _station.grounds.has(thing):
 		_use_lock(thing)
+		return
+	if _station.van.has(thing):
+		synth.play("outdoors/van_open" if _station.van.use(thing) else "outdoors/van_shut", 0.14)
 		return
 	if _station.power.has(thing):
 		_use_power(thing)
@@ -1668,7 +1701,7 @@ func _thing_pointed_at() -> String:
 	for thing in _things():
 		for box: AABB in _boxes(thing):
 			# Easier to hit from further away.
-			var is_exact := _station.charts.is_exact(thing) or _station.grounds.has(thing) or _station.power.has(thing)
+			var is_exact := _station.charts.is_exact(thing) or _station.grounds.has(thing) or _station.van.has(thing) or _station.power.has(thing)
 			var wider := 0.0 if is_exact else 0.012 * from.distance_to(box.get_center())
 			var hit: Variant = box.grow(wider).intersects_ray(from, ray)
 			if hit != null and from.distance_to(hit) < least:

@@ -228,7 +228,7 @@ func _roads() -> Array[PackedVector2Array]:
 ## The gravel in front of the buildings: the middle, and how far it reaches.
 func _lots() -> Array:
 	return [[Station.LOT, Station.LOT_SIZE], [Station.DISH_AT + Vector2(3.0, 2.5), Vector2(11.0, 8.5)],
-		[Station.CAR_AT, Vector2(4.5, 4.0)]]
+		[Station.VAN_AT, Vector2(4.5, 4.0)]]
 
 
 func _mark_bare() -> void:
@@ -464,7 +464,7 @@ func _draw_shade(c: Control) -> void:
 		c.draw_texture_rect(soft, Rect2(-size, size * 2.0), false, Color(night, 0.42))
 		c.draw_set_transform(Vector2.ZERO)
 
-	# The station's own shadow, the dishes', and the shade under the cars.
+	# The station's own shadow, the dishes', and the shade under the van and the small car.
 	for wing in Rooftop.WINGS:
 		var fall := away * (Rooftop.HEIGHT + 3.0) * stretch
 		var corners := PackedVector2Array([wing.position, Vector2(wing.end.x, wing.position.y), wing.end, Vector2(wing.position.x, wing.end.y)])
@@ -478,7 +478,7 @@ func _draw_shade(c: Control) -> void:
 			var at: Vector2 = Station.DISHES[i - 1] if i else Station.DISH_AT
 			var size: float = Station.SMALL[i - 1] if i else Station.DISH
 			_patch(c, _st._oval(at + away * 0.65 * size * stretch, Vector2(0.65 * stretch, 0.7) * size * r, away.angle()), Color(night, 0.2))
-	_shade_car(c, Grounds.CAR, Station.CAR_AT, Station.CAR_TURN, away * 1.4 * stretch, night)
+	_shade_car(c, Grounds.VAN, Station.VAN_AT, Station.VAN_TURN, away * ServiceVan.SIZE.y * stretch, night)
 	_shade_car(c, Grounds.SMALL_CAR, Grounds.SMALL_CAR_AT, Grounds.SMALL_CAR_TURN, away * 1.35 * stretch, night)
 
 

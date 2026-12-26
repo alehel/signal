@@ -19,8 +19,8 @@ What the real things were like that our models are made after: how they look, ho
 | [Hot water tank](water_heater/README.md) | `scripts/models/water_heater.gd` | OSO 16R 200, 1980s to 1991 |
 | [Washing machine](washer/README.md) | `scripts/models/washer.gd` | Miele W 723 Hydromatic, 1988 |
 | [Engine heater timer](engine_heater/README.md) | `scripts/models/engine_heater.gd` | Diehl day timer for damp rooms, Clas Ohlson 32-677, 1986–1995, with a cable of 1994 |
-| [Estate car](estate_car/README.md) | `scripts/models/estate_car.gd` | Volvo 240 GL estate, 1988 |
 | [Terrain car](terrain_car/README.md) | `scripts/models/terrain_car.gd` | Isuzu Trooper, long with three doors, 1985 |
+| [Service van](service_van/README.md) | `scripts/models/service_van.gd` | Toyota HiAce 4WD, 1992 |
 
 There are two steps, which can be done in separate conversations: [research](#researching-a-prop), which ends in a report, and [building](#building-from-a-report), which ends in a model with its report here. "Research a fax machine for the game" or "build the prop from this report" is enough to ask for either.
 

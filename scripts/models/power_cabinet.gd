@@ -1,6 +1,6 @@
 class_name PowerCabinet
 extends RefCounted
-## The cabinet with the power of the big dish: three fuses, a tray with spares, five levers, and two cards that
+## The cabinet with the power of the big dish: three fuses, a place for a tray with spares, five levers, and two cards that
 ## say how it all works. n is on the ground under the middle of its front, and +Z leads out of it, towards you.
 ## What the fuses and the levers do is in power.gd.
 
@@ -20,6 +20,7 @@ const FUSE_LABEL := Vector2(150, 60)
 
 var doors: Array[Node3D] = []   ## The left one, and the right one.
 var spares: Array[Node3D] = []  ## In the order of Power.SPARES.
+var tray: Node3D               ## What the spares are in. You carry it here from the van.
 var blown: Array[Node3D] = []   ## The old fuse in each socket.
 var handles := {}               ## Of each lever,
 var lever_lamps := {}           ## and its lamp.
@@ -99,9 +100,14 @@ static func in_socket(i: int) -> Vector3:
 	return Vector3(SOCKETS[i].x, SOCKETS[i].y, PLATE + 0.034)
 
 
-## and in its clip in the tray.
+## in its clip, seen from the middle of the tray,
 static func in_tray(i: int) -> Vector3:
-	return Vector3(TRAY[i].x, TRAY[i].y, PLATE + 0.014)
+	return Vector3(TRAY[i].x - tray_place().x, 0, 0.014)
+
+
+## and where that hangs in the cabinet.
+static func tray_place() -> Vector3:
+	return Vector3((TRAY[0].x + TRAY[3].x) * 0.5, TRAY[0].y, PLATE + 0.004)
 
 
 func _print(dims: Vector2, at: Vector3, cut: Rect2, prints: Material, parent: Node3D) -> void:
@@ -137,16 +143,40 @@ func _build_fuses(n: Node3D, prints: Material) -> void:
 		var old := _build_cap(n, white, Color("15110e"))
 		old.position = in_socket(i)
 		blown.append(old)
-	# The tray for the spares, with a clip for each.
-	var middle := (TRAY[0] + TRAY[3]) * 0.5
-	_ws._box(Vector3(0.45, 0.125, 0.012), Vector3(middle.x, middle.y, PLATE + 0.006), _ws._mat(Color("6c706c"), 0.5), n, 0.004)
+	# Where the tray for the spares goes: two hooks below, a spring on each side, and paint that it has kept clean.
+	var middle := tray_place()
+	var steel := _ws._mat(Color("8f999d"), 0.5)
+	_ws._box(Vector3(0.44, 0.116, 0.002), Vector3(middle.x, middle.y, PLATE + 0.001), _ws._mat(Color("8f928b"), 0.6), n, 0.0)
+	for s: float in [-1.0, 1.0]:
+		_ws._box(Vector3(0.030, 0.003, 0.030), Vector3(middle.x + s * 0.11, middle.y - 0.0655, PLATE + 0.015), steel, n, 0.0)
+		_ws._box(Vector3(0.003, 0.050, 0.034), Vector3(middle.x + s * 0.2305, middle.y, PLATE + 0.017), steel, n, 0.0)
+	build_tray(n)
 	for i in Power.SPARES.size():
-		var at := Vector3(TRAY[i].x, TRAY[i].y, PLATE + 0.012)
-		_round([[0.036, 0.0], [0.036, 0.004], [0.029, 0.004], [0.028, 0.001], [0.0, 0.001]], at, _ws._mat(Color("3a3e40"), 0.5), n)
-		_print(Vector2(0.094, 0.0376), at + Vector3(0, -0.088, -0.010), Rect2((3 + i) * FUSE_LABEL.x, 640, FUSE_LABEL.x, FUSE_LABEL.y), prints, n)
-		var spare := _build_cap(n, white, COLORS[i], "%d" % Power.SPARES[i])
-		spare.position = in_tray(i)
-		spares.append(spare)
+		var at := Vector3(TRAY[i].x, TRAY[i].y, PLATE)
+		_print(Vector2(0.094, 0.0376), at + Vector3(0, -0.088, 0.002), Rect2((3 + i) * FUSE_LABEL.x, 640, FUSE_LABEL.x, FUSE_LABEL.y), prints, n)
+
+
+## The tray, with a rim and a clip for each spare, and the spares.
+func build_tray(n: Node3D) -> void:
+	tray = Node3D.new()
+	n.add_child(tray)
+	_ws._moving.append(tray)
+	var grey := _ws._mat(Color("6c706c"), 0.5)
+	_ws._box(Vector3(0.45, 0.125, 0.010), Vector3(0, 0, 0.005), grey, tray, 0.003)
+	for s: float in [-1.0, 1.0]:
+		_ws._box(Vector3(0.45, 0.004, 0.026), Vector3(0, s * 0.0605, 0.013), grey, tray, 0.001)
+		_ws._box(Vector3(0.004, 0.125, 0.026), Vector3(s * 0.223, 0, 0.013), grey, tray, 0.001)
+	for i in Power.SPARES.size():
+		_round([[0.036, 0.0], [0.036, 0.004], [0.029, 0.004], [0.028, 0.001], [0.0, 0.001]], in_tray(i) - Vector3(0, 0, 0.004), _ws._mat(Color("3a3e40"), 0.5), tray)
+		spares.append(_build_cap(n, _ws._mat(Color("dedbd0"), 0.35), COLORS[i], "%d" % Power.SPARES[i]))
+	put_tray(Transform3D(Basis.IDENTITY, tray_place()))
+
+
+## Moves the tray, with all of the spares in it.
+func put_tray(at: Transform3D) -> void:
+	tray.transform = at
+	for i in spares.size():
+		spares[i].transform = at.translated_local(in_tray(i))
 
 
 ## A cap that screws into a socket, with a window in it: behind that is a dot in the colour of its size.

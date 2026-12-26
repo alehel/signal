@@ -2,7 +2,8 @@ class_name Power
 extends RefCounted
 ## The cabinet at the foot of the big dish, where its power comes in. When that fails, you have to
 ## put it right: find a fuse for each of the three that blew, and then start everything up again,
-## in the right order. All you need to know is on the two cards inside.
+## in the right order. All you need to know is on the two cards inside. The spare fuses are not there: the tray
+## with them is in the van next to it, see service_van.gd.
 ##
 ## It stands on the gravel in front of the dish; how you get there is in grounds.gd. In here, x and y
 ## are along its front and up from the ground, and +Z leads out of it, towards you.
@@ -29,6 +30,7 @@ var is_on := true:
 		_show_lamps()
 var is_open := false
 var held := IN_TRAY        ## The number of the spare in your hand, or IN_TRAY for none.
+var tray := "van"          ## Where the tray with the spares is: "van", "hand" or "cabinet".
 var places := [IN_TRAY, IN_TRAY, IN_TRAY, IN_TRAY]
 var up: Array[String] = []  ## The levers that are up, in the order you put them there.
 
@@ -69,6 +71,7 @@ func fail() -> void:
 	is_open = false
 	_part = 0.0
 	held = IN_TRAY
+	tray = "van"
 	places = [IN_TRAY, IN_TRAY, IN_TRAY, IN_TRAY]
 	up.clear()
 	_warned = 0.0
@@ -83,6 +86,7 @@ func mend() -> void:
 	for old in _cabinet.blown:
 		old.visible = false
 	places = [1, 0, 2, IN_TRAY]
+	tray = "cabinet"
 	up.assign(ORDER)
 	is_on = true
 	_place_fuses()
@@ -104,11 +108,20 @@ func _in_socket(socket: int) -> int:
 	return places.find(socket)
 
 
+## Where the tray is, seen from the cabinet. In your hands it goes with you: see run().
+func _place_tray() -> void:
+	if tray == "van":
+		_cabinet.tray.transform = _root.global_transform.affine_inverse() * _st.van.tray_at()
+	elif tray == "cabinet":
+		_cabinet.tray.transform = Transform3D(Basis.IDENTITY, PowerCabinet.tray_place())
+
+
 func _place_fuses() -> void:
+	_place_tray()
 	for i in _cabinet.spares.size():
 		_cabinet.spares[i].visible = true
 		if places[i] == IN_TRAY:
-			_cabinet.spares[i].transform = Transform3D(Basis.IDENTITY, PowerCabinet.in_tray(i))
+			_cabinet.spares[i].transform = _cabinet.tray.transform.translated_local(PowerCabinet.in_tray(i))
 		elif places[i] != HAND:
 			_cabinet.spares[i].transform = Transform3D(Basis.IDENTITY, PowerCabinet.in_socket(places[i]))
 
@@ -129,12 +142,14 @@ func _show_lamps() -> void:
 func things() -> Array:
 	if is_on:
 		return []
+	var all := ["fuse tray"] if tray == "van" else []
 	if not is_open:
-		return ["cabinet doors"]
-	var all := []
+		return all + ["cabinet doors"]
+	if tray != "cabinet":
+		all.append("tray place")
 	for i in PowerCabinet.SOCKETS.size():
 		all.append("socket %d" % i)
-	for i in SPARES.size():
+	for i in SPARES.size() if tray == "cabinet" else 0:
 		all.append("spare %d" % i)
 	for lever: String in LEVERS:
 		all.append("lever " + lever)
@@ -142,15 +157,20 @@ func things() -> Array:
 
 
 func has(thing: String) -> bool:
-	return thing == "cabinet doors" or thing.begins_with("socket ") or thing.begins_with("spare ") or thing.begins_with("lever ")
+	return thing in ["cabinet doors", "fuse tray", "tray place"] or thing.begins_with("socket ") or thing.begins_with("spare ") or thing.begins_with("lever ")
 
 
 func box(thing: String) -> AABB:
+	if thing == "fuse tray":
+		return _root.global_transform * _cabinet.tray.transform * AABB(Vector3(-0.23, -0.07, 0.0), Vector3(0.46, 0.14, 0.05))
 	var at := Vector3(0, PowerCabinet.FOOT + PowerCabinet.SIZE.y * 0.5, 0.03)
 	var half := Vector3(PowerCabinet.SIZE.x * 0.5, PowerCabinet.SIZE.y * 0.5, 0.03)
 	if thing.begins_with("lever "):
 		at = Vector3((LEVERS.find(thing.trim_prefix("lever ")) - 2) * 0.205, PowerCabinet.LEVER_Y, PowerCabinet.PLATE + 0.045)
 		half = Vector3(0.065, 0.105, 0.03)
+	elif thing == "tray place":
+		at = PowerCabinet.tray_place() + Vector3(0, 0, 0.02)
+		half = Vector3(0.225, 0.065, 0.02)
 	elif thing != "cabinet doors":
 		var spot: Vector2 = (PowerCabinet.SOCKETS if thing.begins_with("socket ") else PowerCabinet.TRAY)[int(thing[-1])]
 		# Not as deep as they are, or one would be in front of the next, seen from the side.
@@ -166,6 +186,17 @@ func use(thing: String) -> String:
 		return "doors"
 	if thing.begins_with("lever "):
 		return _pull(thing.trim_prefix("lever "))
+	if thing == "fuse tray":
+		tray = "hand"
+		return "take"
+	if thing == "tray place":
+		if tray != "hand":
+			return "stuck"
+		tray = "cabinet"
+		_place_fuses()
+		return "put"
+	if tray == "hand":
+		return "stuck"  # your hands are full
 	if up:
 		# Not with the power on. But the one in your hand can still go back.
 		if thing.begins_with("spare ") and held != IN_TRAY:
@@ -238,7 +269,7 @@ func _pull(lever: String) -> String:
 	return "on"
 
 
-## Moves what is on its way. `eyes` is where you look from: a fuse in your hand goes with you.
+## Moves what is on its way. `eyes` is where you look from: what is in your hands goes with you.
 func run(delta: float, eyes: Transform3D) -> void:
 	_part = move_toward(_part, float(is_open), delta / OPEN_SEC)
 	var far := smoothstep(0.0, 1.0, _part) * OPEN
@@ -251,5 +282,8 @@ func run(delta: float, eyes: Transform3D) -> void:
 		if _warned <= 0.0:
 			_wrong.clear()
 			_show_lamps()
+	if tray == "hand":
+		_cabinet.tray.transform = _root.transform.affine_inverse() * eyes * Transform3D(Basis.from_euler(Vector3(-0.60, 0.0, 0.0)), Vector3(-0.05, -0.250, -0.64))
+		_place_fuses()
 	if held != IN_TRAY:
 		_cabinet.spares[held].transform = _root.transform.affine_inverse() * eyes * Transform3D(Basis.from_euler(Vector3(0.35, -0.25, 0.0)), Vector3(0.13, -0.125, -0.34))

@@ -10,7 +10,7 @@
 | **Its time** | 1986. The game is set on 14 October 1994. |
 | **Report from** | 26 December 2026 ([the original](research.html), which also has drawings of the dashboard) |
 
-A small red Japanese car, eight years old in the game: cheap, dependable and common in Norway. The [estate car](../estate_car/README.md) by the big dish and the [terrain car](../terrain_car/README.md) in the garage are others.
+A small red Japanese car, eight years old in the game: cheap, dependable and common in Norway. The [service van](../service_van/README.md) by the big dish and the [terrain car](../terrain_car/README.md) in the garage are others.
 
 ## Our model
 

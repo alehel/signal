@@ -165,7 +165,7 @@ const PLANT_FRAGMENT := "
 	}
 "
 
-## For fences, stones, the car and so on: as they are, but they go up and down with the ground.
+## For fences, stones, the van and so on: as they are, but they go up and down with the ground.
 const THING := "shader_type spatial;
 render_mode cull_back, diffuse_lambert;
 uniform float rough = 0.9;
@@ -402,7 +402,7 @@ func _tear(plates: Texture2D) -> void:
 		if plain and not plain.albedo_texture and plain.albedo_color == Color.WHITE and not plain.transparency:
 			new = _material(THING)
 			new.set_shader_parameter("rough", plain.roughness)
-		elif plain and not plain.albedo_texture and plain.transparency:  # the windows of the car
+		elif plain and not plain.albedo_texture and plain.transparency:  # the windows of the van
 			new = _material(THING.replace("ALBEDO = pow(COLOR.rgb, vec3(2.2));", "ALBEDO = tint.rgb;\n	ALPHA = tint.a;").replace("//TORN", "uniform vec4 tint : source_color;\n//TORN"))
 			new.set_shader_parameter("rough", plain.roughness)
 			new.set_shader_parameter("tint", plain.albedo_color)

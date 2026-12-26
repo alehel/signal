@@ -78,20 +78,6 @@ const REPORTS := {
 		"back-open": ["terrain car, open", 160.0, -16.0, 1.6, Vector3(0.0, 0.85, -0.8)],
 		"dashboard": ["terrain car, open", 196.0, -20.0, 9.5, Vector3(0.10, 1.03, 0.60)],
 	},
-	"estate_car": {
-		"front": ["car", 0.0, -8.0, 1.9, Vector3(0.0, 0.62, 0.0)],
-		"from-the-left": ["car", 38.0, -14.0, 1.6, Vector3(0.0, 0.62, 0.0)],
-		"from-the-right": ["car", -38.0, -14.0, 1.6, Vector3(0.0, 0.62, 0.0)],
-		"from-behind": ["car", -142.0, -16.0, 1.6, Vector3(0.0, 0.62, 0.0)],
-		"left-side": ["car", 90.0, -3.0, 1.55, Vector3(0.0, 0.70, 0.0)],
-		"right-side": ["car", -90.0, -3.0, 1.55, Vector3(0.0, 0.70, 0.0)],
-		"back": ["car", 180.0, -8.0, 1.9, Vector3(0.0, 0.62, 0.0)],
-		"above": ["car", 90.0, -89.0, 1.55, Vector3(0.0, 0.70, 0.0)],
-		"nose": ["car", -24.0, -14.0, 4.0, Vector3(-0.35, 0.60, 2.2)],
-		"tailgate": ["car", -165.0, -14.0, 4.0, Vector3(-0.05, 0.86, -2.2)],
-		"wheel": ["car", -80.0, -8.0, 5.5, Vector3(-0.8, 0.52, 1.1)],
-		"inside": ["car", -30.0, -20.0, 5.5, Vector3(0.05, 1.05, 0.1)],
-	},
 	"cassette_player": {
 		"front": ["cassette player", 0.0, -35.0, 1.6],
 		"above": ["cassette player", 0.0, -89.0, 1.6],
@@ -255,6 +241,21 @@ const REPORTS := {
 		"elbow": ["desk lamp", -41.0, -8.0, 4.2, Vector3(-0.20, 0.42, -0.17)],
 		"mark": ["desk lamp", -41.0, -6.0, 14.0, Vector3(0.011, 0.094, 0.010)],
 	},
+	"service_van": {
+		"front": ["van", 0.0, -8.0, 2.0, Vector3(0.0, 1.05, 0.0)],
+		"back": ["van", 180.0, -8.0, 2.0, Vector3(0.0, 1.05, 0.0)],
+		"from-the-left": ["van", 38.0, -14.0, 1.5, Vector3(0.0, 1.0, 0.0)],
+		"from-the-right": ["van", -142.0, -14.0, 1.5, Vector3(0.0, 1.0, 0.0)],
+		"left-side": ["van", 90.0, -3.0, 1.45, Vector3(0.0, 1.05, 0.0)],
+		"right-side": ["van", -90.0, -3.0, 1.45, Vector3(0.0, 1.05, 0.0)],
+		"above": ["van", 90.0, -89.0, 1.4, Vector3(0.0, 1.0, 0.0)],
+		"door-open": ["van, door open", -90.0, -14.0, 2.4, Vector3(0.0, 1.05, 0.10)],
+		"fuses": ["van, door open", -128.0, -30.0, 6.5, Vector3(0.0, 1.05, 0.62)],
+		"hold": ["van, door open", -62.0, -12.0, 4.6, Vector3(0.35, 1.15, -0.55)],
+		"load": ["van, door open", 62.0, -12.0, 4.6, Vector3(-0.35, 1.15, -0.55)],
+		"cab": ["van", 14.0, -20.0, 4.2, Vector3(0.0, 1.35, 1.5)],
+		"nose": ["van", 24.0, -10.0, 3.6, Vector3(0.25, 0.85, 2.2)],
+	},
 }
 const REPORT_SIZE := Vector2i(1200, 800)
 
@@ -379,7 +380,8 @@ var MODELS := {
 	"big dish": func(ws: Workshop, n: Node3D) -> void: _tip_dish(RadioTelescope.new(ws, Station.DISH, true), n),
 	"small dish": func(ws: Workshop, n: Node3D) -> void: _tip_dish(RadioTelescope.new(ws, Station.SMALL[0], false), n),
 	"hatchback": func(ws: Workshop, n: Node3D) -> void: Hatchback.new(ws).build(n),
-	"car": func(ws: Workshop, n: Node3D) -> void: EstateCar.new(ws).build(n),
+	"van": func(ws: Workshop, n: Node3D) -> void: ServiceVan.new(ws).build(n),
+	"van, door open": func(ws: Workshop, n: Node3D) -> void: _open_van(ServiceVan.new(ws), n),
 	"terrain car": func(ws: Workshop, n: Node3D) -> void: TerrainCar.new(ws).build(n),
 	"terrain car, open": func(ws: Workshop, n: Node3D) -> void: _open_car(TerrainCar.new(ws), n),
 	"gate": func(ws: Workshop, n: Node3D) -> void: WireGate.new(ws).build(n, Grounds.GATE_HALF * 2.0, 0.0),
@@ -512,6 +514,16 @@ func _open_car(car: TerrainCar, n: Node3D) -> void:
 func _open_cabinet(cabinet: PowerCabinet, n: Node3D) -> void:
 	cabinet.build(n)
 	cabinet.swing(Power.OPEN)
+
+
+func _open_van(van: ServiceVan, n: Node3D) -> void:
+	van.build(n)
+	var cabinet := PowerCabinet.new(n.get_parent())
+	cabinet.build_tray(n)
+	cabinet.put_tray(ServiceVanHold.tray_at())
+	for door: String in ServiceVan.DOORS:
+		van.use(door)
+	van.run(ServiceVan.DOOR_SEC)
 
 
 func _ring_phone(phone: Telephone, n: Node3D, state: String) -> void:

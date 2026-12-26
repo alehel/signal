@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The service van: Toyota HiAce 4WD</title>
+<style>
+:root{--bg:#f6f5ef;--ink:#23272b;--dim:#5f635f;--line:#d2cfc0;--card:#fffef9;--blue:#2f5f8f;--bar:#e3ebdf}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1e1f;--ink:#e4e2d8;--dim:#a3a59c;--line:#3c3f3d;--card:#25282a;--blue:#8fbbe6;--bar:#2c342d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif}
+main{max-width:50rem;margin:0 auto;padding:2.5rem 1.2rem 5rem}
+h1{font-size:2rem;line-height:1.2;margin:0 0 .5rem}h2{margin:3rem 0 .6rem;font-size:1.4rem}h3{margin:1.8rem 0 .4rem;font-size:1.08rem}
+p,ul,ol{margin:.6rem 0}a{color:var(--blue)}.dim{color:var(--dim)}
+code{font:.88em ui-monospace,Menlo,monospace;background:var(--bar);padding:.1em .3em;border-radius:3px;overflow-wrap:anywhere}
+.wrap{overflow-x:auto;margin:1rem 0}table{border-collapse:collapse;width:100%;font-size:.94rem}
+th,td{text-align:left;vertical-align:top;padding:.45rem .7rem;border-bottom:1px solid var(--line)}th{font-weight:600}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.8rem 1.1rem;margin:1.2rem 0}
+figure{margin:1.4rem 0}figure svg{width:100%;min-width:660px;display:block}figcaption{color:var(--dim);font-size:.9rem}
+.sw{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.2em;border:1px solid var(--line);border-radius:3px;margin-right:.4em}
+</style></head><body><main>
+<h1>The service van: Toyota HiAce 4WD</h1>
+<p>What the van by the satellite dish could have been on 14 October 1994, and what it looked like. This is research only. Nothing in the game has been changed because of it.</p>
+<div class="box"><p><b>In short</b></p><ul>
+<li>The best match is a <b>Toyota HiAce 4WD panel van, long, 2.4 diesel, 1990 to 1995</b>. The van in the game already has nearly the same size and shape.</li>
+<li>The biggest differences: the real ones were <b>white</b>, had a sliding door on <b>both</b> sides, taller dark bumpers, bigger wheels and a <b>green</b> number plate.</li>
+<li>I found <b>no source for what a Norwegian observatory drove</b>. The choice rests on what was common, and on four Norwegian adverts.</li>
+</ul>
+</div>
+
+<h2>What you need to know first</h2>
+<ul>
+<li>Our van is <code>ServiceVan</code> in <code>scripts/models/service_van.gd</code>. All of it is made in code, in metres, with the nose at +Z.</li>
+<li><code>scripts/station.gd</code> places it at <code>VAN_AT</code>, turned by <code>VAN_TURN</code>, and tilts it to the slope.</li>
+<li><code>scripts/grounds.gd</code> reads <code>ServiceVan.SIZE</code> to keep the player from walking through it.</li>
+<li>It was built before this research, as a van of no particular make. You can only look at it.</li>
+<li>“Left” and “right” here are as seen by the driver.</li>
+</ul>
+
+
+<h2>Why this one</h2>
+<ul>
+<li><b>It was the usual one.</b> <a href="https://www.tv2.no/a/4179006">TV 2</a> says the HiAce was the best-selling van in Norway for 30 years, until it went off the market in 2011, and that over 110,000 were sold. That includes 1994.</li>
+<li><b>It was there in time.</b> This generation came in August 1989 (<a href="https://www.toyota-global.com/company/history_of_toyota/75years/vehicle_lineage/car/id60001935/index.html">Toyota</a>). The <a href="https://www.finn.no/mobility/item/292165427">1992 van</a> was first registered in Norway in April 1992.</li>
+<li><b>It could get up there.</b> It has four-wheel drive with a low range, which suits a gravel road in winter.</li>
+<li><b>It was a working van.</b> The <a href="https://www.finn.no/mobility/item/413841729">1994 van</a> is sold as a craftsman’s daily van. It was first registered two weeks after our night.</li>
+<li><b>It is easy to see.</b> The adverts have about 75 photos, inside and out.</li>
+</ul>
+
+<h3>Others I looked at</h3>
+<div class="wrap"><table>
+<tr><th>Vehicle</th><th>What the source says</th><th>Verdict</th></tr>
+<tr><td>Volkswagen Transporter T3 syncro</td><td>Four-wheel drive, built until 1992. 1844 to 1870 mm wide (<a href="https://en.wikipedia.org/wiki/Volkswagen_Type_2_(T3)">Wikipedia</a>)</td><td>Good second choice. The engine is in the back, so the load floor is higher there</td></tr>
+<tr><td>Volkswagen Transporter T4 syncro</td><td>From 1990 (<a href="https://en.wikipedia.org/wiki/Volkswagen_Transporter_(T4)">Wikipedia</a>)</td><td>The engine is in front of the driver, so it has another shape than our van</td></tr>
+<tr><td>Mitsubishi L300 4WD</td><td>This generation is from 1986 (<a href="https://en.wikipedia.org/wiki/Mitsubishi_Delica">Wikipedia</a>)</td><td>Same kind of van. I found less about it in Norway</td></tr>
+<tr><td>Volvo 245 or Duett, orange</td><td>Used by the <b>Swedish</b> Televerket: <a href="https://commons.wikimedia.org/wiki/File:Volvo240televerket.JPG">Wikimedia Commons</a>, <a href="https://digitaltmuseum.se/021026360596/personbil">Tekniska museet</a></td><td>Right job, wrong country, and an estate car</td></tr>
+</table></div>
+
+<p>I did not look into Land Rover, Land Cruiser, Ford Transit or Nissan Urvan.</p>
+
+<h2>How it fits our game</h2>
+<div class="wrap"><table>
+<tr><th></th><th>Our van now</th><th>The real one</th><th>So</th></tr>
+<tr><td>Length</td><td>4.60 m</td><td>4.69 m</td><td>Ours is 9 cm short</td></tr>
+<tr><td>Width</td><td>1.69 m</td><td>1.69 m</td><td>Same</td></tr>
+<tr><td>Height without rack</td><td>1.95 m</td><td>1.98 m</td><td>Same, within what we know</td></tr>
+<tr><td>Between the axles</td><td>2.48 m</td><td>2.59 m</td><td>Ours is 11 cm short</td></tr>
+<tr><td>Wheels</td><td>0.63 m</td><td>about 0.68 m</td><td>The real ones are bigger, and there is more air under it</td></tr>
+<tr><td>Sliding doors</td><td>Right side</td><td>Both sides</td><td>Add one</td></tr>
+<tr><td>Side windows</td><td>Front doors only</td><td>Also in the sliding doors, on most</td><td>Your choice, see the end</td></tr>
+<tr><td>Colour</td><td>Orange, pale stripe</td><td>White on all three vans</td><td>Your choice, see the end</td></tr>
+<tr><td>Bumpers</td><td>Thin</td><td>Tall, dark grey plastic, down below the nose</td><td>Change</td></tr>
+<tr><td>Number plate</td><td>White</td><td>Green</td><td>Change</td></tr>
+<tr><td>Roof</td><td>Rack, ladder, tube, drum, beacon, aerial</td><td>Four loose bars</td><td>Ours is a guess at the equipment</td></tr>
+</table></div>
+
+<p>The footprint grows by 9 cm in length, so it should still fit where it stands. Check that against the ground and the dish.</p>
+
+<h2>The outside</h2>
+<figure><div class="wrap"><svg viewBox="-150 -2200 5000 2620" role="img" aria-label="Our drawing of the left side, with measures" font-family="system-ui,sans-serif" font-size="66" fill="#33383c">
+<rect x="-150" y="-2200" width="5000" height="2620" fill="#eceae0"/>
+<g transform="scale(1,-1)" stroke="#33383c" stroke-width="8" stroke-linejoin="round">
+<path d="M60 450L60 830L110 1030L310 1310L790 1850L1000 1920L1600 1965L2600 1980L4100 1970L4360 1930L4480 1700L4590 1250L4620 720L4600 376L1300 376L560 445Z" fill="#e9e9e4"/>
+<path d="M480 1300L860 1790L1330 1790L1380 1700L1330 1400L1200 1330Z" fill="#9fb0b5"/>
+<rect x="1610" y="1264" width="1160" height="527" rx="70" fill="#9fb0b5"/><path d="M2195 1264V1791"/>
+<rect x="2900" y="1280" width="1420" height="500" rx="70" fill="none"/>
+<path d="M4260 1810L4390 1800L4470 1500L4440 1290L4340 1260L4410 1450L4390 1690Z" fill="#25272b"/>
+<path d="M1420 1830Q1450 1100 1230 860M1539 376V1850M2830 376V1850" fill="none"/>
+<rect x="2830" y="965" width="1300" height="48" fill="#25272b"/>
+<rect x="280" y="695" width="4310" height="48" fill="#25272b"/>
+<rect x="1220" y="1130" width="165" height="42" rx="15" fill="#25272b"/><rect x="1690" y="960" width="42" height="170" rx="15" fill="#25272b"/>
+<rect x="4340" y="753" width="190" height="187" rx="25" fill="none"/>
+<path d="M0 824L280 824L330 560L560 445L110 445L40 560Z" fill="#25272b"/>
+<path d="M4560 680L4690 680L4690 460L4600 400L4480 400L4480 460Z" fill="#25272b"/>
+<rect x="80" y="840" width="170" height="85" fill="#bf7110"/><rect x="80" y="925" width="170" height="95" fill="#cfd4d2"/>
+<rect x="4600" y="790" width="55" height="350" fill="#9a2320"/>
+<rect x="310" y="1310" width="130" height="210" rx="30" fill="#25272b"/>
+<path d="M550 376A420 420 0 0 0 1390 376Z" fill="#25272b" stroke="none"/><circle cx="970" cy="340" r="340" fill="#1b1c1e"/><circle cx="970" cy="340" r="208" fill="#c9cbca"/><circle cx="970" cy="340" r="62" fill="#4b4d4e"/><rect x="946" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(0 970 340)"/><rect x="946" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(60 970 340)"/><rect x="946" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(120 970 340)"/><rect x="946" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(180 970 340)"/><rect x="946" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(240 970 340)"/><rect x="946" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(300 970 340)"/><path d="M3140 376A420 420 0 0 0 3980 376Z" fill="#25272b" stroke="none"/><circle cx="3560" cy="340" r="340" fill="#1b1c1e"/><circle cx="3560" cy="340" r="208" fill="#c9cbca"/><circle cx="3560" cy="340" r="62" fill="#4b4d4e"/><rect x="3536" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(0 3560 340)"/><rect x="3536" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(60 3560 340)"/><rect x="3536" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(120 3560 340)"/><rect x="3536" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(180 3560 340)"/><rect x="3536" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(240 3560 340)"/><rect x="3536" y="455" width="48" height="50" fill="#25272b" stroke="none" transform="rotate(300 3560 340)"/>
+</g>
+<path d="M-150 0H4850" stroke="#33383c" stroke-width="10"/>
+<path d="M0 270H4690M0 235V305M4690 235V305" stroke="#33383c" stroke-width="8" fill="none"/><text x="2345.0" y="345" text-anchor="middle">4690</text><path d="M970 110H3560M970 75V145M3560 75V145" stroke="#33383c" stroke-width="8" fill="none"/><text x="2265.0" y="185" text-anchor="middle">2590</text>
+<text x="2190" y="-1480" text-anchor="middle">sliding door</text><text x="3600" y="-1500" text-anchor="middle">pressed panel</text><text x="3480" y="-1060" text-anchor="middle">rail</text><text x="4320" y="-1010" text-anchor="middle">fuel</text>
+</svg></div><figcaption>The left side, in millimetres. Our own drawing, made from the photo of the 1995 van. The 4690 and 2590 are published for the Japanese one. The rest may be off by 50 mm.</figcaption></figure>
+<h3>Published measures</h3>
+<div class="wrap"><table>
+<tr><th>What</th><th>How much</th><th>From</th></tr>
+<tr><td>Length</td><td>4690 mm</td><td><a href="https://specs.cars-directory.net/toyota/hiace/2.8D_long_super_GL_30517.html">Cars-directory</a>, for a Japanese long 4WD with a 2.8 diesel</td></tr>
+<tr><td>Width</td><td>1690 mm</td><td><a href="https://www.toyota-global.com/company/history_of_toyota/75years/vehicle_lineage/car/id60001935/index.html">Toyota</a>, <a href="https://specs.cars-directory.net/toyota/hiace/2.8D_long_super_GL_30517.html">Cars-directory</a>. <a href="https://en.wikipedia.org/wiki/Toyota_HiAce">English Wikipedia</a> says 1695</td></tr>
+<tr><td>Height</td><td>1980 mm</td><td><a href="https://specs.cars-directory.net/toyota/hiace/2.8D_long_super_GL_30517.html">Cars-directory</a>. <a href="https://en.wikipedia.org/wiki/Toyota_HiAce">English Wikipedia</a> gives 1920 as the lowest for the range</td></tr>
+<tr><td>Between the axles</td><td>2590 mm</td><td><a href="https://specs.cars-directory.net/toyota/hiace/2.8D_long_super_GL_30517.html">Cars-directory</a></td></tr>
+<tr><td>Clear of the ground</td><td>190 mm</td><td><a href="https://specs.cars-directory.net/toyota/hiace/2.8D_long_super_GL_30517.html">Cars-directory</a></td></tr>
+<tr><td>Weight</td><td>1850 kg</td><td>The <a href="https://www.finn.no/mobility/item/292165427">1992 van</a> and the <a href="https://www.finn.no/mobility/item/424124702">1995 van</a></td></tr>
+<tr><td>May tow</td><td>1850 kg</td><td>The <a href="https://www.finn.no/mobility/item/424124702">1995 van</a></td></tr>
+</table></div>
+
+<p>I found no European brochure with measures. But in the side photo of the 1995 van, the distance between the axles is 0.55 of the length. 2590 / 4690 is also 0.55, so the Japanese numbers fit the Norwegian van.</p>
+<h3>Measured from the photo</h3>
+<p>Scaled so that the length is 4690 mm. The camera stood close, so allow 50 mm either way.</p>
+<div class="wrap"><table>
+<tr><th>What</th><th>Measure</th></tr>
+<tr><td>Front of the van to the front axle</td><td>970 mm</td></tr>
+<tr><td>Rear axle to the back</td><td>1130 mm</td></tr>
+<tr><td>Wheel with tyre, across</td><td>680 mm</td></tr>
+<tr><td>Rim, across</td><td>about 420 mm, which fits a 15-inch wheel</td></tr>
+<tr><td>Sliding door, wide</td><td>1290 mm</td></tr>
+<tr><td>Window in the sliding door</td><td>1160 × 530 mm, from 1260 mm above the ground</td></tr>
+<tr><td>Rail for the door</td><td>1300 mm long, 990 mm above the ground</td></tr>
+<tr><td>Rubber strip</td><td>720 mm above the ground</td></tr>
+<tr><td>Front bumper</td><td>445 to 825 mm above the ground</td></tr>
+<tr><td>Lower edge of the body</td><td>375 mm above the ground</td></tr>
+<tr><td>Fuel flap</td><td>190 × 190 mm, on the left at the back, from 750 mm above the ground</td></tr>
+</table></div>
+
+<h3>Details</h3>
+<ul>
+<li><b>Front, to 1993:</b> a dark ribbed band with the maker’s name in white letters, and slots below it. A square lamp on each side, with clear and amber glass round the corner.</li>
+<li><b>Front, later:</b> a round emblem instead of the letters. <a href="https://de.wikipedia.org/wiki/Toyota_HiAce">German Wikipedia</a> dates the change to August 1993. The 1994 and 1995 vans have it.</li>
+<li><b>Wipers:</b> two, both lying towards the same side, and washer nozzles below the glass.</li>
+<li><b>Sliding doors:</b> one on each side, with an upright handle in a hollow. The 1992 van has a window in the right one and none in the left. The other two have windows in both.</li>
+<li><b>Behind the door:</b> a pressed panel with round corners, and a curved black air vent near the rear corner.</li>
+<li><b>Back:</b> one big tailgate, hinged at the top, with a wide window and one wiper. Tall lamps: red, amber, clear. The bumper has a step in the middle.</li>
+<li><b>Badges on the 1992 van:</b> “4WD” on the sides, “4WD DIESEL” in front, “HIACE 4WD” behind.</li>
+<li><b>Wheels:</b> silver steel with six slots and six nuts. The hub of the front wheel sticks out.</li>
+<li><b>Under the front door:</b> a black step ahead of the wheel.</li>
+<li><b>Added by owners:</b> tow bar on all three, bars that clamp to the roof gutter on two, two round lamps on the bumper of one.</li>
+<li><b>Rust:</b> under the rear window, along the wheel arches, and below the doors.</li>
+</ul>
+
+<h3>What a service van carried</h3>
+<p><a href="https://digitaltmuseum.se/021026360596/personbil">Tekniska museet</a> has an orange Swedish telephone van from the generation before. It has fittings and tools inside, a tow hook, an engine heater, and a roof rack with a ladder and a cable pole. That supports the ladder on ours. I found nothing for the cable drum, the tube or the amber beacon. They are guesses, but not strange ones.</p>
+
+<h2>The inside</h2>
+<figure><div class="wrap"><svg viewBox="0 0 1000 430" role="img" aria-label="Our plan of the dashboard" font-family="system-ui,sans-serif">
+<rect width="1000" height="430" rx="18" fill="#22252a"/>
+<rect x="20" y="30" width="110" height="80" rx="5" fill="#33373d" stroke="#8b9098"/><text x="75.0" y="75.0" text-anchor="middle" fill="#e8e8e2" font-size="15">air</text><rect x="20" y="125" width="110" height="34" rx="5" fill="#33373d" stroke="#8b9098"/><text x="75.0" y="147.0" text-anchor="middle" fill="#e8e8e2" font-size="15">air: off – on</text><rect x="20" y="175" width="50" height="75" rx="5" fill="#33373d" stroke="#8b9098"/><text x="45.0" y="217.5" text-anchor="middle" fill="#e8e8e2" font-size="15">?</text><rect x="80" y="175" width="50" height="75" rx="5" fill="#33373d" stroke="#8b9098"/><text x="105.0" y="217.5" text-anchor="middle" fill="#e8e8e2" font-size="15">fog</text><rect x="20" y="290" width="50" height="50" rx="5" fill="#33373d" stroke="#8b9098"/><text x="45.0" y="320.0" text-anchor="middle" fill="#e8e8e2" font-size="12">blank</text><rect x="80" y="275" width="50" height="75" rx="5" fill="#33373d" stroke="#8b9098"/><text x="105.0" y="317.5" text-anchor="middle" fill="#e8e8e2" font-size="15">dim</text>
+<circle cx="250" cy="150" r="95" fill="#17191c" stroke="#8b9098"/><text x="250" y="110" text-anchor="middle" fill="#e8e8e2" font-size="17">0 – 160 km/h</text><rect x="205" y="140" width="90" height="24" fill="#000"/><text x="250" y="158" text-anchor="middle" fill="#e8e8e2" font-size="16">000000</text><rect x="215" y="185" width="70" height="22" fill="#000"/><text x="250" y="202" text-anchor="middle" fill="#e8e8e2" font-size="15">000 0</text>
+<circle cx="460" cy="150" r="95" fill="#17191c" stroke="#8b9098"/><text x="415" y="105" text-anchor="middle" fill="#e8e8e2" font-size="17">F</text><text x="415" y="205" text-anchor="middle" fill="#e8e8e2" font-size="17">E</text><text x="505" y="105" text-anchor="middle" fill="#d33" font-size="17">H</text><text x="505" y="205" text-anchor="middle" fill="#e8e8e2" font-size="17">C</text><text x="415" y="156" text-anchor="middle" fill="#e8e8e2" font-size="14">fuel</text><text x="505" y="156" text-anchor="middle" fill="#e8e8e2" font-size="14">water</text>
+<rect x="585" y="30" width="40" height="60" rx="5" fill="#a1383c" stroke="#8b9098"/><text x="605.0" y="65.0" text-anchor="middle" fill="#e8e8e2" font-size="15">△</text><rect x="640" y="30" width="165" height="70" rx="5" fill="#33373d" stroke="#8b9098"/><text x="722.5" y="70.0" text-anchor="middle" fill="#e8e8e2" font-size="15">air</text><rect x="815" y="30" width="165" height="70" rx="5" fill="#33373d" stroke="#8b9098"/><text x="897.5" y="70.0" text-anchor="middle" fill="#e8e8e2" font-size="15">air</text>
+<rect x="585" y="120" width="90" height="50" rx="5" fill="#0b0f0f" stroke="#8b9098"/><text x="630.0" y="150.0" text-anchor="middle" fill="#5fe0c4" font-size="22">3:09</text><text x="630" y="190" text-anchor="middle" fill="#e8e8e2" font-size="14">H  M  :00</text>
+<rect x="690" y="120" width="290" height="40" rx="5" fill="#33373d" stroke="#8b9098"/><text x="835.0" y="145.0" text-anchor="middle" fill="#e8e8e2" font-size="15">OFF  LO  I  II  HI  ·  cold – warm</text><rect x="690" y="166" width="290" height="30" rx="5" fill="#33373d" stroke="#8b9098"/><text x="835.0" y="186.0" text-anchor="middle" fill="#e8e8e2" font-size="13">in / out  ·  where the air goes</text>
+<rect x="585" y="215" width="50" height="70" rx="5" fill="#33373d" stroke="#8b9098"/><text x="610.0" y="255.0" text-anchor="middle" fill="#e8e8e2" font-size="15"></text><rect x="642" y="215" width="50" height="70" rx="5" fill="#33373d" stroke="#8b9098"/><text x="667.0" y="255.0" text-anchor="middle" fill="#e8e8e2" font-size="15"></text><rect x="700" y="215" width="50" height="70" rx="5" fill="#33373d" stroke="#8b9098"/><text x="725.0" y="255.0" text-anchor="middle" fill="#e8e8e2" font-size="13">rear</text><rect x="585" y="300" width="50" height="75" rx="5" fill="#33373d" stroke="#8b9098"/><text x="610.0" y="342.5" text-anchor="middle" fill="#e8e8e2" font-size="13">seat</text><rect x="642" y="300" width="50" height="75" rx="5" fill="#33373d" stroke="#8b9098"/><text x="667.0" y="342.5" text-anchor="middle" fill="#e8e8e2" font-size="13">seat</text><rect x="700" y="300" width="50" height="75" rx="5" fill="#33373d" stroke="#8b9098"/><text x="725.0" y="342.5" text-anchor="middle" fill="#e8e8e2" font-size="15">4WD</text>
+<rect x="770" y="225" width="210" height="75" rx="5" fill="#33373d" stroke="#8b9098"/><text x="875.0" y="267.5" text-anchor="middle" fill="#e8e8e2" font-size="15">radio</text><rect x="770" y="310" width="210" height="65" rx="5" fill="#33373d" stroke="#8b9098"/><text x="875.0" y="347.5" text-anchor="middle" fill="#e8e8e2" font-size="15">shelf</text>
+</svg></div><figcaption>The dashboard from the driver's seat, after the photos of the 1992 van. It shows what is where. It is not to scale.</figcaption></figure>
+<div class="wrap"><table>
+<tr><th>Part</th><th>What it says</th></tr>
+<tr><td>Speed</td><td>0 to 160 km/h, marked every 20. Small amber 1 to 4 for the gears. Six digits for the total, and a trip counter</td></tr>
+<tr><td>Fuel and water</td><td>F to E, and H to C with red at H</td></tr>
+<tr><td>Clock</td><td>Green-blue digits. Buttons marked H, M and :00</td></tr>
+<tr><td>Fan</td><td>OFF, LO, I, II, HI</td></tr>
+<tr><td>Heater</td><td>Sliders: inside or outside air, blue to red, and five pictures for where the air goes</td></tr>
+<tr><td>Switches</td><td>Hazard (red), rear fog lamp, rear window, two seat heaters with HI and LO, 4WD, and a wheel to dim the lights</td></tr>
+<tr><td>Gear knob</td><td>1 3 5 over 2 4 R</td></tr>
+</table></div>
+
+<ul>
+<li><b>Seats:</b> three in a row, in grey woven cloth, with black headrests. The wheel is grey, with two spokes set low.</li>
+<li><b>Engine:</b> under the seats. The 1994 van has a photo with the middle of the seat tipped up and the engine below it.</li>
+<li><b>Bulkhead:</b> dark grey steel with a small window, right behind the seats.</li>
+<li><b>Load space:</b> white painted steel, a dark mat on the floor, bare plywood on the lower half of the walls, and a white box over each rear wheel.</li>
+<li><b>Not from 1994:</b> the radio in the 1992 van is a modern one. Don’t copy it.</li>
+</ul>
+
+
+<h2>Colours and materials</h2>
+<p>Sampled from photos in different light, so treat them as a start and judge by eye in the game.</p>
+<div class="wrap"><table>
+<tr><th>Part</th><th>Sampled</th><th>Note</th></tr>
+<tr><td>Paint</td><td><span class="sw" style="background:#f2f3f5"></span><code>#f2f3f5</code> in a bright hall, <span class="sw" style="background:#ccd2e3"></span><code>#ccd2e3</code> outdoors in shade</td><td>White. The blue in the samples is from the light. Shiny on the 1992 van, dull on the 1995 one</td></tr>
+<tr><td>Bumpers, grille</td><td><span class="sw" style="background:#21262f"></span><code>#21262f</code></td><td>Matt plastic that turns grey</td></tr>
+<tr><td>Indicators</td><td><span class="sw" style="background:#bf7110"></span><code>#bf7110</code></td><td>Amber</td></tr>
+<tr><td>Number plate</td><td><span class="sw" style="background:#0c5459"></span><code>#0c5459</code> to <span class="sw" style="background:#076c6f"></span><code>#076c6f</code></td><td>Green, with black letters</td></tr>
+<tr><td>Dashboard</td><td><span class="sw" style="background:#374555"></span><code>#374555</code></td><td>Dark grey. The photo makes it too blue</td></tr>
+<tr><td>Seats</td><td><span class="sw" style="background:#b4b6bd"></span><code>#b4b6bd</code></td><td>Grey cloth, in strong light</td></tr>
+<tr><td>Plywood</td><td><span class="sw" style="background:#aa8467"></span><code>#aa8467</code></td><td>Bare, stained</td></tr>
+<tr><td>Bulkhead</td><td><span class="sw" style="background:#47566d"></span><code>#47566d</code></td><td>Dark grey, also too blue here</td></tr>
+<tr><td>Hazard switch</td><td><span class="sw" style="background:#a1383c"></span><code>#a1383c</code></td><td>Red</td></tr>
+</table></div>
+
+
+<h2>How it works</h2>
+<ul>
+<li><b>Engine:</b> 2.4 litre diesel, 77 hp in the adverts. A diesel has no spark. It has to be warmed up before it starts, and it knocks when idling. That last part is general knowledge, not from a source about this van.</li>
+<li><b>Four-wheel drive, where sources disagree.</b> The 1992 van has a 4WD switch on the dashboard. <a href="https://www.toyota-global.com/company/history_of_toyota/75years/vehicle_lineage/car/id60001935/index.html">Toyota</a> says that Japanese ones could switch it on and off until August 1993, and had it on all the time after that. <a href="https://moottori.fi/koeajo/tata-vuosimallin-1990-toyota-hiace-4wdta-taytyy-kohdella-silkkihansikkain-silla-sen-sisaanajo-on-viela-pahasti-kesken-koeajo/">Moottori</a> says that a Finnish one from 1990 has it on all the time.</li>
+<li><b>Low range:</b> all three adverts mention it. I could not find the lever or switch for it in the photos.</li>
+<li><b>Fuses:</b> <a href="https://fuseandrelay.com/toyota/hiace.html">FuseAndRelay</a> has a plan for vans with the wheel on the left, up to 1993. The box is in the middle of the dashboard. Among them: 5 STOP (15 A), 10 HAZ-HORN (15 A), 11 RADIO-CIG (15 A), 12 DEFOG (15 A), 15 WIPER (20 A). The page seems to be machine translated.</li>
+</ul>
+
+<h3>Number plate</h3>
+<p>Vans with one row of seats and a big enough load space have green plates with black letters, and pay less tax (<a href="https://en.wikipedia.org/wiki/Vehicle_registration_plates_of_Norway">Wikipedia</a>). A motoring writer at <a href="https://www.tv2.no/broom/derfor-har-mange-biler-gronne-skilter/11572830/">TV 2 Broom</a> remembers them coming in 1984 or 1985, so before our night in any case. The plates in the adverts have a blue band with a flag. That came later, so leave it out. Make up the digits, and never copy a plate from an advert.</p>
+
+<h2>What could become a puzzle</h2>
+<p>Ideas only. None of this is in the game.</p>
+<ul>
+<li>The clock keeps time while the van is parked, and :00 sets it to the full hour. It could disagree with the clock on the wall.</li>
+<li>The total and trip counters: how far somebody drove, against what a logbook says.</li>
+<li>The engine under the seat is a good place to hide something. So is the space behind the plywood.</li>
+<li>A missing or swapped fuse, with names that are short and odd.</li>
+<li>The battery: it could power something else at the dish, or be flat because a lamp was left on.</li>
+<li>The fuel gauge only shows anything with the key turned.</li>
+</ul>
+
+<p>Keep any number clear of those that puzzles already use, such as the code for the gate.</p>
+
+<h2>Photos</h2>
+<p>Links only. Adverts disappear when the van is sold, so look at them soon. The numbers count from the first picture in the advert.</p>
+<div class="wrap"><table>
+<tr><th>Where</th><th>What</th><th>Good for</th></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/292165427">1992 van</a>, photo 3</td><td>Front, straight on</td><td>Grille, lamps, wipers, bumper</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/292165427">1992 van</a>, photo 1, 2, 6</td><td>Front, at an angle, from both sides</td><td>Shape of the nose. The two sides differ</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/292165427">1992 van</a>, photo 8, 9</td><td>Back, at an angle</td><td>Tailgate, lamps, step in the bumper, tow bar</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/292165427">1992 van</a>, photo 10 to 12</td><td>Load space from behind</td><td>Bulkhead, plywood, wheel boxes</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/292165427">1992 van</a>, photo 13, 14</td><td>Left door open</td><td>How far it slides, the step under it</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/292165427">1992 van</a>, photo 5</td><td>Foot of a roof bar</td><td>How it grips the gutter</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/292165427">1992 van</a>, photo 16, 17</td><td>Seats, wheel, dashboard</td><td>The whole cab</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/292165427">1992 van</a>, photo 18 to 24</td><td>Instruments, switches, heater, clock, gear knob</td><td>What is written on them</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/413841729">1994 van</a>, photo 2, 8</td><td>Both sides, at an angle</td><td>With roof bars</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/413841729">1994 van</a>, photo 6, 7</td><td>Front and back</td><td>The later front</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/413841729">1994 van</a>, photo 10, 18</td><td>Middle seat tipped up</td><td>The engine, and the step over the wheel</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/413841729">1994 van</a>, photo 13, 16</td><td>Load space</td><td>Floor and bulkhead</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/424124702">1995 van</a>, photo 1</td><td>Left side, nearly straight on</td><td>The best one for measures</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/424124702">1995 van</a>, photo 3</td><td>Right side</td><td>The same doors and windows there</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/424124702">1995 van</a>, photo 5</td><td>Tailgate open</td><td>How high it lifts</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/424124702">1995 van</a>, photo 6</td><td>Front with extra lamps</td><td>Two round ones on the bumper</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/402996929">1993 minibus</a>, photo 4, 5</td><td>From below</td><td>The only photos of the underside</td></tr>
+<tr><td><a href="https://www.finn.no/mobility/item/402996929">1993 minibus</a>, photo 2, 6</td><td>Side and back</td><td>The minibus: windows all the way</td></tr>
+</table></div>
+
+<p>I have no photo of the roof from above. All four are HiAces of this generation, but the minibus has another body inside and a petrol engine.</p>
+
+<h2>What we don’t know</h2>
+<ul>
+<li>Which vehicles a Norwegian observatory had. I found nothing about it.</li>
+<li>What colour the vans of Norwegian public services had. The orange is only confirmed for Sweden.</li>
+<li>European measures. Ours are Japanese ones, checked against one photo.</li>
+<li>How the 4WD switch and low range are worked on the Norwegian ones.</li>
+<li>What the switch marked “?” in the drawing does.</li>
+<li>What the radio of the time looked like, and what the van sounds like.</li>
+<li>Whether a service van like this had a beacon on the roof.</li>
+</ul>
+
+
+<h2>Before building</h2>
+<p>Things only you can decide:</p>
+<ol>
+<li><b>Colour.</b> White is what the sources show. Orange is easier to see in the dark, and says “maintenance” at once. A white van with an orange stripe is in between.</li>
+<li><b>Windows in the sliding doors.</b> With them, one can look in, so the load space has to be made. Without them it can stay closed.</li>
+<li><b>How much it does.</b> Only to look at, as now, or doors that open, or a cab to sit in.</li>
+<li><b>The name.</b> The real maker’s name can’t be used. Our car is a Sorano, so this could be another maker or a Sorano too.</li>
+</ol>
+
+
+<h2>Sources</h2>
+<ol>
+<li>Norwegian adverts: <a href="https://www.finn.no/mobility/item/292165427">1992 van</a>, <a href="https://www.finn.no/mobility/item/413841729">1994 van</a>, <a href="https://www.finn.no/mobility/item/424124702">1995 van</a> and <a href="https://www.finn.no/mobility/item/402996929">1993 minibus</a>. All from finn.no.</li>
+<li><a href="https://www.toyota-global.com/company/history_of_toyota/75years/vehicle_lineage/car/id60001935/index.html">Toyota</a>, on the fourth HiAce: date, sizes of Japanese ones, and the change of the four-wheel drive.</li>
+<li><a href="https://specs.cars-directory.net/toyota/hiace/2.8D_long_super_GL_30517.html">Cars-directory</a>, sizes of a Japanese long 4WD. Not an official page.</li>
+<li><a href="https://en.wikipedia.org/wiki/Toyota_HiAce">English Wikipedia</a> and <a href="https://de.wikipedia.org/wiki/Toyota_HiAce">German Wikipedia</a> on the HiAce.</li>
+<li><a href="https://www.tv2.no/a/4179006">TV 2</a>, on the end of the HiAce in Norway.</li>
+<li><a href="https://moottori.fi/koeajo/tata-vuosimallin-1990-toyota-hiace-4wdta-taytyy-kohdella-silkkihansikkain-silla-sen-sisaanajo-on-viela-pahasti-kesken-koeajo/">Moottori</a>, Finnish test of a 1990 HiAce 4WD. Only the open part of the article.</li>
+<li><a href="https://fuseandrelay.com/toyota/hiace.html">FuseAndRelay</a>, fuses.</li>
+<li><a href="https://digitaltmuseum.se/021026360596/personbil">Tekniska museet</a>, Swedish telephone van.</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Volvo240televerket.JPG">Wikimedia Commons</a>, orange Volvo 245 of the Swedish Televerket.</li>
+<li><a href="https://www.tv2.no/broom/derfor-har-mange-biler-gronne-skilter/11572830/">TV 2 Broom</a>, on green plates.</li>
+<li>Wikipedia on the <a href="https://en.wikipedia.org/wiki/Volkswagen_Type_2_(T3)">T3</a>, the <a href="https://en.wikipedia.org/wiki/Volkswagen_Transporter_(T4)">T4</a> and the <a href="https://en.wikipedia.org/wiki/Mitsubishi_Delica">L300</a>.</li>
+</ol>
+
+</main></body></html>

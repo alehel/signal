@@ -62,6 +62,7 @@ const VIEWS := {
 	"farm-gate": [Vector3(-16.5, -1.7, -48.5), Vector3(-26.0, -3.0, -58.5), 65.0, "outside"],
 	"gate": [Vector3(-27.4, -2.4, -72.5), Vector3(-28.0, -3.2, -78.0), 60.0, "outside"],
 	"gate-lock": [Vector3(-26.3, -2.72, -76.9), Vector3(-26.25, -3.05, -78.2), 45.0, "outside"],
+	"van-open": [Vector3(-21.05, -2.75, -90.35), Vector3(-19.75, -3.45, -90.55), 62.0, "outside"],
 	"power-shut": [Vector3(-24.6, -3.0, -87.5), Vector3(-25.0, -3.6, -91.6), 55.0, "outside"],
 	"power": [Vector3(-25.0, -3.05, -90.45), Vector3(-25.0, -3.35, -91.7), 62.0, "outside"],
 }
@@ -127,7 +128,13 @@ func _run() -> void:
 		if v == "power":
 			station.power.is_open = true
 			station.power._part = 1.0
+			station.power.tray = "cabinet"
+			station.power._place_fuses()
 			station.power.run(0.0, Transform3D())
+		if v == "van-open":
+			for door: String in ServiceVan.DOORS:
+				station.van.use(door)
+			station.van.run(ServiceVan.DOOR_SEC)
 		camera.fov = views[v][2]
 		camera.look_at_from_position(views[v][0], views[v][1])
 		# Until the lights are steady, and the light from everywhere is that of this room.

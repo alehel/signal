@@ -32,7 +32,7 @@ godot --path . --windowed tools/viewer.tscn -- --report=terrain_car
 | ![A wheel](wheel.png) A front wheel | ![The dashboard](dashboard.png) The dashboard |
 | ![All doors open](doors-open.png) All doors open | ![The back, open](back-open.png) The back, open |
 
-It has about 30,000 triangles in 21 meshes. The [estate car](../estate_car/README.md) has 17,000 in 4: each door that opens has meshes of its own.
+It has about 30,000 triangles in 21 meshes. Each door that opens has meshes of its own.
 
 ## What it does in the game
 
