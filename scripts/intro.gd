@@ -297,6 +297,8 @@ func _leave_screen() -> void:
 	if ending:
 		_nightfall = Nightfall.new(_station, synth)
 		_nightfall.blasted.connect(_knock_over)
+		if Quality.room_level:
+			_nightfall.ruin.lighten()  # as the rest was, when the computer couldn't keep up
 	main.stage.clear_now()
 	main.picture.visible = false
 	_at = _station.plan.clear(STOPS.computer, false)
