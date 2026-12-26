@@ -997,7 +997,7 @@ func _build_computer() -> void:
 	_mesh(Shapes.tube([Vector3(0.05, 0.27, -0.418), Vector3(0.09, 0.14, -0.45), Vector3(0.12, -0.04, -0.48), Vector3(0.14, -0.135, -0.515), Vector3(0.14, -0.31, -0.53)], 0.004),
 		_mat(Color("8f8a7a"), 0.6), Vector3.ZERO, n)
 	for side in [-1.0, 1.0]:
-		ComputerSpeaker.new(self, side > 0.0).build(_on_wall(Vector3(side * 0.263, TOP, -0.262), side * -0.10))
+		ComputerSpeaker.new(self, side > 0.0).build(_on_wall(Vector3(side * 0.280, TOP, -0.215), side * -0.10))
 	# Lit while the computer is on, but for the one that says that the monitor has no picture.
 	for led in _leds:
 		if led.mat in computer.lamps:
@@ -1033,7 +1033,7 @@ func _build_clutter() -> void:
 	Pencil.new(self, Color("c79a33"), 0.166, true).build(_stand(Vector3(-0.625, TOP + 0.0034, 0.258), Vector3(0.988, 0, -0.10), Vector3.UP))
 	_quad(Vector2(0.18, 0.018), Vector3(-0.54, TOP + 0.0014, 0.250), _blob).rotation = Vector3(-PI * 0.5, 0.10, 0)
 	Eraser.new(self).build(_on_wall(Vector3(-0.695, TOP, 0.222), 0.5))
-	for clip: Array in [[-0.352, -0.150, 0.5], [-0.372, -0.178, 1.9], [-0.336, -0.186, -0.5]]:
+	for clip: Array in [[-0.372, -0.150, 0.5], [-0.392, -0.178, 1.9], [-0.356, -0.186, -0.5]]:
 		PaperClip.new(self).build(_on_wall(Vector3(clip[0], TOP, clip[1]), clip[2]))
 	DeskLamp.new(self).build(_on_wall(Vector3(-1.0, TOP, -0.40), 0.0))
 	Cactus.new(self).build(_on_wall(Vector3(0.62, 1.38, -0.655), 0.0))

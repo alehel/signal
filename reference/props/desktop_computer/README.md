@@ -31,7 +31,7 @@ godot --path . --windowed tools/viewer.tscn -- --report=desktop_computer
 | ![Badge, stickers and name](computer-badge.png) Badge, stickers and name | ![Lock, lamps and power button](computer-lamps.png) Lock, lamps and power button |
 | ![The monitor from the front](monitor-front.png) The monitor from the front | ![From above](monitor-above.png) From above |
 | ![From the left](monitor-from-the-left.png) From the left | ![From the right](monitor-from-the-right.png) From the right |
-| ![The right side](monitor-right-side.png) The right side | ![The right speaker on its stand](speaker.png) The right speaker on its stand |
+| ![The right side](monitor-right-side.png) The right side | ![The right speaker](speaker.png) The right speaker |
 | ![The lamps with a picture](monitor-lamp-on.png) The lamps with a picture | ![The lamps without one](monitor-lamp-waiting.png) The lamps without one |
 
 ## What it does in the game
@@ -45,7 +45,7 @@ godot --path . --windowed tools/viewer.tscn -- --report=desktop_computer
 
 - It is 320 × 240 mm, exactly 4:3. [`scripts/glass.gd`](../../../scripts/glass.gd) and [`scripts/console.gd`](../../../scripts/console.gd) only use the ratio, and `Room.distance()` moves the camera to where the glass fills its part of the window. So its size changes nothing in the layout of the game, only what is seen around it. **Keep it at 4:3.**
 - `SEAT` in [`scripts/intro.gd`](../../../scripts/intro.gd) is 0.62 m in front of the glass, so that the text on it looks as large as it did on the 21.7-inch glass that we had before, from 0.92 m. It is also high enough to see the dish turn outside the window while you steer it. Change the glass and the seat together, and look at both.
-- The speakers stand at the height of the screen, so that they show beside it during the game. In a 16:9 window you see about half of each, in 16:10 almost only the monitor's own frame, and in 4:3 only that.
+- The speakers stand on the desk, below the screen, so they don't show during the game. In a 16:9 window you see the monitor's own frame and a little of the wall, in 16:10 almost only the frame, and in 4:3 only that.
 
 ### Where ours differ from the real ones
 
@@ -61,7 +61,7 @@ godot --path . --windowed tools/viewer.tscn -- --report=desktop_computer
 | Colour | Both in the same warm beige as the other equipment | The monitor is greyer than the computer |
 | Grain | None | Fine and leathery on the monitor |
 | Controls strip | On two rounded panels with raised edges, with names only below the four oval buttons | One piece, with symbols by the arrows |
-| Speakers | On steel stands on the desk. The front is flat. | On the desk, with one corner of the front cut in a wave. [A guide from 1992][compute] mentions brackets and arms for speakers, fastened to a table, wall or ceiling. Our stands are made up. |
+| Speakers | On the desk, one on each side of the computer. The front is flat. | One corner of the front is cut in a wave |
 | Backs and undersides | Not made. The wall is right behind, and the blinds hide the window from outside. | See below |
 
 ## Why these two
@@ -279,6 +279,8 @@ From [the front][sf1-front] and the [manual][sony-manual]:
 
 Speakers on the sides of a monitor, as tall as the screen, were not found on any monitor from 1994. Loose ones were common enough to be compared in magazines. [One column][tidbits] from March 1994 recommends the Yamaha YST-M10, which is powered and shielded. [Its photos][yamaha] show tall, narrow, pale boxes with a full cloth or mesh front, and a small plate at the foot of it. The right one has three knobs there: power, presence and volume.
 
+Ours stand right on the desk. [A guide from 1992][compute] mentions brackets and arms for speakers, fastened to a table, wall or ceiling, but we found no stands for a desk.
+
 ## Photos and drawings
 
 | Link | What it shows | The exact model? |
@@ -314,7 +316,6 @@ Ideas that are left: the two power buttons, the monitor's own buttons, the key l
 - Whether the monitor was in Norwegian shops by October 1994, and any Norwegian sale of the computer.
 - How the monitor's brightness and contrast arrows are laid out.
 - What the case can carry.
-- Whether anybody made stands like ours for the speakers.
 - The size of the Yamaha speakers (ours, 94 × 225 × 130 mm, is a guess), and whether they were sold in Norway.
 - Which video chip it has. [One owner][x86] says S3, while [a settings page][ebay-setup] and [another listing][w53] say ET4000. There were two versions of the board.
 - Where the first 6384 had its power switch. [The announcement][announce] can be read as the back, but the photos show a button in front.

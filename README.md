@@ -76,7 +76,7 @@ A model gets a `Workshop` in `_init()`, and `build(n)` makes it on the node `n`,
 
 ## Window and controls
 
-The layout has a 1280×720 design size and stretches to fill the window. The game itself is played on the monitor's 4:3 screen, which is nearly as high as the window, with a little of the bezel above and below (`FILL` in `scripts/glass.gd` says how much). On a wider window you see the monitor's bezel and speakers beside it, and on a very wide one the wall behind. On a window narrower than 4:3 the screen is nearly as wide as the window instead. On desktop the game starts in fullscreen, unless you turned that off in the settings; the window is then three quarters of the screen. In the browser it starts in the page, because browsers only allow fullscreen after a key press or a click.
+The layout has a 1280×720 design size and stretches to fill the window. The game itself is played on the monitor's 4:3 screen, which is nearly as high as the window, with a little of the bezel above and below (`FILL` in `scripts/glass.gd` says how much). On a wider window you see the monitor's bezel beside it, and the wall behind. On a window narrower than 4:3 the screen is nearly as wide as the window instead. On desktop the game starts in fullscreen, unless you turned that off in the settings; the window is then three quarters of the screen. In the browser it starts in the page, because browsers only allow fullscreen after a key press or a click.
 
 Everything can be played with a mouse. On a keyboard:
 

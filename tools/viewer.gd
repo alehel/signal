@@ -157,7 +157,7 @@ const REPORTS := {
 		"monitor-right-side": ["monitor", 90.0, -4.0, 0.95],
 		"monitor-lamp-on": ["monitor", 0.0, -5.0, 6.0, Vector3(0.05, 0.09, 0.0)],
 		"monitor-lamp-waiting": ["monitor, waiting", 0.0, -5.0, 6.0, Vector3(0.05, 0.09, 0.0)],
-		"speaker": ["computer speaker", 30.0, -12.0, 0.9],
+		"speaker": ["computer speaker", 30.0, -12.0, 1.7, Vector3(0.0, 0.11, 0.0)],
 	},
 	"computer_keyboard": {
 		"front": ["computer keyboard", 0.0, -40.0, 2.4, Vector3(0.0, 0.02, 0.0)],

@@ -1,12 +1,12 @@
 class_name Room
 extends Control
-## The station, and what you see of it around the monitor during the game: the speakers
-## and whatever is behind them, from where the intro's camera ends up.
+## The station, and what you see of it around the monitor during the game: its bezel and
+## the wall behind, from where the intro's camera ends up.
 ##
 ## Nothing moves out there, so the game only shows a still of it, which costs next to
 ## nothing. The still is drawn again when the window changes.
 
-const LENS := 25.0       ## The camera's field of view in front of the monitor. Narrow, so the bezel doesn't hide the speakers.
+const LENS := 25.0       ## The camera's field of view in front of the monitor. Narrow, so the bezel doesn't hide what is behind it.
 const LIVE_SEC := 1.5    ## Until the picture is frozen: long enough for a light that was just switched on.
 const FADE_SEC := 1.2
 const DIM := 0.5         ## How bright the still is during the game: with every lamp on, it would outshine the monitor.
