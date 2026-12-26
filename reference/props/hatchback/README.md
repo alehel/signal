@@ -53,7 +53,7 @@ These numbers can be read on it. None of them means anything:
 - The clock is dark. Whether the real one goes dark without the ignition isn't known.
 - The dashboard is dark grey, as it looks through the windscreen of the photographed car. The brochures show blue-grey and cream.
 - The far right of the dashboard is a guess, and so are the pedals and the pattern on the gear knob.
-- The sticker on the plate is red. The colour for 1994 isn't known.
+- The sticker on the plate is yellow with 95, as it should be in October 1994: the red one with 94 [ran out in August](https://olavsplates.com/norway_validation_stickers.html). What else was printed on it isn't known.
 - The last figure of the trip counter isn't red.
 - The paint and the lamps are darker in the code than in the photos, or the lamps in the room would bleach them.
 - The front plate has no holder, and there is no socket for an engine heater: no photo of one on this car was found.

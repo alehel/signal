@@ -9,6 +9,7 @@ What the real things were like that our models are made after: how they look, ho
 | [Car](hatchback/README.md) | `scripts/models/hatchback.gd` | Mazda 323 1.3 LX, 1986 |
 | [Cassette player](cassette_player/README.md) | `scripts/models/cassette_player.gd` | Sony Walkman WM-EX102, 1994 |
 | [Coffee maker](coffee_maker/README.md) | `scripts/models/coffee_maker.gd` | Moccamaster KB 741, 1970s to today |
+| [Radio](radio/README.md) | `scripts/models/radio.gd` | Tandberg Portable 43, 1975 |
 
 There are two steps, which can be done in separate conversations: [research](#researching-a-prop), which ends in a report, and [building](#building-from-a-report), which ends in a model with its report here. "Research a fax machine for the game" or "build the prop from this report" is enough to ask for either.
 

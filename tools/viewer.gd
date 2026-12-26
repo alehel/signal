@@ -76,6 +76,18 @@ const REPORTS := {
 		"headphones": ["cassette player", 50.0, -25.0, 2.4, Vector3(0.10, 0.02, 0.02)],
 		"turned-over": ["cassette player, turned over", 0.0, -80.0, 2.6],
 	},
+	"radio": {
+		"front": ["radio", 0.0, -12.0, 2.6, Vector3(0.0, 0.11, 0.0)],
+		"above": ["radio", 0.0, -89.0, 3.0, Vector3(0.0, 0.18, 0.0)],
+		"from-the-right": ["radio", 35.0, -30.0, 2.5, Vector3(0.0, 0.11, 0.0)],
+		"from-the-left": ["radio", -38.0, -30.0, 2.5, Vector3(0.0, 0.11, 0.0)],
+		"right-side": ["radio", 90.0, -6.0, 2.6, Vector3(0.0, 0.11, 0.0)],
+		"left-side": ["radio", -90.0, -6.0, 2.6, Vector3(0.0, 0.11, 0.0)],
+		"back": ["radio", 180.0, -12.0, 2.6, Vector3(0.0, 0.11, 0.0)],
+		"scale": ["radio", 0.0, -80.0, 8.0, Vector3(0.018, 0.18, 0.010)],
+		"buttons": ["radio", 0.0, -55.0, 7.0, Vector3(-0.01, 0.18, -0.008)],
+		"sockets": ["radio", -90.0, -4.0, 6.5, Vector3(-0.135, 0.05, -0.010)],
+	},
 	"coffee_maker": {
 		"front": ["coffee maker", 0.0, -8.0, 1.25],
 		"above": ["coffee maker", 0.0, -89.0, 1.25],

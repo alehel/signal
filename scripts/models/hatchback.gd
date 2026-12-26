@@ -778,7 +778,7 @@ static func _draw_sheet(c: Control, _workshop: Workshop) -> void:
 		var wide := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		c.draw_string(font, where + Vector2(-wide * 0.5, size * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 	c.draw_rect(Rect2(Vector2.ZERO, SHEET), Color("191b1b"))
-	# The number plate. The sticker says that the tax has been paid.
+	# The number plate. The sticker says that the tax has been paid: yellow with 95, from the summer of 1994.
 	c.draw_rect(PLATE, Color("cfcfc6"))
 	c.draw_rect(PLATE.grow(-10), Color("17181a"), false, 5.0)
 	const LETTERS := "ZE48317"
@@ -786,8 +786,8 @@ static func _draw_sheet(c: Control, _workshop: Workshop) -> void:
 		c.draw_set_transform(Vector2(100 + i * 118 + (85 if i > 1 else 0), 110), 0.0, Vector2(0.92, 1.0))
 		put.call(LETTERS[i], Vector2.ZERO, 196, Color("17181a"))
 	c.draw_set_transform(Vector2.ZERO)
-	c.draw_rect(Rect2(286, 80, 46, 60), Color("a83a30"))
-	put.call("94", Vector2(309, 110), 30, Color("e6e4da"))
+	c.draw_rect(Rect2(286, 80, 46, 60), Color("cfa62c"))
+	put.call("95", Vector2(309, 110), 30, Color("17181a"))
 
 	HatchbackCabin.draw(c, put)
 	# A lamp: a reflector behind ribbed glass.
