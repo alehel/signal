@@ -302,6 +302,9 @@ var _synth: Synth
 var _nest: Vector3
 var _dice := RandomNumberGenerator.new()
 var _torn: Array[ShaderMaterial] = []  ## All that has TORN in it.
+## What sits on something out there and can't be torn with it: the digits of the lock, the cards in the
+## cabinet, small lamps. Each with how far the dark has to come to get to it.
+var _loose: Array[Array] = []
 var _flames: ShaderMaterial
 var _flying: ShaderMaterial
 var _fire: MultiMesh
@@ -415,6 +418,8 @@ func _tear(plates: Texture2D) -> void:
 			_torn.append(new)
 			part.material_override = new
 			known[old] = new
+		else:
+			_loose.append([_angle((part.global_transform * part.get_aabb()).get_center()), part])
 
 
 static func _torn_shader(code: String) -> Shader:
@@ -565,6 +570,11 @@ func run(delta: float, now: float, front: float) -> void:
 		_stones.set_instance_custom_data(int(_clods.pop_back().y), Color(maxf(now, 0.01), _dice.randf(), 1.0, _dice.randf_range(0.35, 1.3) if _dice.randf() < 0.85 else _dice.randf_range(1.8, 3.4)))
 	for tower in _towers:
 		_topple(tower)
+	# It would be left in the air when what it sits on is torn away. By its layers: other code may show it again.
+	for i in range(_loose.size() - 1, -1, -1):
+		if _loose[i][0] < front:
+			_loose[i][1].layers = 0
+			_loose.remove_at(i)
 	_burning = move_toward(_burning, 1.0 - float(_sites.size()) / _count, delta * 0.3)
 	_st.blaze = minf(1.0, _burning * 2.2) * (0.90 + 0.10 * sin(now * 2.1) * sin(now * 1.3))
 	for m in _torn:
