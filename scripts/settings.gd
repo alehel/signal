@@ -72,6 +72,8 @@ class Line extends Control:
 		var button := event as InputEventMouseButton
 		if event is InputEventMouseMotion:
 			grab_focus()
+			# The button may have been let go while this was closed, or elsewhere.
+			_held = _held and event.button_mask & MOUSE_BUTTON_MASK_LEFT
 			if _held:
 				_slide(event.position.x)
 		elif button and button.button_index == MOUSE_BUTTON_LEFT:
