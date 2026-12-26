@@ -28,6 +28,7 @@ const GATE_HALF := 1.95
 const GATE_FAR := 1.75     ## How far that one opens, in radians.
 const SWING_SEC := 2.6
 const CODE := [1, 0, 2, 6]  ## NRK P3 is on 102,6 there. An e-mail hints at it (Console.MAIL). The radio in the bedroom (models/radio.gd) is on that channel, and the note by it has the number.
+const CAR := Rect2(-0.875, -2.425, 1.75, 4.85)  ## The estate car seen from above, without its mirrors.
 const DISH_ROOM := 5.5     ## From the middle of the big dish to the edge of its foot.
 
 const WATER := "shader_type spatial;
@@ -227,7 +228,7 @@ static func blocks(is_open: bool) -> Array[PackedVector2Array]:
 	for i in 24:
 		foot.append(Station.DISH_AT + Vector2.from_angle(i * TAU / 24.0) * (DISH_ROOM - FloorPlan.BODY))
 	all.append(foot)
-	all.append(_turned(Rect2(-0.85, -2.3, 1.7, 4.6), Station.CAR_AT, Station.CAR_TURN))
+	all.append(_turned(CAR, Station.CAR_AT, Station.CAR_TURN))
 	all.append(_turned(Rect2(-PowerCabinet.SIZE.x * 0.5 - 0.1, -PowerCabinet.SIZE.z, PowerCabinet.SIZE.x + 0.2, PowerCabinet.SIZE.z), Power.AT, 0.0))
 	# The doors of the cabinet, when they are open.
 	for s: float in [-1.0, 1.0]:

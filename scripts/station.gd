@@ -794,7 +794,9 @@ func _build_outside() -> void:
 	_moving.append(_dish_head)
 	for i in DISHES.size():
 		_build_dish(DISHES[i], SMALL[i], false)
-	EstateCar.new(self).build(_on_wall(_on_ground(CAR_AT), CAR_TURN))
+	# The car stands on a slope.
+	var fall := Vector3(_field(CAR_AT.x - 1.2, CAR_AT.y) - _field(CAR_AT.x + 1.2, CAR_AT.y), 2.4, _field(CAR_AT.x, CAR_AT.y - 1.2) - _field(CAR_AT.x, CAR_AT.y + 1.2))
+	EstateCar.new(self).build(_stand(_on_ground(CAR_AT), fall, Basis(Vector3.UP, CAR_TURN).x))
 	grounds.build()
 	power.build()
 	for i in range(first, _parts.size()):

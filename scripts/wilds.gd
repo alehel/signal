@@ -478,7 +478,13 @@ func _draw_shade(c: Control) -> void:
 			var at: Vector2 = Station.DISHES[i - 1] if i else Station.DISH_AT
 			var size: float = Station.SMALL[i - 1] if i else Station.DISH
 			_patch(c, _st._oval(at + away * 0.65 * size * stretch, Vector2(0.65 * stretch, 0.7) * size * r, away.angle()), Color(night, 0.2))
-	_patch(c, _st._oval(Station.CAR_AT + Vector2(-0.1, -0.1), Vector2(2.9, 2.1), 0.5), Color(night, 0.8))
+	var body := Grounds._turned(Grounds.CAR, Station.CAR_AT, Station.CAR_TURN)
+	var shaded := body.duplicate()
+	for corner in body:
+		shaded.append(corner + away * 1.4 * stretch)
+	_patch(c, Geometry2D.convex_hull(shaded).slice(1), Color(night, 0.4))
+	for grow: float in [0.15, -0.05, -0.25]:
+		_patch(c, Grounds._turned(Grounds.CAR.grow(grow), Station.CAR_AT, Station.CAR_TURN), Color(night, 0.45))
 
 
 # --- what grows on it ---

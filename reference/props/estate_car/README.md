@@ -1,23 +1,65 @@
-# The estate car by the big dish: research
+# The estate car by the big dish
 
 | | |
 | --- | --- |
 | **Our model** | `EstateCar` in [`scripts/models/estate_car.gd`](../../../scripts/models/estate_car.gd) |
 | **In the viewer** | `car` |
 | **Where it is** | On the gravel by the big dish: `CAR_AT` and `CAR_TURN` in [`scripts/station.gd`](../../../scripts/station.gd). What you bump into is in `blocks()` in [`scripts/grounds.gd`](../../../scripts/grounds.gd) |
-| **What you do with it** | Nothing. You see it from the window, and can walk right up to it |
+| **What you do with it** | Nothing. You see it from the window, and can walk right up to it, round it and look in |
 | **The real one** | Volvo 240 GL estate, model year 1988, with the 2.3 litre petrol engine and a manual gearbox. It is also called the 245, which is what its chassis number starts with after the maker's code |
 | **Its time** | First registered in the winter of 1987–88, so nearly seven years old on 14 October 1994 |
-| **Report from** | 26 December 2026. Research only: nothing has been built from it |
+| **Report from** | 26 December 2026 |
 
 How sure a number is: **published** is from Volvo or another named source, **drawing** and **photo** are measured by us, and **guess** is a guess. Left and right are as seen from the driver's seat. In our model the nose is at +Z, so +X is the car's left.
 
-## In short
+A long, square Swedish estate car, nearly seven years old in the game: safe, plain and common in Norway. The small red one in the garage, [`Hatchback`](../hatchback/README.md), is another.
 
-- **You can touch it.** The script treats it as something far away, but it stands inside the fence you walk through on the way to the power cabinet, 5 m from where you stand to work on that.
-- **Build the outside well, and only hint at the inside.** The nose, the right side and the right rear corner matter most.
-- **The size is nearly right, but the proportions are not.** The wheels are 15 cm too far apart, the tail is 24 cm too short, and the front wheels sit too far back under the bonnet.
-- **The sticker on the number plate should be yellow and say 95.** The red one with 94 ran out in August 1994. The hatchback in the garage has the yellow one.
+## Our model
+
+Take these again after a change to the model:
+
+```sh
+godot --path . --windowed tools/viewer.tscn -- --report=estate_car
+```
+
+| | |
+| --- | --- |
+| ![From the front](front.png) From the front | ![The back](back.png) The back |
+| ![From its left](from-the-left.png) From its left | ![From its right](from-the-right.png) From its right |
+| ![The left side](left-side.png) The left side | ![The right side](right-side.png) The right side |
+| ![From behind](from-behind.png) From behind | ![From above](above.png) From above |
+| ![The nose](nose.png) The nose | ![The tailgate](tailgate.png) The tailgate |
+| ![A wheel](wheel.png) A front wheel | ![The inside](inside.png) The inside |
+
+It has about 17,000 triangles, a fifth of what the hatchback has: it is seen from far away, or in the dark. Look at it in the game too, as the moon shines on it from behind:
+
+```sh
+godot --path . --windowed --resolution 64x64 --fixed-fps 10 --disable-vsync --script tools/shoot.gd -- --out=shots \
+  --view=window:0,1.64,-0.3:-20,-3.8,-91:6:control --view=cabinet:-25,-3.05,-90.45:-20,-4.0,-91:62:outside
+```
+
+## What it does in the game
+
+- It stands still, with everything shut and dark. No part of it can be clicked, and it makes no sound.
+- Whose it is isn't said. The plates are white, so it is a private car, and not the observatory's own van.
+- You can't walk through it, but there is room all the way round: `CAR` in [`scripts/grounds.gd`](../../../scripts/grounds.gd). Its shadow, in [`scripts/wilds.gd`](../../../scripts/wilds.gd), goes by the same numbers.
+- It leans with the ground, which falls about 13 cm from one corner to the other: `_build_outside()` in [`scripts/station.gd`](../../../scripts/station.gd).
+- When the world ends it goes with the ground, windows too: [`scripts/ruin.gd`](../../../scripts/ruin.gd). That works only for plain colours and plain glass, so the plates and the names are shapes, and not pictures or `Label3D`.
+- The lettering is the same in every language, like on the other equipment.
+
+The only number on it is the one on the plates, **ZK 53897**. ZK is one of the pairs of letters for Tromsø. It means nothing.
+
+### Where it differs from the real one
+
+- The maker, Varno, and the model, Combi GL, are made up. The model has no number, as 240 could look like a clue.
+- The slanting bar over the grille is left out, since it is the mark of the real maker. The square badge is empty.
+- The red (`#86332a`) is close to the car we had, and not taken from Volvo's chart. The paint is duller than it was, or the moon would shine in it like a lamp.
+- The rust is milder than on the northern car: a little under the rear window, below the plate and along the lower edge of the tailgate.
+- The letters on the plates are from the game's own font, as on the hatchback, and the sticker says only 95.
+- The dog guard, the aerial and two winter tyres in the back are as on the northern car. It has no tow bar.
+- The dashboard has only its shape: no instruments, radio or pedals. The seats are plain blue.
+- The bottom of the body behind the rear wheels is simpler, and the round corners of the windows have few edges.
+- Not made: the engine, the underside, and anything that opens or lights up.
 
 ## Why this one
 
@@ -26,7 +68,7 @@ A Volvo 240 estate was only a suggestion. It holds up:
 - **It was common.** The 240 was the best-selling car in Norway in [1977 and 1978](https://bestsellingcarsblog.com/1979/01/norway-1977-1978-volvo-240-and-ford-granada-most-popular/). Over [the whole of the 1980s](https://bestsellingcarsblog.com/1990/01/norway-1980-1989-vw-golf-and-ford-sierra-dominate/) it shared second place with the Ford Sierra, at 4.3% each, behind the VW Golf at 4.9%. These numbers are for saloons and estates together, and for all of Norway.
 - **One lived in the far north.** A [Norwegian advert](https://www.finn.no/435615352) shows a white 240 GL estate, model year 1988, first registered on 10 November 1987. The seller says that it spent about 15 years on Svalbard, and otherwise mostly drove on unsalted roads in the north. Its plate starts with ZN, and [ZN is Svalbard](https://snl.no/norske_bilkjennetegn). When it was there, the advert doesn't say.
 - **It is well documented:** 12 good photos of that car, 75 of [another Norwegian one of the same year](https://www.finn.no/270800356), and Volvo's own drawings and measures.
-- **It suits our model**, which is already a long, square estate with an upright tail.
+- **It suited the plain model we had**, which was already a long, square estate with an upright tail.
 
 **Why 1988:** both photographed cars are from that year, and so are two of the brochures. The shape was the same for several years around it. The big exception is the tailgate, which got a larger window for 1990 ([Volvo's news for 1990](https://www.240.se/litteratur/tp31527.pdf), page 21).
 
@@ -46,9 +88,9 @@ A Volvo 240 estate was only a suggestion. It holds up:
 
 The weak point is that **no source we found says which estates were common in Troms or Finnmark in 1994**.
 
-## Where it stands, and how much is worth building
+## Where it stands
 
-Worked out from the code, not measured in the running game.
+Worked out from the code before the model was made, and then checked in pictures.
 
 | What | How it is |
 | --- | --- |
@@ -59,47 +101,8 @@ Worked out from the code, not measured in the running game.
 | From the gate to the dishes | About 15 m. You see its nose and its right side |
 | Light | The moon, the sky, and the lamp on the cabinet. That lamp reaches 5.5 m and hangs 4.9 m from the middle of the car, so it only just touches the right side |
 | Room for it | The gravel is an oval that reaches 4.5 × 4 m from the middle, which is plenty |
-| What you bump into | A box of 1.70 × 4.60 m. The real car is 1.71 × 4.79 m without its mirrors, so the box should grow to about 1.75 × 4.85 m |
 
-**What is worth it:**
-
-1. **Do:** the right outline and wheel positions, separate glass, grille, lamps, tailgate, bumpers, the strip along the sides, wheels that look like wheels, mirrors, wipers, plates front and back, and lettering.
-2. **Do simply:** what shows through the glass. Two front seats with head restraints, the rear seat, the steering wheel, a plain dark dashboard, and perhaps the dog guard, which makes a good shape against the sky.
-3. **Skip:** readable instruments, the engine, the underside, and doors that open, unless a puzzle needs them.
-
-The hatchback and its inside take about 1,300 lines. This one doesn't need the inside half of that. A plainer version for the view from the window may help the speed, but that should be measured first.
-
-When the world ends, [`ruin.gd`](../../../scripts/ruin.gd) moves "the car and so on" with the ground, using a shader that shows plain colours only. A plate or a lamp drawn as a picture has to be tested there. Lettering made with `Label3D` is lit out there by `Grounds.show_outside()`, which has to be called for it.
-
-## Our model against the real one
-
-Our numbers are those in the script times `SIZE`, 2.5.
-
-| What | Ours | Real | Verdict |
-| --- | --- | --- | --- |
-| Length over the bumpers | 4.70 m (4.85 with the plate) | 4.78–4.79 m | Close |
-| Width of the body | 1.75 m | 1.71 m | 4 cm too wide |
-| Height of the roof | 1.46 m | 1.46 m | Right |
-| Between the axles | 2.80 m | 2.64–2.65 m | **15 cm too long** |
-| Front bumper to front axle | 0.96 m | About 0.95 m | Right |
-| Rear axle to rear bumper | 0.94 m | About 1.18 m | **24 cm too short** |
-| Between the wheels, front and rear | 1.53 m | 1.43 and 1.36 m | Too wide |
-| Wheels, across | 0.65 m | About 0.62 m | Close |
-| Bottom of the side windows | 0.90 m | About 0.98 m | Too low |
-| Front axle to the foot of the windscreen | 0.35 m | About 0.55 m | Too far forward |
-
-**What fits:** a long, square body, an upright tail, black bumpers, a dark strip along the sides, and tall lamps at the rear corners.
-
-**What is wrong or missing:**
-
-- The nose is a small dark box between two pale ones. The real one has a wide grille in a chrome frame with a slanting bar, big square lamps, and corner lamps that go round the side.
-- The rear lamps are red all over. The real ones have four fields.
-- The side strip is far too low, halfway down the doors. The real one runs just under the door handles, from the front lamps to the rear ones.
-- The front plate has no text, and there is no rear plate.
-- The long dark rails on the roof are not on any photographed car. Those have two short black fittings at the back edge of the roof, one on each side.
-- The brownish red (`#8a4d45`) is not a Volvo colour that we found. See [Colours](#colours).
-- Not there: doors, handles, wipers, a tailgate, lettering, an exhaust, and anything inside.
-- The windows are solid, so you can't see through them.
+From the window, surfaces less than about 3 cm apart can't be told apart by the graphics card, and flicker. So nothing bright and wide should lie just behind something dark, or the other way round.
 
 ## How the real one works
 
@@ -236,7 +239,7 @@ The names must be made up in the game, as on the other models.
 
 ### Wheels
 
-Early cars, such as the northern one: silver steel with six long slots near the edge and a raised centre with five bolts. Its hubcaps are gone. The British brochure gives the GL "CD wheel covers". From late 1988 the rims were [black, under a full plastic cover](https://www.240.se/litteratur/tp31317.pdf) (page 23). The 1989 brochure shows a cover with about 15 thin spokes. The white car has later alloy wheels: don't copy those.
+Early cars, such as the northern one: silver steel with five long slots near the edge and a raised centre with five bolts. Its hubcaps are gone. The British brochure gives the GL "CD wheel covers". From late 1988 the rims were [black, under a full plastic cover](https://www.240.se/litteratur/tp31317.pdf) (page 23). The 1989 brochure shows a cover with about 15 thin spokes. The white car has later alloy wheels: don't copy those.
 
 **Studded tyres:** in Nordland, Troms and Finnmark they are now allowed [from 16 October](https://www.vegvesen.no/om-oss/presse/aktuelt/2025/10/nar-skal-du-skifte-til-vinterdekk/), or earlier if the roads need it. The game is set two days before that. We didn't find the date that applied in 1994. Summer tyres are safest, and a set of winter tyres in the back would be a nice touch: the northern car has just that.
 
@@ -260,8 +263,6 @@ Early cars, such as the northern one: silver steel with six long slots near the 
 - So a car in order on 14 October 1994 has the yellow one. A red one means that something hasn't been paid.
 - Wikipedia gives the cycle as red, blue and yellow [in English](https://en.wikipedia.org/wiki/Vehicle_registration_plates_of_Norway), and red, yellow and blue [in Norwegian](https://no.wikipedia.org/wiki/Norske_bilskilt). The Norwegian one agrees with the collector, who lists every year.
 - We saw only photos of later stickers: a field of colour with the road authority's emblem, the year, and a white field with the car's number.
-
-The report on the hatchback says that the colour for 1994 isn't known. This answers it.
 
 **The green alternative:** Volvo's manual has a [column of its own for a Norwegian van version](https://240.se/litteratur/tp2661.pdf) of the estate (page 15), with the same outside measures and a payload of 695 kg. As a car that belongs to the observatory, a van with green plates is quite possible. The page doesn't say how it looked inside or whether it had rear side windows, and it is from 1985.
 
@@ -312,19 +313,6 @@ They belong to others, so they are only linked. Adverts disappear, so look soon.
 | [The white 1988 GL](https://www.finn.no/270800356), 75 photos | The same year, but rebuilt. Wheels, clear lamps front and rear, painted mirrors, engine, gear lever and radio are not original. Good for [the back straight on](https://images.finncdn.no/dynamic/default/2022/8/vertical-0/27/6/270/800/356_1876454667.jpg) and [the back left corner](https://images.finncdn.no/dynamic/default/2022/8/vertical-0/27/6/270/800/356_583637931.jpg) |
 | [Volvo brochure, 1989](https://240.se/litteratur/MSPV3803.pdf) | Page 32: the front, right side and back straight on. Page 34: **drawing with measures**, from the side and above. A GL, but with the larger rear window |
 | [British brochure, 1988](https://www.volvoclub.org.uk/pdf/brochures/Volvo1988.pdf) | Page 5: a DL estate of the right year with its tailgate open |
-
-## Decisions for the user
-
-1. **Is this the car?** A Volvo 240 GL estate of 1988 with a made-up name, or the Subaru for four-wheel drive?
-2. **Whose is it?** That decides the plates: white and private, or green as the observatory's own van. It could also belong to Dr. Moe or to somebody who has disappeared.
-3. **Which colour?** White is the best documented and shows best in the dark, but it also draws the eye from the window. A real Volvo red is closest to the car we have.
-4. **How much of it?** We suggest a good outside and a simple inside, with nothing that opens.
-5. **Should anything on it work?** We suggest nothing, or one thing you can see from outside, like a parking lamp that has been left on. Any light on it will be seen from the control room, and could look like a clue.
-6. **The sticker:** yellow with 95 here, like the hatchback in the garage? Or an old red one on purpose?
-7. **The number:** pick one that isn't a clue, and doesn't have 1026, the code for the gate, in it.
-8. **Wear:** a clean car, or rust round the tailgate like the northern one?
-
-Changing the model also means changing the box in `blocks()`, and looking at the shadow painted under it in [`wilds.gd`](../../../scripts/wilds.gd).
 
 ## What we don't know
 
