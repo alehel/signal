@@ -168,6 +168,19 @@ const REPORTS := {
 		"synthesizer": ["receiver rack", 0.0, -8.0, 5.2, Vector3(0.0, 0.89, 0.3)],
 		"notch-filter": ["receiver rack", 0.0, -14.0, 5.6, Vector3(0.0, 0.70, 0.3)],
 	},
+	"washer": {
+		"front": ["washing machine", 0.0, -6.0, 1.25],
+		"above": ["washing machine", 0.0, -89.0, 1.25],
+		"from-the-right": ["washing machine", 35.0, -18.0, 1.1],
+		"from-the-left": ["washing machine", -35.0, -18.0, 1.1],
+		"right-side": ["washing machine", 90.0, -6.0, 1.2],
+		"left-side": ["washing machine", -90.0, -6.0, 1.2],
+		"back": ["washing machine", 180.0, -12.0, 1.2],
+		"door": ["washing machine", 0.0, -10.0, 2.6, Vector3(0.0, 0.47, 0.58)],
+		"panel": ["washing machine", 0.0, -8.0, 3.1, Vector3(0.0, 0.76, 0.58)],
+		"buttons": ["washing machine", 0.0, -8.0, 9.0, Vector3(0.03, 0.755, 0.59)],
+		"dials": ["washing machine", 0.0, -8.0, 7.5, Vector3(0.18, 0.755, 0.59)],
+	},
 }
 const REPORT_SIZE := Vector2i(1200, 800)
 

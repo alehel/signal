@@ -445,6 +445,72 @@ msgstr "Vaskepulver"
 msgid "White and coloured"
 msgstr "Hvitt og kulørt"
 
+msgid "Door"
+msgstr "Dør"
+
+msgid "Water\nplus"
+msgstr "Vann\npluss"
+
+msgid "Rinse\nhold"
+msgstr "Skylle-\nstopp"
+
+msgid "Short\nwash"
+msgstr "Kort\nvask"
+
+msgid "With\npre-wash"
+msgstr "Med\nforvask"
+
+msgid "Gentle\naction"
+msgstr "Ekstra\nskånsom"
+
+msgid "PROGRAMME SELECTION"
+msgstr "PROGRAMVALG"
+
+msgid "Finish"
+msgstr "Slutt"
+
+msgid "COTTONS"
+msgstr "BOMULL"
+
+msgid "MINIMUM IRON"
+msgstr "STRYKELETT"
+
+msgid "DELICATES"
+msgstr "FINVASK"
+
+msgid "WOOLLENS"
+msgstr "ULL"
+
+msgid "cold"
+msgstr "kald"
+
+msgid "Starch"
+msgstr "Stiving"
+
+msgid "Spin"
+msgstr "Sentrifuge"
+
+msgid "Drain"
+msgstr "Tømming"
+
+msgid "PROGRAMME SEQUENCE"
+msgstr "PROGRAMFORLØP"
+
+msgid "Pre-wash"
+msgstr "Forvask"
+
+msgid "Main wash"
+msgstr "Hovedvask"
+
+msgid "Rinses"
+msgstr "Skylling"
+
+msgid "Final spin"
+msgstr "Sentrifugering"
+
+msgid "SPIN SPEED\nSELECTOR"
+msgstr "SENTRIFUGE-\nHASTIGHET"
+
 msgid "TOOTHPASTE WITH FLUORIDE"
 msgstr "TANNKREM MED FLUOR"
 
