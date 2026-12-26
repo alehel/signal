@@ -74,6 +74,7 @@ const NOTCH_SWITCH := Vector2(0.036, -0.016)
 const LAMPS := {"green": "5fe87c", "amber": "ffb04a", "red": "ff5a3c", "off": "1c3322"}
 
 var _needles: Array[Node3D] = []
+var _lit: StandardMaterial3D  ## Everything on it that glows.
 var _ws: Workshop
 
 
@@ -87,6 +88,7 @@ func build(n: Node3D) -> void:
 	var sheet := _ws._drawn(SHEET, _draw_sheet)
 	sheet.roughness = 0.5
 	var lit := _ws._drawn(LIT, _draw_lit.bind(_ws), false)
+	_lit = lit
 	_build_cabinet(n, sheet)
 	for unit: String in UNITS:
 		var u := Node3D.new()
@@ -112,6 +114,11 @@ func build(n: Node3D) -> void:
 	_ws._facing(ODDS.tag.size, _at("filler", Vector2(0.185, 0.0), 0.0008), sheet, _odd("tag"), SHEET, n)
 	_build_cords(n)
 	_build_top(n, sheet)
+
+
+## It has lost its power for good.
+func go_dark() -> void:
+	_lit.albedo_color = Color(0.02, 0.02, 0.02)
 
 
 ## The meters jump with the signal. `level` is how strong it is and `t` the time.

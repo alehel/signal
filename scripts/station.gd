@@ -488,6 +488,7 @@ func black_out() -> void:
 		if m and m.emission_enabled:
 			m.emission_energy_multiplier = 0.0
 	_printer.show_state("off")
+	_rack.go_dark()
 	coffee.has_power = false
 	coffee.show_state()
 	_exits.face.albedo_color = Color.BLACK

@@ -61,7 +61,7 @@ The cabinet is 601 mm wide, 623 deep and 2025 high, and has 42 units. `UNITS` in
 - No part of it can be clicked, and it makes no sound.
 - **The two needles on the IF amplifier follow the signal**, the upper one more than the lower: `sway()`, which [`scripts/station.gd`](../../../scripts/station.gd) calls with how strongly it beats. Without a signal they rest near the left, and tremble.
 - The left tape drive is writing: green flashes about once a second, amber faster. The right one is empty, so its lamps are dark. They stop when the station loses its power for good.
-- Everything else is painted. The displays look the same whatever the console does.
+- Everything else is painted. The displays look the same whatever the console does. They go dark, meters and small lamps too, when the station loses its power for good: `go_dark()`.
 
 **What is on it, and the puzzle.** 1350.4 and 70.0 are the numbers of Tobias, the hobbyist, in `SETUP` in [`scripts/console.gd`](../../../scripts/console.gd). The player adds them to find the line at 1420.4.
 
