@@ -15,7 +15,8 @@ const FIRST_SEC := 0.4     ## and the ones furthest away.
 const FALL := 3.7          ## How fast it all falls: metres after one second. A bit slower than it really would.
 
 const BROKEN := "shader_type spatial;
-render_mode cull_disabled, diffuse_lambert, specular_disabled;
+render_mode cull_disabled, diffuse_lambert;
+uniform float rough = 0.95;
 uniform vec4 paint : source_color = vec4(1.0);
 uniform sampler2D grain : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform float density = 1.0;
@@ -51,8 +52,8 @@ void vertex() {
 void fragment() {
 	vec3 a = abs(facing);
 	vec2 at = a.y > a.x && a.y > a.z ? was.xz : a.x > a.z ? was.zy : was.xy;
-	ALBEDO = paint.rgb * pow(COLOR.rgb, vec3(2.2)) * texture(grain, at * density).rgb;
-	ROUGHNESS = 0.95;
+	ALBEDO = paint.rgb * COLOR.rgb * texture(grain, at * density).rgb;  // as they are: the house is drawn that way too
+	ROUGHNESS = rough;
 }"
 
 var _st: Station
@@ -77,6 +78,7 @@ func _ready() -> void:
 		var m := ShaderMaterial.new()
 		m.shader = shader
 		m.set_shader_parameter("paint", old.albedo_color)
+		m.set_shader_parameter("rough", old.roughness)
 		if old.albedo_texture:
 			m.set_shader_parameter("grain", old.albedo_texture)
 			m.set_shader_parameter("density", old.uv1_scale.x)
@@ -155,7 +157,7 @@ static func _cut(whole: MeshInstance3D) -> ArrayMesh:
 	# Halve the longest side of each triangle until all are short.
 	var todo := []
 	for i in range(0, order.size(), 3):
-		todo.append([verts[order[i]], verts[order[i + 1]], verts[order[i + 2]], normals[order[i]], colors[order[i]] if colors else Color.WHITE])
+		todo.append([verts[order[i]], verts[order[i + 1]], verts[order[i + 2]], colors[order[i]] if colors else Color.WHITE, normals[order[i]], normals[order[i + 1]], normals[order[i + 2]]])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rims := {}
@@ -168,16 +170,18 @@ static func _cut(whole: MeshInstance3D) -> ArrayMesh:
 			var b: Vector3 = t[(k + 1) % 3]
 			var c: Vector3 = t[(k + 2) % 3]
 			var mid := (a + b) * 0.5
-			todo.append([a, mid, c, t[3], t[4]])
-			todo.append([mid, b, c, t[3], t[4]])
+			# Each corner keeps the way it faces: a rounded edge is lit as one.
+			var facing: Vector3 = (t[4 + k] + t[4 + (k + 1) % 3]).normalized()
+			todo.append([a, mid, c, t[3], t[4 + k], facing, t[4 + (k + 2) % 3]])
+			todo.append([mid, b, c, t[3], facing, t[4 + (k + 1) % 3], t[4 + (k + 2) % 3]])
 			continue
 		var slab := _slab((t[0] + t[1] + t[2]) / 3.0)
 		for i in 3:
-			_point(st, t[i], t[3], t[4], slab)
+			_point(st, t[i], t[4 + i], t[3], slab)
 		if is_felt:
 			# The underside, and a rim wherever the next triangle belongs to another slab.
 			for i: int in [0, 2, 1]:
-				_point(st, t[i] - Vector3(0, THICK, 0), Vector3.DOWN, Color(0.75, 0.75, 0.75), slab)
+				_point(st, t[i] - Vector3(0, THICK, 0), Vector3.DOWN, Color(0.53, 0.53, 0.53), slab)
 			for i in 3:
 				var a: Vector3 = t[i]
 				var b: Vector3 = t[(i + 1) % 3]
@@ -190,7 +194,7 @@ static func _cut(whole: MeshInstance3D) -> ArrayMesh:
 		var down := Vector3(0, -THICK, 0)
 		var out: Vector3 = (rim[1] - rim[0]).cross(Vector3.UP).normalized()
 		for p: Vector3 in [rim[0], rim[1], rim[1] + down, rim[0], rim[1] + down, rim[0] + down]:
-			_point(st, p, out, Color(0.85, 0.85, 0.85), rim[2])
+			_point(st, p, out, Color(0.7, 0.7, 0.7), rim[2])
 	return st.commit()
 
 

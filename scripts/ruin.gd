@@ -178,7 +178,7 @@ void vertex() {
 	}
 }
 void fragment() {
-	ALBEDO = pow(COLOR.rgb, vec3(2.2));
+	ALBEDO = COLOR.rgb;  // as they are: that is how they were drawn before
 	ROUGHNESS = rough;
 }"
 
@@ -403,7 +403,7 @@ func _tear(plates: Texture2D) -> void:
 			new = _material(THING)
 			new.set_shader_parameter("rough", plain.roughness)
 		elif plain and not plain.albedo_texture and plain.transparency:  # the windows of the van
-			new = _material(THING.replace("ALBEDO = pow(COLOR.rgb, vec3(2.2));", "ALBEDO = tint.rgb;\n	ALPHA = tint.a;").replace("//TORN", "uniform vec4 tint : source_color;\n//TORN"))
+			new = _material(THING.replace("ALBEDO = COLOR.rgb;  // as they are: that is how they were drawn before", "ALBEDO = tint.rgb;\n	ALPHA = tint.a;").replace("//TORN", "uniform vec4 tint : source_color;\n//TORN"))
 			new.set_shader_parameter("rough", plain.roughness)
 			new.set_shader_parameter("tint", plain.albedo_color)
 		elif old is ShaderMaterial:
