@@ -20,7 +20,7 @@ const USABLE := {
 	"phone": [AABB(Vector3(-0.66, 0.74, -0.15), Vector3(0.28, 0.11, 0.28))],
 	"bed": [AABB(Vector3(-2.58, 0.25, 8.84), Vector3(0.92, 0.50, 1.98))],
 	"computer": [AABB(Vector3(-0.29, 0.74, -0.65), Vector3(0.58, 0.69, 0.52)), AABB(Vector3(-0.24, 0.74, -0.13), Vector3(0.48, 0.05, 0.32))],
-	"desk lamp": [AABB(Vector3(-0.86, 1.15, -0.30), Vector3(0.22, 0.18, 0.23)), AABB(Vector3(-1.06, 0.74, -0.44), Vector3(0.20, 0.38, 0.18))],
+	"desk lamp": [AABB(Vector3(-0.85, 1.14, -0.275), Vector3(0.205, 0.23, 0.195)), AABB(Vector3(-1.11, 0.74, -0.51), Vector3(0.22, 0.20, 0.22))],
 	"bed lamp": [AABB(Vector3(-1.59, 0.56, 10.57), Vector3(0.23, 0.33, 0.23))],
 	"printer": [AABB(Vector3(-2.10, 1.13, -0.58), Vector3(0.53, 0.45, 0.49))],
 	"coffee maker": [AABB(Vector3(-2.52, 0.86, 3.90), Vector3(0.18, 0.37, 0.35))],
@@ -1002,7 +1002,7 @@ func _build_clutter() -> void:
 	Eraser.new(self).build(_on_wall(Vector3(-0.695, TOP, 0.222), 0.5))
 	for clip: Array in [[-0.352, -0.150, 0.5], [-0.372, -0.178, 1.9], [-0.336, -0.186, -0.5]]:
 		PaperClip.new(self).build(_on_wall(Vector3(clip[0], TOP, clip[1]), clip[2]))
-	DeskLamp.new(self).build(_on_wall(Vector3(-0.95, TOP, -0.35), 0.0))
+	DeskLamp.new(self).build(_on_wall(Vector3(-1.0, TOP, -0.40), 0.0))
 	Cactus.new(self).build(_on_wall(Vector3(0.62, 1.38, -0.655), 0.0))
 
 

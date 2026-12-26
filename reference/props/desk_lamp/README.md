@@ -1,9 +1,9 @@
-# Research: the desk lamp
+# The desk lamp in the control room
 
 | | |
 | --- | --- |
 | **Our model** | `DeskLamp` in [`scripts/models/desk_lamp.gd`](../../../scripts/models/desk_lamp.gd) |
-| **In the viewer** | `desk lamp` |
+| **In the viewer** | `desk lamp` and `desk lamp, off` |
 | **Where it is** | At the left end of the desk in the control room: `_build_clutter()` in [`scripts/station.gd`](../../../scripts/station.gd). Its light is made in the same file. |
 | **What you do with it** | Click the shade or the foot, and it goes on or off. It is one of `LIGHTS` in `scripts/station.gd`. |
 | **Its sound** | `desk_lamp` in [`tools/sounds/station.gd`](../../../tools/sounds/station.gd): a small knob to turn |
@@ -11,65 +11,44 @@
 | **Its time** | A museum dates a lamp like this to about 1970–1990. The L-1 itself was made from 1937 or 1938 and was still sold in 1994. |
 | **Report from** | 26 December 2026 |
 
-A sprung lamp in grey-beige enamel, with a metre of arm. It is Norwegian, and it was everywhere in offices. Ours is already close in kind, but it is too small, and it has the shade of a much older or a newer L-1.
+A sprung lamp in grey-beige enamel, with a metre of arm. It is Norwegian, and it was everywhere in offices.
 
-## Why this one
+## Our model
 
-**The L-1 holds up.** The suggestion was unverified, so this is what speaks for it:
+Take these again after a change to the model:
 
-- **It was made in Norway, and still sold in 1994.** The Norwegian museum of technology gives [production in Oslo from 1937 to 2000, the whole time](https://digitaltmuseum.no/011024238981/lampe). The Norwegian encyclopedia says it [started in 1938 as the Luxo 1001, and was later renamed L-1](https://snl.no/Jac_Jacobsen).
-- **It was an ordinary office lamp.** Nordiska museet in Stockholm took one in because it is [very common in offices and at desks at home](https://digitaltmuseum.se/021026602796/skrivbordslampa). It was used in the museum itself.
-- **Norwegian science had them.** One for sale in Trondheim has two red property labels from [the botanical institute of Norges lærerhøgskole](https://www.finn.no/recommerce/forsale/item/443644959?ci=3). That college [had the name from 1922 to 1984](https://www.ntnu.no/ntnus-historie/rektorer), so the label is from before 1984. An observatory is the same sort of place.
-- **It was still well regarded.** It got a [Norwegian design prize for classics in 1993](https://snl.no/Jac_Jacobsen), the year before the game.
-- **Ours already has its parts:** arms of paired bars, a pair of springs on each arm, a round foot, a metal shade and a switch on the head.
+```sh
+godot --path . --windowed tools/viewer.tscn -- --report=desk_lamp
+```
 
-### Which version
-
-The arm hardly changed, but the shade did. This is put together from photos and catalogues, since no source lists the versions.
-
-| Shade | Seen on | Fits 1994? |
-| --- | --- | --- |
-| Smooth bell, **no slots** | [Nasjonalmuseet's lamp, dated 1938](https://nasjonalmuseet.no/en/collection/object/OK-1993-0052); the [patent drawing filed in 1954](https://patentimages.storage.googleapis.com/b8/f8/73/cf1b004feaf5ba/US2787434.pdf) | Only as a very old lamp |
-| **Stepped: a tall neck with slots, a rounded shoulder, a wide bowl** | [Nordiska museet's, about 1970–1990](https://digitaltmuseum.se/021026602796/skrivbordslampa); used ones all over Norway ([Trondheim](https://www.finn.no/recommerce/forsale/item/443644959), [Vikhammer](https://www.finn.no/recommerce/forsale/item/446670764), [Tananger](https://www.finn.no/recommerce/forsale/item/479066828), [a chrome one](https://www.finn.no/recommerce/forsale/item/455200773)) | **Yes, the best dated. Chosen.** |
-| Smooth bell **with slots** | Catalogues from [2005](https://res.cloudinary.com/iwh/image/upload/q_auto,g_center/assets/1/26/Documents/Luxo/classic_task_light_datasheet.pdf) and [about 2006](https://www.crealux.se/arkiv/Crealux_Bordslampor_2006.pdf). A seller dates one sold as an L-2 to [1957–1960](https://www.finn.no/recommerce/forsale/item/469344521), without proof. | Possible. We can't show that it was sold in 1994. |
-
-"About 1970–1990" is the museum's own estimate ("troligen"). A seller dates one with a slotted neck and a wide bowl to [1947–1957](https://www.finn.no/recommerce/forsale/item/302845131), so the shape may be older. That doesn't matter for an old lamp still in use.
-
-### Rejected
-
-| Lamp | Why not |
+| | |
 | --- | --- |
-| Anglepoise 1227 (1935) and its two-step foot (1938) | The ancestor, but with [three springs and a stepped base](https://designmuseum.org/design/anglepoise). Jacobsen held [the rights outside the Commonwealth](https://www.bolius.dk/arkitektlampen-hvor-blev-den-af-38469), so a Norwegian office would have the Luxo. |
-| Anglepoise 75, 90 and Apex 90 | The right years ([1973 and 1985](https://www.anglepoise.com/eu/about-us/product-timeline/) for the last two), but British, and we found nothing that ties them to Norway. |
-| Luxo L-1P | The nearest rival: the same arm with a plain cone, [208 mm wide, for 75 W](https://www.crealux.se/arkiv/Crealux_Bordslampor_2006.pdf). [Common in Norway too](https://www.finn.no/recommerce/forsale/item/439507921), but we found no dated one. |
-| Luxo FL-24 | A new office lamp then, [1991–1999](https://digitaltmuseum.no/0210615059138/fl-24-luxo-bordlampe), but plastic and aluminium, and a different thing from ours. |
-| Ledu, a Swedish lookalike | Found only as [an undated plastic one](https://storiavintage.com/lighting/swedish-waso-ledu-architect-desk-lamp/). |
-| IKEA Tertial | [Came in 1998](https://www.ikea.com/se/en/p/tertial-work-lamp-white-70355455/). Too late. |
+| ![From the front](front.png) From the front | ![From behind](back.png) From behind |
+| ![From the left](left-side.png) From the left | ![From the right](right-side.png) From the right |
+| ![Along the arms](from-the-right.png) Along the arms | ![The arms from the side](side-of-the-arms.png) The arms from the side |
+| ![From above](above.png) From above | ![The shade](shade.png) The shade |
+| ![Inside the shade, on](inside-the-shade.png) Inside the shade, on | ![Inside the shade, off](off.png) Off |
+| ![The foot](foot.png) The foot | ![The elbow](elbow.png) The elbow |
+| ![The mark](mark.png) The mark | |
 
-## Our model against the real one
+## What it does in the game
 
-Our measures are worked out from the script.
+- A click on the shade or the foot switches it on or off. That is all it does. The boxes to click are `desk lamp` in `USABLE` in [`scripts/station.gd`](../../../scripts/station.gd).
+- It is on to begin with, and out when the power is.
+- The light comes from the middle of the mouth of the shade, `MOUTH` in the script. `_build_lights()` in `scripts/station.gd` has the light itself, so move both together. A second, weak one stands for what the desk throws back.
+- The lamp has its real size. To keep the shade low over the desk, it is folded: the lower arm leans back, and the elbow is over the left edge of the desk. The script works out where the elbow is from the lengths of the arms.
+- The mark says LYSA LAMP, in every language.
 
-| Part | Ours | The real one | |
-| --- | --- | --- | --- |
-| Kind of lamp | Foot, two arms, shade | The same | Fits |
-| Springs | Two on each arm, one on either side | The same | Fits |
-| Bars | Two square ones on each arm, 21 mm apart | Upper arm: two, about 40 mm apart. Lower arm: **three**, one alone and a pair | Wrong on the lower arm |
-| Length of the arms | 309 + 348 mm between joints | About 440 + 470 mm | **About 30% too short** |
-| Foot | Ø 176 × 42 mm | Ø 215 × 65 mm | **Too small** |
-| Mouth of the shade | Ø 173 mm | Ø 170 mm | Fits |
-| Height of the shade | 135 mm | About 185–190 mm | Too low |
-| Shape of the shade | Smooth bell, short neck | Tall neck, shoulder, wide bowl | **Wrong version** |
-| Slots in the neck | 14, 15 mm high | Probably 16–20, about 28 mm high | Too short |
-| Joints | Oval plates with two bolts | Folded steel frames with three points each. They keep the shade level. | Wrong |
-| Wing nuts | At the foot and the elbow | None seen. Hexagon nuts, and one round knob or cap at the elbow | Wrong |
-| Springs, where | In the middle of each arm, parallel to it | Slanting, from a horn on the frame to a pin on the bar, in the end of the arm nearest the foot | Wrong |
-| Flex | Outside, along the arms | Inside the bars. It shows as a loop at the shade and one at the elbow, and comes out at the foot. | Wrong |
-| Flex, colour | Black | Cream or white on the stepped ones | Wrong |
-| Switch | A black knob on top, off centre | On top in the middle, or on the side of the neck | Close |
-| Colour | Dark green | Grey-beige, cream or white. [A bright green one](https://nasjonalmuseet.no/en/collection/object/OK-1993-0052) exists from 1938. | Not seen |
-| Inside of the shade | Light grey-beige | White or pale grey | Fits |
-| Lettering | None | Pressed into the bottom frame | Missing |
+### Where it differs from the real one
+
+- The maker, Lysa, is made up. There is no `L-1` under the mark, and no patent number, since numbers could look like clues. The label inside the rim, with the highest wattage, is left out too.
+- It has no property label.
+- The slots are black strips on the neck, not holes, so no light comes out through them. How many there are is a guess: 13, evenly spread with room for 16, and none where the arm is.
+- The foot is the one sold today. We found no photo of a stepped lamp on a foot.
+- The windings of the springs are drawn, and there are fewer of them: 60 on each.
+- The key doesn't turn when you click, and the arms don't move.
+- The flex has no plug. It goes off behind the desk.
+- Not made: the hole in the foot, its underside, and wear in the paint.
 
 ## How the real one works
 
@@ -88,7 +67,7 @@ Our measures are worked out from the script.
 - **The switch sits on the shade** and differs from lamp to lamp:
   - a small pale button or stem [on top in the middle](https://digitaltmuseum.se/021026602796/skrivbordslampa), on the museum's. A seller calls the one on top a [twist switch](https://www.finn.no/recommerce/forsale/item/479066828).
   - a white key to turn [on the side of the neck](https://www.finn.no/recommerce/forsale/item/443644959?ci=8), on the one from Trondheim
-- **The bulb** is an ordinary one with an E27 screw, [60 W at most](https://www.crealux.se/arkiv/Crealux_Bordslampor_2006.pdf), 720 lumens in the catalogue of about 2006. A [2005 sheet](https://res.cloudinary.com/iwh/image/upload/q_auto,g_center/assets/1/26/Documents/Luxo/classic_task_light_datasheet.pdf) also says 60 W. We have no rating from before 1994.
+- **The bulb** is an ordinary one with an E27 screw, [60 W at most](https://www.crealux.se/arkiv/Crealux_Bordslampor_2006.pdf), 720 lumens in the catalogue of about 2006. A [2005 sheet](https://res.cloudinary.com/iwh/image/upload/q_auto,g_center/assets/1/26/Documents/Luxo/classic_task_light_datasheet.pdf) also says 60 W. The one in Tananger, with the stepped shade, has a [label inside the rim](https://www.finn.no/recommerce/forsale/item/479066828?ci=10) that says 60 W too.
 - **Power** comes from the wall. The museum's has [an earthed plug](https://digitaltmuseum.se/021026602796/skrivbordslampa). Nothing in it can work without mains power.
 - **Sound:** we found no recording. A short click with a slight ring of thin metal is a guess, and it is what the game has.
 
@@ -104,7 +83,7 @@ Our measures are worked out from the script.
 - **Property labels.** The Trondheim lamp has [one on the frame](https://www.finn.no/recommerce/forsale/item/443644959?ci=3) and [one on the clamp](https://www.finn.no/recommerce/forsale/item/443644959?ci=4): red with black print, and a cream box for a number. The number on the frame seems to end in "10", but a bar covers part of it. Two parts with their own numbers can be made to match, or not.
 - **What it points at.** The shade stays where it is left, so it can point to a place on the desk or the wall. Someone set it that way.
 - **Places to write or hide something:** inside the rim, where the maker's label goes; under the foot; the slots; and the hole in the foot under the pin.
-- **Light through the slots** throws a ring of stripes on the wall and the ceiling.
+- **Light through the slots** could throw a ring of stripes on the wall and the ceiling. That is a guess: a black holder fills most of the neck.
 - **It is only a light,** with no memory, code or settings.
 
 ## How the real one looks
@@ -162,6 +141,7 @@ For comparison, the later smooth shade is [160 mm wide and 170 mm high](https://
 | Top frame, pressed in | `U.S.Pat.No.2787434` | [Trondheim](https://www.finn.no/recommerce/forsale/item/443644959?ci=6) |
 | Middle joint | `PATENT PENDING` | [Tananger](https://www.finn.no/recommerce/forsale/item/479066828), from the seller's text |
 | Property label | `BOTANISK INSTITUTT` / `NORGES LÆRERHØGSKOLE` | [Trondheim](https://www.finn.no/recommerce/forsale/item/443644959?ci=4) |
+| Label inside the rim of the shade, black on cream | `Maks 60 W` | [Tananger](https://www.finn.no/recommerce/forsale/item/479066828?ci=10) |
 | Early lamps | `Luxo 1001 Patent Typ 95439`, and a plate: `JAC.JACOBSEN A/S OSLO TLF 335280` | [Museum of technology](https://digitaltmuseum.no/011024238981/lampe) |
 | Label inside a later shade | `LUXO`, `TYPE L-1`, `Max 60W E27 IAA`, `0.5m`, and approval marks with CE and a crossed-out bin | [Auction photo](https://images.auctionet.com/thumbs/large_item_2553223_cd038dedda.jpg). On the smooth shade only, so **don't copy it** for 1994. |
 
@@ -195,24 +175,42 @@ Judging by eye, the used Norwegian ones run from cream to warm light grey. The p
 
 Beware of [this brown lamp](https://www.1stdibs.com/furniture/lighting/table-lamps/1970s-jac-jacobsen-l-1-architects-task-lamp-luxo-norway/id-f_47098122): it is sold as an L-1 of the 1970s, but has round plastic joints and a square foot, like no L-1 above.
 
-## Decisions for the user
+## Why this one
 
-1. **The stepped shade?** It is the best dated and the most typical in Norway, but it changes the outline of the lamp. The smooth bell we have is the more famous shape. Recommended: stepped.
-2. **The colour.** Dark green isn't seen on any L-1 we found. Grey-beige is right, but the phone is beige too. Recommended: grey-beige, or keep green as an older lamp, repainted.
-3. **Full size?** The real arm is about 40% longer than ours. The boxes to click, the light and the look of the desk are all set for the small one. It can be folded, so that the shade stays where it is now.
-4. **Foot or clamp?** Both are real. The foot is what we have, and it hides nothing. All the stepped ones we found have a clamp, or have lost it.
-5. **Which switch?** On top in the middle, or a key on the side of the neck. The sound we have is of a knob to turn, so the key fits it best.
-6. **What should work?** On and off is all the real one does. Moving the arm or the shade by hand would be the natural next step, and is a lot more work.
-7. **A property label?** It fits an observatory well. Its number must not look like a code, unless it is one.
-8. **The name.** Following our rules, the mark should be a made-up maker in a diamond, not Luxo.
+**The L-1 holds up.** This is what speaks for it:
 
-Nothing here clashes with the story. The lamp needs mains power, so it should go out in a power cut.
+- **It was made in Norway, and still sold in 1994.** The Norwegian museum of technology gives [production in Oslo from 1937 to 2000, the whole time](https://digitaltmuseum.no/011024238981/lampe). The Norwegian encyclopedia says it [started in 1938 as the Luxo 1001, and was later renamed L-1](https://snl.no/Jac_Jacobsen).
+- **It was an ordinary office lamp.** Nordiska museet in Stockholm took one in because it is [very common in offices and at desks at home](https://digitaltmuseum.se/021026602796/skrivbordslampa). It was used in the museum itself.
+- **Norwegian science had them.** One for sale in Trondheim has two red property labels from [the botanical institute of Norges lærerhøgskole](https://www.finn.no/recommerce/forsale/item/443644959?ci=3). That college [had the name from 1922 to 1984](https://www.ntnu.no/ntnus-historie/rektorer), so the label is from before 1984. An observatory is the same sort of place.
+- **It was still well regarded.** It got a [Norwegian design prize for classics in 1993](https://snl.no/Jac_Jacobsen), the year before the game.
+
+### Which version
+
+The arm hardly changed, but the shade did. This is put together from photos and catalogues, since no source lists the versions.
+
+| Shade | Seen on | Fits 1994? |
+| --- | --- | --- |
+| Smooth bell, **no slots** | [Nasjonalmuseet's lamp, dated 1938](https://nasjonalmuseet.no/en/collection/object/OK-1993-0052); the [patent drawing filed in 1954](https://patentimages.storage.googleapis.com/b8/f8/73/cf1b004feaf5ba/US2787434.pdf) | Only as a very old lamp |
+| **Stepped: a tall neck with slots, a rounded shoulder, a wide bowl** | [Nordiska museet's, about 1970–1990](https://digitaltmuseum.se/021026602796/skrivbordslampa); used ones all over Norway ([Trondheim](https://www.finn.no/recommerce/forsale/item/443644959), [Vikhammer](https://www.finn.no/recommerce/forsale/item/446670764), [Tananger](https://www.finn.no/recommerce/forsale/item/479066828), [a chrome one](https://www.finn.no/recommerce/forsale/item/455200773)) | **Yes, the best dated. Ours is this one.** |
+| Smooth bell **with slots** | Catalogues from [2005](https://res.cloudinary.com/iwh/image/upload/q_auto,g_center/assets/1/26/Documents/Luxo/classic_task_light_datasheet.pdf) and [about 2006](https://www.crealux.se/arkiv/Crealux_Bordslampor_2006.pdf). A seller dates one sold as an L-2 to [1957–1960](https://www.finn.no/recommerce/forsale/item/469344521), without proof. | Possible. We can't show that it was sold in 1994. |
+
+"About 1970–1990" is the museum's own estimate ("troligen"). A seller dates one with a slotted neck and a wide bowl to [1947–1957](https://www.finn.no/recommerce/forsale/item/302845131), so the shape may be older. That doesn't matter for an old lamp still in use.
+
+### Rejected
+
+| Lamp | Why not |
+| --- | --- |
+| Anglepoise 1227 (1935) and its two-step foot (1938) | The ancestor, but with [three springs and a stepped base](https://designmuseum.org/design/anglepoise). Jacobsen held [the rights outside the Commonwealth](https://www.bolius.dk/arkitektlampen-hvor-blev-den-af-38469), so a Norwegian office would have the Luxo. |
+| Anglepoise 75, 90 and Apex 90 | The right years ([1973 and 1985](https://www.anglepoise.com/eu/about-us/product-timeline/) for the last two), but British, and we found nothing that ties them to Norway. |
+| Luxo L-1P | The nearest rival: the same arm with a plain cone, [208 mm wide, for 75 W](https://www.crealux.se/arkiv/Crealux_Bordslampor_2006.pdf). [Common in Norway too](https://www.finn.no/recommerce/forsale/item/439507921), but we found no dated one. |
+| Luxo FL-24 | A new office lamp then, [1991–1999](https://digitaltmuseum.no/0210615059138/fl-24-luxo-bordlampe), but plastic and aluminium. |
+| Ledu, a Swedish lookalike | Found only as [an undated plastic one](https://storiavintage.com/lighting/swedish-waso-ledu-architect-desk-lamp/). |
+| IKEA Tertial | [Came in 1998](https://www.ikea.com/se/en/p/tertial-work-lamp-white-70355455/). Too late. |
 
 ## What we don't know
 
 - When the shade changed, and which shades were in the catalogue in 1994. We found no Luxo catalogue from before 2005.
 - Whether the foot looked the same before 1994. All our measures of it are from newer ones, and we found no photo of a stepped L-1 on a foot.
-- What the label inside the shade said then. The one in Tananger has [small print at the rim](https://www.finn.no/recommerce/forsale/item/479066828?ci=10) that can't be read.
 - What the underside of the foot looks like, and the length of the flex. The US sheet says [at least 6 feet](https://res.cloudinary.com/iwh/image/upload/q_auto,g_center/assets/1/26/Documents/Luxo/classic_task_light_datasheet.pdf), about 1.8 m.
 - How many slots there are all the way round, and how the switch sounds
 - Whether an observatory in Norway had one

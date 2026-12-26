@@ -181,6 +181,21 @@ const REPORTS := {
 		"buttons": ["washing machine", 0.0, -8.0, 9.0, Vector3(0.03, 0.755, 0.59)],
 		"dials": ["washing machine", 0.0, -8.0, 7.5, Vector3(0.18, 0.755, 0.59)],
 	},
+	"desk_lamp": {
+		"front": ["desk lamp", 0.0, -10.0, 1.7, Vector3(0.0, 0.31, 0.0)],
+		"above": ["desk lamp", 0.0, -89.0, 1.7, Vector3(0.0, 0.31, 0.0)],
+		"from-the-right": ["desk lamp", 49.0, -12.0, 1.7, Vector3(0.0, 0.31, 0.0)],
+		"side-of-the-arms": ["desk lamp", -41.0, -6.0, 1.7, Vector3(0.0, 0.31, 0.0)],
+		"left-side": ["desk lamp", -90.0, -10.0, 1.7, Vector3(0.0, 0.31, 0.0)],
+		"right-side": ["desk lamp", 90.0, -10.0, 1.7, Vector3(0.0, 0.31, 0.0)],
+		"back": ["desk lamp", 180.0, -10.0, 1.7, Vector3(0.0, 0.31, 0.0)],
+		"shade": ["desk lamp", -30.0, -8.0, 3.6, Vector3(0.22, 0.54, 0.19)],
+		"inside-the-shade": ["desk lamp", 49.0, 28.0, 3.6, Vector3(0.25, 0.51, 0.21)],
+		"off": ["desk lamp, off", 49.0, 28.0, 3.6, Vector3(0.25, 0.51, 0.21)],
+		"foot": ["desk lamp", -41.0, -14.0, 3.8, Vector3(-0.01, 0.09, -0.01)],
+		"elbow": ["desk lamp", -41.0, -8.0, 4.2, Vector3(-0.20, 0.42, -0.17)],
+		"mark": ["desk lamp", -41.0, -6.0, 14.0, Vector3(0.011, 0.094, 0.010)],
+	},
 }
 const REPORT_SIZE := Vector2i(1200, 800)
 
@@ -262,6 +277,7 @@ var MODELS := {
 	"eraser": func(ws: Workshop, n: Node3D) -> void: Eraser.new(ws).build(n),
 	"paper clip": func(ws: Workshop, n: Node3D) -> void: PaperClip.new(ws).build(n),
 	"desk lamp": func(ws: Workshop, n: Node3D) -> void: DeskLamp.new(ws).build(n),
+	"desk lamp, off": func(ws: Workshop, n: Node3D) -> void: _put_out(DeskLamp.new(ws), n),
 	"cactus": func(ws: Workshop, n: Node3D) -> void: Cactus.new(ws).build(n),
 	"monitor": func(ws: Workshop, n: Node3D) -> void: Monitor.new(ws).build(n),
 	"computer keyboard": func(ws: Workshop, n: Node3D) -> void: ComputerKeyboard.new(ws).build(n),
@@ -395,6 +411,13 @@ func show_model(model: String) -> void:
 	_facts.text = "%d triangles\n%d meshes\n%.0f x %.0f x %.0f cm\nmade in %.0f ms" % [triangles, meshes, _box.size.x * 100.0, _box.size.y * 100.0, _box.size.z * 100.0, took]
 	print("%s: %s" % [model, _facts.text.replace("\n", ", ")])
 	_frame_it()
+
+
+func _put_out(lamp: DeskLamp, n: Node3D) -> void:
+	lamp.build(n)
+	for m: StandardMaterial3D in lamp.glows:
+		m.emission_energy_multiplier = 0.0
+		m.albedo_color = lamp.glows[m]
 
 
 func _make_bed(bed: Bed, n: Node3D) -> void:
