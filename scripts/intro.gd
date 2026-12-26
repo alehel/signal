@@ -89,8 +89,8 @@ const LIFT_SEC := 0.65         ## For the handset to get from the phone to your 
 const TIDY_SEC := [1.3, 0.9]   ## For the pillows to get to their place, and then the quilt.
 const CORD_REACH := 1.2        ## How far from the phone you can go with the handset, along the floor, and pick it up from.
 
-const SEAT := Vector3(0.0, 1.40, 0.72)  ## High enough to see the dish over the monitor.
-const GLANCE := Vector3(0.0, -0.125, 0.0)  ## From the glass to where you look once seated, so the desk is in view.
+const SEAT := Vector3(0.0, 1.40, 0.45)  ## High enough to see the dish over the monitor.
+const GLANCE := Vector3(0.0, 0.017, 0.0)  ## From the glass to where you look once seated, so the dish is in view.
 const SIT_SEC := 2.2
 const STAND_SEC := 1.0
 const PRINT_SEC := 4.4
@@ -622,6 +622,7 @@ func _process(delta: float) -> void:
 		_ring()
 		_feed(delta)
 		_console.seated = _phase == "console"
+		_station.computer_on = _console.state != "off"
 		_station.beat = _console.beat() * _console.strength() if _console.is_on() else 0.0
 		_station.aim_dish(_console.aim if not ending else Console.TARGET)
 		_walk(delta)

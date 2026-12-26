@@ -1,23 +1,72 @@
-# The computer and its monitor: research
+# The computer and its monitor
 
 | | |
 | --- | --- |
-| **Our models** | `DesktopComputer` in [`scripts/models/desktop_computer.gd`](../../../scripts/models/desktop_computer.gd) and `Monitor` in [`scripts/models/monitor.gd`](../../../scripts/models/monitor.gd) |
-| **In the viewer** | `computer` and `monitor` |
-| **Where they are** | On the desk in the control room, the monitor on top of the computer: `_build_monitor()` and `SCREEN_AT` in [`scripts/station.gd`](../../../scripts/station.gd) |
+| **Our models** | `DesktopComputer` in [`scripts/models/desktop_computer.gd`](../../../scripts/models/desktop_computer.gd), `Monitor` in [`scripts/models/monitor.gd`](../../../scripts/models/monitor.gd) and `ComputerSpeaker` in [`scripts/models/computer_speaker.gd`](../../../scripts/models/computer_speaker.gd) |
+| **In the viewer** | `computer`, `monitor`, `monitor, waiting` and `computer speaker` |
+| **Where they are** | On the desk in the control room, the monitor on top of the computer: `_build_computer()` and `SCREEN_AT` in [`scripts/station.gd`](../../../scripts/station.gd) |
 | **What you do with them** | You sit down and the rest of the game is on the screen: [`scripts/intro.gd`](../../../scripts/intro.gd), [`scripts/glass.gd`](../../../scripts/glass.gd), [`scripts/crt.gd`](../../../scripts/crt.gd) and [`scripts/console.gd`](../../../scripts/console.gd) |
 | **Their sounds** | `start`, `boot_line`, `key` and others in [`tools/sounds/computer.gd`](../../../tools/sounds/computer.gd) |
+| **The keyboard** | Has [a report of its own](../computer_keyboard/README.md) |
 | **The real computer** | IBM PS/ValuePoint 466DX2/D, type 6384, 1993 |
 | **The real monitor** | Sony Multiscan 17sf, CPD-17SF1, manual dated 1994 |
-| **The real speakers** | Neither has any beside the screen. A loose pair such as the Yamaha YST-M10, on sale by March 1994 |
+| **The real speakers** | Yamaha YST-M10, on sale by March 1994 |
 | **The game is set** | 14 October 1994 |
-| **Report from** | 26 December 2026. Research only: nothing in the game was changed. |
+| **Report from** | 26 December 2026 |
 
 How measures are marked: **published** is from the maker's papers, **photo** is measured from a photo, and **guess** is a guess.
 
+## Our model
+
+Take these again after a change to the models:
+
+```sh
+godot --path . --windowed tools/viewer.tscn -- --report=desktop_computer
+```
+
+| | |
+| --- | --- |
+| ![The computer from the front](computer-front.png) The computer from the front | ![From above](computer-above.png) From above |
+| ![From the left](computer-from-the-left.png) From the left | ![From the right](computer-from-the-right.png) From the right |
+| ![Badge, stickers and name](computer-badge.png) Badge, stickers and name | ![Lock, lamps and power button](computer-lamps.png) Lock, lamps and power button |
+| ![The monitor from the front](monitor-front.png) The monitor from the front | ![From above](monitor-above.png) From above |
+| ![From the left](monitor-from-the-left.png) From the left | ![From the right](monitor-from-the-right.png) From the right |
+| ![The right side](monitor-right-side.png) The right side | ![The right speaker on its stand](speaker.png) The right speaker on its stand |
+| ![The lamps with a picture](monitor-lamp-on.png) The lamps with a picture | ![The lamps without one](monitor-lamp-waiting.png) The lamps without one |
+
+## What it does in the game
+
+- The computer is off until you first sit down. Then it beeps, writes ten lines of start-up text, ends on `NO CARRIER`, and calls the BBS.
+- **The lamps show whether it is on.** Before that, only the orange lamp of the monitor is lit: it is switched on, but gets no picture. Then the monitor's green one is lit instead, and so are the two on the computer and Num Lock on the keyboard. `computer_on` in [`scripts/station.gd`](../../../scripts/station.gd) decides. At the end of the game, when the screen has gone dark for good, they are as they were before you sat down. Nothing in a puzzle depends on it.
+- No button on any of them can be pressed.
+- The picture opens from a dot to a line to a full picture in 0.9 seconds, and closes the other way in 1.1. That is drama: see [what we don't know](#what-we-dont-know).
+
+### The game is played on this glass
+
+- It is 320 × 240 mm, exactly 4:3. [`scripts/glass.gd`](../../../scripts/glass.gd) and [`scripts/console.gd`](../../../scripts/console.gd) only use the ratio, and `Room.distance()` moves the camera to where the glass fills its part of the window. So its size changes nothing in the layout of the game, only what is seen around it. **Keep it at 4:3.**
+- `SEAT` in [`scripts/intro.gd`](../../../scripts/intro.gd) is 0.62 m in front of the glass, so that the text on it looks as large as it did on the 21.7-inch glass that we had before, from 0.92 m. It is also high enough to see the dish turn outside the window while you steer it. Change the glass and the seat together, and look at both.
+- The speakers stand at the height of the screen, so that they show beside it during the game. In a 16:9 window you see about half of each, in 16:10 almost only the monitor's own frame, and in 4:3 only that.
+
+### Where ours differ from the real ones
+
+| | Ours | The real one |
+| --- | --- | --- |
+| Names | HELION in an oval badge on both and on the keyboard, `Meridian`, and `Meridian Color` | An IBM computer and a Sony monitor. IBM's badge is blue. |
+| Number of the model | None, so that it can't look like a clue | `466DX2/D` and `17sf` |
+| Stickers | `486 PROCESSOR` and `Ready for MULTIMEDIA` | One round one, or none |
+| CD-ROM drive | In the upper bay, by our own design | An option. The photos show blank covers. |
+| The computer's lamps | Green for power, amber for the disk | We don't know their colours |
+| Largest picture | 320 × 240 mm | [328 × 242 mm][sony-specs]. Published |
+| Glass | Curved both ways, with rounded corners and lines across. It is the look of the game. | A Trinitron: straight from top to bottom, nearly square corners, and fine upright stripes |
+| Colour | Both in the same warm beige as the other equipment | The monitor is greyer than the computer |
+| Grain | None | Fine and leathery on the monitor |
+| Controls strip | On two rounded panels with raised edges, with names only below the four oval buttons | One piece, with symbols by the arrows |
+| Speakers | On steel stands on the desk. The front is flat. | On the desk, with one corner of the front cut in a wave. [A guide from 1992][compute] mentions brackets and arms for speakers, fastened to a table, wall or ceiling. Our stands are made up. |
+| Backs and undersides | Not made. The wall is right behind, and the blinds hide the window from outside. | See below |
+
 ## Why these two
 
-**The computer.** The ValuePoint is a plain office PC from a maker that sold everywhere. It has the same build as ours: a flat case with the floppy drive in the middle and two wide bays at the right.
+**The computer.** The ValuePoint is a plain office PC from a maker that sold everywhere. It has the build that our first model had too: a flat case with the floppy drive in the middle and two wide bays at the right.
 
 - IBM's [maintenance manual][hmm] of 1993 covers this type, with beeps, error numbers, password, jumpers and drawings.
 - There are photos of the front, back, top, underside and labels of real ones.
@@ -37,76 +86,14 @@ An IBM computer with a Sony monitor is our own pairing. Both use the ordinary 15
 | | Why not |
 | --- | --- |
 | [IBM 9527 "17P"][ibm17] | IBM's own 17-inch monitor would match best. But it weighs 26 kg, IBM warns against standing it on the computer, and we found little about its controls |
-| [IBM 9525 "15P"][ibm15] | Light enough, but its picture is only 280 × 210 mm. Ours is 440 × 330 mm |
+| [IBM 9525 "15P"][ibm15] | Light enough, but its picture is only 280 × 210 mm |
 | Nokia Multigraph 447X | Nordic, and a 17-inch, but we found no manual or usable photos. The version with speakers is from [July 1996][nokia] |
 | [HP Vectra 486U][vectra] | Looks much like ours, but we found fewer papers |
-| IBM ValuePoint P60/D | The Pentium in the same series, so it fits our "586" sticker. We found no photos of it. It is the one to use if the sticker must be true |
-
-## Our model against the real ones
-
-### The computer
-
-| | Ours | The real one |
-| --- | --- | --- |
-| Size | About 440 wide, 410 deep, 124 mm high with feet | [404 × 420 × 147 mm][hmm] in the manual, [405 × 421.5 × 144.3 mm][announce] in the announcement of the first 6384. Published |
-| Processor | "586 PROCESSOR" sticker | A 486 at 66 MHz. A 586 is a Pentium, or a rival's answer to it |
-| Memory | 16 MB in the start-up text | [Up to 64 MB][hmm]. 16 MB fits |
-| Front | Nearly flat, slanting undercut | The left third stands out, and slopes back to the drives |
-| Power button | Round | White and rectangular, at the far lower right |
-| Lamps | Green for power, amber for the disk | Two small dark windows. **We don't know their colours** |
-| Key lock | None | Round lock, left of the lamps |
-| CD-ROM drive | Yes | An option. The photos show blank covers |
-| Air slots | In the front | None seen in the front. Upright slots in the left side |
-| Back | **Nothing made** | Fan, mains, six sockets, five card slots and a label |
-
-What fits: the flat case, the order of the drives, the plate with the model's name, the oval shape as a maker's badge, stickers on the front, and a monitor on top.
-
-### The monitor
-
-| | Ours | The real one |
-| --- | --- | --- |
-| Glass you can see | 440 × 330 mm, 21.7 inches across | At most [328 × 242 mm, 16 inches][sony-specs]. Published |
-| Cabinet | About 506 wide, 466 high, 460 mm deep | [406 × 426.5 × 451 mm][sony-specs] with the foot. Published |
-| Speakers | One fixed on each side, about 0.64 m over all | None |
-| Buttons | Three round ones, six mode lights, round power button | Four oval ones with a lamp each, four arrows, a reset pinhole, large oval power button |
-| Lamps | One green, always lit | Green for power, and orange for power saving |
-| Glass | Curved both ways, rounded corners | A Trinitron. Straight from top to bottom in the photos, curved sideways, with nearly square corners |
-| Pattern in the picture | Lines across | Fine upright stripes, and thin wires across that steady them |
-| Foot | Round, with a ball joint | Flat plate with sloping edges |
-| Back | **Nothing made** but one black cable | Fixed grey cable, mains socket, label, large SONY, vents |
-
-**The biggest error is the size.** Our glass is about a third too large each way for a 17-inch monitor. Its 550 mm diagonal is large even for one sold as 21 inches, because the size on the box was more than you could see.
-
-**Speakers on the sides** of a monitor, as tall as the screen, were not found on any monitor from 1994. Loose ones were common enough to be compared in magazines. [One column][tidbits] from March 1994 recommends the Yamaha YST-M10, which is powered and shielded. [Its photos][yamaha] show tall, narrow, pale boxes with a full cloth or mesh front, close to our pods.
-
-### If the monitor changes shape
-
-The game is played on this glass, so there are three different changes:
-
-| Change | What follows |
-| --- | --- |
-| **Smaller, still 4:3** | The game's own layout stays. `Glass` and `Console` only use the ratio, and `Room.distance()` moves the camera closer |
-| **Another ratio** | Everything is laid out again: `Glass.monitor_size()`, the space for sheets beside it, and the 640 × 480 of `Console`. Avoid it |
-| **Flatter glass, squarer corners** | `Crt.CORNER` and the curve in the shaders. `intro.gd` also uses `CORNER` for its dimming |
-
-Keep 4:3. The Sony's largest picture is 1.355 to 1, but its [standard picture][sony-specs] is 300 × 225 mm, which is exactly 4:3.
-
-A smaller monitor also means going through these again:
-
-- `Monitor.GLASS_AT`, `Station.SCREEN_AT`, the two boxes you point at, the cable and the sticky note.
-- The view of the dish over the monitor, from `SEAT`. The real pair would stand 0.57 m high (147 + 426.5 mm), against about 0.69 m for our box around them, so the view gets better.
-- **The speakers beside the game.** The Sony has about 39 mm of plastic on each side of the picture, against our 33 mm round a larger glass. The screen fills 92 % of the window's height, so a 16:9 window has room for about 74 mm beside a Sony-sized glass, and 16:10 (Steam Deck) about 50 mm. That leaves about 35 and 11 mm of speaker to see, if it stands right beside the cabinet. Ours now leaves about 66 mm in 16:9. This is worked out in the plane of the glass, so try it before deciding.
+| IBM ValuePoint P60/D | The Pentium in the same series, but we found no photos of it |
 
 ## How the real ones work
 
-This is what there is to build puzzles from. Only what is in "In the game now" is there today.
-
-### In the game now
-
-- The computer is off until you first sit down. Then it beeps, writes ten lines of start-up text, ends on `NO CARRIER`, and calls the BBS.
-- Its lamps and the monitor's lamp are lit even before that.
-- No button on either can be pressed.
-- The picture opens from a dot to a line to a full picture in 0.9 seconds, and closes the other way in 1.1.
+This is what there is to build puzzles from. Only what is in [What it does in the game](#what-it-does-in-the-game) is there today.
 
 ### The computer's controls
 
@@ -127,7 +114,9 @@ From [the manual][hmm], when the power comes on:
 4. The computer beeps, and looks for a system on the floppy, then on the hard disk.
 5. If it finds none, a picture asks for a disk in drive A and F1.
 
-It can take up to 90 seconds. Ours takes about four, and lists parts one by one, which the manual does not describe.
+It can have [up to 64 MB][hmm] of memory. Ours has 16.
+
+Starting can take up to 90 seconds. Ours takes about four, and lists parts one by one, which the manual does not describe.
 
 A ValuePoint 466DX2 in [a sales listing][ebay] says `Starting PC DOS...` next. [Its settings page][ebay-setup] is black and blue on pale grey, with blue bars at the top and bottom. It lists the processor, memory, video, disks and mouse.
 
@@ -241,7 +230,7 @@ The front, from [an angle][x70-angle], [the left half][x70-left] and [the right 
 
 | Part | Size | How we know |
 | --- | --- | --- |
-| Case | 404 × 420 × 147 mm, 9.7 kg | [Published][hmm] |
+| Case | 404 × 420 × 147 mm, 9.7 kg | [Published][hmm]. [The announcement][announce] of the first 6384 has 405 × 421.5 × 144.3 mm |
 | The left part | 110 mm wide, and 25 mm of slope | Photo, about 5 % |
 | Badge | 36 × 25 mm | Photo, about 10 % |
 | Opening for the floppy | 94 to 98 × 22 mm | Two photos |
@@ -286,6 +275,10 @@ From [the front][sf1-front] and the [manual][sony-manual]:
 
 **Colours and surface, judged by eye.** Warm grey, about `#D8D6C8`, with a [fine leathery grain][sf2-corner]. It is greyer than the computer, and need not match it.
 
+### The speakers
+
+Speakers on the sides of a monitor, as tall as the screen, were not found on any monitor from 1994. Loose ones were common enough to be compared in magazines. [One column][tidbits] from March 1994 recommends the Yamaha YST-M10, which is powered and shielded. [Its photos][yamaha] show tall, narrow, pale boxes with a full cloth or mesh front, and a small plate at the foot of it. The right one has three knobs there: power, presence and volume.
+
 ## Photos and drawings
 
 | Link | What it shows | The exact model? |
@@ -307,18 +300,11 @@ From [the front][sf1-front] and the [manual][sony-manual]:
 
 A [film about this computer][film] exists. We only opened its first seconds. It may have the sounds and lamp colours that are missing here.
 
-## Decisions for the user
+## What was decided
 
-1. **Size of the glass.** Keep our large one as a made-up 21-inch monitor, or shrink it to a true 17-inch at 4:3? Suggested: shrink it, after trying how the speakers look beside the game. If it stays, it is too big and heavy to belong on this case.
-2. **Speakers.** Loose ones beside the monitor, or fixed as now? Suggested: loose. They look nearly the same when you play.
-3. **586 or 486.** Change the sticker to a 486, or keep a rare and dear Pentium? Suggested: 486. It suits the 16 MB and an observatory's budget.
-4. **CD-ROM drive.** Keep it? Suggested: yes, it was an option.
-5. **The glass.** Upright stripes and flat from top to bottom like a Trinitron, or the lines and curve of now? This changes how the whole game looks. Suggested: keep the look of the game, and only make the corners a little squarer.
-6. **Lamps.** Should the monitor show orange until the computer is on? Suggested: yes. It is true, cheap, and explains why the screen is dark.
-7. **What should work?** The least is the two power buttons. More is the monitor's buttons, the key lock, floppies and a password.
-8. **Start-up.** Keep our ten lines, or add a memory count and one beep at the end of the test? Our text tells the player that the dish and receiver are there, so suggested: keep it, and add the count.
-9. **The dot and line** when the screen goes on and off. Keep as drama? Suggested: yes.
-10. **Backs.** Make them only if you can see them, or if a puzzle uses the sockets.
+Before our models were built, on 26 December 2026: a true 17-inch at 4:3 instead of a 21.7-inch glass, loose speakers, a 486 instead of a 586, the CD-ROM drive kept, the look of the picture and the dot and line kept, an orange lamp until the computer is on, the start-up text as it was and without a count of the memory, and backs only as far as they can be seen.
+
+Ideas that are left: the two power buttons, the monitor's own buttons, the key lock, floppies, a password.
 
 ## What we don't know
 
@@ -328,7 +314,8 @@ A [film about this computer][film] exists. We only opened its first seconds. It 
 - Whether the monitor was in Norwegian shops by October 1994, and any Norwegian sale of the computer.
 - How the monitor's brightness and contrast arrows are laid out.
 - What the case can carry.
-- The size of the Yamaha speakers, and whether they were sold in Norway.
+- Whether anybody made stands like ours for the speakers.
+- The size of the Yamaha speakers (ours, 94 × 225 × 130 mm, is a guess), and whether they were sold in Norway.
 - Which video chip it has. [One owner][x86] says S3, while [a settings page][ebay-setup] and [another listing][w53] say ET4000. There were two versions of the board.
 - Where the first 6384 had its power switch. [The announcement][announce] can be read as the back, but the photos show a button in front.
 - The exact colours. All were judged by eye from photos in different light.
@@ -356,6 +343,7 @@ A [film about this computer][film] exists. We only opened its first seconds. It 
 **Others considered, and the speakers**
 
 - [IBM 9527][ibm17], [IBM 9525][ibm15], [HP Vectra 486U][vectra], [Nokia's 1996 monitors][nokia]
+- [COMPUTE! on choosing speakers, July 1992][compute]
 - [TidBITS on speakers, March 1994][tidbits], and [a listing for the YST-M10][yamaha]
 
 [hmm]: https://sharktastica.co.uk/resources/docs/pdf/IBM_S61G-1423-01_PSValuePoint-638X-HMM_1993_kev009.pdf
@@ -399,5 +387,6 @@ A [film about this computer][film] exists. We only opened its first seconds. It 
 [ibm15]: https://infania.net/misc/pcpartnerinfo/ctstips/ae7e.html
 [nokia]: https://www.telecompaper.com/news/nokia-launches-new-multigraph-monitor--86212
 [vectra]: https://hpmuseum.net/display_item.php?hw=962
+[compute]: https://www.atarimagazines.com/compute/issue142/S6_How_to_choose_the_be.php
 [tidbits]: https://tidbits.com/1994/03/07/speaker-notes/
 [yamaha]: https://www.ebay.com/itm/254987864702

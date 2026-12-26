@@ -12,14 +12,14 @@ extends Workshop
 ## which keeps hundreds of small parts cheap to draw.
 
 ## The monitor's glass: centre and size. The camera ends up right in front of it.
-const SCREEN_AT := Vector3(0.0, 1.175, -0.2)
+const SCREEN_AT := Vector3(0.0, Desk.HEIGHT + DesktopComputer.DIMS.y + Monitor.GLASS_AT, -0.17)
 const SCREEN_SIZE := Monitor.SCREEN_SIZE
 
 ## What the player can use, as boxes to click on. The first is the thing itself.
 const USABLE := {
 	"phone": [AABB(Vector3(-0.66, 0.74, -0.15), Vector3(0.28, 0.11, 0.28))],
 	"bed": [AABB(Vector3(-2.58, 0.25, 8.84), Vector3(0.92, 0.50, 1.98))],
-	"computer": [AABB(Vector3(-0.29, 0.74, -0.65), Vector3(0.58, 0.69, 0.52)), AABB(Vector3(-0.24, 0.74, -0.13), Vector3(0.48, 0.05, 0.32))],
+	"computer": [AABB(Vector3(-0.33, 0.74, -0.60), Vector3(0.66, 0.58, 0.46)), AABB(Vector3(-0.24, 0.74, -0.13), Vector3(0.48, 0.05, 0.32))],
 	"desk lamp": [AABB(Vector3(-0.85, 1.14, -0.275), Vector3(0.205, 0.23, 0.195)), AABB(Vector3(-1.11, 0.74, -0.51), Vector3(0.22, 0.20, 0.22))],
 	"bed lamp": [AABB(Vector3(-1.59, 0.56, 10.57), Vector3(0.23, 0.33, 0.23))],
 	"printer": [AABB(Vector3(-2.10, 1.13, -0.58), Vector3(0.53, 0.45, 0.49))],
@@ -155,6 +155,7 @@ void fragment() {
 ## The office chair. 0 faces the desk.
 var chair: Node3D
 
+var computer_on := true  ## Its lamps, and those of its monitor, follow.
 var _glass: ShaderMaterial
 var _fitting_mats: Array[ShaderMaterial] = []  ## The insides of the ceiling light that works.
 
@@ -234,10 +235,8 @@ func _ready() -> void:
 	enter_room("", 1)
 	_build_outside()
 	_build_desk()
-	_build_monitor()
-	ComputerKeyboard.new(self).build(_on_wall(Vector3(-0.015, TOP, 0.085), 0.0))
 	ComputerMouse.new(self).build(_on_wall(Vector3(0.42, TOP, 0.16), 0.0))
-	DesktopComputer.new(self).build(_on_wall(Vector3(0, TOP, -0.142), 0.0))
+	_build_computer()
 	_build_phone()
 	_build_clutter()
 	_quad(Vector2(0.86, 0.86), Vector3(0, 0.0036, 0.98), _blob).rotation.x = -PI * 0.5  # stays when the chair turns
@@ -505,7 +504,7 @@ func _process(delta: float) -> void:
 		_show_rooms()
 	_telephone.blink(_t)  # it has a battery of its own, so it works without power too
 	for led in _leds:
-		var is_off: bool = is_dead or led.has("needs_power") and not power.is_on
+		var is_off: bool = is_dead or led.has("needs_power") and not power.is_on or led.has("computer") and led.computer != computer_on
 		led.mat.emission_energy_multiplier = 0.0 if is_off else 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
 	_rack.sway(maxf(0.15, beat), _t, delta)
 	_clock.tick(_t)
@@ -965,14 +964,26 @@ func _build_desk() -> void:
 	PowerStrip.new(self).build(_on_wall(Vector3(0.25, 0, -0.45), 0.0))
 
 
-## The cable of the monitor goes down behind the desk.
-func _build_monitor() -> void:
+## The computer with its monitor on top, the keyboard, and the two speakers. The cable of the monitor goes down behind the desk.
+func _build_computer() -> void:
+	var computer := DesktopComputer.new(self)
+	computer.build(_on_wall(Vector3(0, TOP, -0.142), 0.0))
+	var keyboard := ComputerKeyboard.new(self)
+	keyboard.build(_on_wall(Vector3(-0.015, TOP, 0.085), 0.0))
 	var monitor := Monitor.new(self)
 	var n := _on_wall(SCREEN_AT - Vector3(0, Monitor.GLASS_AT, 0), 0.0)
 	monitor.build(n)
 	_glass = monitor.glass
-	_mesh(Shapes.tube([Vector3(0.05, 0.261, -0.418), Vector3(0.09, 0.151, -0.45), Vector3(0.12, -0.049, -0.46), Vector3(0.14, -0.289, -0.49)], 0.006),
-		_mat(BLACK, 0.6), Vector3.ZERO, n)
+	_mesh(Shapes.tube([Vector3(0.05, 0.27, -0.418), Vector3(0.09, 0.14, -0.45), Vector3(0.12, -0.04, -0.48), Vector3(0.14, -0.135, -0.515), Vector3(0.14, -0.31, -0.53)], 0.004),
+		_mat(Color("8f8a7a"), 0.6), Vector3.ZERO, n)
+	for side in [-1.0, 1.0]:
+		ComputerSpeaker.new(self, side > 0.0).build(_on_wall(Vector3(side * 0.263, TOP, -0.262), side * -0.10))
+	# Lit while the computer is on, but for the one that says that the monitor has no picture.
+	for led in _leds:
+		if led.mat in computer.lamps:
+			led["computer"] = true
+	for m: StandardMaterial3D in [keyboard.num_lock, monitor.working, monitor.resting]:
+		_leds.append({"mat": m, "rate": 0.0, "phase": 0.0, "computer": m != monitor.resting})
 
 
 ## The line of the phone goes down behind the desk.

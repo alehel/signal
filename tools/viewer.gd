@@ -141,6 +141,35 @@ const REPORTS := {
 		"lower-end": ["fuse box", 10.0, -12.0, 5.0, Vector3(0.04, 1.22, 0.08)],
 		"list": ["fuse box", -14.0, 0.0, 7.5, Vector3(0.645, 1.52, 0.23)],
 	},
+	"desktop_computer": {
+		"computer-front": ["computer", 0.0, -8.0, 1.5],
+		"computer-above": ["computer", 0.0, -89.0, 1.25],
+		"computer-from-the-right": ["computer", 35.0, -22.0, 1.3],
+		"computer-from-the-left": ["computer", -38.0, -22.0, 1.3],
+		"computer-lamps": ["computer", 0.0, -8.0, 4.5, Vector3(0.135, 0.045, 0.0)],
+		"computer-badge": ["computer", -8.0, -8.0, 4.5, Vector3(-0.14, 0.085, 0.0)],
+		"monitor-front": ["monitor", 0.0, -5.0, 1.05],
+		"monitor-above": ["monitor", 0.0, -89.0, 0.95],
+		"monitor-from-the-right": ["monitor", 35.0, -18.0, 0.95],
+		"monitor-from-the-left": ["monitor", -38.0, -18.0, 0.95],
+		"monitor-right-side": ["monitor", 90.0, -4.0, 0.95],
+		"monitor-lamp-on": ["monitor", 0.0, -5.0, 6.0, Vector3(0.05, 0.09, 0.0)],
+		"monitor-lamp-waiting": ["monitor, waiting", 0.0, -5.0, 6.0, Vector3(0.05, 0.09, 0.0)],
+		"speaker": ["computer speaker", 30.0, -12.0, 0.9],
+	},
+	"computer_keyboard": {
+		"front": ["computer keyboard", 0.0, -40.0, 2.4, Vector3(0.0, 0.02, 0.0)],
+		"above": ["computer keyboard", 0.0, -89.0, 2.4, Vector3(0.0, 0.02, 0.0)],
+		"from-the-right": ["computer keyboard", 38.0, -30.0, 2.0, Vector3(0.0, 0.02, 0.0)],
+		"from-the-left": ["computer keyboard", -38.0, -30.0, 2.0, Vector3(0.0, 0.02, 0.0)],
+		"right-side": ["computer keyboard", 90.0, -3.0, 2.7, Vector3(0.0, 0.02, 0.0)],
+		"back": ["computer keyboard", 180.0, -20.0, 1.8, Vector3(0.0, 0.02, 0.0)],
+		"letters-left": ["computer keyboard", 0.0, -65.0, 5.0, Vector3(-0.145, 0.03, 0.02)],
+		"letters-middle": ["computer keyboard", 0.0, -65.0, 5.0, Vector3(0.01, 0.03, 0.02)],
+		"letters-right": ["computer keyboard", 0.0, -65.0, 5.0, Vector3(0.155, 0.03, 0.01)],
+		"front-of-the-keys": ["computer keyboard", 0.0, -28.0, 6.0, Vector3(-0.08, 0.04, 0.0)],
+		"badge": ["computer keyboard", 0.0, -60.0, 9.0, Vector3(-0.17, 0.05, -0.075)],
+	},
 	"coffee_maker": {
 		"front": ["coffee maker", 0.0, -8.0, 1.25],
 		"above": ["coffee maker", 0.0, -89.0, 1.25],
@@ -293,7 +322,9 @@ var MODELS := {
 	"desk lamp": func(ws: Workshop, n: Node3D) -> void: DeskLamp.new(ws).build(n),
 	"desk lamp, off": func(ws: Workshop, n: Node3D) -> void: _put_out(DeskLamp.new(ws), n),
 	"cactus": func(ws: Workshop, n: Node3D) -> void: Cactus.new(ws).build(n),
-	"monitor": func(ws: Workshop, n: Node3D) -> void: Monitor.new(ws).build(n),
+	"computer speaker": func(ws: Workshop, n: Node3D) -> void: ComputerSpeaker.new(ws, true).build(n),
+	"monitor": func(ws: Workshop, n: Node3D) -> void: _light_monitor(Monitor.new(ws), n, true),
+	"monitor, waiting": func(ws: Workshop, n: Node3D) -> void: _light_monitor(Monitor.new(ws), n, false),
 	"computer keyboard": func(ws: Workshop, n: Node3D) -> void: ComputerKeyboard.new(ws).build(n),
 	"computer mouse": func(ws: Workshop, n: Node3D) -> void: ComputerMouse.new(ws).build(n),
 	"computer": func(ws: Workshop, n: Node3D) -> void: DesktopComputer.new(ws).build(n),
@@ -479,6 +510,15 @@ func _turn_over(player: CassettePlayer, n: Node3D) -> void:
 func _brew(maker: CoffeeMaker, n: Node3D, part: float) -> void:
 	maker.build(n)
 	maker.show_brewed(part)
+
+
+## With a plain picture, or without one, as when the computer is off.
+func _light_monitor(monitor: Monitor, n: Node3D, is_on: bool) -> void:
+	monitor.build(n)
+	(monitor.resting if is_on else monitor.working).emission_energy_multiplier = 0.0
+	var picture := Image.create_empty(1, 1, false, Image.FORMAT_RGB8)
+	picture.fill(Color("1d4a45") if is_on else Color.BLACK)
+	monitor.glass.set_shader_parameter("tex", ImageTexture.create_from_image(picture))
 
 
 func _run_printer(printer: Printer, n: Node3D, part: float) -> void:
