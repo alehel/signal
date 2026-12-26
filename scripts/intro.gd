@@ -1184,7 +1184,8 @@ func _ring() -> void:
 ## The modem needs the line, so a phone that you didn't answer goes quiet.
 func _on_dialled() -> void:
 	_answered = true
-	_station.phone = "idle"
+	if not _phase in ["pick up", "talk", "hang up"]:  # or its lamp would go out in the middle of the call
+		_station.phone = "idle"
 
 
 func _print() -> void:
