@@ -15,6 +15,7 @@ const BEND_AT := 2.02  ## and the height at which it begins.
 const RAIL_END := 2.40
 const SHAFT := Vector3(0, 2.385, 0.115)
 const PAINT := Color("a3a89f")
+const OUTSIDE_PAINT := Color("454d45")
 const ZINC := Color("868c8c")
 const DARK := Color("1f2221")
 const SHEET := Vector2i(256, 172)
@@ -59,6 +60,72 @@ func build(n: Node3D) -> void:
 	_ws._mesh(Shapes.sheet(Vector2(0.19, 0.0625), _ws._portion(WARNING, SHEET), _ws._level, 1), prints, Vector3(-1.113, SECTION * 3.5, 0.0355), n)
 
 
+## Its outside, on the other face of the wall: the same sections and windows, in a paint that has had many winters.
+func build_outside(n: Node3D) -> void:
+	var dark := _ws._mat(DARK, 0.5)
+	var steel := _ws._mat(Color("5f5d55"), 0.6)
+	_ws._box(Vector3(WIDE + 0.04, TALL + 0.02, 0.006), Vector3(0, (TALL + 0.02) * 0.5, 0.003), dark, n, 0.0)
+	for i in 4:
+		_build_skin(i, n)
+	for x in [-1.113, 1.113]:
+		_build_window(Vector3(x, SECTION * 2.5, -0.022), n, 0.7)  # dusty, or the moon would glare in it
+	for s: float in [-1.0, 1.0]:
+		_ws._box(Vector3(0.09, 2.29, 0.05), Vector3(s * 1.745, 1.145, 0.025), steel, n, 0.004)
+		_ws._box(Vector3(0.02, TALL, 0.034), Vector3(s * 1.692, TALL * 0.5, 0.017), dark, n, 0.0)  # rubber
+	_ws._box(Vector3(3.58, 0.09, 0.05), Vector3(0, 2.245, 0.025), steel, n, 0.004)
+	_ws._box(Vector3(WIDE, 0.028, 0.030), Vector3(0, 0.014, 0.015), dark, n, 0.004)
+	# The handle, which turns the bolts, on a plate with a lock.
+	var chrome := _ws._mat(Color("9a9e9e"), 0.3)
+	var at := Vector3(0, SECTION * 1.5, 0.024)
+	_ws._box(Vector3(0.075, 0.13, 0.006), at + Vector3(0, 0, 0.003), chrome, n, 0.002)
+	_ws._barrel(at, at + Vector3(0, 0, 0.045), 0.010, chrome, n, 12)
+	_ws._box(Vector3(0.125, 0.022, 0.016), at + Vector3(0, 0, 0.050), chrome, n, 0.006)
+	_ws._barrel(at + Vector3(0, -0.043, 0), at + Vector3(0, -0.043, 0.010), 0.011, dark, n, 12)
+
+
+## The outside of a section, with its two broad ribs. It is a net, for the dirt: splashed up from the ground, washed
+## down from the joints, and rust along the bottom.
+func _build_skin(i: int, n: Node3D) -> void:
+	const COLUMNS := 28
+	const SKIN: Array[Vector2] = [Vector2(0.004, 0.006), Vector2(0.020, 0.010), Vector2(0.020, 0.075), Vector2(0.012, 0.087), Vector2(0.012, 0.155),
+		Vector2(0.024, 0.171), Vector2(0.024, 0.229), Vector2(0.012, 0.245)]
+	var profile := SKIN.duplicate()
+	for k in range(SKIN.size() - 1, -1, -1):
+		profile.append(Vector2(SKIN[k].x, SECTION - SKIN[k].y))
+	var dirt := FastNoiseLite.new()
+	dirt.seed = 4
+	dirt.frequency = 1.0
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	for k in profile.size() - 1:
+		var step: Vector2 = profile[k + 1] - profile[k]
+		for end in 2:
+			var p: Vector2 = profile[k + end]
+			var y := i * SECTION + p.y
+			for c in COLUMNS + 1:
+				var x := (float(c) / COLUMNS - 0.5) * (WIDE - 0.004)
+				var streak := 0.5 + 0.5 * dirt.get_noise_2d(x * 5.0, i * 9.0)
+				var grime := 0.08 + 0.60 * exp(-y / (0.14 + 0.40 * streak)) + 0.75 * streak * streak * exp(-(SECTION - p.y) / 0.22)
+				grime += 0.45 * dirt.get_noise_2d(x * 1.4 + 40.0, y * 1.8) + (0.16 if p.x < 0.015 else 0.0)
+				var tone := OUTSIDE_PAINT.lerp(Color("23231d"), clampf(grime, 0.0, 0.85))
+				tone = tone.lerp(Color("5a3a22"), clampf(1.4 * dirt.get_noise_2d(x * 7.0, 80.0) + 0.1, 0.0, 0.8) * exp(-y / 0.14))
+				verts.append(Vector3(x, y, p.x))
+				normals.append(Vector3(0, -step.x, step.y).normalized())
+				colors.append(tone)
+				if end == 1 and c > 0:
+					var v := verts.size() - 1
+					indices.append_array([v - COLUMNS - 2, v, v - COLUMNS - 1, v - COLUMNS - 2, v - 1, v])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	_ws._mesh(arrays, _ws._mat(Color.WHITE, 0.7), Vector3.ZERO, n)
+
+
 ## One section: pressed from a sheet, with a fold along its edges and two broad ribs. The ribs stand 12 mm out.
 func _build_section(i: int, n: Node3D) -> void:
 	var at := Vector3(0, i * SECTION, 0)
@@ -80,7 +147,7 @@ func _build_section(i: int, n: Node3D) -> void:
 
 
 ## A small window in a rubber frame. Outside it is night: a little light in the sky, and none on the ground.
-func _build_window(at: Vector3, n: Node3D) -> void:
+func _build_window(at: Vector3, n: Node3D, rough := 0.25) -> void:
 	_ws._mesh(Shapes.loft([[0.472, 0.202, 0.040, 0.048], [0.478, 0.208, 0.043, 0.061], [0.486, 0.216, 0.047, 0.064], [0.520, 0.250, 0.064, 0.064],
 		[0.530, 0.260, 0.069, 0.060], [0.530, 0.260, 0.069, 0.030]], false, false), _ws._mat(DARK, 0.5), at, n)
 	var pane := Shapes.loft([[0.474, 0.204, 0.040, 0.049]], true, false)
@@ -88,7 +155,7 @@ func _build_window(at: Vector3, n: Node3D) -> void:
 	for v: Vector3 in pane[Mesh.ARRAY_VERTEX]:
 		colors.append(Color("0a0d11").lerp(Color("24313f"), clampf(v.y / 0.204 + 0.5, 0.0, 1.0)))
 	pane[Mesh.ARRAY_COLOR] = colors
-	_ws._mesh(pane, _ws._mat(Color.WHITE, 0.25), at, n)
+	_ws._mesh(pane, _ws._mat(Color.WHITE, rough), at, n)
 
 
 ## A hinge over the joint between two sections. At the ends of the door (`side` is -1 or 1) it carries a roller too.

@@ -186,7 +186,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 
 The charts show the real stars from `scripts/stars.gd`. Together they cover the whole way round the sky, and they overlap.
 
-`scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The roof lies over the rooms, so it has a navigation map of its own, and halfway up the stairs you go from one to the other. The outline of the roof is `EDGE` in `scripts/rooftop.gd`: change it when you move the outer walls. The rooms themselves are built in `scripts/quarters.gd` and a file for each of the bigger ones, the back of the control room in `scripts/lounge.gd`, and the stairs and the roof in `scripts/rooftop.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
+`scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The roof lies over the rooms, so it has a navigation map of its own, and halfway up the stairs you go from one to the other. The outline of the roof is `EDGE` in `scripts/rooftop.gd`: change it when you move the outer walls. The bricks in `scripts/masonry.gd` are measured to fit the front, so look at its corners afterwards. The rooms themselves are built in `scripts/quarters.gd` and a file for each of the bigger ones, the back of the control room in `scripts/lounge.gd`, and the stairs and the roof in `scripts/rooftop.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
 
 ### The star charts
 
@@ -333,6 +333,8 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/photos.gd` | The photos on the walls, how they are framed, what there is to read about them, and their credits. |
 | `scripts/photo_view.gd` | A photo up close: click on one on a wall, and it fills the screen, with a few words about it. |
 | `scripts/rooftop.gd` | The stairs at the end of the hall, and the roof. |
+| `scripts/masonry.gd` | The outside of the house: brown brick, bands of concrete, and rings of bricks that stick out around the front door. The bricks themselves are pictures in `textures/`, made by `tools/make_bricks.gd`. |
+| `scripts/lit_window.gd` | The window of the control room from outside. The room you see in it is a picture, `textures/control_room.webp`: take it again with `tools/make_window.gd` when the room has changed much. |
 | `scripts/floor_plan.gd` | Where the rooms, doors and furniture are, where you can walk, and what a wall hides. |
 | `scripts/charts.gd` | The star charts: where each one is, the one you carry, the drawers, and how they are drawn. |
 | `scripts/goggles.gd` | The star goggles, and the constellations they show on the sky. |

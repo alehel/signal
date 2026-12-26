@@ -57,6 +57,7 @@ const VIEWS := {
 	"rolls": [Vector3(3.9, 1.5, 8.7), Vector3(2.3, 0.75, 9.15), 55.0, "archive"],
 	"chart-cabinet": [Vector3(4.3, 1.6, 8.5), Vector3(3.55, 0.75, 10.0), 55.0, "archive"],
 	"stairs": [Vector3(4.0, 1.64, 6.5), Vector3(8.0, 2.2, 6.55), 65.0, "stairs"],
+	"front": [Vector3(4.0, 1.2, -14.0), Vector3(5.0, 1.2, 0.0), 65.0, "outside"],
 	"steps": [Vector3(6.5, 1.3, -7.5), Vector3(3.4, 1.2, -0.8), 65.0, "outside"],
 	"road": [Vector3(4.2, 1.6, -2.2), Vector3(4.0, -1.0, -24.0), 65.0, "outside"],
 	"river": [Vector3(7.5, 0.4, -20.5), Vector3(5.0, -3.4, -44.0), 65.0, "outside"],

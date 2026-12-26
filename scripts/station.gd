@@ -169,6 +169,7 @@ var phone := "ringing":
 var beat := 0.0
 
 var dishes: Array[Node3D] = []  ## The towers of all three. The first is the big one.
+var panes: Array[ShaderMaterial] = []  ## The window of the control room from outside; see lit_window.gd.
 var door_lamp: OmniLight3D  ## The light of the lamp over the front door, outside.
 var _dish_head: Node3D  ## The part of the big one that tips.
 var _printer: Printer
@@ -409,6 +410,8 @@ func _dim(delta: float) -> void:
 	for m in _fitting_mats:
 		m.set_shader_parameter("level", tube)
 	_glass.set_shader_parameter("lamp", lamp)
+	for pane in panes:
+		pane.set_shader_parameter("level", 0.03 + 0.80 * tube + 0.17 * lamp)
 
 
 ## Makes a glowing material go on and off with one of LIGHTS. `off` is its colour then.
@@ -1193,12 +1196,12 @@ func _warm_up() -> void:
 		var m := g.material_override as StandardMaterial3D
 		var kind := g.get_class()
 		if m:
-			kind = str([m.shading_mode, m.transparency, m.uv1_triplanar])
+			kind = str([m.shading_mode, m.transparency, m.uv1_triplanar, m.normal_enabled])
 		elif g == _telephone.cord:
 			kind = "cord"
 		elif g.material_override is ShaderMaterial and g.layers == OVERHEAD:
 			kind = "fitting"
-		elif g.material_override is ShaderMaterial and g.layers == OUTSIDE:
+		elif g.material_override is ShaderMaterial and g.layers in [OUTSIDE, Quarters.ROOF]:
 			kind = str(g.material_override.shader)
 		elif g is MeshInstance3D:
 			kind = "glass"

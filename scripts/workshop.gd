@@ -59,6 +59,7 @@ func _ready() -> void:
 		"carpet": Shapes.grain(0.3, 0.5, 2),
 		"wood": Shapes.grain(0.02, 0.3),
 		"tiles": Shapes.tiles(8),
+		"bricks": load("res://textures/bricks.webp"),
 	}
 	_blob = _flat(Color.WHITE)
 	_blob.albedo_texture = Shapes.radial(Color(0, 0, 0, 0.62), Color(0, 0, 0, 0))
