@@ -5,6 +5,9 @@ extends RefCounted
 ## They lie in layers, 1.5 mm apart: first the paint, then the dirt.
 
 const DRAIN := 4.0  ## How far it is from there to the door.
+const FRONT := -2.10  ## Where the wheels of the car stand,
+const BACK := FRONT + Hatchback.AXLES[1] - Hatchback.AXLES[0]
+const TRACK := 0.70   ## and how far they are from the middle.
 const WEAR := Vector2(9.1, 3.25)  ## Added to where things are, to choose how they are worn.
 
 var _ws: Workshop
@@ -15,9 +18,6 @@ func _init(workshop: Workshop) -> void:
 
 
 func build(n: Node3D) -> void:
-	const FRONT := -2.10  # where its wheels stand,
-	const BACK := 0.45
-	const TRACK := 0.72   # and how far they are from the middle
 	# The lines, with a gap where a joint goes through.
 	for s: float in [-1.0, 1.0]:
 		_paint_line(Rect2(s * 1.32 - 0.05, -3.20, 0.10, 3.18), [0.05, 0.16, 0.55 + s * 0.12], n)

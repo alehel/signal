@@ -49,6 +49,19 @@ const REPORTS := {
 		"panel-page-ready": ["printer, page ready", 0.0, 5.0, 4.2, Vector3(0.0745, 0.078, 0.18)],
 		"no-power": ["printer, no power", 0.0, 5.0, 4.2, Vector3(0.0745, 0.078, 0.18)],
 	},
+	"hatchback": {
+		"front": ["hatchback", 0.0, -8.0, 2.1, Vector3(0.0, 0.68, 0.0)],
+		"from-the-left": ["hatchback", 38.0, -14.0, 1.6, Vector3(0.0, 0.60, 0.0)],
+		"from-the-right": ["hatchback", -142.0, -16.0, 1.6, Vector3(0.0, 0.60, 0.0)],
+		"left-side": ["hatchback", 90.0, -3.0, 1.55, Vector3(0.0, 0.68, 0.0)],
+		"right-side": ["hatchback", -90.0, -3.0, 1.55, Vector3(0.0, 0.68, 0.0)],
+		"back": ["hatchback", 180.0, -8.0, 2.1, Vector3(0.0, 0.68, 0.0)],
+		"above": ["hatchback", 90.0, -89.0, 1.55, Vector3(0.0, 0.68, 0.0)],
+		"nose": ["hatchback", 24.0, -14.0, 4.0, Vector3(0.35, 0.58, 1.8)],
+		"dashboard": ["hatchback", 158.0, -24.0, 11.0, Vector3(0.18, 0.80, 0.45)],
+		"seats": ["hatchback", 58.0, -30.0, 5.5, Vector3(0.15, 0.72, -0.25)],
+		"instruments": ["hatchback", 176.0, -12.0, 22.0, Vector3(0.305, 0.88, 0.45)],
+	},
 }
 const REPORT_SIZE := Vector2i(1200, 800)
 
@@ -165,6 +178,7 @@ var MODELS := {
 	"door": func(ws: Workshop, n: Node3D) -> void: Door.new(ws).build(n, 1.0, "ARCHIVE"),
 	"big dish": func(ws: Workshop, n: Node3D) -> void: _tip_dish(RadioTelescope.new(ws, Station.DISH, true), n),
 	"small dish": func(ws: Workshop, n: Node3D) -> void: _tip_dish(RadioTelescope.new(ws, Station.SMALL[0], false), n),
+	"hatchback": func(ws: Workshop, n: Node3D) -> void: Hatchback.new(ws).build(n),
 	"car": func(ws: Workshop, n: Node3D) -> void: EstateCar.new(ws).build(n),
 	"gate": func(ws: Workshop, n: Node3D) -> void: WireGate.new(ws).build(n, Grounds.GATE_HALF * 2.0, 0.0),
 	"gate lock": func(ws: Workshop, n: Node3D) -> void: GateLock.new(ws).build(n),

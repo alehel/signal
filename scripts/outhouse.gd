@@ -12,7 +12,7 @@ func _init(quarters: Quarters) -> void:
 	_st = quarters._st
 
 
-## It is empty, but for what the car left on the floor. The big door, on the side of the road, is shut.
+## The car stands with its nose to the big door, which is shut. The road is outside.
 func build_garage() -> void:
 	var r: Rect2 = FloorPlan.ROOMS.garage
 	_q._shell("garage", _st._grained(Color("a5a598"), "plaster", 3.0), _st._grained(Color("77776f"), "speck", 1.6), false)
@@ -33,6 +33,8 @@ func build_garage() -> void:
 	var middle := Vector3(drain.x, 0, drain.y)
 	FloorDrain.new(_st).build(_st._on_wall(middle, 0.0))
 	ParkingBay.new(_st).build(_st._on_wall(middle, 0.0))
+	# Its front wheels stand on the marks. Its nose is to the door.
+	Hatchback.new(_st).build(_st._on_wall(middle + Vector3(0, 0, ParkingBay.FRONT - Hatchback.AXLES[0] + Hatchback.LONG * 0.5), PI))
 
 
 # --- the utility room ---

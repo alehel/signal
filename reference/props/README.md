@@ -6,6 +6,7 @@ What the real things were like that our models are made after: how they look, ho
 | --- | --- | --- |
 | [Office phone](telephone/README.md) | `scripts/models/telephone.gd` | Ericsson DBC 661, early 1990s |
 | [Matrix printer](printer/README.md) | `scripts/models/printer.gd` | Epson LQ-570, 1991 |
+| [Car](hatchback/README.md) | `scripts/models/hatchback.gd` | Mazda 323 1.3 LX, 1986 |
 
 There are two steps, which can be done in separate conversations: [research](#researching-a-prop), which ends in a report, and [building](#building-from-a-report), which ends in a model with its report here. "Research a fax machine for the game" or "build the prop from this report" is enough to ask for either.
 

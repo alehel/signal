@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A car for the station: Mazda 323, 1986</title>
+<style>
+:root{--bg:#f6f5ef;--ink:#23272b;--dim:#5f635f;--line:#d2cfc0;--card:#fffef9;--blue:#2f5f8f;--bar:#e3ebdf}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1e1f;--ink:#e4e2d8;--dim:#a3a59c;--line:#3c3f3d;--card:#25282a;--blue:#8fbbe6;--bar:#2c342d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif}
+main{max-width:50rem;margin:0 auto;padding:2.5rem 1.2rem 5rem}
+h1{font-size:2rem;line-height:1.2;margin:0 0 .5rem}h2{margin:3rem 0 .6rem;font-size:1.4rem}h3{margin:1.8rem 0 .4rem;font-size:1.08rem}
+p,ul,ol{margin:.6rem 0}a{color:var(--blue)}.dim{color:var(--dim)}
+code{font:.88em ui-monospace,Menlo,monospace;background:var(--bar);padding:.1em .3em;border-radius:3px;overflow-wrap:anywhere}
+.wrap{overflow-x:auto;margin:1rem 0}table{border-collapse:collapse;width:100%;font-size:.94rem}
+th,td{text-align:left;vertical-align:top;padding:.45rem .7rem;border-bottom:1px solid var(--line)}th{font-weight:600}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.8rem 1.1rem;margin:1.2rem 0}
+figure{margin:1.4rem 0}figure svg{width:100%;min-width:660px;display:block}figcaption{color:var(--dim);font-size:.9rem}
+.sw{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.2em;border:1px solid var(--line);border-radius:3px;margin-right:.4em}
+</style>
+</head><body><main>
+<h1>A car for the station: Mazda 323, 1986</h1>
+<p class="dim">Research for a model that isn't built yet, 26 December 2026. The game is set on 14 October 1994.</p>
+<div class="box">
+<p><strong>Build a red Mazda 323 1.3 LX with three doors, from 1986.</strong> In 1994 it is an eight-year-old small car: cheap, dependable and common in Norway. We have ten photos of one that was for sale there, and Mazda's own brochures for the rest.</p>
+<p><strong>Inside:</strong> dark grey dashboard, seats in a small black and off-white check, orange figures on black, three gauges and no rev counter. The layout is well covered. No photo shows the dashboard of the exact car, so its colour is only seen through the windscreen.</p>
+</div>
+
+<h2>What you need to know first</h2>
+<ul>
+<li><strong>323</strong> is the model. <strong>BF</strong> is Mazda's code for the version made from 1985 to 1989 [8].</li>
+<li><strong>L, LX and GLX</strong> are how well equipped it is: plain, middle and best. Ours is the middle one.</li>
+<li><strong>Facelift:</strong> in 1987 the front and the tail lamps were changed, among other things. Ours is from before. Photos of later cars are useful for shapes, but check the details.</li>
+<li><strong>1.3</strong> is the size of the engine in litres. This one is called E3.</li>
+<li><strong>Wheelbase</strong> is the distance between the front and rear axles, and <strong>track</strong> is the distance between the left and right wheels.</li>
+</ul>
+
+
+<h2>Why this one</h2>
+<ul>
+<li>The 323 was the fifth best-selling car in Norway in the 1980s, with 3.9% [9]. A Norwegian car magazine calls it the first Japanese car to top the sales there, and one you could trust [10].</li>
+<li>A three-door 1.3 was near the bottom of the range, and by 1994 it was used. I found no Norwegian price from 1994, so "cheap" is a judgement.</li>
+<li>The exact car is well photographed [4]. It says "323 LX" on the back, though the badge is blurred.</li>
+</ul>
+
+<p><strong>One catch:</strong> the car in the photos was first registered in Norway in 2000, so it was probably imported. Its equipment may differ from cars sold new in Norway. It has two door mirrors, for example, and the Dutch LX had only the left one.</p>
+
+<h2>How it fits our game</h2>
+<div class="wrap"><table>
+<tr><th>Where</th><th>Now</th><th>With this car</th></tr>
+<tr><td><code>scripts/models/parking_bay.gd</code></td><td>Tyre marks 1440 mm apart, axles 2550 mm apart</td><td>The 323 has 1390 mm in front, 1415 mm behind, and 2400 mm between the axles. Move the marks if this car made them</td></tr>
+<tr><td><code>scripts/models/garage_door.gd</code></td><td>3.4 × 2.2 m</td><td>Plenty: the car is 1.65 m wide, about 1.84 m over the mirrors, and 1.39 m high</td></tr>
+<tr><td>The garage in <code>scripts/floor_plan.gd</code></td><td>6.6 × 6.6 m</td><td>The car is 3.99 m long, so you can walk round it. With its front wheels on the marks, its nose is about 1.1 m from the door</td></tr>
+<tr><td><code>scripts/models/engine_heater.gd</code></td><td>A timer and its cable</td><td>The car needs a socket for it in front. I found no photo of one on a 323</td></tr>
+<tr><td><code>scripts/models/estate_car.gd</code></td><td>A simple red-brown estate car outside, far off</td><td>It is another car. It is about 4.6 m long, and has far less detail than this one would need</td></tr>
+</table></div>
+
+<p>The garage is empty in the game today: only the marks and the oil show that a car stands there.</p>
+
+<h2>The outside</h2>
+<figure><div class="wrap"><svg viewBox="-150 -1500 4300 1960" role="img" aria-label="Our drawing of the left side, with measures" font-family="system-ui,sans-serif" font-size="58" fill="#33383c">
+<rect x="-150" y="-1500" width="4300" height="1960" fill="#eceae0"/>
+<g transform="scale(1,-1)" stroke="#33383c" stroke-width="7" stroke-linejoin="round">
+<path d="M80 500L80 736L151 765L1161 955L1811 1345L2099 1385L2604 1390L3163 1374L3830 970L3932 898L3950 573L3903 256L2875 225L1197 225L133 265Z" fill="#c42d24"/>
+<path d="M1340 895L1880 1310L2490 1318L2500 905Z" fill="#b9cad0" stroke="#d9dcd9" stroke-width="14"/>
+<path d="M2590 930L2590 1312L2960 1318L3450 925Z" fill="#b9cad0" stroke="#d9dcd9" stroke-width="14"/>
+<path d="M2490 905L2490 1318L2590 1318L2590 905Z" fill="#282926" stroke="none"/>
+<path d="M1267 225V880M2520 225V905" fill="none"/>
+<path d="M0 510L0 415L75 380L520 390L520 510Z" fill="#282926"/>
+<path d="M3560 560L3990 563L3990 430L3560 420Z" fill="#282926"/>
+<path d="M5 500H510M3570 550H3985M1190 520H2900" stroke="#d9dcd9" stroke-width="12"/>
+<path d="M1180 512L2900 512L2900 478L1180 478Z" fill="#282926"/>
+<path d="M85 560L85 735L190 735L190 560Z" fill="#dfe6e6"/><path d="M190 560L190 735L245 735L245 560Z" fill="#d98a35"/>
+<path d="M3780 640L3780 812L3940 812L3946 640Z" fill="#a82a22"/><path d="M3782 700H3944" stroke="#d98a35" stroke-width="50"/>
+<rect x="1130" y="690" width="85" height="50" fill="#d98a35"/><rect x="3362" y="710" width="145" height="120" rx="14" fill="none"/>
+<rect x="2300" y="745" width="150" height="42" rx="8" fill="#d9dcd9"/><circle cx="2485" cy="765" r="13" fill="#d9dcd9"/>
+<path d="M1390 905L1420 1000L1560 1010L1570 900Z" fill="#282926"/>
+<path d="M455 235A345 345 0 0 0 1145 235Z" fill="#282926" stroke="none"/><circle cx="800" cy="280" r="280" fill="#1d1e1e"/><circle cx="800" cy="280" r="175" fill="#a9aba8"/><circle cx="800" cy="280" r="32" fill="#282926"/><circle cx="930" cy="280" r="17" fill="#282926" stroke="none"/><circle cx="913" cy="345" r="17" fill="#282926" stroke="none"/><circle cx="865" cy="393" r="17" fill="#282926" stroke="none"/><circle cx="800" cy="410" r="17" fill="#282926" stroke="none"/><circle cx="735" cy="393" r="17" fill="#282926" stroke="none"/><circle cx="687" cy="345" r="17" fill="#282926" stroke="none"/><circle cx="670" cy="280" r="17" fill="#282926" stroke="none"/><circle cx="687" cy="215" r="17" fill="#282926" stroke="none"/><circle cx="735" cy="167" r="17" fill="#282926" stroke="none"/><circle cx="800" cy="150" r="17" fill="#282926" stroke="none"/><circle cx="865" cy="167" r="17" fill="#282926" stroke="none"/><circle cx="913" cy="215" r="17" fill="#282926" stroke="none"/><path d="M2855 235A345 345 0 0 0 3545 235Z" fill="#282926" stroke="none"/><circle cx="3200" cy="280" r="280" fill="#1d1e1e"/><circle cx="3200" cy="280" r="175" fill="#a9aba8"/><circle cx="3200" cy="280" r="32" fill="#282926"/><circle cx="3330" cy="280" r="17" fill="#282926" stroke="none"/><circle cx="3313" cy="345" r="17" fill="#282926" stroke="none"/><circle cx="3265" cy="393" r="17" fill="#282926" stroke="none"/><circle cx="3200" cy="410" r="17" fill="#282926" stroke="none"/><circle cx="3135" cy="393" r="17" fill="#282926" stroke="none"/><circle cx="3087" cy="345" r="17" fill="#282926" stroke="none"/><circle cx="3070" cy="280" r="17" fill="#282926" stroke="none"/><circle cx="3087" cy="215" r="17" fill="#282926" stroke="none"/><circle cx="3135" cy="167" r="17" fill="#282926" stroke="none"/><circle cx="3200" cy="150" r="17" fill="#282926" stroke="none"/><circle cx="3265" cy="167" r="17" fill="#282926" stroke="none"/><circle cx="3313" cy="215" r="17" fill="#282926" stroke="none"/><g fill="none" stroke="#f4f1e6" stroke-width="9" stroke-dasharray="28 18"><path d="M1631 1032L1786 718"/><path d="M1680 520L2160 480L2380 960M2300 960h95v125h-95Z"/><path d="M2560 480L3000 455L3200 960"/></g>
+</g><path d="M-120 0H4100" stroke="#33383c" stroke-width="7"/>
+<g fill="none" stroke="#33383c" stroke-width="5"><path d="M0 40V390M3990 40V390M800 40V250M3200 40V250M0 220H3990M0 360H3990"/></g>
+<g text-anchor="middle"><text x="400" y="200">800</text><text x="2000" y="200">2400</text><text x="3595" y="200">790</text><text x="2000" y="340">3990</text><text x="1893" y="-600" fill="#fff">door 1250</text></g>
+</svg></div><figcaption>Our own drawing of the left side, to scale in millimetres, after the small outline in the 1985 brochure [1]. The dashed lines are the steering wheel and the seats inside.</figcaption></figure>
+<h3>Published measures</h3>
+<div class="wrap"><table>
+<tr><th>What</th><th>Size</th><th>From</th></tr>
+<tr><td>Length × width × height</td><td>3990 × 1645 × 1390 mm</td><td>[1, 2, 5]</td></tr>
+<tr><td>Wheelbase</td><td>2400 mm</td><td>[1, 2, 5]</td></tr>
+<tr><td>Track, front / rear</td><td>1390 / 1415 mm</td><td>[1, 2, 5]</td></tr>
+<tr><td>Overhang, front / rear</td><td>800 / 790 mm</td><td>[5]</td></tr>
+<tr><td>Tyres and rims</td><td>155 SR 13 on 4½J × 13 steel</td><td>[1, 2, 5]</td></tr>
+<tr><td>Weight, five gears</td><td>865 kg in the brochure, 880 or 900 in the repair book, 900 in the advert</td><td>[1, 5, 4]</td></tr>
+<tr><td>Turning circle</td><td>9.4 m</td><td>[1]</td></tr>
+</table></div>
+
+<h3>Measured from the brochure's outline</h3>
+<p>The outline is small. Its two known lengths give the same scale to within half a per cent, but lines are hard to place, so allow ±20 mm. "Back" is from the tip of the front bumper, and "up" is from the ground.</p>
+<div class="wrap"><table>
+<tr><th>Part</th><th>Back, mm</th><th>Up, mm</th></tr>
+<tr><td>Front edge of the bonnet</td><td>80</td><td>735</td></tr>
+<tr><td>Bottom of the windscreen</td><td>1160</td><td>955</td></tr>
+<tr><td>Top of the windscreen</td><td>1810</td><td>1345</td></tr>
+<tr><td>Rear edge of the roof</td><td>3160</td><td>1375</td></tr>
+<tr><td>Bottom of the rear window</td><td>3830</td><td>970</td></tr>
+<tr><td>Front and rear edge of the door</td><td>1265 and 2520</td><td>–</td></tr>
+<tr><td>Bottom of the side windows</td><td>–</td><td>900</td></tr>
+<tr><td>Bottom of the body between the wheels</td><td>–</td><td>225</td></tr>
+<tr><td>Front bumper</td><td>0–520</td><td>380–510</td></tr>
+<tr><td>Rear bumper</td><td>3560–3990</td><td>420–560</td></tr>
+<tr><td>Strip along the side</td><td>1180–2900</td><td>480–510</td></tr>
+<tr><td>Fuel flap, left side only</td><td>3360–3505</td><td>710–830</td></tr>
+<tr><td>Tail lamps</td><td>385 wide, 770 between them</td><td>630–810</td></tr>
+<tr><td>Front lamps with side lamps</td><td>365 wide</td><td>565–700</td></tr>
+<tr><td>Grille</td><td>685 wide</td><td>565–700</td></tr>
+<tr><td>Over both mirrors</td><td>1840 wide</td><td>–</td></tr>
+</table></div>
+
+<h3>Details</h3>
+<ul>
+<li><strong>Front:</strong> matt black grille with four slats, and the maker's name in pale letters on the car's left. Each headlamp has a clear side lamp next to it and an amber corner. The indicators sit in the bumper, not beside the lamps.</li>
+<li><strong>Bumpers:</strong> black plastic with a thin chrome strip. Below the front one is a panel in the body colour with a slot on each side. Two small nozzles on top wash the headlamps on the photographed car.</li>
+<li><strong>Sides:</strong> chrome round the windows, chrome door handle with the lock behind it, and a black strip with a chrome line. An amber indicator sits just ahead of the door. The mirrors and mudflaps are black.</li>
+<li><strong>Rear:</strong> tail lamps red over amber in a black frame, going round the corner. Badge with model and trim on the left, maker on the right, lock in the middle. One wiper. The number plate is between the lamps, lit by two lamps on the bumper. The exhaust is on the right.</li>
+<li><strong>Wheels:</strong> silver steel with a ring of about 12 slots, four nuts and a black centre cap. The big wheel covers were for the GLX.</li>
+<li><strong>Windows:</strong> the rear side windows are hinged in front and open a little at the back [3].</li>
+<li><strong>Bonnet:</strong> two creases that spread towards the windscreen. Black vents and two wipers behind it.</li>
+<li><strong>Ageing:</strong> rust in the rear wheel arches and at the corners of the rear bumper, black plastic gone grey, dull rims [4].</li>
+</ul>
+
+
+<h2>The inside</h2>
+<figure><div class="wrap"><svg viewBox="-50 -10 1650 540" role="img" aria-label="Our drawing of the dashboard with numbered parts" font-family="system-ui,sans-serif" font-size="17" fill="#e4e2d8">
+<rect x="-50" y="-10" width="1650" height="540" fill="#eceae0"/>
+<path d="M-42 105H118L160 58H585L632 88H1582V330H935L900 520H600L560 360H-42Z" fill="#33373a" stroke="#111"/>
+<path d="M930 325H1582V500H905Z" fill="#25282a" stroke="#111"/><path d="M-42 360H560L590 500H-42Z" fill="#25282a"/>
+<path d="M130 100L165 75H580L625 100V250H130Z" fill="#191b1b"/><rect x="190" y="95" width="380" height="145" fill="#0f1111" stroke="#444"/>
+<rect x="132" y="140" width="52" height="110" fill="#26292b"/><circle cx="158" cy="165" r="19" fill="#33373a" stroke="#000"/><circle cx="158" cy="205" r="11" fill="#33373a" stroke="#000"/><circle cx="158" cy="235" r="11" fill="#33373a" stroke="#000"/>
+<rect x="574" y="140" width="50" height="110" fill="#26292b"/><path d="M588 207l9-15 9 15z" fill="none" stroke="#ecba55" stroke-width="2"/><rect x="582" y="220" width="30" height="16" fill="#33373a" stroke="#000"/>
+<rect x="18" y="218" width="80" height="88" fill="#191b1b"/><path d="M18 236h80" stroke="#555b5e" stroke-width="2"/><path d="M18 253h80" stroke="#555b5e" stroke-width="2"/><path d="M18 271h80" stroke="#555b5e" stroke-width="2"/><path d="M18 288h80" stroke="#555b5e" stroke-width="2"/><rect x="1442" y="218" width="80" height="88" fill="#191b1b"/><path d="M1442 236h80" stroke="#555b5e" stroke-width="2"/><path d="M1442 253h80" stroke="#555b5e" stroke-width="2"/><path d="M1442 271h80" stroke="#555b5e" stroke-width="2"/><path d="M1442 288h80" stroke="#555b5e" stroke-width="2"/>
+<rect x="628" y="192" width="287" height="175" rx="8" fill="#25282a" stroke="#000"/><rect x="650" y="205" width="115" height="60" fill="#191b1b"/><path d="M650 217h115" stroke="#555b5e" stroke-width="2"/><path d="M650 229h115" stroke="#555b5e" stroke-width="2"/><path d="M650 241h115" stroke="#555b5e" stroke-width="2"/><path d="M650 253h115" stroke="#555b5e" stroke-width="2"/><rect x="777" y="205" width="115" height="60" fill="#191b1b"/><path d="M777 217h115" stroke="#555b5e" stroke-width="2"/><path d="M777 229h115" stroke="#555b5e" stroke-width="2"/><path d="M777 241h115" stroke="#555b5e" stroke-width="2"/><path d="M777 253h115" stroke="#555b5e" stroke-width="2"/>
+<rect x="634" y="288" width="265" height="69" fill="#191b1b"/><path d="M652 331h60" stroke="#3f63b8" stroke-width="6"/><path d="M712 331h62" stroke="#c9493c" stroke-width="6"/>
+<g fill="#33373a" stroke="#ecba55"><rect x="645" y="296" width="9" height="24"/><rect x="645" y="328" width="9" height="24"/><rect x="806" y="296" width="9" height="24"/><rect x="806" y="328" width="9" height="24"/></g>
+<text x="822" y="337" font-size="13" fill="#ecba55">1 2 3 4</text>
+<rect x="683" y="98" width="139" height="52" fill="#25282a" stroke="#000"/><rect x="728" y="126" width="42" height="17" fill="#d98a35"/><text x="749" y="139" text-anchor="middle" font-size="13" fill="#111">22:07</text>
+<circle cx="655" cy="412" r="22" fill="#191b1b" stroke="#888" stroke-width="4"/><rect x="707" y="396" width="153" height="38" fill="#33373a" stroke="#000"/><rect x="637" y="452" width="228" height="62" fill="#191b1b"/>
+<path d="M940 270H1575" stroke="#5b6064" stroke-width="3"/><circle cx="1085" cy="352" r="11" fill="#b9bbb8"/><rect x="1106" y="336" width="120" height="30" fill="#33373a" stroke="#000"/>
+<path d="M170 226L265 250M600 238L505 252" stroke="#0a0b0b" stroke-width="22" stroke-linecap="round"/>
+<circle cx="385" cy="250" r="232" fill="none" stroke="#3c4043" stroke-width="30"/>
+<path d="M160 290H610V328H160Z" fill="#3c4043"/><path d="M325 192H446L516 270L500 328H275L262 270Z" fill="#474c50" stroke="#111"/><rect x="352" y="266" width="62" height="18" fill="#0f1111" stroke="#aaa"/>
+<g font-size="17"><circle cx="245" cy="120" r="15" fill="#fffef9" stroke="#33383c"/><text x="245" y="126" text-anchor="middle" fill="#23272b">1</text><circle cx="112" cy="165" r="15" fill="#fffef9" stroke="#33383c"/><text x="112" y="171" text-anchor="middle" fill="#23272b">2</text><circle cx="125" cy="225" r="15" fill="#fffef9" stroke="#33383c"/><text x="125" y="231" text-anchor="middle" fill="#23272b">3</text><circle cx="600" cy="170" r="15" fill="#fffef9" stroke="#33383c"/><text x="600" y="176" text-anchor="middle" fill="#23272b">4</text><circle cx="200" cy="262" r="15" fill="#fffef9" stroke="#33383c"/><text x="200" y="268" text-anchor="middle" fill="#23272b">5</text><circle cx="565" cy="268" r="15" fill="#fffef9" stroke="#33383c"/><text x="565" y="274" text-anchor="middle" fill="#23272b">6</text><circle cx="842" cy="124" r="15" fill="#fffef9" stroke="#33383c"/><text x="842" y="130" text-anchor="middle" fill="#23272b">7</text><circle cx="771" cy="185" r="15" fill="#fffef9" stroke="#33383c"/><text x="771" y="191" text-anchor="middle" fill="#23272b">8</text><circle cx="924" cy="322" r="15" fill="#fffef9" stroke="#33383c"/><text x="924" y="328" text-anchor="middle" fill="#23272b">9</text><circle cx="684" cy="440" r="15" fill="#fffef9" stroke="#33383c"/><text x="684" y="446" text-anchor="middle" fill="#23272b">10</text><circle cx="785" cy="415" r="15" fill="#fffef9" stroke="#33383c"/><text x="785" y="421" text-anchor="middle" fill="#23272b">11</text><circle cx="750" cy="484" r="15" fill="#fffef9" stroke="#33383c"/><text x="750" y="490" text-anchor="middle" fill="#23272b">12</text><circle cx="1055" cy="352" r="15" fill="#fffef9" stroke="#33383c"/><text x="1055" y="358" text-anchor="middle" fill="#23272b">13</text><circle cx="1250" cy="235" r="15" fill="#fffef9" stroke="#33383c"/><text x="1250" y="241" text-anchor="middle" fill="#23272b">14</text><circle cx="385" cy="308" r="15" fill="#fffef9" stroke="#33383c"/><text x="385" y="314" text-anchor="middle" fill="#23272b">15</text><circle cx="58" cy="335" r="15" fill="#fffef9" stroke="#33383c"/><text x="58" y="341" text-anchor="middle" fill="#23272b">16</text></g>
+</svg></div><figcaption>Our own drawing of an LX dashboard, after photos in the 1985 and 1987 brochures [1, 3]. The photo stops at 13: the far right is a mirrored guess.</figcaption></figure>
+<p>The numbers are in the drawing. Not everything was on every LX: the lists differ between the 1985 and 1987 brochures.</p>
+<div class="wrap"><table>
+<tr><th></th><th>Part</th><th>What it does and says</th></tr>
+<tr><td>1</td><td>Instruments</td><td>See below</td></tr>
+<tr><td>2</td><td>Round knob with a wing</td><td>Rear wiper: ON, OFF, and push to wash</td></tr>
+<tr><td>3</td><td>Two round buttons</td><td>Rear fog lamp above, rear window below. Read from a 1989 car [6]</td></tr>
+<tr><td>4</td><td>Hazard lights</td><td>Orange triangle on a button. Something else sits below it, too small to read. The knob here that dims the dashboard is for the GLX only</td></tr>
+<tr><td>5</td><td>Left stalk</td><td>Twist the end for lamps: OFF, side lamps, headlamps. The arrows are the indicators</td></tr>
+<tr><td>6</td><td>Right stalk</td><td>Wipers: OFF, INT, I, II, and washer</td></tr>
+<tr><td>7</td><td>Clock</td><td>Digital, black figures on orange. "QUARTZ" above; buttons HOUR and MIN on the left, RESET on the right. All 1.3 cars had it in 1985</td></tr>
+<tr><td>8</td><td>Two air vents</td><td>Each with a small ribbed wheel under it to close it. There is one more at each end of the dashboard</td></tr>
+<tr><td>9</td><td>Heater</td><td>Four sliders, see below</td></tr>
+<tr><td>10</td><td>Cigarette lighter</td><td>Round, with an orange symbol that lights up</td></tr>
+<tr><td>11</td><td>Ashtray</td><td>Pulls out by its ribbed edge. It lights up too</td></tr>
+<tr><td>12</td><td>Open tray</td><td>The radio goes here. It was an extra, so any make will do</td></tr>
+<tr><td>13</td><td>Glovebox</td><td>With a lock and a handle to its right</td></tr>
+<tr><td>14</td><td>Shelf</td><td>The top of the dashboard has a raised edge that stops things sliding off</td></tr>
+<tr><td>15</td><td>Steering wheel</td><td>Two wide spokes and a big six-sided pad, which is the horn. Small oblong badge on the LX, a square one on the GLX</td></tr>
+<tr><td>16</td><td>Below the left vent</td><td>Speaker grille and a coin tray that folds out</td></tr>
+</table></div>
+
+<p>The ignition lock is on the right of the steering column. The gear lever stands on the floor, with a rubber boot and the pattern on its knob.</p>
+
+<h3>Instruments</h3>
+<figure><div class="wrap"><svg viewBox="170 0 850 310" role="img" aria-label="Our drawing of the instruments" font-family="system-ui,sans-serif" font-size="19" fill="#ecba55" stroke="none">
+<rect x="180" y="8" width="830" height="290" rx="6" fill="#141716"/><path d="M512 10V296" stroke="#33383a" stroke-width="2"/><path d="M246.0 168.0L226.0 168.0" stroke="#ecba55" stroke-width="5"/><path d="M234.7 154.7L226.8 153.9" stroke="#ecba55" stroke-width="2"/><path d="M242.7 142.9L229.0 139.9" stroke="#ecba55" stroke-width="2"/><path d="M240.3 128.8L232.8 126.3" stroke="#ecba55" stroke-width="2"/><path d="M256.1 121.5L237.9 113.2" stroke="#ecba55" stroke-width="5"/><text x="276.1" y="137.6" text-anchor="middle">20</text><path d="M251.4 104.7L244.5 100.6" stroke="#ecba55" stroke-width="2"/><path d="M263.5 97.3L252.3 88.9" stroke="#ecba55" stroke-width="2"/><path d="M267.2 83.5L261.4 78.1" stroke="#ecba55" stroke-width="2"/><path d="M284.7 83.4L271.6 68.2" stroke="#ecba55" stroke-width="5"/><text x="299.1" y="107.0" text-anchor="middle">40</text><path d="M287.3 66.1L282.7 59.6" stroke="#ecba55" stroke-width="2"/><path d="M301.4 64.4L294.7 52.1" stroke="#ecba55" stroke-width="2"/><path d="M310.5 53.4L307.5 46.0" stroke="#ecba55" stroke-width="2"/><path d="M326.4 60.5L320.8 41.3" stroke="#ecba55" stroke-width="5"/><text x="332.6" y="88.6" text-anchor="middle">60</text><path d="M336.0 46.0L334.6 38.1" stroke="#ecba55" stroke-width="2"/><path d="M349.6 50.3L348.6 36.3" stroke="#ecba55" stroke-width="2"/><path d="M362.4 44.1L362.7 36.1" stroke="#ecba55" stroke-width="2"/><path d="M373.9 57.1L376.8 37.3" stroke="#ecba55" stroke-width="5"/><text x="370.8" y="85.9" text-anchor="middle">80</text><path d="M388.7 47.9L390.6 40.1" stroke="#ecba55" stroke-width="2"/><path d="M399.2 57.4L404.1 44.3" stroke="#ecba55" stroke-width="2"/><path d="M413.5 57.1L417.1 50.0" stroke="#ecba55" stroke-width="2"/><path d="M418.6 73.8L429.4 57.0" stroke="#ecba55" stroke-width="5"/><text x="406.7" y="99.3" text-anchor="middle">100</text><path d="M435.8 71.4L440.8 65.2" stroke="#ecba55" stroke-width="2"/><path d="M441.4 84.6L451.3 74.7" stroke="#ecba55" stroke-width="2"/><path d="M454.6 90.2L460.8 85.2" stroke="#ecba55" stroke-width="2"/><path d="M452.2 107.4L469.0 96.6" stroke="#ecba55" stroke-width="5"/><text x="433.7" y="126.3" text-anchor="middle">120</text><path d="M468.9 112.5L476.0 108.9" stroke="#ecba55" stroke-width="2"/><path d="M468.6 126.8L481.7 121.9" stroke="#ecba55" stroke-width="2"/><path d="M478.1 137.3L485.9 135.4" stroke="#ecba55" stroke-width="2"/><path d="M468.9 152.1L488.7 149.2" stroke="#ecba55" stroke-width="5"/><text x="447.1" y="162.2" text-anchor="middle">140</text><path d="M481.9 163.6L489.9 163.3" stroke="#ecba55" stroke-width="2"/><path d="M475.7 176.4L489.7 177.4" stroke="#ecba55" stroke-width="2"/><path d="M480.0 190.0L487.9 191.4" stroke="#ecba55" stroke-width="2"/><path d="M465.5 199.6L484.7 205.2" stroke="#ecba55" stroke-width="5"/><text x="444.4" y="200.4" text-anchor="middle">160</text><path d="M472.6 215.5L480.0 218.5" stroke="#ecba55" stroke-width="2"/><path d="M461.6 224.6L473.9 231.3" stroke="#ecba55" stroke-width="2"/><path d="M459.9 238.7L466.4 243.3" stroke="#ecba55" stroke-width="2"/><path d="M442.6 241.3L457.8 254.4" stroke="#ecba55" stroke-width="5"/><text x="426.0" y="233.9" text-anchor="middle">180</text><path d="M442.5 258.8L447.9 264.6" stroke="#ecba55" stroke-width="2"/><path d="M428.7 262.5L437.1 273.7" stroke="#ecba55" stroke-width="2"/><path d="M421.3 274.6L425.4 281.5" stroke="#ecba55" stroke-width="2"/><path d="M404.5 269.9L412.8 288.1" stroke="#ecba55" stroke-width="5"/><text x="395.4" y="256.9" text-anchor="middle">200</text><path d="M397.2 285.7L399.7 293.2" stroke="#ecba55" stroke-width="2"/><path d="M383.1 283.3L386.1 297.0" stroke="#ecba55" stroke-width="2"/><path d="M371.3 291.3L372.1 299.2" stroke="#ecba55" stroke-width="2"/><path d="M358.0 280.0L358.0 300.0" stroke="#ecba55" stroke-width="5"/><text x="358.0" y="265.0" text-anchor="middle">220</text><path d="M225 168H385" stroke="#ecba55" stroke-width="7"/><circle cx="358" cy="168" r="19" fill="#0b0c0c" stroke="#444"/>
+<text x="218" y="198" font-size="15">km/h</text><g font-size="14" fill="#e8e6da"><rect x="320" y="122" width="76" height="17" fill="#000"/><text x="325" y="136">106 800</text><rect x="320" y="203" width="76" height="17" fill="#000"/><text x="333" y="217">000 0</text></g>
+<circle cx="215" cy="265" r="8" fill="#000" stroke="#555"/><path d="M568 165A130 130 0 0 1 637 55" fill="none" stroke="#ecba55" stroke-width="3"/><path d="M568 165L582 166" stroke="#ecba55" stroke-width="3"/><path d="M574 132L587 136" stroke="#ecba55" stroke-width="3"/><path d="M588 101L600 109" stroke="#ecba55" stroke-width="3"/><path d="M609 75L619 85" stroke="#ecba55" stroke-width="3"/><path d="M637 55L644 68" stroke="#ecba55" stroke-width="3"/><rect x="570" y="149" width="16" height="16" fill="#b9402f"/><path d="M580 170H726" stroke="#ecba55" stroke-width="7"/><circle cx="698" cy="170" r="17" fill="#0b0c0c" stroke="#444"/><text x="538" y="172">E</text><text x="626" y="46">F</text><text x="630" y="132" font-size="14">fuel</text><path d="M782 165A130 130 0 0 1 851 55" fill="none" stroke="#ecba55" stroke-width="3"/><path d="M782 165L796 166" stroke="#ecba55" stroke-width="3"/><path d="M788 132L801 136" stroke="#ecba55" stroke-width="3"/><path d="M802 101L814 109" stroke="#ecba55" stroke-width="3"/><path d="M823 75L833 85" stroke="#ecba55" stroke-width="3"/><path d="M851 55L858 68" stroke="#ecba55" stroke-width="3"/><rect x="842" y="58" width="16" height="16" fill="#b9402f"/><path d="M794 170H940" stroke="#ecba55" stroke-width="7"/><circle cx="912" cy="170" r="17" fill="#0b0c0c" stroke="#444"/><text x="752" y="172">C</text><text x="840" y="46">H</text><text x="844" y="132" font-size="14">water</text><path d="M455 44l14-10v6h14v8h-14v6zM740 44l-14-10v6h-14v8h14v6z" fill="#3f8a55"/><rect x="632" y="230" width="42" height="28" fill="#2a1a18" stroke="#444"/><rect x="684" y="230" width="42" height="28" fill="#2a1a18" stroke="#444"/><rect x="736" y="230" width="42" height="28" fill="#2a1a18" stroke="#444"/><rect x="788" y="230" width="42" height="28" fill="#2a1a18" stroke="#444"/><rect x="840" y="230" width="42" height="28" fill="#2a1a18" stroke="#444"/><rect x="892" y="230" width="42" height="28" fill="#2a1a18" stroke="#444"/><path d="M641 238h24v13h-24z" fill="none" stroke="#ecba55" stroke-width="2"/></svg></div><figcaption>Our own drawing of the instruments with the ignition off, after the 1985 brochure [1]. The words "fuel" and "water" stand for symbols. Only the first warning lamp, the battery, can be placed for certain.</figcaption></figure>
+<ul>
+<li><strong>Speedometer</strong> to 220 km/h, a figure every 20. Zero points left, and 220 points straight down. The car itself did 153.</li>
+<li><strong>Two counters</strong> in it: total distance, and a trip counter with a red last figure. The knob at the lower left resets the trip.</li>
+<li><strong>Fuel</strong>, E to F, with red at E. <strong>Water temperature</strong>, C to H, with red at H. Both needles lie flat to the left when the ignition is off.</li>
+<li><strong>No rev counter.</strong> The 1987 list has none for the LX, and in 1985 even the GLX didn't get one as standard. Don't copy it from the white car in the photos, which is a 1.6.</li>
+<li><strong>Green arrows</strong> at the top show the indicators.</li>
+</ul>
+
+<p>Warning lamps on the LX in 1987 [3]: charging, oil pressure, indicators, hazard lights, handbrake or low brake fluid, main beam, rear fog lamp and rear window heater. In the close-up, which is of a 1.6, they are small oblong panes with black symbols. The charging, oil and brake lamps are red, and the fog lamp is orange.</p>
+
+<h3>Heater</h3>
+<div class="wrap"><table>
+<tr><th>Slider</th><th>What it does</th></tr>
+<tr><td>Upper left</td><td>Where the air goes: face, face and feet, feet, feet and windscreen, windscreen. The first one is hidden in the photo</td></tr>
+<tr><td>Lower left</td><td>Temperature, blue to red</td></tr>
+<tr><td>Upper right</td><td>Air from outside, or the same air round again</td></tr>
+<tr><td>Lower right</td><td>Fan: OFF, 1, 2, 3, 4</td></tr>
+</table></div>
+
+
+<h3>Seats, doors and the rest</h3>
+<ul>
+<li><strong>Front seats:</strong> small black and off-white check in front, smooth black vinyl on the sides and the back, black piping in the seams. Separate headrests on two steel posts. The passenger seat slides forward to let people into the back.</li>
+<li><strong>Rear seat:</strong> the same cloth, in two halves that fold separately. Belts on both sides.</li>
+<li><strong>Between the seats:</strong> black handbrake, a low console, and belt buckles with red buttons fixed to the seats.</li>
+<li><strong>Doors:</strong> black, with long ribs along the lower part, an armrest you pull the door shut by, and a crank for the window. Brochures show a pocket at the bottom of the door.</li>
+<li><strong>Floor:</strong> dark woven carpet. Beside the driver's seat are two levers, one with a car for the tailgate and one with a petrol pump for the fuel flap.</li>
+<li><strong>Roof:</strong> pale vinyl, two sun visors, and a mirror on a stalk that can be tipped against glare.</li>
+<li><strong>Boot:</strong> 315 litres, with a parcel shelf, a lamp and tools in a box in the side. The spare wheel is under the floor.</li>
+</ul>
+
+
+<h3>Measures inside</h3>
+<p>None are published. The first four are from the brochure's outline, ±20 mm. The rest are from the dashboard photo, ±10%. I set its scale by guessing that the tray is a standard 180 mm radio slot. That puts the steering wheel 308 mm from the middle of the car, and the outline says 302, so the scale holds.</p>
+<div class="wrap"><table>
+<tr><th>Part</th><th>Size</th></tr>
+<tr><td>Steering wheel</td><td>About 360 mm across; middle 1705 mm back, 875 mm up and 305 mm left of centre</td></tr>
+<tr><td>Front seat</td><td>About 480 mm wide; front edge 1680 mm back, top of the cushion 520 mm up</td></tr>
+<tr><td>Top of the front headrest</td><td>1085 mm up</td></tr>
+<tr><td>Top of the rear seat's cushion</td><td>About 470 mm up</td></tr>
+<tr><td>Hood over the instruments</td><td>410 mm wide</td></tr>
+<tr><td>Instruments</td><td>305 × 120 mm</td></tr>
+<tr><td>Clock unit</td><td>110 × 42 mm</td></tr>
+<tr><td>Each middle vent</td><td>92 × 48 mm</td></tr>
+<tr><td>Heater panel</td><td>212 × 55 mm</td></tr>
+<tr><td>Lighter</td><td>36 mm across</td></tr>
+<tr><td>Ashtray</td><td>122 × 30 mm</td></tr>
+</table></div>
+
+
+<h2>Colours and materials</h2>
+<p>Sampled from photos, so the light affects them. The brochure's inks shift blue.</p>
+<p>From the car itself: <span class="sw" style="background:#D52F22"></span><code>#D52F22</code> paint in even light · <span class="sw" style="background:#B9261D"></span><code>#B9261D</code> paint, darker · <span class="sw" style="background:#282823"></span><code>#282823</code> bumper · <span class="sw" style="background:#979793"></span><code>#979793</code> wheel · <span class="sw" style="background:#871E20"></span><code>#871E20</code> tail lamp, red · <span class="sw" style="background:#8F431D"></span><code>#8F431D</code> tail lamp, amber, unlit · <span class="sw" style="background:#B8B9B4"></span><code>#B8B9B4</code> seat cloth, on average · <span class="sw" style="background:#121314"></span><code>#121314</code> seat vinyl · <span class="sw" style="background:#323535"></span><code>#323535</code> door trim</p>
+<p>From brochures: <span class="sw" style="background:#ECBA55"></span><code>#ECBA55</code> figures · <span class="sw" style="background:#BF8421"></span><code>#BF8421</code> needles · <span class="sw" style="background:#56738F"></span><code>#56738F</code> blue-grey dashboard · <span class="sw" style="background:#D9D1CE"></span><code>#D9D1CE</code> cream dashboard</p>
+<ul>
+<li><strong>Dashboard:</strong> brochures show blue-grey and cream. The red car's looks dark grey through the windscreen. Use the door trim's colour.</li>
+<li><strong>Grain:</strong> the dashboard, wheel and door tops have a leather-like grain and little gloss. The panels round the vents and heater are smoother and darker.</li>
+<li><strong>Paint:</strong> plain red, glossy, no metallic. Mazda had a Pure Red, code NP, in America in 1986 and 1987 [11]. I don't know if this is the same.</li>
+</ul>
+
+
+<h2>How it works</h2>
+<ul>
+<li><strong>Engine:</strong> 1296 cm³, four cylinders, carburettor, 68 hp. Front-wheel drive. 0 to 100 km/h in 12.4 seconds [1].</li>
+<li><strong>Gears:</strong> five and reverse. The usual pattern, with reverse at the lower right, is a guess: I couldn't read the knob.</li>
+<li><strong>Fuel:</strong> 45 litres of ordinary petrol. It used 5.5 litres per 100 km at a steady 90 [1].</li>
+<li><strong>Electricity:</strong> 12 volts, 50 Ah battery, 55 A alternator [1].</li>
+<li><strong>Getting in at night:</strong> lift the door handle, and the keyhole lights up green for 15 seconds. When the door is shut, an orange lamp by the ignition lock stays on for 15 seconds. This is in the 1987 brochure, from the LX up [3].</li>
+<li><strong>No warning if you leave the lamps on.</strong> Only the GLX had one [1]. The battery then runs flat.</li>
+<li><strong>Lamps in daylight:</strong> required in Norway on all cars from 1988 [12].</li>
+<li><strong>Rear fog lamp</strong> and <strong>rear window heater</strong> each have a lamp to show they are on.</li>
+</ul>
+
+<h3>Fuses</h3>
+<p>This list is for an American 323 from 1988 [7], so ours may differ. The figures are in amperes. The photographed car also has a block with 80, 60, 30 and 30 A main fuses in the engine bay, by the left strut.</p>
+<div class="wrap"><table>
+<tr><td>Stop or horn 15</td><td>Engine 15</td><td>Hazard 15</td></tr>
+<tr><td>Meter 10</td><td>Rear window 20</td><td>Tail 15</td></tr>
+<tr><td>Audio 15</td><td>Room 10</td><td>Wiper 15</td></tr>
+<tr><td>Cooling fan 20</td><td>Rear wiper 10</td><td>Air conditioner 15</td></tr>
+<tr><td>Power window 30</td><td>Door lock 30</td><td>Sunroof 15</td></tr>
+</table></div>
+
+
+<h3>Number plate</h3>
+<ul>
+<li>Two letters and five digits since 1971 [13]. Black on white in the photos.</li>
+<li>The design stayed the same from 1971 to 2002 [14], so don't use today's letters.</li>
+<li>There was a yearly sticker on the plate from 1993 to 2012, in turn red, blue and yellow [14]. I couldn't find the colour for 1994.</li>
+<li>Letters for Tromsø, nearest to where our valley is set: ZC, ZE, ZH, ZK, ZL, FC [13]. The list is a current one, so some may be newer than 1994.</li>
+<li>Make up the digits, and don't copy the plates in the photos.</li>
+</ul>
+
+
+<h2>What could become a puzzle</h2>
+<p>None of this is in the game. It is what the real one gives us to work with.</p>
+<div class="wrap"><table>
+<tr><th>What it has</th><th>What it could do</th></tr>
+<tr><td>Two distance counters</td><td>Six digits and four digits that can hold a number. The trip counter can be reset</td></tr>
+<tr><td>Clock with HOUR, MIN and RESET</td><td>Can be wrong, or stopped at a time. It loses the time if the battery is disconnected</td></tr>
+<tr><td>Radio</td><td>A frequency or a cassette left in it</td></tr>
+<tr><td>Fuses and warning lamps</td><td>A circuit that is dead, and which lamps go out with it</td></tr>
+<tr><td>Flat battery</td><td>The lamps were left on. The garage has power</td></tr>
+<tr><td>Four sliders, three knobs or stalks</td><td>A combination to set</td></tr>
+<tr><td>Places to hide things</td><td>Glovebox with a lock, ashtray, coin tray, sun visor, door pocket, under the seat, tool box, under the spare wheel</td></tr>
+<tr><td>Keys</td><td>Door, tailgate, ignition and glovebox have locks. One key or several isn't known</td></tr>
+<tr><td>Engine heater</td><td>The timer on the wall is there already</td></tr>
+</table></div>
+
+
+<h2>Photos</h2>
+<p>These belong to others, so they are only linked. Photos in adverts disappear, so look at them soon.</p>
+<div class="wrap"><table>
+<tr><th>Shows</th><th>Link</th><th>Which car, and what for</th></tr>
+<tr><td>Front, from its left</td><td><a href="https://images.finncdn.no/dynamic/1280w/2023/9/vertical-0/04/9/318/312/519_334109099.jpg">red car</a></td><td>Exact car. Grille, bonnet, dark dashboard</td></tr>
+<tr><td>Front, straight on</td><td><a href="https://images.finncdn.no/dynamic/1280w/2023/9/vertical-0/04/9/318/312/519_1250420240.jpg">red car</a></td><td>Exact car. Front layout</td></tr>
+<tr><td>Front, from its right</td><td><a href="https://images.finncdn.no/dynamic/1280w/2023/9/vertical-0/04/9/318/312/519_1124302931.jpg">red car</a></td><td>Exact car. Lamps, bumper, wheel</td></tr>
+<tr><td>Right side</td><td><a href="https://images.finncdn.no/dynamic/1280w/2023/9/vertical-0/04/9/318/312/519_295461416.jpg">red car</a></td><td>Exact car. Proportions</td></tr>
+<tr><td>Rear</td><td><a href="https://images.finncdn.no/dynamic/1280w/2023/9/vertical-0/04/9/318/312/519_706866147.jpg">red car</a></td><td>Exact car. Lamps, badges, wiper</td></tr>
+<tr><td>Front seats</td><td><a href="https://images.finncdn.no/dynamic/1280w/2023/9/vertical-0/04/9/318/312/519_1415991145.jpg">red car</a></td><td>Exact car. <strong>The best one for the cloth</strong>, belts and handbrake</td></tr>
+<tr><td>Engine</td><td><a href="https://images.finncdn.no/dynamic/1280w/2023/9/vertical-0/04/9/318/312/519_1576768993.jpg">one</a>, <a href="https://images.finncdn.no/dynamic/1280w/2023/9/vertical-0/04/9/318/312/519_1797741684.jpg">two</a>, <a href="https://images.finncdn.no/dynamic/1280w/2023/9/vertical-0/04/9/318/312/519_1453442574.jpg">three</a></td><td>Exact car. Air filter, battery, main fuses</td></tr>
+<tr><td>Rust</td><td><a href="https://images.finncdn.no/dynamic/1280w/2023/9/vertical-0/04/9/318/312/519_1008695692.jpg">red car</a></td><td>Exact car. Bumper corner</td></tr>
+<tr><td>Dashboard, large</td><td><a href="https://autocatalogarchive.com/wp-content/uploads/2022/03/Mazda-323-1985-NL.pdf">1985 brochure</a>, pages 6 and 7</td><td>GLX, same year group. <strong>The best one for symbols and labels</strong></td></tr>
+<tr><td>Dashboard, LX</td><td><a href="https://autocatalogarchive.com/wp-content/uploads/2023/06/Mazda-323-1987-NL.pdf">1987 brochure</a>, page 9</td><td>Right trim, later year. The best one for the layout</td></tr>
+<tr><td>Inside, through the door</td><td><a href="https://autocatalogarchive.com/wp-content/uploads/2023/06/Mazda-323-1987-NL.pdf">1987 brochure</a>, pages 10, 11 and 19</td><td>GLX, and an LX in cream</td></tr>
+<tr><td>Outline from four sides</td><td><a href="https://autocatalogarchive.com/wp-content/uploads/2022/03/Mazda-323-1985-NL.pdf">1985 brochure</a>, page 18</td><td>Exact body. The source for the measures</td></tr>
+<tr><td>Dashboard from the driver's door</td><td><a href="https://images.finncdn.no/dynamic/1280w/item/456824022/0964cb34-3d5e-4c46-90eb-beeb65713d32">white car</a></td><td>1989, 1.6. Knob and buttons on the left. It has a rev counter, ours doesn't</td></tr>
+<tr><td>Rear seat</td><td><a href="https://images.finncdn.no/dynamic/1280w/item/456824022/bc41306a-5468-4097-8c77-0be0ea9dcf6e">white car</a></td><td>1989. Shape of the seat, belts and side panels</td></tr>
+</table></div>
+
+
+<h2>What we don't know</h2>
+<ul>
+<li>What the dashboard of the exact car looks like up close. The layout is from the 1985 GLX and the 1987 LX.</li>
+<li>Whether a 1986 LX had the small badge on the steering wheel. The photo of it is from 1987.</li>
+<li>The order of the warning lamps, apart from the battery.</li>
+<li>The right end of the dashboard, the pedals, the underside, and the ceiling lamp of an LX.</li>
+<li>Which equipment cars sold in Norway had, and what one cost used in 1994.</li>
+<li>The size of a number plate in 1994, and the colour of its sticker. Today's is 520 × 110 mm [14].</li>
+<li>Where the socket for an engine heater would be.</li>
+<li>How it sounds: starter, engine, doors and indicators. I haven't looked for recordings yet.</li>
+<li>What shape the fuse box inside has, and exactly where it is.</li>
+</ul>
+
+
+<h2>Before building</h2>
+<p>Three things to decide:</p>
+<ol><li>Where it stands. The garage has room for it, but is empty in the game today.</li>
+<li>How much works: only the look, doors that open, or lamps, radio and instruments too. If you can sit in it, the inside needs most of the work.</li>
+<li>What it is called. Our props have made-up makers, so both name and badges need replacing.</li></ol>
+
+<h2>Sources</h2>
+<ol>
+<li><a href="https://autocatalogarchive.com/wp-content/uploads/2022/03/Mazda-323-1985-NL.pdf">Mazda 323 brochure</a>, Dutch, August 1985, 18 pages. Dashboard on 6 and 7, seats on 8 to 11, equipment on 17, outline and data on 18.</li>
+<li><a href="https://autocatalogarchive.com/wp-content/uploads/2022/03/Mazda-323-1986-NL.pdf">Mazda 323 diesel folder</a>, Dutch, August 1986. The same body, with another engine.</li>
+<li><a href="https://autocatalogarchive.com/wp-content/uploads/2023/06/Mazda-323-1987-NL.pdf">Mazda 323 brochure</a>, Dutch, June 1987, after the facelift. Equipment list on page 21. It says that details vary between countries.</li>
+<li><a href="https://www.finn.no/mobility/item/318312519">Norwegian advert</a>, red 323 1.3, 1986, three doors.</li>
+<li>Mazbook, a repair book, partly in Russian: <a href="https://www.mazbook.ru/img/familia/0353.webp">measures</a>, <a href="https://www.mazbook.ru/img/familia/0354.webp">weights</a>, <a href="https://www.mazbook.ru/en/Familia/BF/main/data/detalnye-tehnicheskie-harakteristiki-avtomobilya">data</a>, <a href="https://www.mazbook.ru/en/Familia/BF/electrics/schemes/obschaya-shema-elektrooborudovaniya-s-dvigatelyami-e1-e3-e5">list of circuits</a>.</li>
+<li><a href="https://www.finn.no/mobility/item/456824022">Norwegian advert</a>, white 323 1.6, 1989, three doors. Sold new in Norway.</li>
+<li><a href="https://www.carfusebox.com/mazda-323-1988-fuse-boxblock-circuit-breaker-diagram/">CarFuseBox</a>, fuses of a 1988 323. It names no source.</li>
+<li><a href="https://de.wikipedia.org/wiki/Mazda_323">German Wikipedia</a> on the 323. It gives August 1987 for the facelift, and the English one February 1987.</li>
+<li><a href="https://bestsellingcarsblog.com/1990/01/norway-1980-1989-vw-golf-and-ford-sierra-dominate/">Best Selling Cars Blog</a>, Norway in the 1980s.</li>
+<li><a href="https://www.klikk.no/motor/bil/syv-bilklassikere-som-har-betydd-mye-for-mange-nordmenn-7486149">Klikk.no</a>, on seven cars that meant a lot to Norwegians.</li>
+<li><a href="https://importarchive.com/mazda/323/1986-1989">ImportArchive</a>, American paint codes.</li>
+<li><a href="https://swov.nl/nl/publicatie/effects-accidents-compulsory-use-daytime-running-lights-cars-norway">SWOV</a>, entry for a study of the Norwegian rule. I only read a summary in the search results.</li>
+<li><a href="https://snl.no/norske_bilkjennetegn">Store norske leksikon</a> on Norwegian number plates.</li>
+<li><a href="https://en.wikipedia.org/wiki/Vehicle_registration_plates_of_Norway">English Wikipedia</a> on the same.</li>
+</ol>
+</main></body></html>
