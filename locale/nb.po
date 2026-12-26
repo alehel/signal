@@ -202,9 +202,6 @@ msgstr "FJÆR UNDER SPENN"
 msgid "Do not loosen"
 msgstr "Må ikke løsnes"
 
-msgid "ENGINE HEATER"
-msgstr "MOTORVARMER"
-
 msgid "QUIET ZONE"
 msgstr "STILLE SONE"
 

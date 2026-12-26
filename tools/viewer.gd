@@ -101,6 +101,17 @@ const REPORTS := {
 		"under-the-seat": ["office chair", -35.0, 10.0, 3.0, Vector3(0.0, 0.39, 0.02)],
 		"foot-support": ["office chair", 20.0, -35.0, 5.0, Vector3(0.0, 0.07, 0.24)],
 	},
+	"engine_heater": {
+		"front": ["engine heater", 0.0, -8.0, 2.2, Vector3(0.0, 1.10, 0.05)],
+		"from-the-right": ["engine heater", 42.0, -16.0, 2.2, Vector3(0.0, 1.10, 0.05)],
+		"from-the-left": ["engine heater", -42.0, -16.0, 2.2, Vector3(0.0, 1.10, 0.05)],
+		"timer": ["engine heater", 0.0, -14.0, 8.0, Vector3(0.0, 1.45, 0.06)],
+		"dial": ["engine heater", 0.0, -4.0, 24.0, Vector3(0.0, 1.391, 0.09)],
+		"right-side": ["engine heater", 90.0, -4.0, 8.0, Vector3(0.0, 1.43, 0.07)],
+		"left-side": ["engine heater", -80.0, -4.0, 8.0, Vector3(0.0, 1.43, 0.07)],
+		"above": ["engine heater", 0.0, -62.0, 8.0, Vector3(0.0, 1.45, 0.08)],
+		"connector": ["engine heater", 25.0, 25.0, 9.0, Vector3(-0.05, 0.71, 0.04)],
+	},
 	"coffee_maker": {
 		"front": ["coffee maker", 0.0, -8.0, 1.25],
 		"above": ["coffee maker", 0.0, -89.0, 1.25],
