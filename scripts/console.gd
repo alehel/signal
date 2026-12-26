@@ -84,7 +84,7 @@ var aim := START
 var freq := 13000
 var printed := false
 var powered := true       ## Whether the dish has power.
-var seated := false       ## Whether you sit at it. It only locks on to the signal while you do.
+var seated := false       ## Whether you sit at it. It only locks on to the signal, and goes on from there, while you do.
 var hover := Vector2.INF  ## The place on the screen that is pointed at, or INF.
 var keys := Vector2.ZERO  ## Which arrow keys are held down: right and up are positive.
 
@@ -387,11 +387,11 @@ func _process(delta: float) -> void:
 			if _t >= SENT_SEC and _t - delta < SENT_SEC:
 				synth.glyph(_answer())
 			if _t > SENT_SEC + ANSWER_SEC:
-				if _star == MISSING:
+				if _star != MISSING:
+					_go("ask")
+				elif seated:  # or it waits with its answer until you are back
 					state = "done"
 					locked.emit()
-				else:
-					_go("ask")
 		"on":
 			_steer(delta)
 			var still := keys == Vector2.ZERO and _held == ""
@@ -399,9 +399,9 @@ func _process(delta: float) -> void:
 			if _lock > LOCK_SEC:
 				_go("locked")
 		"locked":
-			# The dish finds the last bit by itself.
+			# The dish finds the last bit by itself. If you got up meanwhile, it waits for you.
 			aim = aim.lerp(TARGET, 1.0 - exp(-2.0 * delta))
-			if _t > LOCKED_SEC:
+			if _t > LOCKED_SEC and seated:
 				state = "done"
 				locked.emit()
 	if is_on():
