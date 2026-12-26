@@ -26,6 +26,7 @@ RADIUS = 6371000.0
 BEND = 0.87 / (2 * RADIUS)
 NEAR, FAR = 240.0, 45000.0
 STEP = 0.1           # Degrees.
+FINE = 4             # What covers the ground is noted this many times in a step, or shores would look like stairs.
 LOW, HIGH = -10.0, 24.0
 WIDE, TALL = round(360 / STEP), round((HIGH - LOW) / STEP)
 GRID, SPACE = 23, 20.0  # The ground nearby: this many points to each side of the middle, this far apart.
@@ -184,25 +185,28 @@ def look(column):
     """What is in sight in one direction, from the bottom up, and how high the skyline is."""
     way = math.radians(column * STEP)
     east, north = math.sin(way), math.cos(way)
-    rows, top, last, r = [], LOW, None, NEAR
+    fars, top, last, r = [], LOW, None, NEAR
     seen = 0
     while r < FAR:
         up = height(east * r, north * r, r * 0.0016)
         angle = math.degrees(math.atan2(up - eye - r * r * BEND, r))
-        if angle > top or not rows:
+        if angle > top or not fars:
             before = top
-            while seen < TALL and LOW + (seen + 0.5) * STEP <= max(angle, LOW + STEP):
-                part = (LOW + (seen + 0.5) * STEP - before) / max(angle - before, 1e-6)
-                far = last + (r - last) * min(max(part, 0), 1) if last else r
-                rows.append(spot(east * far, north * far, far))
+            while seen < TALL * FINE and LOW + (seen + 0.5) * STEP / FINE <= max(angle, LOW + STEP):
+                part = (LOW + (seen + 0.5) * STEP / FINE - before) / max(angle - before, 1e-6)
+                fars.append(last + (r - last) * min(max(part, 0), 1) if last else r)
                 seen += 1
             top = max(top, angle)
             last = r
         else:
             last = None
         r *= 1.008
-    while len(rows) < TALL:
-        rows.append(rows[-1])  # so that nothing of the sky mixes into the ridge
+    while len(fars) < TALL * FINE:
+        fars.append(fars[-1])  # so that nothing of the sky mixes into the ridge
+    rows = []
+    for row in range(0, TALL * FINE, FINE):
+        spots = [spot(east * far, north * far, far) for far in fars[row:row + FINE]]
+        rows.append((spots[FINE // 2][0], tuple(round(sum(kinds[k] for _, kinds in spots) / FINE) for k in range(3))))
     return rows, top
 
 

@@ -10,8 +10,9 @@ extends Node
 
 const LEVEL := 0.5          ## How loud the files are made, as a part of what their recipes say, so that there is room for all of it.
 const GAIN := 1.28 / LEVEL  ## overall loudness
-const LOOPS := {"music/menu": 68.0, "music/drone": 4.0, "music/drone_warm": 4.0, "computer/hiss": 3.0}  ## Seconds. Their files are a little longer, so that the join isn't heard: see _load_all().
+const LOOPS := {"music/menu": 68.0, "music/drone": 4.0, "music/drone_warm": 4.0, "computer/hiss": 3.0, "outdoors/wind": 18.0}  ## Seconds. Their files are a little longer, so that the join isn't heard: see _load_all().
 const MENU_MUSIC := -5.3    ## In dB. Takes the drone in it to the level of the one here.
+const WIND := 0.10          ## Outdoors, in a wind of 6 m/s.
 const DRONE := 0.2
 const DRONE_WARM := 0.067
 
@@ -31,6 +32,9 @@ var _w_target := 0.0
 var _started := false
 var _hiss: AudioStreamPlayer  ## The receiver, when there is nothing to hear.
 var _hiss_lin := 0.0
+var _wind: AudioStreamPlayer
+var _wind_lin := 0.0        ## How much of it you hear,
+var _gust := 1.0            ## and how hard it blows.
 
 
 func _ready() -> void:
@@ -58,6 +62,9 @@ func _ready() -> void:
 	_hiss = AudioStreamPlayer.new()
 	_hiss.bus = "Effects"
 	add_child(_hiss)
+	_wind = AudioStreamPlayer.new()
+	_wind.bus = "Effects"
+	add_child(_wind)
 
 
 ## So that nothing has to be loaded in the middle of the game.
@@ -116,6 +123,7 @@ func set_volume(bus: String, v: float) -> void:
 ## Holds the effects that are sounding, and lets them go on from there.
 func hold_effects(on: bool) -> void:
 	_hiss.stream_paused = on
+	_wind.stream_paused = on
 	for p in _players:
 		if on and p.playing and p.bus == "Effects":
 			p.stream_paused = true
@@ -235,6 +243,17 @@ func hiss(v: float) -> void:
 		_hiss.play()
 
 
+## The wind outdoors. `v` is how much of it you hear, from 0 to 1, and `gust` how hard it blows: 1 is the mean. Goes
+## on until `v` is set to 0.
+func wind(v: float, gust: float) -> void:
+	_wind_lin = v
+	_gust = gust
+	if v > 0.0 and not _wind.playing:
+		_wind.stream = _sounds["outdoors/wind"]
+		_wind.volume_db = -80.0
+		_wind.play()
+
+
 ## A matrix printer at work: line after line, for `sec` seconds.
 func printer(sec: float, v := 0.09) -> void:
 	for i in int(sec / 0.4):
@@ -344,6 +363,14 @@ func _process(delta: float) -> void:
 		_hiss.volume_db = linear_to_db(maxf(now, 0.00001))
 		if _hiss_lin == 0.0 and now < 0.0005:
 			_hiss.stop()
+	if _wind.playing:
+		# Twice the wind is more than twice as loud, and a little higher.
+		var goal := _wind_lin * WIND * GAIN * lerpf(0.25, 1.0, pow(_gust, 1.5))
+		var now := lerpf(db_to_linear(_wind.volume_db), goal, minf(1.0, delta * 3.0))
+		_wind.volume_db = linear_to_db(maxf(now, 0.00001))
+		_wind.pitch_scale = lerpf(0.88, 1.0, _gust)
+		if _wind_lin == 0.0 and now < 0.0005:
+			_wind.stop()
 	if _started:
 		var k := minf(1.0, delta / 0.9)
 		_d_lin += (_d_target - _d_lin) * k

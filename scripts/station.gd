@@ -168,7 +168,8 @@ var phone := "ringing":
 var beat := 0.0
 
 var dishes: Array[Node3D] = []  ## The towers of all three. The first is the big one.
-var _dish_head: Node3D  ## The part of the big one that tips.
+var _dish_turret: Node3D  ## The part of the big one that turns,
+var _dish_head: Node3D  ## and the part of that that tips.
 var _printer: Printer
 var _telephone: Telephone
 var _rang := -10.0  ## When it last rang.
@@ -199,6 +200,7 @@ var sky := NightSky.new()  ## What is up there, and where.
 var grounds := Grounds.new(self)  ## The way to the big dish,
 var power := Power.new(self)      ## and where that gets its power.
 var front_door: FrontDoor
+var wind_gauge := WindGauge.new(self)
 var wilds := Wilds.new(self)  ## The ground close by, and what grows on it.
 var skyline := Skyline.new(sky)  ## The land against it.
 var _moon: DirectionalLight3D
@@ -421,14 +423,14 @@ func show_on_screen(picture: Texture2D) -> void:
 
 ## Turns the big dish to a place in the sky: right ascension in hours, declination in degrees.
 func aim_dish(at: Vector2) -> void:
-	_aim(dishes[0], _dish_head, at)
+	_aim(_dish_turret, _dish_head, at)
 
 
 ## Turns a telescope to a place in the sky: right ascension in hours and declination.
-func _aim(tower: Node3D, head: Node3D, at: Vector2) -> void:
+func _aim(turret: Node3D, head: Node3D, at: Vector2) -> void:
 	var way := sky.place(at.x, at.y)
-	tower.rotation.y = atan2(way.x, way.z)
-	head.rotation.x = minf(acos(way.y), deg_to_rad(86.0))  # it can't look into the ground
+	turret.rotation.y = atan2(way.x, way.z) - (turret.get_parent() as Node3D).rotation.y
+	head.rotation.x = minf(acos(way.y), deg_to_rad(80.0))  # it can't look into the ground
 
 
 ## The page with the thread, `part` of the way out of the printer. At 0 only the blank edge
@@ -499,6 +501,8 @@ func _process(delta: float) -> void:
 		led.mat.emission_energy_multiplier = 0.0 if is_off else 1.0 if sin(_t * led.rate + led.phase) > -0.2 else 0.1
 	_rack.sway(maxf(0.15, beat), _t, delta)
 	_clock.tick(_t)
+	wilds.tick(delta)
+	wind_gauge.tick(wilds.gust(Rooftop.MAST), delta)
 
 
 # --- the room ---
@@ -780,8 +784,7 @@ func _build_outside() -> void:
 	add_child(skyline)
 	wilds.build()
 	var first := _parts.size()
-	_dish_head = _build_dish(DISH_AT, DISH, true).head
-	_moving.append(_dish_head)
+	_build_dish(DISH_AT, DISH, true)
 	for i in DISHES.size():
 		_build_dish(DISHES[i], SMALL[i], false)
 	EstateCar.new(self).build(_on_wall(_on_ground(CAR_AT), CAR_TURN))
@@ -894,10 +897,16 @@ func _on_ground(at: Vector2, up := 0.0) -> Vector3:
 func _build_dish(at: Vector2, r: float, fine: bool) -> RadioTelescope:
 	var telescope := RadioTelescope.new(self, r, fine)
 	var tower := _on_wall(_on_ground(at, -0.05), 0.0)
+	var first := sky.place(Console.TARGET.x, Console.TARGET.y)
+	tower.rotation.y = atan2(first.x, first.z)  # so that they all fall the same way in ruin.gd
 	telescope.build(tower)
-	_aim(tower, telescope.head, Console.TARGET)
+	_aim(telescope.turret, telescope.head, Console.TARGET)
 	dishes.append(tower)
 	_moving.append(tower)
+	if fine:
+		_dish_turret = telescope.turret
+		_dish_head = telescope.head
+		_moving.append_array([_dish_turret, _dish_head])
 	if telescope.lamp:
 		_leds.append({"mat": telescope.lamp, "rate": 1.6, "phase": 0.0, "needs_power": true})  # it blinks slowly
 	return telescope
@@ -1066,7 +1075,7 @@ func _build_lights() -> void:
 	# Haze over the far landscape; far too thin to show indoors.
 	env.fog_enabled = true
 	env.fog_light_color = HAZE
-	env.fog_density = 0.0045
+	env.fog_density = 0.0012  # about as much as in LAND in skyline.gd, where the two meet
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -1131,7 +1140,7 @@ func _led(at: Vector3, c: Color, rate: float, parent: Node3D) -> StandardMateria
 ## The needles never stop, and their shadows are too small to see. The chair turns as you sit down,
 ## and its shadow is hardly in view.
 func _casts_shadow(root: Node3D) -> bool:
-	return root in [self, _telephone.handset, _telephone.rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers()
+	return root in [self, _telephone.handset, _telephone.rest_cord, _dish_turret, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers()
 
 
 ## Shaders are compiled the first time something is drawn with them, and the

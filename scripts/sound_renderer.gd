@@ -7,6 +7,8 @@ extends RefCounted
 ##            [pitch in Hz, kind, volume, attack, length (0 = held), start (0 if left out)].
 ##   drive    Bends the tops of the waves, so that it sounds louder than it is. Left out if it shouldn't.
 ##   loop     Whether it goes on and on. Synth.LOOPS needs a line for it too.
+##   blend    For a loop of noise: over this many seconds its start is mixed with what would come after its end, so that
+##            the join isn't heard.
 ##   seed     Another number gives other noise. 0 if left out. Only for "noise" and "deep noise".
 ##
 ## The kinds of part:
@@ -57,8 +59,13 @@ static func render(recipe: Dictionary) -> PackedFloat32Array:
 	var sound := PackedFloat32Array()
 	var job := {"spec": recipe}
 	var n := int(recipe.length * RATE)
-	for start in range(0, n, PIECE):
-		sound.append_array(_render_piece(job, start, mini(n, start + PIECE)))
+	var blend := int(recipe.get("blend", 0.0) * RATE)
+	for start in range(0, n + blend, PIECE):
+		sound.append_array(_render_piece(job, start, mini(n + blend, start + PIECE)))
+	for i in blend:
+		var k := float(i) / blend
+		sound[i] = sound[i] * sqrt(k) + sound[n + i] * sqrt(1.0 - k)
+	sound.resize(n)
 	return sound
 
 

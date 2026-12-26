@@ -543,6 +543,31 @@ static func lathe(profile: Array, segs := 28) -> Array:
 	return st.commit_to_arrays()
 
 
+## Colours a mesh from grid() or lathe(), which is `across` cells wide: shade(row, cell, point) gives
+## the colour of each corner.
+static func tinted(mesh: Array, across: int, shade: Callable) -> Array:
+	var verts: PackedVector3Array = mesh[Mesh.ARRAY_VERTEX]
+	var colors := PackedColorArray()
+	for v in verts.size():
+		colors.append(shade.call(v / 6 / across, v / 6 % across, verts[v]))
+	mesh[Mesh.ARRAY_COLOR] = colors
+	return mesh
+
+
+## Many square bars in one mesh, without ends. Each is [from, to, radius].
+static func struts(list: Array) -> Array:
+	var st := _begin()
+	for s: Array in list:
+		var dir: Vector3 = (s[1] - s[0]).normalized()
+		var x := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
+		for i in 4:
+			var a: Vector3 = x.rotated(dir, i * PI * 0.5)
+			var b: Vector3 = x.rotated(dir, (i + 1) * PI * 0.5)
+			var n := (a + b).normalized()
+			_quad(st, s[0] + a * s[2], s[0] + b * s[2], s[1] + b * s[2], s[1] + a * s[2], n, n, n, n)
+	return st.commit_to_arrays()
+
+
 ## Like lathe, but gentle bends in the profile are shaded smoothly and sharp ones stay
 ## crisp. `flats` leaves the sides flat, for things with few of them, like a pencil.
 static func turned(profile: Array, segs := 32, flats := false) -> Array:

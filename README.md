@@ -402,7 +402,7 @@ Each folder in `sounds/` has a script with the same name in `tools/sounds/`, wit
 | `computer` | The station's computer before the signal: keys, the modem, the receiver |
 | `glyphs` | The voice of each glyph |
 | `music` | The drone, the swell, and the music of the menu |
-| `outdoors` | The gate and its lock, the power cabinet |
+| `outdoors` | The wind, the gate and its lock, the power cabinet |
 | `ruin` | The end of the world |
 | `signal` | What happens on the monitor: right and wrong, your touch, the swarm |
 | `station` | Inside the house: the phone, the printer, doors, drawers, lights |

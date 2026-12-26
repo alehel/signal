@@ -26,6 +26,9 @@ const WINGS: Array[Rect2] = [Rect2(-2.75, -0.85, 15.3, 8.2), Rect2(-2.75, 7.35, 
 ## and its corners.
 const EDGE: PackedVector2Array = [Vector2(-2.75, -0.85), Vector2(12.55, -0.85), Vector2(12.55, 7.35), Vector2(5.75, 7.35),
 	Vector2(5.75, 10.95), Vector2(-2.75, 10.95)]
+const MAST := Vector2(-2.49, 10.69)  ## Where the wind is measured.
+const SPOUTS := [1.9, 6.6]  ## Holes through the front of it, for the rain: their x.
+const SET_BACK := 0.06      ## How deep the window and the big door are in the wall.
 const PARAPET := Vector2(0.2, 0.95)  ## How thick and high it is.
 
 var _st: Station
@@ -171,6 +174,8 @@ func _build_roof() -> void:
 	_st.enter_room("roof", Quarters.ROOF)
 	var n := _st._here
 	var render := _st._grained(Color("a3a496"), "plaster", 3.0)
+	render.vertex_color_use_as_albedo = true
+	render.vertex_color_is_srgb = true
 	var zinc := _st._mat(Color("8d979c"), 0.85)
 	var wood := _st._grained(Color("8a7d68"), "wood", 3.0)
 	var dark := _st._mat(Color("34383a"), 0.7)
@@ -190,10 +195,19 @@ func _build_roof() -> void:
 			for run in runs:
 				if run[3] - run[2] > 0.001:
 					_facet(n, Vector3(run[0], HEIGHT, run[2]), Vector3(run[1], HEIGHT, run[2]), Vector3(run[1], HEIGHT, run[3]), Vector3(run[0], HEIGHT, run[3]), Vector3.UP, felts[strip % 2])
-					if run[2] == z:
-						_st._box(Vector3(run[1] - run[0], 0.006, 0.05), Vector3((run[0] + run[1]) * 0.5, HEIGHT + 0.002, z), dark, n, 0.0)
+					if run[2] == z and z > wing.position.y:  # not at the wall, or it would stick out through it
+						_st._box(Vector3(run[1] - run[0], 0.006, [0.022, 0.034, 0.028][strip % 3]), Vector3((run[0] + run[1]) * 0.5, HEIGHT + 0.002, z), dark, n, 0.0)
 			z = to
 			strip += 1
+
+	# Where one length of felt ends and the next begins, and two drains, with a grating over each.
+	for i in 7:
+		_st._box(Vector3(0.03, 0.006, 0.96), Vector3(fmod(i * 4.7, 11.0) - 1.6, HEIGHT + 0.002, i + 0.15 + 0.5), dark, n, 0.0)
+	for at: Vector2 in [Vector2(9.6, 3.2), Vector2(0.4, 2.1)]:
+		_st._cylinder(0.16, 0.008, Vector3(at.x, HEIGHT + 0.004, at.y), dark, n, -1.0, 20)
+		for i in 6:
+			var way := Vector3.RIGHT.rotated(Vector3.UP, i * PI / 6.0)
+			_st._mesh(Shapes.tube([Vector3(at.x, HEIGHT + 0.01, at.y) - way * 0.09, Vector3(at.x, HEIGHT + 0.07, at.y), Vector3(at.x, HEIGHT + 0.01, at.y) + way * 0.09], 0.005, 2, 5), zinc, Vector3.ZERO, n)
 
 	# The parapet, under a metal cap, and the outside of the walls below it.
 	var thick := PARAPET.x
@@ -211,8 +225,17 @@ func _build_roof() -> void:
 		var mid := (from + to) * 0.5 + inward * thick * 0.5
 		var long := from.distance_to(to)
 		var is_across := absf(along.x) > 0.5
+		if i == 0:
+			mid += inward * 0.01  # behind the wall that _build_front() makes
 		_st._box(Vector3(long, tall + 0.4, thick) if is_across else Vector3(thick, tall + 0.4, long), Vector3(mid.x, HEIGHT + tall * 0.5 - 0.2, mid.y), render, n, 0.0)
-# The cap sticks out a little on both sides, and is mitred at the corners.
+		# The felt goes up it on the inside, under a strip of metal.
+		var foot_a := a + (Vector2(-before.y, before.x) + inward) * (thick + 0.006)
+		var foot_b := b + (inward + Vector2(-next.y, next.x)) * (thick + 0.006)
+		var foot := (foot_a + foot_b) * 0.5
+		var run_long := foot_a.distance_to(foot_b)
+		for piece: Array in [[0.20, 0.012, 0.10, dark], [0.03, 0.018, 0.20, zinc]]:
+			_st._box(Vector3(run_long, piece[0], piece[1]) if is_across else Vector3(piece[1], piece[0], run_long), Vector3(foot.x, HEIGHT + piece[2], foot.y), piece[3], n, 0.0)
+		# The cap sticks out a little on both sides, and is mitred at the corners.
 		var turned := Vector2(-before.y, before.x) + inward
 		var turning := inward + Vector2(-next.y, next.x)
 		var cap := func(at: Vector2, corner: Vector2, deep: float, up: float) -> Vector3:
@@ -263,30 +286,20 @@ func _build_roof() -> void:
 		_st._box(Vector3(0.05, 0.03, 2.2), Vector3(x, HEIGHT + 0.015, OUT + 1.2), wood, n, 0.0)
 	for i in 20:
 		_st._box(Vector3(1.1, 0.02, 0.085), Vector3(0, HEIGHT + 0.04, OUT + 0.15 + i * 0.111), wood, n, 0.003)
-	# Vents where the stairhouse begins, and a mast that measures the wind, in the corner.
+	# Vents where the stairhouse begins. The mast in the corner is in models/wind_gauge.gd.
 	for vent in [[-0.35, 0.5, 0.07], [0.25, 0.72, 0.09]]:
 		var at := Vector3(vent[0], HEIGHT, 1.9)
 		_st._cylinder(vent[2] * 1.5, 0.04, at + Vector3(0, 0.02, 0), dark, n)
 		_st._cylinder(vent[2], vent[1], at + Vector3(0, vent[1] * 0.5, 0), zinc, n)
 		_st._mesh(Shapes.lathe([[vent[2] * 1.7, 0.0], [vent[2] * 1.7, 0.03], [0.0, 0.11]], 20), zinc, at + Vector3(0, vent[1] + 0.04, 0), n)
 		_st._cylinder(vent[2] * 0.6, 0.06, at + Vector3(0, vent[1] + 0.02, 0), dark, n)
-	n = _st._here
-	var mast := Vector3(EDGE[5].x + 0.26, HEIGHT, EDGE[5].y - 0.26)
-	_st._rod(mast, mast + Vector3(0, 3.0, 0), 0.022, zinc, n, 0.014)
-	_st._rod(mast + Vector3(-0.3, 2.7, 0), mast + Vector3(0.3, 2.7, 0), 0.009, zinc, n)
-	_st._box(Vector3(0.18, 0.09, 0.006), mast + Vector3(0.36, 2.78, 0), dark, n, 0.0)
-	for i in 3:
-		var arm := Vector3(cos(i * TAU / 3.0), 0, sin(i * TAU / 3.0)) * 0.1
-		_st._rod(mast + Vector3(-0.3, 2.82, 0), mast + Vector3(-0.3, 2.82, 0) + arm, 0.004, zinc, n)
-		_st._ball(0.03, mast + Vector3(-0.3, 2.82, 0) + arm, dark, n, 10)
-	_st._rod(mast + Vector3(-0.3, 2.7, 0), mast + Vector3(-0.3, 2.83, 0), 0.006, zinc, n)
+	_st.wind_gauge.build(_st._on_wall(Vector3(MAST.x, HEIGHT, MAST.y), 0.0))
 	for i in range(front, after):
 		_st._parts[i].layers = Quarters.ROOF | Quarters.STAIRS
 	# What the red lamp throws out through the door.
 	_lamp(Vector3(0, HEIGHT + 1.5, OUT + 0.35), Color("ff6a4a"), 0.22, 2.6)
 
 
-## A flat piece with these four corners, in order, seen from the side that `out` points to.
 ## The wall towards the road, with a hole for the front door. The window of the control room and the
 ## big door of the garage are only made to look at.
 func _build_front(n: Node3D, render: Material) -> void:
@@ -295,26 +308,44 @@ func _build_front(n: Node3D, render: Material) -> void:
 	var right := EDGE[1].x
 	var d: Dictionary = FloorPlan.DOORS["front door"]
 	var gap := FloorPlan.DOORWAY
-	for r: Array in [[left, d.x - gap.x * 0.5, -3.0, HEIGHT], [d.x + gap.x * 0.5, right, -3.0, HEIGHT],
-			[d.x - gap.x * 0.5, d.x + gap.x * 0.5, gap.y, HEIGHT], [d.x - gap.x * 0.5, d.x + gap.x * 0.5, -3.0, 0.0]]:
-		_facet(n, Vector3(r[0], r[2], z), Vector3(r[1], r[2], z), Vector3(r[1], r[3], z), Vector3(r[0], r[3], z), Vector3.FORWARD, render)
+	var garage := Rect2((FloorPlan.ROOMS.garage as Rect2).get_center().x - 1.7, 0.0, 3.4, 2.2)
+	var window := Rect2(-1.2, 1.37, 2.4, 0.95)
+	var streaks := [[-1.28, 1.34, 0.8], [1.28, 1.34, 0.8]]
+	for x in SPOUTS:
+		streaks.append([x, HEIGHT, 1.7])
+	_build_wall(n, render, z, [Rect2(d.x - gap.x * 0.5, 0.0, gap.x, gap.y), garage, window], streaks)
+	for hole: Rect2 in [garage, window]:  # their sides
+		var c := [hole.position, Vector2(hole.end.x, hole.position.y), hole.end, Vector2(hole.position.x, hole.end.y)]
+		for i in 4:
+			var p: Vector2 = c[i]
+			var q: Vector2 = c[(i + 1) % 4]
+			var into := (hole.get_center() - (p + q) * 0.5)
+			_facet(n, Vector3(p.x, p.y, z), Vector3(q.x, q.y, z), Vector3(q.x, q.y, z + SET_BACK), Vector3(p.x, p.y, z + SET_BACK), Vector3(into.x if i % 2 else 0.0, 0.0 if i % 2 else into.y, 0), render)
 	var f := _st._on_wall(Vector3(0, 0, z), PI)  # so x is the other way round here
 	var frame := _st._mat(Color("c9c6b6"), 0.6)
 	var zinc := _st._mat(Color("8d979c"), 0.85)
+	var back := _st._on(f, Vector3(0, 0, -SET_BACK))
+	# Rain that the drains can't swallow runs out here.
+	for x in SPOUTS:
+		_st._cylinder(0.04, 0.14, Vector3(-x, HEIGHT + 0.04, 0.06), zinc, f, -1.0, 12).rotation.x = PI * 0.5
+	# A strip of metal where the plinth begins, and a duct for the cables to the dishes.
+	for r: Vector2 in [Vector2(left, d.x - gap.x * 0.5 - 0.07), Vector2(d.x + gap.x * 0.5 + 0.07, garage.position.x), Vector2(garage.end.x, right)]:
+		_st._box(Vector3(r.y - r.x, 0.02, 0.02), Vector3(-(r.x + r.y) * 0.5, 0.0, 0.01), zinc, f, 0.0)
+	_st._box(Vector3(0.10, 3.2, 0.05), Vector3(-11.9, 1.0, 0.025), zinc, f, 0.004)
 	var warm := _st._flat(Color("8c8459"))
 	var dim := _st._flat(Color("5f5b41"))
 	for s in [-1.0, 1.0]:
-		_st._quad(Vector2(1.14, 0.92), Vector3(s * 0.6, 1.83, 0.004), warm, f)
-		_st._quad(Vector2(1.14, 0.16), Vector3(s * 0.6, 2.21, 0.005), dim, f)  # the blind, pulled up
-		_st._box(Vector3(0.06, 1.02, 0.03), Vector3(s * 1.2, 1.83, 0.015), frame, f, 0.004)
-	_st._box(Vector3(0.05, 0.92, 0.03), Vector3(0, 1.83, 0.015), frame, f, 0.004)
-	_st._box(Vector3(2.46, 0.06, 0.03), Vector3(0, 2.32, 0.015), frame, f, 0.004)
+		_st._quad(Vector2(1.14, 0.92), Vector3(s * 0.6, 1.83, 0.004), warm, back)
+		_st._quad(Vector2(1.14, 0.16), Vector3(s * 0.6, 2.21, 0.005), dim, back)  # the blind, pulled up
+		_st._box(Vector3(0.06, 1.02, 0.03), Vector3(s * 1.2, 1.83, 0.015), frame, back, 0.004)
+	_st._box(Vector3(0.05, 0.92, 0.03), Vector3(0, 1.83, 0.015), frame, back, 0.004)
+	_st._box(Vector3(2.46, 0.06, 0.03), Vector3(0, 2.32, 0.015), frame, back, 0.004)
 	_st._box(Vector3(2.56, 0.03, 0.12), Vector3(0, 1.345, 0.05), zinc, f, 0.004)
 	# The big door, with a ramp up to it.
-	var big := -(FloorPlan.ROOMS.garage as Rect2).get_center().x
+	var big := -garage.get_center().x
 	var paint := _st._mat(Color("8b9a94"), 0.5)
 	for i in 4:
-		_st._box(Vector3(3.4, 0.535, 0.03), Vector3(big, 0.275 + i * 0.55, 0.015), paint, f, 0.006)
+		_st._box(Vector3(3.4, 0.535, 0.03), Vector3(big, 0.275 + i * 0.55, 0.015), paint, back, 0.006)
 	for s in [-1.0, 1.0]:
 		_st._box(Vector3(0.09, 2.29, 0.05), Vector3(big + s * 1.745, 1.145, 0.025), frame, f, 0.004)
 	_st._box(Vector3(3.58, 0.09, 0.05), Vector3(big, 2.245, 0.025), frame, f, 0.004)
@@ -325,6 +356,11 @@ func _build_front(n: Node3D, render: Material) -> void:
 		_st._box(Vector3(0.07, gap.y + 0.07, 0.025), Vector3(-d.x + s * (gap.x + 0.07) * 0.5, (gap.y + 0.07) * 0.5, 0.0125), frame, f, 0.004)
 	_st._box(Vector3(gap.x, 0.07, 0.025), Vector3(-d.x, gap.y + 0.035, 0.0125), frame, f, 0.004)
 	_st._box(Vector3(1.7, 0.06, 0.95), Vector3(-d.x, 2.62, 0.475), zinc, f, 0.008)
+	for s in [-1.0, 1.0]:  # what holds it up
+		_st._rod(Vector3(-d.x + s * 0.78, 2.98, 0.0), Vector3(-d.x + s * 0.78, 2.64, 0.80), 0.012, zinc, f)
+	_st._box(Vector3(0.30, 0.15, 0.03), Vector3(-d.x, 2.34, 0.015), _st._mat(Color("34383a"), 0.7), f, 0.004)
+	for x in [-0.05, 0.05]:
+		_st._box(Vector3(0.008, 0.12, 0.10), Vector3(-d.x + x, 2.34, 0.055), _st._mat(Color("34383a"), 0.7), f, 0.0)
 	var glow := _st._glow(Color("ffe2b0"))
 	_st._box(Vector3(0.24, 0.10, 0.09), Vector3(-d.x, 2.34, 0.045), glow, f, 0.012)
 	var lamp := _st._omni(Vector3(d.x, 2.25, z - 0.45), Color("ffe2b0"), 0.8, 5.0)
@@ -332,6 +368,56 @@ func _build_front(n: Node3D, render: Material) -> void:
 	lamp.light_specular = 0.2
 
 
+## The front in small pieces, so that each corner can have its own shade: it is dirty near the ground and
+## under the cap, and where water runs down. Holes and streaks are in x and y; a streak is [x, top, length].
+func _build_wall(n: Node3D, m: Material, z: float, holes: Array, streaks: Array) -> void:
+	var xs := []
+	var ys := [-3.0, -0.6, -0.35, -0.2, -0.001, 0.0]
+	for i in 62:
+		xs.append(lerpf(EDGE[0].x, EDGE[1].x, i / 61.0))
+	for i in 24:
+		ys.append((i + 1) * (HEIGHT + PARAPET.y) / 24.0)
+	for h: Rect2 in holes:
+		xs.append_array([h.position.x, h.end.x])
+		ys.append_array([h.position.y, h.end.y])
+	for s: Array in streaks:
+		xs.append_array([s[0] - 0.07, s[0], s[0] + 0.07])
+	xs.sort()
+	ys.sort()
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.5
+	var shade := func(x: float, y: float) -> Color:
+		var c := Color.WHITE.lerp(Color("b9bcae"), clampf(0.35 + 0.5 * noise.get_noise_2d(x * 2.0, y * 0.5), 0.0, 1.0) * 0.7)
+		c = c.lerp(Color("7d8570"), 0.7 * smoothstep(0.45, -0.3, y))
+		c = c.lerp(Color("8d9088"), 0.5 * smoothstep(3.7, 4.19, y))
+		for s: Array in streaks:
+			if y <= s[1]:
+				c = c.lerp(Color("6f7268"), 0.6 * maxf(0.0, 1.0 - absf(x - s[0]) / 0.07) * clampf(1.0 - (s[1] - y) / s[2], 0.0, 1.0))
+		return c * Color(0.72, 0.73, 0.72) if y < -0.0005 else c  # the plinth
+	var verts := PackedVector3Array()
+	var colors := PackedColorArray()
+	for i in xs.size() - 1:
+		for k in ys.size() - 1:
+			var r := Rect2(xs[i], ys[k], xs[i + 1] - xs[i], ys[k + 1] - ys[k])
+			if r.size.x < 0.0005 or r.size.y < 0.0005 or holes.any(func(h: Rect2) -> bool: return h.has_point(r.get_center())):
+				continue
+			var a := r.position
+			var c := r.end
+			for p: Vector2 in [a, Vector2(c.x, a.y), c, a, c, Vector2(a.x, c.y)]:
+				verts.append(Vector3(p.x, p.y, z))
+				colors.append(shade.call(p.x, p.y))
+	var normals := PackedVector3Array()
+	normals.resize(verts.size())
+	normals.fill(Vector3.FORWARD)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	_st._mesh(arrays, m, Vector3.ZERO, n)
+
+
+## A flat piece with these four corners, in order, seen from the side that `out` points to.
 func _facet(parent: Node3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3, m: Material) -> void:
 	var normal := (c - a).cross(b - a).normalized()
 	var verts := PackedVector3Array([a, b, c, a, c, d])

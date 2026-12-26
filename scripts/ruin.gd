@@ -150,6 +150,7 @@ const PLANT_VERTEX := "
 		float who = fract(sin(dot(foot.xz, vec2(12.99, 78.23))) * 43758.55);
 		float high = length(MODEL_MATRIX[1].xyz);
 		float lean = smoothstep(0.15, 1.0, is_torn) * (who < 0.5 ? 1.45 : 0.35) * (who * 40.0 - floor(who * 40.0) < 0.5 ? -1.0 : 1.0);
+		VERTEX -= blown * smoothstep(0.15, 1.0, is_torn);  // what has fallen lies still
 		VERTEX.xy = vec2(VERTEX.x * cos(lean) + VERTEX.y * sin(lean), VERTEX.y * cos(lean) - VERTEX.x * sin(lean));
 		VERTEX.y += heave(foot.xz) * is_torn / high;
 		float lit = smoothstep(0.1, 0.5, is_torn) * smoothstep(75.0, 25.0, past(foot)) * step(0.35, fract(who * 7.0));
@@ -408,7 +409,9 @@ func _tear(plates: Texture2D) -> void:
 
 
 static func _torn_shader(code: String) -> Shader:
-	var vertex := "	VERTEX.y += torn(VERTEX) * heave(VERTEX.xz);\n"  # the river
+	# The river and the fences: up and down, whichever way they are turned.
+	var vertex := "	vec3 where = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, heave(where.xz) * torn(where) + sink(where.xz), 0.0);\n"
 	var fragment := ""
 	var more := ""
 	if code.contains("sampler2D litter"):
