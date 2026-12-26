@@ -202,6 +202,7 @@ var sky := NightSky.new()  ## What is up there, and where.
 var grounds := Grounds.new(self)  ## The way to the big dish,
 var power := Power.new(self)      ## and where that gets its power.
 var front_door: FrontDoor
+var terrain_car: TerrainCar  ## In the garage.
 var wilds := Wilds.new(self)  ## The ground close by, and what grows on it.
 var skyline := Skyline.new(sky)  ## The land against it.
 var _moon: DirectionalLight3D
@@ -1161,7 +1162,7 @@ func _led(at: Vector3, c: Color, rate: float, parent: Node3D) -> StandardMateria
 ## The needles never stop, and their shadows are too small to see. The chair turns as you sit down,
 ## and its shadow is hardly in view.
 func _casts_shadow(root: Node3D) -> bool:
-	return root in [self, _telephone.handset, _telephone.rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers()
+	return root in [self, _telephone.handset, _telephone.rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers() + terrain_car.doors.values()
 
 
 ## Shaders are compiled the first time something is drawn with them, and the

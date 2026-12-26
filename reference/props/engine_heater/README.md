@@ -39,7 +39,7 @@ There is no picture of the back: it is against the wall.
 - It hangs there. No part of it can be clicked or moves, and it makes no sound.
 - **The dial shows 22:07**, like the clock on the wall: `NOW` in the script. The white pointer in the middle stands still, and the hours pass it. It means nothing more than that the power hasn't been gone.
 - **It is set for two hours, 05:00 to 07:00**: `ON` in the script. Those are eight orange parts at the lower left of the dial. It means nothing in the game either.
-- **The car isn't plugged in.** The cable sits in the timer and hangs on its hook, and the end for the car is loose. The [car](../hatchback/README.md) has no inlet.
+- **The car isn't plugged in.** The cable sits in the timer and hangs on its hook, and the end for the car is loose. Neither the [terrain car](../terrain_car/README.md) in the garage nor the [small car](../hatchback/README.md) outside has an inlet.
 - The only lettering is the figures on the dial and the maker's name, the same in every language. What the circuit is for is on [the fuse box](../../../scripts/models/fuse_box.gd) in the next room.
 
 ### Where it differs from the real one
@@ -101,9 +101,11 @@ Calix has [a table for it](https://res.cloudinary.com/baywa-ag-p/raw/upload/f_au
 
 Two hours means about −10 °C, which is cold for the middle of October. It fits as a setting for the winter that nobody changes.
 
-### The heater, in this car
+### The heater, in the small car
 
-The car is a [Mazda 323 1.3 from 1986](../hatchback/README.md). Mazda calls its engine [E3](../hatchback/research.html).
+This was written when the [Mazda 323 1.3 from 1986](../hatchback/README.md) stood in the garage. Now it stands outside, and the [Isuzu Trooper](../terrain_car/README.md) is in there. What heater and inlet a Trooper had hasn't been looked up.
+
+Mazda calls the small car's engine [E3](../hatchback/research.html).
 
 - Calix lists "323 -->1987 1.3 E3" for its [M5T 194A](https://res.cloudinary.com/baywa-ag-p/raw/upload/f_auto/A3062379.pdf): 550 W, 230 V. The sheet is from 2010. What was sold in 1986 may have had another number.
 - It is **not** put in a hose. You drain the water, knock out a round steel plug in the engine block (a frost plug), and push the heater into the hole.
@@ -130,7 +132,7 @@ The seller of the old box says its cable goes [through the grille, or another pl
 
 **My proposal** (a guess): on a small steel bracket low in the black grille, on the **car's right**, about 0.28 m from the middle and 0.58 m up. The timer is on that side of the car. The cable to the engine is then short, and the painted body has no hole.
 
-From the timer in our garage to there is about 2.55 m in a straight line. So the cable of 2.5 m is too short, and the one of 5 m is right.
+With that car in the garage, it was about 2.55 m from the timer to there in a straight line. So a cable of 2.5 m was too short, and the one of 5 m is right.
 
 ### For puzzles
 

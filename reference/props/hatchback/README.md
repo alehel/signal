@@ -1,16 +1,16 @@
-# The car in the garage
+# The small car
 
 | | |
 | --- | --- |
 | **Our model** | `Hatchback` in [`scripts/models/hatchback.gd`](../../../scripts/models/hatchback.gd), and its inside, `HatchbackCabin`, in [`scripts/models/hatchback_cabin.gd`](../../../scripts/models/hatchback_cabin.gd) |
 | **In the viewer** | `hatchback` |
-| **Where it is** | In the garage, with its nose to the big door: `build_garage()` in [`scripts/outhouse.gd`](../../../scripts/outhouse.gd) |
-| **What you do with it** | Nothing yet: you can walk round it and look in |
+| **Where it is** | Outside, on the gravel beside the big door of the garage, with its back to the station: `SMALL_CAR_AT` and `_park()` in [`scripts/grounds.gd`](../../../scripts/grounds.gd) |
+| **What you do with it** | Nothing yet: once you are let out, you can walk up to it and look in. At the end the ground swallows it |
 | **The real one** | Mazda 323 1.3 LX with three doors, from before the facelift in 1987. Mazda's code for it is BF. |
 | **Its time** | 1986. The game is set on 14 October 1994. |
 | **Report from** | 26 December 2026 ([the original](research.html), which also has drawings of the dashboard) |
 
-A small red Japanese car, eight years old in the game: cheap, dependable and common in Norway. The estate car outdoors, `EstateCar`, is another one.
+A small red Japanese car, eight years old in the game: cheap, dependable and common in Norway. The [estate car](../estate_car/README.md) by the big dish and the [terrain car](../terrain_car/README.md) in the garage are others.
 
 ## Our model
 
@@ -34,8 +34,10 @@ Left and right are as you see them from the driver's seat, here and in the code.
 ## What it does in the game
 
 - It stands still. No part of it can be clicked, and it makes no sound.
-- You can't walk through it: `FURNITURE` in [`scripts/floor_plan.gd`](../../../scripts/floor_plan.gd).
-- The tyre marks in [`scripts/models/parking_bay.gd`](../../../scripts/models/parking_bay.gd) are placed after its wheels.
+- You can't walk through it: `blocks()` in [`scripts/grounds.gd`](../../../scripts/grounds.gd). Its shadow, in [`scripts/wilds.gd`](../../../scripts/wilds.gd), goes by the same numbers.
+- It stands clear of the way out of the garage, where the [terrain car](../terrain_car/README.md) is.
+- When the house falls into the ground, the car goes too. It tips over the edge of the pit, tail first, in one piece: `_swallow()` in [`scripts/ruin.gd`](../../../scripts/ruin.gd). So its plates and dashboard can be pictures, unlike those of the other cars.
+- It is merged by itself, so that it is only drawn when it is in view.
 - The ignition is off, so the needles lie flat to the left, and the clock and the warning lamps are dark.
 - The lettering is in English in every language, like on the other equipment.
 

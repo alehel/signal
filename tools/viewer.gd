@@ -62,6 +62,22 @@ const REPORTS := {
 		"seats": ["hatchback", 58.0, -30.0, 5.5, Vector3(0.15, 0.72, -0.25)],
 		"instruments": ["hatchback", 176.0, -12.0, 22.0, Vector3(0.305, 0.88, 0.45)],
 	},
+	"terrain_car": {
+		"front": ["terrain car", 0.0, -8.0, 1.9, Vector3(0.0, 0.85, 0.0)],
+		"from-the-left": ["terrain car", 38.0, -14.0, 1.6, Vector3(0.0, 0.80, 0.0)],
+		"from-the-right": ["terrain car", -38.0, -14.0, 1.6, Vector3(0.0, 0.80, 0.0)],
+		"from-behind": ["terrain car", 142.0, -14.0, 1.6, Vector3(0.0, 0.80, 0.0)],
+		"left-side": ["terrain car", 90.0, -3.0, 1.55, Vector3(0.0, 0.85, 0.0)],
+		"right-side": ["terrain car", -90.0, -3.0, 1.55, Vector3(0.0, 0.85, 0.0)],
+		"back": ["terrain car", 180.0, -8.0, 1.9, Vector3(0.0, 0.85, 0.0)],
+		"above": ["terrain car", 90.0, -89.0, 1.55, Vector3(0.0, 0.85, 0.0)],
+		"nose": ["terrain car", 24.0, -14.0, 4.0, Vector3(0.35, 0.75, 1.9)],
+		"spare-wheel": ["terrain car", 160.0, -12.0, 4.0, Vector3(-0.05, 0.95, -2.2)],
+		"wheel": ["terrain car", 70.0, -8.0, 5.5, Vector3(0.8, 0.50, 1.43)],
+		"doors-open": ["terrain car, open", 40.0, -18.0, 1.35, Vector3(0.0, 0.80, 0.0)],
+		"back-open": ["terrain car, open", 160.0, -16.0, 1.6, Vector3(0.0, 0.85, -0.8)],
+		"dashboard": ["terrain car, open", 196.0, -20.0, 9.5, Vector3(0.10, 1.03, 0.60)],
+	},
 	"estate_car": {
 		"front": ["car", 0.0, -8.0, 1.9, Vector3(0.0, 0.62, 0.0)],
 		"from-the-left": ["car", 38.0, -14.0, 1.6, Vector3(0.0, 0.62, 0.0)],
@@ -364,6 +380,8 @@ var MODELS := {
 	"small dish": func(ws: Workshop, n: Node3D) -> void: _tip_dish(RadioTelescope.new(ws, Station.SMALL[0], false), n),
 	"hatchback": func(ws: Workshop, n: Node3D) -> void: Hatchback.new(ws).build(n),
 	"car": func(ws: Workshop, n: Node3D) -> void: EstateCar.new(ws).build(n),
+	"terrain car": func(ws: Workshop, n: Node3D) -> void: TerrainCar.new(ws).build(n),
+	"terrain car, open": func(ws: Workshop, n: Node3D) -> void: _open_car(TerrainCar.new(ws), n),
 	"gate": func(ws: Workshop, n: Node3D) -> void: WireGate.new(ws).build(n, Grounds.GATE_HALF * 2.0, 0.0),
 	"gate lock": func(ws: Workshop, n: Node3D) -> void: GateLock.new(ws).build(n),
 	"farm gate": func(ws: Workshop, n: Node3D) -> void: FarmGate.new(ws).build(n, Grounds.BESIDE * 2.0, 0.0),
@@ -483,6 +501,12 @@ func _hang_door(door: FrontDoor, n: Node3D, open: float) -> void:
 	hung.rotation.y = open
 	door.build(n, hung)
 	door.move_closer(open)
+
+
+func _open_car(car: TerrainCar, n: Node3D) -> void:
+	car.build(n)
+	for door: String in TerrainCar.OPEN:
+		car.swing(door, 1.0)
 
 
 func _open_cabinet(cabinet: PowerCabinet, n: Node3D) -> void:

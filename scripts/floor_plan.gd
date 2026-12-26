@@ -56,7 +56,7 @@ const FURNITURE: Array[Rect2] = [
 	Rect2(2.3, 2.74, 0.3, 0.92), Rect2(-0.5, 4.54, 0.94, 0.11),     # the bookcase, and the radiator by the door
 	Rect2(-2.6, 5.4, 0.45, 1.1), Rect2(0.85, 4.75, 1.3, 0.38),     # the lockers and the bench in the hall
 	Rect2(2.7, 0.5, 0.1, 1.0), Rect2(2.7, 2.35, 0.38, 1.3),         # the coat rail with the boots, and the bench by the front door
-	Rect2(8.24, 0.33, 1.72, 4.03),  # the car in the garage
+	Rect2(8.24, 0.12, 1.72, 4.53),  # the terrain car in the garage
 	Rect2(8.5, 6.42, 0.98, 0.73), Rect2(11.68, 6.43, 0.72, 0.72),   # the bags, and the tank for hot water
 	Rect2(-2.6, 8.84, 0.96, 2.01), Rect2(-1.64, 10.48, 0.45, 0.37),  # the bed and the night stand
 	Rect2(-2.6, 7.3, 0.58, 1.0), Rect2(-0.22, 9.1, 0.42, 0.95),     # the wardrobe and the chest of drawers

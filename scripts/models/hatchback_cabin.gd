@@ -1,6 +1,6 @@
 class_name HatchbackCabin
 extends RefCounted
-## The inside of the car in the garage: see hatchback.gd, which it is built with. All of it is seen through the
+## The inside of the small car: see hatchback.gd, which it is built with. All of it is seen through the
 ## windows only. x is to the right as you sit in it, y up, and z backwards from the tip of the front bumper.
 
 const TRIM := Color("2c2f30")

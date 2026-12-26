@@ -29,6 +29,7 @@ const FALL_ORDER := [1, 2, 0]  ## The big one is the last.
 const BLASTS := [[Vector2(17.0, -10.0), 25.0], [Vector2(0.5, 19.5), 28.0]]
 const PIT := 30.0         ## How far down the ground goes under the house at the end,
 const PIT_SEC := 1.9      ## in how long,
+const TIP := 1.15         ## The car beside it tips this far over on its way down, in radians, at most.
 const PIT_FIRES := 9      ## and how many fires there are in it.
 const EYES := Vector3(3.0, 5.2, 2.0)  ## On the roof, about. How far the dark has to come is seen from there.
 const HOUSE := Rect2(-3.0, -2.0, 16.0, 14.0)  ## The ground holds here, since the house does.
@@ -315,6 +316,7 @@ var _held := {}           ## Eruptions that wait for something else than the dar
 var _wreck: Wreck
 var _sunk := -1.0         ## Seconds since the house began to fall, or less than 0,
 var _you := Vector2.ZERO  ## and where you were then.
+var _car: Transform3D     ## Where the small car stood.
 var _burning := 0.0       ## How many of the eruptions there have been, 0 to 1.
 var _count := 0
 var _next_boom := 0.0
@@ -331,6 +333,7 @@ func _init(station: Station, synth: Synth, nest: Vector3) -> void:
 func _ready() -> void:
 	var plates := _draw_plates()
 	_tear(plates)
+	_car = _st.grounds.small_car.transform
 	_place_fires()
 	_place_stones()
 	for i: int in FALL_ORDER:
@@ -387,6 +390,8 @@ func _tear(plates: Texture2D) -> void:
 	var known := {}
 	for part: GeometryInstance3D in _st.find_children("*", "GeometryInstance3D", true, false):
 		if part.layers != Station.OUTSIDE or _st.dishes.any(func(d: Node3D) -> bool: return d.is_ancestor_of(part)):
+			continue
+		if _st.grounds.small_car.is_ancestor_of(part):  # the ground holds there until the pit opens; see _swallow()
 			continue
 		var old := part.material_override
 		if known.has(old):
@@ -624,13 +629,31 @@ func _break(delta: float) -> void:
 	var before := _sunk
 	_sunk += delta
 	_wreck.run(_sunk, _you)
+	var gulp := smoothstep(0.0, 1.0, (_sunk - 0.3) / PIT_SEC)
 	for m in _torn:
-		m.set_shader_parameter("gulp", smoothstep(0.0, 1.0, (_sunk - 0.3) / PIT_SEC))
+		m.set_shader_parameter("gulp", gulp)
+	_swallow(gulp)
 	shake = maxf(shake, lerpf(0.55, 1.0, minf(1.0, _sunk / Wreck.HOLD_SEC)))
 	for i in PIT_FIRES:
 		var at := 0.4 + i * 0.28
 		if before < at and _sunk >= at:
 			_erupt(_held["pit%d" % i])
+
+
+## The small car goes down with the ground, but stiffly: it tips over the edge, the end nearest the house first.
+func _swallow(gulp: float) -> void:
+	var nose := _sink(_car * Vector3(0, 0, Hatchback.LONG * 0.3), gulp)
+	var tail := _sink(_car * Vector3(0, 0, -Hatchback.LONG * 0.3), gulp)
+	var tip := clampf(atan2(tail - nose, Hatchback.LONG * 0.6), -TIP, TIP)
+	var down := maxf(_sink(_car.origin, gulp), (nose + tail) * 0.5)  # on its wheels, or on its belly over the edge
+	_st.grounds.small_car.transform = Transform3D(_car.basis * Basis(Vector3.RIGHT, tip), _car.origin + Vector3(0, down, 0))
+
+
+## How far the pit has taken the ground down somewhere: the same as sink() in TORN.
+static func _sink(at: Vector3, gulp: float) -> float:
+	var p := Vector2(at.x, at.z)
+	var gap := p.distance_to(p.clamp(HOUSE.position, HOUSE.end)) + 1.4 * sin(p.x * 0.7) * sin(p.y * 0.9)
+	return -PIT * gulp * (1.0 - smoothstep(1.0, 9.0, gap))
 
 
 ## A telescope goes over sideways, slowly at first, and sinks into the ground.

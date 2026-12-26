@@ -29,6 +29,9 @@ const GATE_FAR := 1.75     ## How far that one opens, in radians.
 const SWING_SEC := 2.6
 const CODE := [1, 0, 2, 6]  ## NRK P3 is on 102,6 there. An e-mail hints at it (Console.MAIL). The radio in the bedroom (models/radio.gd) is on that channel, and the note by it has the number.
 const CAR := Rect2(-0.875, -2.425, 1.75, 4.85)  ## The estate car seen from above, without its mirrors.
+const SMALL_CAR := Rect2(-0.845, -2.015, 1.69, 4.03)  ## The same of the small one, which stands
+const SMALL_CAR_AT := Vector2(13.3, -4.6)  ## beside the way out of the garage,
+const SMALL_CAR_TURN := PI + 0.10          ## with its back to the station.
 const DISH_ROOM := 5.5     ## From the middle of the big dish to the edge of its foot.
 
 const WATER := "shader_type spatial;
@@ -67,6 +70,7 @@ static var _surface := PackedFloat32Array()  ## and how high the water is there.
 var gate_open := false
 var water: ShaderMaterial
 var dials := [0, 0, 0, 0]
+var small_car: Node3D
 
 var _st: Station
 var _root: Node3D        ## What moves, or changes.
@@ -229,6 +233,7 @@ static func blocks(is_open: bool) -> Array[PackedVector2Array]:
 		foot.append(Station.DISH_AT + Vector2.from_angle(i * TAU / 24.0) * (DISH_ROOM - FloorPlan.BODY))
 	all.append(foot)
 	all.append(_turned(CAR, Station.CAR_AT, Station.CAR_TURN))
+	all.append(_turned(SMALL_CAR, SMALL_CAR_AT, SMALL_CAR_TURN))
 	all.append(_turned(Rect2(-PowerCabinet.SIZE.x * 0.5 - 0.1, -PowerCabinet.SIZE.z, PowerCabinet.SIZE.x + 0.2, PowerCabinet.SIZE.z), Power.AT, 0.0))
 	# The doors of the cabinet, when they are open.
 	for s: float in [-1.0, 1.0]:
@@ -276,6 +281,7 @@ func build() -> void:
 	_build_steps()
 	_build_fences()
 	_build_gate()
+	_park()
 
 
 func nodes() -> Array[Node3D]:
@@ -284,6 +290,18 @@ func nodes() -> Array[Node3D]:
 
 func _foot(at: Vector2, up := 0.0) -> Vector3:
 	return Vector3(at.x, _st.height_at(at) + up, at.y)
+
+
+## The small car, on ground that falls a little. It is merged by itself, so that it is only drawn when it is in view, and
+## so that it can fall in one piece: see ruin.gd.
+func _park() -> void:
+	var at := SMALL_CAR_AT
+	var x := Vector2(1.2, 0)
+	var z := Vector2(0, 1.2)
+	var up := Vector3(_st.height_at(at - x) - _st.height_at(at + x), 2.4, _st.height_at(at - z) - _st.height_at(at + z))
+	small_car = _st._stand(_foot(at), up, Basis(Vector3.UP, SMALL_CAR_TURN).x, _root)
+	_st._moving.append(small_car)
+	Hatchback.new(_st).build(small_car, false)
 
 
 func _build_water() -> void:

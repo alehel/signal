@@ -173,7 +173,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 | Control room | The desk with a copy of Doom on it, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee maker that brews a pot when you switch it on, a bookcase, and a table with some rolls and the star goggles on it. |
 | Hall | In the middle of the house, with doors to the control room, the bedroom, the bathroom, the archive, the entrance and the stairs. A bench and lockers. |
 | Entrance | The front door, on the side of the road. It stays shut until the dish loses its power: click it before that, and you remember that you are still on duty (`ON_DUTY` in `scripts/intro.gd`). An empty coat rail, boots and a bench. |
-| Garage | The car, a small red hatchback which you can look into but not open. The big door stays shut. The timer for the engine heater is on the wall beside it. |
+| Garage | The car, a cream four-wheel drive which you can look into but not open. The big door stays shut. The small red hatchback is parked outside, beside it. The timer for the engine heater is on the wall beside it. |
 | Utility room | Behind the garage, under the top of the stairs: the fuse box, the tank for hot water, and bags of grit and salt. |
 | Bedroom | The bed, which you left unmade. On the chest of drawers are a radio, some books, and a cassette player with headphones, which just lies there. |
 | Bathroom | Toilet, basin, shower and washing machine. |
@@ -283,7 +283,7 @@ A little ahead of it, the land is torn up. The ground breaks into plates that he
 
 Twice, an eruption close to the house knocks you off your feet. You lie on your side with ringing ears, nearly pass out, and get up again. The second time you get up facing the telescopes, wherever you looked before, just as they begin to fall, and you can't look away until all three are down. If you have gone back inside by then, you don't see them.
 
-Then the house goes. The lamps go out, the roof cracks and tilts, the ground opens under it, and it all falls into the pit, slab by slab, with you on it. The house that breaks is a copy of the outside, cut into slabs beforehand, so that nothing has to be made at that moment. It ends with a crash. After a few seconds of black and silence, the title fades in, and then who made the game. After that you can listen again.
+Then the house goes. The lamps go out, the roof cracks and tilts, the ground opens under it, and it all falls into the pit, slab by slab, with you on it. The small car parked outside tips over the edge and goes down with it. The house that breaks is a copy of the outside, cut into slabs beforehand, so that nothing has to be made at that moment. It ends with a crash. After a few seconds of black and silence, the title fades in, and then who made the game. After that you can listen again.
 
 Through the star goggles, the figures that the dark has reached turn red: STAR NOT FOUND.
 
@@ -344,7 +344,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/valley.gd` | What the land around the station looks like. Made by `tools/make_valley.py`; don't edit it by hand. |
 | `scripts/stars.gd` | The stars, from Wikidata. Made by `tools/make_stars.py`; don't edit it by hand. |
 | `scripts/workshop.gd` | What things are made with: the materials, the parts, the printed sheets, and the merging at the end. The station is a workshop too. |
-| `scripts/models/` | Things with a script of their own: everything in the bathroom, the bedroom, the entrance, the hall, the archive, the garage with its car, and the utility room, at the back of the control room and on its walls, the doors, the switches and the exit signs, the window with its blinds, and the chair, the rack, the filing cabinet, the printer, the shelf above it, the radiators, the desk, the bin, the power strip, the computer, the phone and the small things on the desk. Outdoors, the dishes, the estate car, the gates, the lock and the power cabinet. |
+| `scripts/models/` | Things with a script of their own: everything in the bathroom, the bedroom, the entrance, the hall, the archive, the garage with its car, and the utility room, at the back of the control room and on its walls, the doors, the switches and the exit signs, the window with its blinds, and the chair, the rack, the filing cabinet, the printer, the shelf above it, the radiators, the desk, the bin, the power strip, the computer, the phone and the small things on the desk. Outdoors, the dishes, the estate car, the small car, the gates, the lock and the power cabinet. |
 | `scripts/shapes.gd` | Mesh and texture recipes for the station and what is in it. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
 | `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |

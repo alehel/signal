@@ -5,8 +5,8 @@ extends RefCounted
 ## They lie in layers, 1.5 mm apart: first the paint, then the dirt.
 
 const DRAIN := 4.0  ## How far it is from there to the door.
-const FRONT := -2.10  ## Where the wheels of the car stand,
-const BACK := FRONT + Hatchback.AXLES[1] - Hatchback.AXLES[0]
+const FRONT := -2.35  ## Where the wheels of the car stand,
+const BACK := FRONT + TerrainCar.AXLES[1] - TerrainCar.AXLES[0]
 const TRACK := 0.70   ## and how far they are from the middle.
 const WEAR := Vector2(9.1, 3.25)  ## Added to where things are, to choose how they are worn.
 

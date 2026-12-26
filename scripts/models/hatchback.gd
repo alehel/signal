@@ -1,6 +1,6 @@
 class_name Hatchback
 extends RefCounted
-## The car in the garage: a small Japanese one with three doors, from 1986. What the real one is like is in
+## The car outside the garage: a small Japanese one with three doors, from 1986. What the real one is like is in
 ## reference/props/hatchback/README.md. The inside is in hatchback_cabin.gd.
 ##
 ## Its nose is at +Z, and the origin is on the ground in the middle of its length. The parts are placed as
@@ -60,7 +60,8 @@ func _init(workshop: Workshop) -> void:
 	_ws = workshop
 
 
-func build(root: Node3D) -> void:
+## `is_shaded` puts a soft shadow on a flat floor under it. Outdoors the ground has its own; see wilds.gd.
+func build(root: Node3D, is_shaded := true) -> void:
 	_paint = _ws._mat(RED, 0.3)
 	_black = _ws._mat(BLACK, 0.6)
 	_rubber = _ws._mat(RUBBER, 0.9)
@@ -81,7 +82,8 @@ func build(root: Node3D) -> void:
 	_build_glass(n)
 	_build_underside(n)
 	HatchbackCabin.new(_ws, _sheet).build(n)
-	_ws._quad(Vector2(2.15, 4.5), Vector3(0, 0.0075, LONG * 0.5), _ws._blob, n).rotation.x = -PI * 0.5
+	if is_shaded:
+		_ws._quad(Vector2(2.15, 4.5), Vector3(0, 0.0075, LONG * 0.5), _ws._blob, n).rotation.x = -PI * 0.5
 
 
 # --- the shape of the body ---

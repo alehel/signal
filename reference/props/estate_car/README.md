@@ -12,7 +12,7 @@
 
 How sure a number is: **published** is from Volvo or another named source, **drawing** and **photo** are measured by us, and **guess** is a guess. Left and right are as seen from the driver's seat. In our model the nose is at +Z, so +X is the car's left.
 
-A long, square Swedish estate car, nearly seven years old in the game: safe, plain and common in Norway. The small red one in the garage, [`Hatchback`](../hatchback/README.md), is another.
+A long, square Swedish estate car, nearly seven years old in the game: safe, plain and common in Norway. The small red one by the station, [`Hatchback`](../hatchback/README.md), is another, and so is [the terrain car](../terrain_car/README.md) in the garage.
 
 ## Our model
 

@@ -464,7 +464,7 @@ func _draw_shade(c: Control) -> void:
 		c.draw_texture_rect(soft, Rect2(-size, size * 2.0), false, Color(night, 0.42))
 		c.draw_set_transform(Vector2.ZERO)
 
-	# The station's own shadow, the dishes', and the shade under the car.
+	# The station's own shadow, the dishes', and the shade under the cars.
 	for wing in Rooftop.WINGS:
 		var fall := away * (Rooftop.HEIGHT + 3.0) * stretch
 		var corners := PackedVector2Array([wing.position, Vector2(wing.end.x, wing.position.y), wing.end, Vector2(wing.position.x, wing.end.y)])
@@ -478,13 +478,19 @@ func _draw_shade(c: Control) -> void:
 			var at: Vector2 = Station.DISHES[i - 1] if i else Station.DISH_AT
 			var size: float = Station.SMALL[i - 1] if i else Station.DISH
 			_patch(c, _st._oval(at + away * 0.65 * size * stretch, Vector2(0.65 * stretch, 0.7) * size * r, away.angle()), Color(night, 0.2))
-	var body := Grounds._turned(Grounds.CAR, Station.CAR_AT, Station.CAR_TURN)
+	_shade_car(c, Grounds.CAR, Station.CAR_AT, Station.CAR_TURN, away * 1.4 * stretch, night)
+	_shade_car(c, Grounds.SMALL_CAR, Grounds.SMALL_CAR_AT, Grounds.SMALL_CAR_TURN, away * 1.35 * stretch, night)
+
+
+## The shadow of a car, which falls as far as `fall`, and the dark under it.
+func _shade_car(c: Control, seen: Rect2, at: Vector2, turn: float, fall: Vector2, night: Color) -> void:
+	var body := Grounds._turned(seen, at, turn)
 	var shaded := body.duplicate()
 	for corner in body:
-		shaded.append(corner + away * 1.4 * stretch)
+		shaded.append(corner + fall)
 	_patch(c, Geometry2D.convex_hull(shaded).slice(1), Color(night, 0.4))
 	for grow: float in [0.15, -0.05, -0.25]:
-		_patch(c, Grounds._turned(Grounds.CAR.grow(grow), Station.CAR_AT, Station.CAR_TURN), Color(night, 0.45))
+		_patch(c, Grounds._turned(seen.grow(grow), at, turn), Color(night, 0.45))
 
 
 # --- what grows on it ---

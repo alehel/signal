@@ -34,6 +34,7 @@ const VIEWS := {
 	"front-door": [Vector3(4.6, 1.6, 1.9), Vector3(4.2, 1.05, -0.8), 60.0, "entrance"],
 	"garage": [Vector3(6.4, 1.64, 5.3), Vector3(10.2, 0.9, -0.4), 70.0, "garage"],
 	"garage-back": [Vector3(11.8, 1.64, 0.0), Vector3(7.5, 0.9, 5.6), 70.0, "garage"],
+	"small-car": [Vector3(8.2, 1.2, -8.6), Vector3(13.0, 0.2, -4.4), 60.0, "outside"],
 	"utility": [Vector3(11.3, 1.6, 6.25), Vector3(8.9, 0.8, 6.9), 65.0, "utility"],
 	"fuse-box": [Vector3(10.6, 1.55, 6.12), Vector3(10.6, 1.48, 7.15), 60.0, "utility"],
 	"tank": [Vector3(10.3, 1.6, 6.3), Vector3(12.0, 0.95, 6.8), 60.0, "utility"],

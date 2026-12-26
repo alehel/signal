@@ -6,7 +6,7 @@ What the real things were like that our models are made after: how they look, ho
 | --- | --- | --- |
 | [Office phone](telephone/README.md) | `scripts/models/telephone.gd` | Ericsson DBC 661, early 1990s |
 | [Matrix printer](printer/README.md) | `scripts/models/printer.gd` | Epson LQ-570, 1991 |
-| [Car](hatchback/README.md) | `scripts/models/hatchback.gd` | Mazda 323 1.3 LX, 1986 |
+| [Small car](hatchback/README.md) | `scripts/models/hatchback.gd` | Mazda 323 1.3 LX, 1986 |
 | [Cassette player](cassette_player/README.md) | `scripts/models/cassette_player.gd` | Sony Walkman WM-EX102, 1994 |
 | [Coffee maker](coffee_maker/README.md) | `scripts/models/coffee_maker.gd` | Moccamaster KB 741, 1970s to today |
 | [Radio](radio/README.md) | `scripts/models/radio.gd` | Tandberg Portable 43, 1975 |
@@ -20,6 +20,7 @@ What the real things were like that our models are made after: how they look, ho
 | [Washing machine](washer/README.md) | `scripts/models/washer.gd` | Miele W 723 Hydromatic, 1988 |
 | [Engine heater timer](engine_heater/README.md) | `scripts/models/engine_heater.gd` | Diehl day timer for damp rooms, Clas Ohlson 32-677, 1986–1995, with a cable of 1994 |
 | [Estate car](estate_car/README.md) | `scripts/models/estate_car.gd` | Volvo 240 GL estate, 1988 |
+| [Terrain car](terrain_car/README.md) | `scripts/models/terrain_car.gd` | Isuzu Trooper, long with three doors, 1985 |
 
 There are two steps, which can be done in separate conversations: [research](#researching-a-prop), which ends in a report, and [building](#building-from-a-report), which ends in a model with its report here. "Research a fax machine for the game" or "build the prop from this report" is enough to ask for either.
 

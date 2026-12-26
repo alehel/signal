@@ -12,7 +12,7 @@ func _init(quarters: Quarters) -> void:
 	_st = quarters._st
 
 
-## The car stands with its nose to the big door, which is shut. The road is outside.
+## The terrain car stands with its nose to the big door, which is shut. The small car is outside: see grounds.gd.
 func build_garage() -> void:
 	var r: Rect2 = FloorPlan.ROOMS.garage
 	_q._shell("garage", _st._grained(Color("a5a598"), "plaster", 3.0), _st._grained(Color("77776f"), "speck", 1.6), false)
@@ -34,7 +34,10 @@ func build_garage() -> void:
 	FloorDrain.new(_st).build(_st._on_wall(middle, 0.0))
 	ParkingBay.new(_st).build(_st._on_wall(middle, 0.0))
 	# Its front wheels stand on the marks. Its nose is to the door.
-	Hatchback.new(_st).build(_st._on_wall(middle + Vector3(0, 0, ParkingBay.FRONT - Hatchback.AXLES[0] + Hatchback.LONG * 0.5), PI))
+	var place := _st._on_wall(middle + Vector3(0, 0, ParkingBay.FRONT - TerrainCar.AXLES[0] + TerrainCar.LONG * 0.5), PI)
+	_st.terrain_car = TerrainCar.new(_st)
+	_st.terrain_car.build(place)
+	_st._quad(Vector2(2.2, 4.9), Vector3(0, 0.0075, 0), _st._blob, place).rotation.x = -PI * 0.5
 
 
 # --- the utility room ---
