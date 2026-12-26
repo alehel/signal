@@ -257,7 +257,13 @@ func ring(v := 0.12, is_far := false) -> void:
 ## Each burst takes so long to make that it would hold up the game, so that is done beside it.
 func coffee(v: float, part: float) -> void:
 	_end_making()
-	_making = WorkerThreadPool.add_task(func() -> void: _start.call_deferred(_wav(LiveSounds.coffee(part)), v))
+	_making = WorkerThreadPool.add_task(func() -> void: _start_made.call_deferred(_wav(LiveSounds.coffee(part)), v))
+
+
+## The game may have started again while it was made, and then this is on its way out.
+func _start_made(sound: AudioStream, v: float) -> void:
+	if is_inside_tree():
+		_start(sound, v)
 
 
 func _end_making() -> void:
