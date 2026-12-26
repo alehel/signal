@@ -335,8 +335,9 @@ func _ready() -> void:
 	_place_stones()
 	for i: int in FALL_ORDER:
 		_towers.append({"node": _st.dishes[i], "name": "dish%d" % i, "began": -1.0, "way": 1.0 if i == 1 else -1.0, "foot": _st.dishes[i].position})
+	# With the rest of what is up there, so that it is hidden from the same places: it would wall up the window.
 	_wreck = Wreck.new(_st)
-	add_child(_wreck)
+	_st._rooms.roof.add_child(_wreck)
 
 
 ## For computers that can't keep up: fewer stones, clods and trails of smoke.
