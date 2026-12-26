@@ -810,7 +810,6 @@ func _build_outside() -> void:
 		_build_dish(DISHES[i], SMALL[i], false)
 	van.build(_on_wall(Vector3.ZERO, 0.0))
 	settle_van(Departure.START, Departure.START_TURN)
-	van.lamp.light_cull_mask = OUTSIDE
 	grounds.build()
 	power.build()
 	for i in range(first, _parts.size()):

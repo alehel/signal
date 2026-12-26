@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| **Our model** | `ServiceVan` in [`scripts/models/service_van.gd`](../../../scripts/models/service_van.gd), and its inside, `ServiceVanHold`, in [`scripts/models/service_van_hold.gd`](../../../scripts/models/service_van_hold.gd) |
-| **In the viewer** | `van`, and `van, door open` |
+| **Our model** | `ServiceVan` in [`scripts/models/service_van.gd`](../../../scripts/models/service_van.gd) |
+| **In the viewer** | `van` |
 | **Where it is** | On the gravel by the big dish, until it drives away: `START` in [`scripts/departure.gd`](../../../scripts/departure.gd) |
 | **What you do with it** | Nothing: you see it drive away |
 | **The real one** | Toyota HiAce 4WD, long panel van with a 2.4 diesel. This generation came in 1989. |
@@ -26,27 +26,19 @@ godot --path . --windowed tools/viewer.tscn -- --report=service_van
 | ![From its left](from-the-left.png) From its left | ![From its right](from-the-right.png) From its right |
 | ![The left side](left-side.png) The left side | ![The right side](right-side.png) The right side |
 | ![From above](above.png) From above | ![The nose](nose.png) The nose |
-| ![A door open](door-open.png) A door open | ![The cab](cab.png) The cab |
-| ![The left wall](hold.png) The rack on the left wall | ![The right wall](load.png) The reels and hooks on the right wall |
 
 Left and right are as you see them from the driver's seat, here and in the code.
 
 ## What it does in the game
 
 - It is the van of the workmen who have mended the big dish. At the start of a new game it drives away from there, with its lamps lit, and you can see it from the control room: [`scripts/departure.gd`](../../../scripts/departure.gd). Its wheels don't turn, as you are never close.
-- It does not come back, so nobody sees its inside in the game. The doors slide only in the viewer.
-- The lettering is the same in every language, like on the other equipment.
-
-The number on the plates, ZE 20946, means nothing.
+- It does not come back. You only see it from the window, at night, so it is little more than its outline, dark windows and the glow of its lamps. A detailed one, with a cab, a load space and doors that slide, is in the git history: `git show 5bc7bcc:scripts/models/service_van.gd`.
 
 ### Where it differs from the real one
 
-- The maker, Morika, and the model, Hauler, are made up. So is the plate.
 - There are windows in both sliding doors. The real one of 1992 had one in the right door only, but later ones had both.
-- The rack is higher than the loose bars on the real ones. The ladder on it is like that of a Swedish telephone van. The tube, the beacon and the aerial are guesses.
-- The fittings in the load space are after photos of other vans, see [below](#what-the-load-space-is-fitted-with). What is in them is a guess at what the dishes would need.
-- The dashboard is simple: the instruments have no figures.
-- Not made: the engine, the underside, the pedals, and front doors or a tailgate that open.
+- The rack is higher than the loose bars on the real ones. The ladder on it is like that of a Swedish telephone van. The beacon is a guess.
+- Not made: anything inside, the name, the plates, the wheel arches, and doors.
 
 ## How the real one works
 
@@ -114,8 +106,6 @@ From photos of used fittings for the HiAce and similar vans in Norway, and of ne
 - **Cable:** on reels on a bar. Leads and rope hang in coils on hooks.
 - **The floor:** kept clear, to walk on and for large things.
 - **Colours:** bare metal, light grey, green or blue, with grey or red drawers.
-
-In ours, a rack is on the left wall, reels and hooks are on the right wall, and a bench with drawers stands against the bulkhead, in reach of both doors.
 
 ### Colours
 

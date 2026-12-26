@@ -249,10 +249,6 @@ const REPORTS := {
 		"left-side": ["van", 90.0, -3.0, 1.45, Vector3(0.0, 1.05, 0.0)],
 		"right-side": ["van", -90.0, -3.0, 1.45, Vector3(0.0, 1.05, 0.0)],
 		"above": ["van", 90.0, -89.0, 1.4, Vector3(0.0, 1.0, 0.0)],
-		"door-open": ["van, door open", -90.0, -14.0, 2.4, Vector3(0.0, 1.05, 0.10)],
-		"hold": ["van, door open", -62.0, -12.0, 4.6, Vector3(0.35, 1.15, -0.55)],
-		"load": ["van, door open", 62.0, -12.0, 4.6, Vector3(-0.35, 1.15, -0.55)],
-		"cab": ["van", 14.0, -20.0, 4.2, Vector3(0.0, 1.35, 1.5)],
 		"nose": ["van", 24.0, -10.0, 3.6, Vector3(0.25, 0.85, 2.2)],
 	},
 }
@@ -380,7 +376,6 @@ var MODELS := {
 	"small dish": func(ws: Workshop, n: Node3D) -> void: _tip_dish(RadioTelescope.new(ws, Station.SMALL[0], false), n),
 	"hatchback": func(ws: Workshop, n: Node3D) -> void: Hatchback.new(ws).build(n),
 	"van": func(ws: Workshop, n: Node3D) -> void: ServiceVan.new(ws).build(n),
-	"van, door open": func(ws: Workshop, n: Node3D) -> void: _open_van(ServiceVan.new(ws), n),
 	"terrain car": func(ws: Workshop, n: Node3D) -> void: TerrainCar.new(ws).build(n),
 	"terrain car, open": func(ws: Workshop, n: Node3D) -> void: _open_car(TerrainCar.new(ws), n),
 	"gate": func(ws: Workshop, n: Node3D) -> void: WireGate.new(ws).build(n, Grounds.GATE_HALF * 2.0, 0.0),
@@ -514,13 +509,6 @@ func _open_car(car: TerrainCar, n: Node3D) -> void:
 func _open_cabinet(cabinet: PowerCabinet, n: Node3D) -> void:
 	cabinet.build(n)
 	cabinet.swing(Power.OPEN)
-
-
-func _open_van(van: ServiceVan, n: Node3D) -> void:
-	van.build(n)
-	for door: String in ServiceVan.DOORS:
-		van.use(door)
-	van.run(ServiceVan.DOOR_SEC)
 
 
 func _ring_phone(phone: Telephone, n: Node3D, state: String) -> void:
