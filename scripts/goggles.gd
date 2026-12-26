@@ -84,6 +84,7 @@ var _on := 0.0         ## How far the figures have faded in.
 var _broken := ""      ## The figure that has lost a star, or "".
 var _path: Array[PackedVector3Array] = []  ## Its lines as they are drawn. The last goes to the lost star.
 var _try := 0.0        ## Seconds into this try.
+var _shown := -1.0     ## How many of its lines the mesh has now, or -1 when that has to be made again.
 
 
 func _init(station: Station) -> void:
@@ -228,6 +229,7 @@ func lose(way: Vector3) -> void:
 			_broken = figure
 			_path = others
 			_path.append(last)
+			_shown = -1.0
 			return
 
 
@@ -333,7 +335,10 @@ func _light_up(delta: float, view: Basis) -> void:
 		failed = _try > DRAW_SEC and _try < DRAW_SEC + FAIL_SEC
 		var f: Dictionary = _figures[_broken]
 		var far := _path.size() - 1.0 + REACHED
-		(f.node as MeshInstance3D).mesh = _strips(_path, minf(1.0, _try / DRAW_SEC) * far if _try < DRAW_SEC + FAIL_SEC else 0.0)
+		var count := minf(1.0, _try / DRAW_SEC) * far if _try < DRAW_SEC + FAIL_SEC else 0.0
+		if count != _shown:  # it stands still most of the time
+			_shown = count
+			(f.node as MeshInstance3D).mesh = _strips(_path, count)
 		if failed:
 			var blink := 1.0 if fmod(_try - DRAW_SEC, 0.4) < 0.25 or _try > DRAW_SEC + 1.2 else 0.3
 			(f.mat as StandardMaterial3D).albedo_color = Color(FAILED, lerpf(FAINT, 1.0, f.bright) * _on * blink)
