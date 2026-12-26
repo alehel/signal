@@ -39,6 +39,8 @@ const DOORS := {
 }
 const FRONT := -0.8        ## Beyond this z you are "outside". Where you can walk there is in grounds.gd.
 const DOORWAY := Vector2(0.9, 2.05)
+const WINDOW: PackedVector2Array = [Vector2(-1.2, -0.8), Vector2(1.2, -0.8)]  ## The one in the control room.
+const SLACK := 0.2         ## in_sight() takes openings to be this much wider to each side: walls are thick, and doors have frames.
 const PIVOT := 0.035       ## How far the hinges stand out from the wall.
 const SWING_SEC := 0.9
 const PASSABLE := 1.15     ## A door that is open further than this lets you through, in radians.
@@ -349,8 +351,9 @@ static func sides(door: String) -> Array:
 
 
 ## The rooms that can be in view from `room`: all that you can get to through open doors. The roof
-## only shows from the hall, the entrance and the stairs, and from outside. From there you see no
-## further than the rooms next to the entrance. The windows are only painted on, on that side.
+## only shows from the hall, the entrance and the stairs, and from outside, and out of the front
+## door, since the rest of the outside of the house goes with it. From outside you see no further than the rooms next to
+## the entrance. The windows are only painted on, on that side.
 func in_view(room: String) -> Array[String]:
 	if room == "roof":
 		return in_view("stairs")
@@ -370,6 +373,94 @@ func in_view(room: String) -> Array[String]:
 				var other: String = both[1 - both.find(next)]
 				if not other in seen:
 					seen.append(other)
-	if room == "stairs" or room in ["hall", "entrance"] and "stairs" in seen:
+	if "outside" in seen or room == "stairs" or room in ["hall", "entrance"] and "stairs" in seen:
 		seen.append("roof")
 	return seen
+
+
+## Those of in_view() that you can really see from `eye`: a straight line has to lead there through the doorways. It may
+## say too much, but never too little. `cone` is where you look: the middle of it, and how far you see to either side, as
+## angles. "window" is in it if you can see out of the window of the control room, and "roof" if you can see out at the
+## top of the stairs.
+func in_sight(room: String, eye: Vector2, cone := Vector2(0.0, PI)) -> Array[String]:
+	var may := in_view(room)
+	var seen: Array[String] = [room]
+	if room == "outside":
+		seen.append("roof")
+	if room == "roof":
+		# In through the door at the top of the stairs.
+		var into := _narrow(eye, _across(Rooftop.EXIT, STAIRWELL.get_center().y, Rooftop.DOOR.x), cone)
+		if into.y > 0.0:
+			seen.append("stairs")
+			_look("stairs", eye, into, may, seen, [])
+	else:
+		_look(room, eye, cone, may, seen, [])
+	if "roof" in may and not "roof" in seen and ("outside" in seen or "stairs" in seen and (room == "stairs" or _sees_up(eye))):
+		seen.append("roof")
+	return seen
+
+
+## Adds what can be seen from `eye` through the doors of `room`. `cone` is how much of the view leads into that room: the
+## middle of it, and how far it goes to either side, as angles.
+func _look(room: String, eye: Vector2, cone: Vector2, may: Array[String], seen: Array[String], through: Array) -> void:
+	if room == "control" and not "window" in seen and _narrow(eye, WINDOW, cone).y > 0.0:
+		seen.append("window")
+	for door: String in DOORS:
+		var both := sides(door)
+		if doors[door].part <= 0.0 or door in through or not room in both:
+			continue
+		var other: String = both[1 - both.find(room)]
+		if not other in may:
+			continue
+		var d: Dictionary = DOORS[door]
+		var way := _across(d.x, d.z, DOORWAY.x) if d.has("turned") else PackedVector2Array([Vector2(d.x - DOORWAY.x * 0.5, d.z), Vector2(d.x + DOORWAY.x * 0.5, d.z)])
+		var rest := _narrow(eye, way, cone)
+		if rest.y <= 0.0:
+			continue
+		if not other in seen:
+			seen.append(other)
+		_look(other, eye, rest, may, seen, through + [door])
+
+
+static func _across(x: float, z: float, wide: float) -> PackedVector2Array:
+	return [Vector2(x, z - wide * 0.5), Vector2(x, z + wide * 0.5)]
+
+
+## The part of `cone` that passes through an opening between two points. The second number is 0 if there is none.
+static func _narrow(eye: Vector2, opening: PackedVector2Array, cone: Vector2) -> Vector2:
+	if eye.distance_to(Geometry2D.get_closest_point_to_segment(eye, opening[0], opening[1])) < SLACK * 2.0:
+		return cone
+	var along := (opening[1] - opening[0]).normalized() * SLACK
+	var a := wrapf((opening[0] - along - eye).angle() - cone.x, -PI, PI)
+	var b := wrapf((opening[1] + along - eye).angle() - cone.x, -PI, PI)
+	var from := minf(a, b)
+	var to := maxf(a, b)
+	if to - from > PI:  # it is behind you, on both sides of straight back
+		return cone if to < cone.y or from > -cone.y else Vector2.ZERO
+	from = maxf(from, -cone.y)
+	to = minf(to, cone.y)
+	return Vector2(cone.x + (from + to) * 0.5, (to - from) * 0.5) if to > from else Vector2.ZERO
+
+
+## Whether you can see out at the top of the stairs from down here. The door is low, so you have to stand close to it.
+static func _sees_up(eye: Vector2) -> bool:
+	const ABOVE := 0.9  # from your eyes to the top of the door, and more, as they aren't always at the same height
+	var to_door := maxf(0.0, Rooftop.DOOR_AT.x - eye.x)
+	return to_door * (Rooftop.HEIGHT - 1.64) / (Rooftop.EXIT - eye.x) < ABOVE
+
+
+## Where a camera looks, for in_sight(). Looking steeply up or down, it sees to every side.
+static func cone_of(camera: Camera3D) -> Vector2:
+	var ahead := -camera.global_basis.z
+	var size := camera.get_viewport().get_visible_rect().size
+	var high := tan(deg_to_rad(camera.fov) * 0.5)
+	var wide := high * size.x / size.y
+	if absf(asin(clampf(ahead.y, -1.0, 1.0))) + atan(high) > deg_to_rad(80.0):
+		return Vector2(0.0, PI)
+	var middle := Vector2(ahead.x, ahead.z).angle()
+	var side := 0.0
+	for x: float in [-wide, wide]:
+		for y: float in [-high, high]:
+			var corner := camera.global_basis * Vector3(x, y, -1.0)
+			side = maxf(side, absf(wrapf(Vector2(corner.x, corner.z).angle() - middle, -PI, PI)))
+	return Vector2(middle, minf(side + 0.05, PI))

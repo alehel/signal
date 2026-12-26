@@ -117,8 +117,10 @@ void fragment() {
 		band += 0.55 * bump(l, b, 2.0, -4.0, 14.0, 6.0) + 0.45 * bump(l, b, 27.0, -3.0, 6.0, 3.5) + 0.40 * bump(l, b, 74.0, 1.0, 14.0, 5.0)
 			+ 0.12 * bump(l, b, 112.0, -1.0, 14.0, 5.0) + 0.35 * bump(l, b, 288.0, -1.0, 16.0, 4.0);
 		float rift = max(bump(l, b, 28.0, 4.0, 26.0, 3.2), max(bump(l, b, 62.0, 2.2, 16.0, 2.2), 0.8 * bump(l, b, 82.0, 0.5, 6.0, 2.5)));
-		float cloudy = noise(g * 9.0) * 0.5 + noise(g * 21.0) * 0.3 + noise(g * 47.0) * 0.2;
-		band *= (0.45 + 1.1 * cloudy) * (1.0 - 0.75 * rift);
+		if (band * milky > 0.0005) {  // the noise is slow, and most of the sky is away from the band
+			float cloudy = noise(g * 9.0) * 0.5 + noise(g * 21.0) * 0.3 + noise(g * 47.0) * 0.2;
+			band *= (0.45 + 1.1 * cloudy) * (1.0 - 0.75 * rift);
+		}
 		c += vec3(0.30, 0.33, 0.38) * band * milky * smoothstep(1.0, 22.0, up);
 		float off = degrees(acos(clamp(dot(d, moon), -1.0, 1.0)));
 		c += vec3(0.55, 0.74, 0.90) * moonlight * (0.30 * exp(-off / 0.9) + 0.13 * exp(-off / 4.0) + 0.07 * exp(-off / 16.0));
@@ -335,6 +337,7 @@ func _build_dome() -> void:
 	m.set_shader_parameter("moon", moon)
 	m.set_shader_parameter("moonlight", _moonlight())
 	m.set_shader_parameter("milky", MILKY_WAY)
+	m.render_priority = Material.RENDER_PRIORITY_MAX  # last of all that is solid, so that nothing is drawn over it
 	_dome = m
 	_show(ball, m)
 

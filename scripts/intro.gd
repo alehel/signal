@@ -100,7 +100,6 @@ const AWAY := 0.75             ## How far you must look away from the monitor fo
 const ZOOM_SEC := 3.2
 const REVEAL_SEC := 1.6
 const COVER_SEC := 0.8
-const COARSE := 0.65
 ## At the end you are knocked over: how long until you are back on your feet, how high your eyes are
 ## while you lie there, and how far the blast throws you.
 const DOWN_SEC := 5.6
@@ -157,7 +156,6 @@ var _by_keys := false      ## Whether you look around with the arrow keys, and n
 var _over := 0.0           ## How lit the pointer is: 1 on something you can use.
 
 var _old_msaa: Viewport.MSAA
-var _coarser := 1.0        ## Less than 1 on a computer that can't keep up.
 
 var _nightfall: Nightfall  ## Only at the ending.
 var _down := -1.0          ## Seconds since you were knocked over then, or less than 0 when you are on your feet.
@@ -264,12 +262,9 @@ func _ready() -> void:
 
 ## From here on, you are in the room, and not at the game's screen.
 func _take_room() -> void:
-	# As simple as it was before, if it had to be.
-	get_viewport().msaa_3d = Viewport.MSAA_2X if Quality.room_level else Viewport.MSAA_4X
-	_coarser = COARSE if Quality.room_level > 1 else 1.0
-	rescale()
 	crt.visible = false
 	_station = room.station
+	apply_quality()
 	_station.show_on_screen(_scan_view.get_texture())
 	_station.goggles.add_visor(self)
 	move_child(_station.goggles._visor, _dimming.get_index() + 1)
@@ -299,8 +294,7 @@ func _leave_screen() -> void:
 	if ending:
 		_nightfall = Nightfall.new(_station, synth)
 		_nightfall.blasted.connect(_knock_over)
-		if Quality.room_level:
-			_nightfall.ruin.lighten()  # as the rest was, when the computer couldn't keep up
+		_nightfall.ruin.thin_out(not Quality.has_all_grass())
 	main.stage.clear_now()
 	main.picture.visible = false
 	_at = _station.plan.clear(STOPS.computer, false)
@@ -356,20 +350,18 @@ func has_room() -> bool:
 	return _station != null
 
 
-## Makes the room cheaper to draw; see quality.gd.
-func lighten(level: int) -> void:
-	_station.lighten()
+## Draws the room as well as quality.gd says.
+func apply_quality() -> void:
+	_station.apply_quality()
 	if _nightfall:
-		_nightfall.ruin.lighten()
-	get_viewport().msaa_3d = Viewport.MSAA_2X
-	if level > 1:
-		_coarser = COARSE
-		rescale()
+		_nightfall.ruin.thin_out(not Quality.has_all_grass())
+	get_viewport().msaa_3d = Quality.smoothing()
+	rescale()
 
 
 ## Fits the room's resolution to the window and the settings.
 func rescale() -> void:
-	get_viewport().scaling_3d_scale = Quality.room_scale(get_viewport()) * _coarser
+	get_viewport().scaling_3d_scale = Quality.room_scale(get_viewport())
 
 
 func _build_dialog() -> void:

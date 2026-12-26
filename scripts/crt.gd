@@ -6,7 +6,7 @@ extends ColorRect
 ## `power` 1 is on, 0 is off: switching off squeezes the picture into a
 ## line, then a dot, the way old tubes did. `noise` is a burst of static.
 ##
-## A computer that can't keep up is switched to OVERLAY instead (see quality.gd):
+## With the simple monitor effect in the settings, it is OVERLAY instead (see quality.gd):
 ## the same scanlines, dark rim, static and switching off, drawn over the picture
 ## without reading the whole screen back every frame, which is slow.
 
@@ -135,28 +135,24 @@ var power := 1.0:
 var noise := 0.0
 var room: Room  ## What is around the monitor, once there is something.
 
-var is_light := false  ## Using OVERLAY.
 var _mat: ShaderMaterial
 
 
 func _init() -> void:
 	_mat = ShaderMaterial.new()
 	material = _mat
-	_use("--crt-overlay" in OS.get_cmdline_user_args())
+	apply_quality()
 
 
 func _use(light: bool) -> void:
-	is_light = light
 	var sh := Shader.new()
 	sh.code = (OVERLAY if light else SHADER).replace("ROOM", ROOM)
 	_mat.shader = sh
 
 
-## Changes to the cheap version for good, behind a burst of static.
-func lighten() -> void:
-	if not is_light:
-		_use(true)
-		glitch(0.5)
+## Uses the version that quality.gd says.
+func apply_quality() -> void:
+	_use(not Quality.has_full_monitor() or "--crt-overlay" in OS.get_cmdline_user_args())
 
 
 func _ready() -> void:

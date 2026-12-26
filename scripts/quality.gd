@@ -1,76 +1,50 @@
 class_name Quality
-extends Node
-## Watches the frame rate and, on a computer that can't keep up, gives up the
-## things that cost the most and show the least. Nothing changes on one that can.
-##
-## In the intro: the room without lamp shadows and with coarser smoothing, then
-## at a lower resolution. In the game: the cheap version of the monitor effect.
+extends RefCounted
+## How well the game is drawn, as chosen in the settings. It never changes by itself.
 
-const SLOW := 1.0 / 40.0  ## Seconds per frame that count as too slow.
-const WINDOW := 1.5       ## Seconds to measure before deciding.
-const SETTLE := 1.0       ## Seconds to leave out after a change or a pause.
+## What each choice stands for.
+const PRESETS := {
+	"high": {"smoothing": 4, "shadows": true, "grass": true, "monitor": true},
+	"medium": {"smoothing": 2, "shadows": true, "grass": false, "monitor": true},
+	"low": {"smoothing": 0, "shadows": false, "grass": false, "monitor": false},
+}
 
-## The lines the player chose in the settings, or 0 to let the game choose.
+static var _chosen: Dictionary = PRESETS.high
+
+## How many lines the 3D room is drawn with at most, or 0 for as many as the screen has.
 static var room_lines := 0
 
-var main: Main
-static var room_level := 0
-var _last := 0
-var _wait := SETTLE
-var _sum := 0.0
-var _frames := 0
+
+## Takes what was chosen in the settings.
+static func choose(settings: Settings) -> void:
+	_chosen = settings.drawing()
 
 
-## The 3D resolution for the intro. Big screens get at most 1440 lines,
-## which can't be told apart at that size and saves a lot of drawing. A resolution
-## chosen in the settings goes before that.
+## How finely to draw the 3D room, where 1 is as finely as the window.
 static func room_scale(view: Viewport) -> float:
+	if not room_lines:
+		return 1.0
 	var px := (view as Window).size
-	var most := float(room_lines) if room_lines else 1440.0
-	var k := most / maxf(1.0, minf(px.x, px.y))
+	var k := room_lines / maxf(1.0, minf(px.x, px.y))
 	return k if k < 0.9 else 1.0  # just under full size only blurs
 
 
-func _ready() -> void:
-	room_level = 0
+static func smoothing() -> Viewport.MSAA:
+	match int(_chosen.smoothing):
+		4: return Viewport.MSAA_4X
+		2: return Viewport.MSAA_2X
+	return Viewport.MSAA_DISABLED
 
 
-func _process(_delta: float) -> void:
-	# Real time, so that --fast doesn't matter.
-	var now := Time.get_ticks_usec()
-	var dt := (now - _last) / 1e6
-	_last = now
-	# A covered or unfocused window is slowed down by the system, not by us, and
-	# the room is still being prepared while its shaders compile.
-	if not get_window().has_focus() or dt > 0.5 or (main.room and not main.room.is_ready()):
-		_restart_count()
-		return
-	if _wait > 0.0:
-		_wait -= dt
-		return
-	_sum += dt
-	_frames += 1
-	if _sum < WINDOW:
-		return
-	var slow := _sum / _frames > SLOW
-	_sum = 0.0
-	_frames = 0
-	if slow:
-		_step_down()
+static func has_shadows() -> bool:
+	return _chosen.shadows
 
 
-func _restart_count() -> void:
-	_wait = SETTLE
-	_sum = 0.0
-	_frames = 0
+## Whether all of the grass is there, and at the end all of the stones and smoke.
+static func has_all_grass() -> bool:
+	return _chosen.grass
 
 
-func _step_down() -> void:
-	if main.intro and main.intro.has_room():
-		if room_level < 2:
-			room_level += 1
-			main.intro.lighten(room_level)
-			_restart_count()
-	elif not main.crt.is_light:
-		main.crt.lighten()
-		_restart_count()
+## Whether the monitor has the good version of its effect; see crt.gd.
+static func has_full_monitor() -> bool:
+	return _chosen.monitor

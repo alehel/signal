@@ -32,6 +32,9 @@ const ROOM_LIGHTS := {
 	"entrance": ["entrance light"], "garage": ["garage light"], "utility": ["utility light"]}
 const LIGHTS := ["ceiling light", "desk lamp", "hall light", "bedroom light", "bed lamp", "bathroom light", "archive light", "entrance light", "garage light", "utility light"]
 const LEFT_OFF := ["bathroom light", "archive light", "garage light", "utility light"]  ## Those that nobody left on.
+## The lamps that fall into other rooms: which, and through which doors.
+const SPILLS := {"ceiling light": {"hall": "control door"},
+	"hall light": {"bedroom": "bedroom door", "bathroom": "bathroom door", "archive": "archive door", "entrance": "entrance door"}}
 ## Where the switches are, on the wall, and how far that is turned: 0 faces away from the window, and PI towards it.
 const SWITCHES := {
 	"ceiling light": [Vector3(-0.64, 1.2, 4.65), PI], "hall light": [Vector3(-1.06, 1.2, 7.15), PI],
@@ -41,9 +44,18 @@ const SWITCHES := {
 const FLASH := [0.15, 0.24]  ## From when to when a tube flashes before it catches, in seconds from the click of the switch,
 const CATCH := 0.6         ## when it catches,
 const STRIKE_SEC := 1.2    ## and when it is steady. Synth.strike() is how it sounds.
+## The renderer adds the light of a lamp with shadows on top of the finished picture, which makes it brighter than one
+## without them. So much stronger is a lamp that has lost them.
+const UNSHADOWED := 2.0
+const WINDOW_LIGHT := 7.0   ## How bright it is outside the window when all lamps in there are on,
+const MOONBEAM := 1.1      ## and how bright the moon is that shines in, when they are off.
+const MOON_FROM := 14.0    ## So far from the window is the lamp that stands in for it.
 const REST_COLOR := Color("8fb0d8")
 const REST := 0.42         ## How bright the light from the rest of the sky is,
 const HAZE := Color("23465a")  ## and the colour of the haze in it.
+const EVERYTHING := 0xFFFFF  ## All render layers.
+const SHADE := 1 << 19          ## The layer of what throws the shadows indoors,
+const SHADE_OUTSIDE := 1 << 18  ## and outside; see _give_shade().
 const NIGHT_AMBIENT := 0.07  ## What is left of the light from everywhere when all of them are off.
 
 ## The cushion on the floor: part of the bed until it is picked up.
@@ -181,6 +193,11 @@ var _leds: Array[Dictionary] = []
 ## `flipped`, its `lights` with their full energy, and the things that glow (see _shine()).
 var _lights := {}
 var _lit := 1.0  ## How bright the light from everywhere is.
+var _shadowed := {}  ## The lamps that throw shadows, by the names in LIGHTS.
+var shows_all := false  ## Whether another camera than yours is looking too, so that nothing in FloorPlan.in_view() may be left out.
+var spills := true   ## Whether light falls into the next room through an open door.
+var _shows_land := true
+var _shows_control := true
 var _switches := {}  ## For the ceiling lights, by the names in LIGHTS.
 var _env: Environment
 var plan := FloorPlan.new()  ## Where the rooms are, and which doors are open.
@@ -210,6 +227,9 @@ var wind_gauge := WindGauge.new(self)
 var wilds := Wilds.new(self)  ## The ground close by, and what grows on it.
 var skyline := Skyline.new(sky)  ## The land against it.
 var _moon: DirectionalLight3D
+var _moonbeam: SpotLight3D
+var _casters := {}  ## The lamps that throw shadows, unless the settings say not to, and how bright they are.
+var _window_light: SpotLight3D
 var _rest: DirectionalLight3D  ## The light of the rest of the sky.
 var _clouds: StandardMaterial3D
 ## How much of the light outside is left, 0 to 1. It only goes at the end; see nightfall.gd.
@@ -228,6 +248,7 @@ var _way_out := PackedVector2Array()  ## Points along _road_out().
 
 func _ready() -> void:
 	super()
+	process_priority = 1  # after you have moved, to know what you see
 	_rng.seed = 1420
 	_quarters = Quarters.new(self)
 	for light: String in LIGHTS:
@@ -272,18 +293,57 @@ func _ready() -> void:
 	_land.append_array(grounds.nodes() + van.nodes() + power.nodes())
 	charts.settle()
 	power.settle()
+	for part in _land:
+		for g: GeometryInstance3D in part.find_children("*", "GeometryInstance3D", true, false) + ([part] if part is GeometryInstance3D else []):
+			# The lamps would draw their shadows again each time that the land comes into view.
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for part: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			_give_shade(part)
+	for lamp: Light3D in find_children("*", "Light3D", true, false):
+		if lamp.shadow_enabled:
+			_casters[lamp] = lamp.light_energy
+		lamp.layers = EVERYTHING  # or the camera would leave it out with the room that it hangs in; see _show_rooms()
 	_settle_papers()
+	apply_quality()  # before the shaders compile, which are others without shadows
 	_warm_up()
 
 
-## For computers that can't keep up: the same room without shadows.
-func lighten() -> void:
-	for l: Light3D in find_children("*", "Light3D", true, false):
-		l.shadow_enabled = false
-	# Without shadows, the walls don't stop light from falling into the next room.
-	for light: String in ["ceiling light", "hall light"]:
-		_lights[light].lights[0][0].light_cull_mask = 1 if light == "ceiling light" else Quarters.HALL
-	wilds.lighten()
+## Lets something throw its shadow by way of a twin that is nothing but that. The renderer leaves out of the shadows what
+## the camera doesn't show, and keeps them after you have turned around. So the twins are on layers that every camera
+## shows; see _show_rooms(). They are internal nodes, so that find_children() doesn't find them.
+func _give_shade(part: GeometryInstance3D) -> void:
+	var twin: GeometryInstance3D
+	if part is MeshInstance3D:
+		twin = MeshInstance3D.new()
+		twin.mesh = part.mesh
+	elif part is MultiMeshInstance3D:
+		twin = MultiMeshInstance3D.new()
+		twin.multimesh = part.multimesh
+	else:
+		push_warning("%s can't have a twin for its shadow" % part)
+		return
+	twin.material_override = part.material_override
+	twin.layers = SHADE_OUTSIDE if part.layers & (OUTSIDE | Quarters.ROOF) else SHADE
+	twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.add_child(twin, false, Node.INTERNAL_MODE_BACK)
+	part.set_meta(Workshop.TWIN, twin)
+
+
+## Leaves out what quality.gd says, or puts it back.
+func apply_quality() -> void:
+	for lamp: Light3D in _casters:
+		lamp.shadow_enabled = Quality.has_shadows()
+	for l: Dictionary in _lights.values():
+		for source: Array in l.lights:
+			if source[0] in _casters:
+				source[1] = _casters[source[0]] * (1.0 if Quality.has_shadows() else UNSHADOWED)
+				source[0].light_energy = source[1] * l.level
+	spills = Quality.has_shadows()  # without shadows, the walls don't stop light from falling into the next room
+	_show_lamps()
+	_shine_in()
+	wilds.thin_out(not Quality.has_all_grass())
 
 
 ## Turns one of LIGHTS on or off. Returns whether it is on now.
@@ -339,17 +399,85 @@ static func switch_box(light: String) -> AABB:
 	return Transform3D(Basis(Vector3.UP, SWITCHES[light][1]), SWITCHES[light][0]) * AABB(Vector3(-0.04, -0.06, 0.0), Vector3(0.08, 0.12, 0.02))
 
 
-## Hides the rooms that can't be in view.
+## Hides the rooms that can't be in view. Those behind open doors are always there, as their lamps shine
+## through and their walls throw shadows, but the camera leaves out what no straight line leads to.
 func _show_rooms() -> void:
-	var seen := plan.in_view(room)
+	var near := plan.in_view(room)
 	for r: String in FloorPlan.ROOMS:
 		if r != "control":
-			_rooms[r].visible = r in seen
-	_rooms.roof.visible = "roof" in seen
-	for part in _land:
-		part.visible = "control" in seen or "roof" in seen or "outside" in seen
-	for part in _control:
-		part.visible = "control" in seen
+			_rooms[r].visible = r in near
+	var camera := null if shows_all else get_viewport().get_camera_3d()
+	var seen := plan.in_sight(room, Vector2(camera.global_position.x, camera.global_position.z), FloorPlan.cone_of(camera)) if camera else near + (["window"] as Array[String])
+	_rooms.roof.visible = "roof" in near
+	var sees_land := "window" in seen or "roof" in seen or "outside" in seen
+	if sees_land != _shows_land:
+		_shows_land = sees_land
+		for part in _land:
+			part.visible = sees_land
+	if ("control" in near) != _shows_control:
+		_shows_control = not _shows_control
+		for part in _control:
+			part.visible = _shows_control
+	_show_lamps()
+	if camera:
+		var shown := EVERYTHING
+		for r: String in FloorPlan.ROOMS:
+			# The sky is on the layer of the control room.
+			if not r in seen and not (r == "control" and sees_land):
+				shown &= ~(1 | OVERHEAD if r == "control" else int(Quarters.LAYERS[r]))
+		if not sees_land:
+			# The outside of the house, which is also around the window, and the land behind it.
+			shown &= ~(Quarters.ROOF | OUTSIDE)
+		camera.cull_mask = shown
+
+
+## A shader also depends on which lamps reach what it is on. With those margins all of them did. So this draws the
+## whole station once more, small and from high above, with each of the lamps that throw shadows by itself, with
+## all of them and with none.
+func _rehearse() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(64, 64)
+	view.positional_shadow_atlas_size = 1024
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(view)
+	var above := Camera3D.new()
+	above.projection = Camera3D.PROJECTION_ORTHOGONAL
+	above.size = 600.0
+	above.far = 1000.0
+	view.add_child(above)
+	above.look_at_from_position(Vector3(0, 500, 0), Vector3.ZERO, Vector3.FORWARD)
+	var turns: Array = _casters.keys().map(func(lamp: Light3D): return [lamp]) + [_casters.keys(), []]
+	for turn: Array in turns if Quality.has_shadows() else [[]]:
+		for lamp: Light3D in _casters:
+			lamp.visible = lamp in turn
+			lamp.light_energy = maxf(lamp.light_energy, 0.01)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	view.queue_free()
+	for light: Dictionary in _lights.values():
+		for source: Array in light.lights:
+			source[0].light_energy = source[1] * light.level
+	_show_lamps()
+	_shine_in()
+
+
+## A lamp that throws shadows costs as much as drawing everything again that it could shine on, even when it is off
+## or the door is shut. So it only shines where its light can get to.
+func _show_lamps() -> void:
+	for light: String in SPILLS:
+		var lamp: Light3D = _lights[light].lights[0][0]
+		var on: int = 1 if light == "ceiling light" else Quarters.HALL
+		if spills:
+			for r: String in SPILLS[light]:
+				if plan.doors[SPILLS[light][r]].part > 0.0:
+					on |= Quarters.LAYERS[r]
+		if lamp.light_cull_mask != on:
+			lamp.light_cull_mask = on
+	for light: String in _shadowed:
+		var lamp: Light3D = _shadowed[light]
+		var is_lit: bool = _lights[light].level > 0.0
+		if lamp.visible != is_lit:
+			lamp.visible = is_lit
 
 
 ## How bright the ceiling light is, `t` seconds after it is switched on. The tube tries once
@@ -366,9 +494,9 @@ func tube_length(light: String) -> float:
 	return _lights[light].get("tube", 0.0)
 
 
-## Brings the lights to where they were switched. They are dimmed to nothing and not
+## Brings the lights to where they were switched. Those without shadows are dimmed to nothing and not
 ## hidden, since other sets of lights need other shaders, and compiling those would freeze
-## the game for a moment.
+## the game for a moment. Those with shadows cost too much for that, so _rehearse() draws everything without them too.
 func _dim(delta: float) -> void:
 	var changed := false
 	for light in LIGHTS:
@@ -404,6 +532,7 @@ func _dim(delta: float) -> void:
 		_rest.light_color = REST_COLOR.lerp(Ruin.FIRE, minf(1.0, blaze * 1.5))
 		_env.fog_light_color = Color.BLACK.lerp(HAZE, daylight).lerp(Color("5e1c08"), blaze * 0.8)
 		grounds.water.set_shader_parameter("light", daylight)
+		_shine_in()
 	if not changed:
 		return
 	var tube: float = _lights["ceiling light"].level
@@ -414,6 +543,16 @@ func _dim(delta: float) -> void:
 	_glass.set_shader_parameter("lamp", lamp)
 	for pane in panes:
 		pane.set_shader_parameter("level", 0.03 + 0.80 * tube + 0.17 * lamp)
+	_window_light.light_energy = WINDOW_LIGHT * (0.80 * tube + 0.20 * lamp)
+	_shine_in()
+
+
+## The moonlight in the control room, as far as the lamps there don't drown it out.
+func _shine_in() -> void:
+	var dark: float = 1.0 - _lights["ceiling light"].level
+	_moonbeam.light_energy = MOONBEAM * dark * dark * daylight
+	# Without shadows it would shine through the wall.
+	_moonbeam.visible = _moonbeam.light_energy > 0.0 and _moonbeam.shadow_enabled
 
 
 ## Makes a glowing material go on and off with one of LIGHTS. `off` is its colour then.
@@ -477,6 +616,7 @@ func lose_star(star: String) -> void:
 func add_land(part: Node3D) -> void:
 	add_child(part)
 	_land.append(part)
+	part.visible = _shows_land
 
 
 ## Whether this is part of the sky, or of the land against it: the stars, the moon, the clouds, the hills.
@@ -1141,11 +1281,13 @@ func _build_lights() -> void:
 	upward.omni_attenuation = 0.5
 	upward.light_specular = 0.0
 	_switched("ceiling light", upward)
+	# Every lamp has a place of its own for its shadows, and all places are equally big. If a lamp would rather have a
+	# bigger one and there is none, the renderer draws its shadows again in every frame; and if they are all taken, it
+	# throws none. A place takes no memory until a lamp needs it.
 	view.positional_shadow_atlas_size = 4096
-	view.set_positional_shadow_atlas_quadrant_subdiv(0, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
-	view.set_positional_shadow_atlas_quadrant_subdiv(1, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
-	view.set_positional_shadow_atlas_quadrant_subdiv(2, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
-	view.set_positional_shadow_atlas_quadrant_subdiv(3, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4)
+	view.positional_shadow_atlas_16_bits = false  # or the moonbeam, which comes from far away, gets stripes
+	for i in 4:
+		view.set_positional_shadow_atlas_quadrant_subdiv(i, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4)
 	tube.shadow_blur = 2.0
 	tube.shadow_opacity = 0.65
 	_omni(SCREEN_AT + Vector3(0, 0.0, 0.35), Color("c4ded2"), 0.22, 1.5)
@@ -1161,13 +1303,45 @@ func _build_lights() -> void:
 	_switched("desk lamp", lamp)
 	_switched("desk lamp", _omni(Vector3(-0.7, 1.05, 0.0), Color("ffc27a"), 0.32, 1.6))
 	lamp.light_cull_mask = 1 | OVERHEAD
-	tube.light_cull_mask = 1 | Quarters.HALL  # it falls out through the door
 	upward.light_cull_mask = OVERHEAD
+
+	# What falls out of the window, onto the ground and the grass in front of it.
+	_window_light = _spot(Vector3(0, 2.0, -0.95), Vector3(0, -1.0, -4.6), Color("ffe0a0"), WINDOW_LIGHT, 9.0, 62.0)
+	_window_light.light_cull_mask = OUTSIDE
+	# And the lamp over the front door, on the steps and the path.
+	var door_light := _spot(Vector3(4.2, 2.25, -1.1), Vector3(4.2, -0.35, -2.6), Color("ffe2b0"), 3.5, 6.5, 58.0)
+	door_light.light_cull_mask = OUTSIDE
+
+	# The moon shines in through that window. You only see it when the lamps are off, and only then is it there, as
+	# it throws shadows. It is a lamp far away in that direction.
+	var glass := Vector3(0, 1.83, -0.8)
+	_moonbeam = _spot(glass + sky.moon.normalized() * MOON_FROM, glass, Color("8fb4ec"), 0.0, MOON_FROM + 9.0, 8.0)
+	_moonbeam.spot_attenuation = 0.0
+	_moonbeam.spot_angle_attenuation = 0.05
+	_moonbeam.light_specular = 0.3
+	_moonbeam.shadow_enabled = true
+	_moonbeam.shadow_blur = 2.5
+	_moonbeam.light_cull_mask = 1 | OVERHEAD
+	_moonbeam.shadow_caster_mask = SHADE  # not the panes on the outside of the wall, which are only painted
+
+
+func _spot(at: Vector3, to: Vector3, c: Color, energy: float, reach: float, angle: float) -> SpotLight3D:
+	var l := SpotLight3D.new()
+	l.light_color = c
+	l.light_energy = energy
+	l.light_specular = 0.0
+	l.spot_range = reach
+	l.spot_angle = angle
+	add_child(l)
+	l.look_at_from_position(at, to)
+	return l
 
 
 ## Makes a light go on and off with one of LIGHTS.
 func _switched(light: String, source: Light3D) -> void:
 	_lights[light].lights.append([source, source.light_energy])
+	if source.shadow_enabled:
+		_shadowed[light] = source
 
 
 # --- pieces ---
@@ -1226,4 +1400,5 @@ func _warm_up() -> void:
 	swing_doors(0.0, Vector2.INF)
 	_telephone.show_handset()
 	coffee.show_state()
+	await _rehearse()
 	warm = true

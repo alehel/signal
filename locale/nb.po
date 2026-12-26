@@ -48,6 +48,54 @@ msgstr "Oppløsning"
 msgid "Fullscreen"
 msgstr "Fullskjerm"
 
+msgid "Same as screen"
+msgstr "Som skjermen"
+
+msgid "Fit to screen"
+msgstr "Tilpasset skjermen"
+
+msgid "Graphics"
+msgstr "Grafikk"
+
+msgid "Quality"
+msgstr "Kvalitet"
+
+msgid "High"
+msgstr "Høy"
+
+msgid "Medium"
+msgstr "Middels"
+
+msgid "Low"
+msgstr "Lav"
+
+msgid "Custom"
+msgstr "Tilpasset"
+
+msgid "Smoothing"
+msgstr "Kantutjevning"
+
+msgid "Shadows"
+msgstr "Skygger"
+
+msgid "Grass"
+msgstr "Gress"
+
+msgid "Dense"
+msgstr "Tett"
+
+msgid "Sparse"
+msgstr "Glissent"
+
+msgid "Monitor effect"
+msgstr "Skjermeffekt"
+
+msgid "Full"
+msgstr "Full"
+
+msgid "Simple"
+msgstr "Enkel"
+
 msgid "On"
 msgstr "På"
 

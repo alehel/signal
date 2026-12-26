@@ -48,6 +48,7 @@ func _ready() -> void:
 	# The same shadows as the window has.
 	var win := get_window()
 	_view.positional_shadow_atlas_size = win.positional_shadow_atlas_size
+	_view.positional_shadow_atlas_16_bits = win.positional_shadow_atlas_16_bits
 	for i in 4:
 		_view.set_positional_shadow_atlas_quadrant_subdiv(i, win.get_positional_shadow_atlas_quadrant_subdiv(i))
 	add_child(_view)
@@ -90,6 +91,7 @@ static func face_glass(camera: Camera3D, view: Vector2) -> void:
 ## Starts drawing the still, which takes a frame. Done just before surround(), nothing
 ## shows of the change.
 func prepare() -> void:
+	station.shows_all = true
 	_live = INF
 	refresh()
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -120,6 +122,7 @@ func surround(from_black := false) -> void:
 func wake() -> void:
 	_live = 0.0
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	station.shows_all = false
 	station.process_mode = Node.PROCESS_MODE_INHERIT
 	get_window().disable_3d = false
 

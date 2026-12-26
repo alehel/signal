@@ -347,9 +347,9 @@ func _ready() -> void:
 	_st._rooms.roof.add_child(_wreck)
 
 
-## For computers that can't keep up: fewer stones, clods and trails of smoke.
-func lighten() -> void:
-	_stones.visible_instance_count = _stones.instance_count / 2
+## Fewer stones, clods and trails of smoke, for slower computers.
+func thin_out(on: bool) -> void:
+	_stones.visible_instance_count = _stones.instance_count / 2 if on else -1
 
 
 ## How far the dark has to come to get to a place, in degrees.

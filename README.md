@@ -39,6 +39,15 @@ To see how something in the station looks, before and after a change, take pictu
 godot --path . --windowed --resolution 64x64 --fixed-fps 10 --disable-vsync --script tools/shoot.gd -- --out=shots --only=washer,basin
 ```
 
+Two more tools go with the speed of the 3D rooms. The first times the views, the second checks that nothing goes missing from the picture because the station thought that it was out of sight:
+
+```sh
+godot --path . --windowed --resolution 64x64 --disable-vsync --script tools/bench.gd -- --size=1280x800
+godot --path . --windowed --resolution 64x64 --disable-vsync --script tools/check_sight.gd -- --count=60 --seed=1 --out=shots
+```
+
+Run nothing else while you measure. `--size=3840x2160 --copies=2` is for a big screen, and `--quality=low` or `medium` for the choices in the settings.
+
 ## Building it
 
 To make versions to pass on, install Godot's export templates (**Editor > Manage Export Templates**), and then:
@@ -90,9 +99,13 @@ Everything can be played with a mouse. On a keyboard:
 
 ## Slow computers
 
-The game watches its own frame rate. If it stays under 40 frames per second, the intro drops its shadows, most of the grass outside and some edge smoothing, then renders the room at a lower resolution. In the game itself, the monitor switches to the cheap version of the CRT effect, behind a burst of static. Nothing changes on a computer that keeps up. The choice isn't saved, so each start begins at full quality.
+Under **Graphics** in the settings, you choose what to leave out (see [Settings](#settings)). The game starts with everything on, and never changes that by itself. The presets are in `scripts/quality.gd`.
 
 To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or antialiased `draw_line()` calls, because each of those is a draw call of its own. Put what doesn't move in `draw_still()` in `picture.gd`, and what does in `draw_live()`.
+
+The renderer draws everything that a lamp with shadows could shine on once more for that lamp, even when it is off. So those lamps only shine on their own room and through doors that are open, and are hidden when they are off. A lamp also draws all of its shadows again when something moves that throws one. In the renderer, shadows are only thrown by what the camera shows; so that they don't depend on where you look, what throws them is on a layer of its own (`_give_shade()` in `scripts/station.gd`).
+
+Another set of lamps takes other shaders, and to compile those stops the game for a moment. `_rehearse()` in `scripts/station.gd` does that while the station loads.
 
 ## The menu
 
@@ -112,8 +125,14 @@ Open them from the menu. The arrow keys select and change; so do clicks and drag
 | Music | The volume of the music in the menu, the drone and the swelling chord. |
 | Effects | The volume of everything else: the phone, the bells, footsteps and so on. |
 | Language | English or Norwegian. Automatic follows the system, and is English if there is no translation. It changes right away, also what is printed in the room. |
-| Resolution | The size of the window. In fullscreen, which always fills the screen, it is how finely the 3D room is drawn; text and glyphs stay sharp. Automatic picks a size that suits the screen. Only on a computer. |
+| Graphics | Opens a page with the lines below. |
+| Resolution | The size of the window. In fullscreen, which always fills the screen, it is how finely the 3D room is drawn; text and glyphs stay sharp. To begin with it is that of the screen; a window is then three quarters of it. In a browser it only changes how finely the room is drawn. |
 | Fullscreen | On or off. On to begin with. Only on a computer. |
+| Quality | High, which it is to begin with, has everything, Medium less smoothing and grass, and Low no shadows, no smoothing and a simpler monitor as well. Changing one of the lines below makes it Custom. |
+| Smoothing | Of the edges in the 3D room: off, 2× or 4×. |
+| Shadows | Those of the lamps indoors, and the moonlight that falls in through the window when the lamps are off. |
+| Grass | Dense, or a third of it. |
+| Monitor effect | Full, or the cheap version of the CRT effect. |
 
 **Picture credits** says who took the photos on the walls. Some of them may only be passed on with that credit, so keep it in the game.
 
@@ -186,7 +205,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 
 The charts show the real stars from `scripts/stars.gd`. Together they cover the whole way round the sky, and they overlap.
 
-`scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The roof lies over the rooms, so it has a navigation map of its own, and halfway up the stairs you go from one to the other. The outline of the roof is `EDGE` in `scripts/rooftop.gd`: change it when you move the outer walls. The bricks in `scripts/masonry.gd` are measured to fit the front, so look at its corners afterwards. The rooms themselves are built in `scripts/quarters.gd` and a file for each of the bigger ones, the back of the control room in `scripts/lounge.gd`, and the stairs and the roof in `scripts/rooftop.gd`. Only the rooms that can be in view through the open doors are drawn, and each has its own render layer, so that its lamps don't shine through the walls.
+`scripts/floor_plan.gd` says where the rooms, the doors and the furniture are. Where you can walk follows from that, by way of Godot's navigation, so a new piece of furniture needs a line in `FURNITURE`. The roof lies over the rooms, so it has a navigation map of its own, and halfway up the stairs you go from one to the other. The outline of the roof is `EDGE` in `scripts/rooftop.gd`: change it when you move the outer walls. The bricks in `scripts/masonry.gd` are measured to fit the front, so look at its corners afterwards. The rooms themselves are built in `scripts/quarters.gd` and a file for each of the bigger ones, the back of the control room in `scripts/lounge.gd`, and the stairs and the roof in `scripts/rooftop.gd`. Only what can be in view from where you stand, through the open doors, is drawn (`in_sight()` in `scripts/floor_plan.gd`), and each room has its own render layer, so that its lamps don't shine through the walls.
 
 ### The star charts
 
@@ -352,7 +371,7 @@ Through the star goggles, the figures that the dark has reached turn red: STAR N
 | `scripts/models/` | Things with a script of their own: everything in the bathroom, the bedroom, the entrance, the hall, the archive, the garage with its car, and the utility room, at the back of the control room and on its walls, the doors, the switches and the exit signs, the window with its blinds, and the chair, the rack, the filing cabinet, the printer, the shelf above it, the radiators, the desk, the bin, the power strip, the computer, the phone and the small things on the desk. Outdoors, the dishes, the service van, the small car, the gates, the lock and the power cabinet. |
 | `scripts/shapes.gd` | Mesh and texture recipes for the station and what is in it. |
 | `scripts/brush.gd` | Gathers many small shapes into a single draw call. |
-| `scripts/quality.gd` | Watches the frame rate and simplifies the effects on a computer that can't keep up. |
+| `scripts/quality.gd` | The presets for the graphics, and what the rest of the game asks to know what to draw. |
 | `scripts/receiver.gd` | The telescope readout along the bottom edge. |
 | `scripts/synth.gd` | Plays the sounds, and fades the drone and the music of the menu. |
 | `scripts/live_sounds.gd` | The recipes for the sounds that depend on what happens in the game, like footsteps. |

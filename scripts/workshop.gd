@@ -15,6 +15,7 @@ class Part extends Node3D:
 	var material: Material
 	var layers := 1
 
+const TWIN := &"twin"  ## Where a part keeps what throws its shadow for it; see Station._give_shade().
 const BLACK := Color("1b1c1e")
 const GREEN := Color("5cff7a")
 const AMBER := Color("ffa63d")
@@ -557,12 +558,21 @@ func _merge() -> void:
 		joined.mesh = Shapes.join(groups[key])
 		joined.material_override = key[1]
 		joined.layers = key[2]
-		if not _casts_shadow(key[0]):
+		var is_clear: bool = key[1] is BaseMaterial3D and key[1].transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+		if is_clear or not _casts_shadow(key[0]):  # glass would throw the shadow of a wall
 			joined.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		key[0].add_child(joined)
 	for part in _parts:
 		part.queue_free()
 	_parts.clear()
+
+
+## Makes something throw a shadow, or not.
+static func throw_shadow(part: GeometryInstance3D, on: bool) -> void:
+	if part.has_meta(TWIN):
+		(part.get_meta(TWIN) as Node3D).visible = on
+	else:
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Whether what is merged under this node throws shadows. A lamp redraws all of its shadows whenever

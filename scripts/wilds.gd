@@ -314,10 +314,10 @@ func build() -> void:
 	_st.draw_into(_ground, "shade", Vector2i(2048, 2048), _draw_shade, _shaded)
 
 
-## For computers that can't keep up: a third of the grass.
-func lighten() -> void:
+## A third of the grass, for slower computers.
+func thin_out(on: bool) -> void:
 	for mm in _tufts:
-		mm.visible_instance_count = mm.instance_count / 3
+		mm.visible_instance_count = mm.instance_count / 3 if on else -1
 
 
 # --- the wind ---
@@ -993,7 +993,7 @@ func _grow_heath() -> void:
 	for is_close: bool in spots:
 		for is_heather: bool in spots[is_close]:
 			var all: Array = spots[is_close][is_heather]
-			for i in range(all.size() - 1, 0, -1):  # so that lighten() takes some of it away everywhere
+			for i in range(all.size() - 1, 0, -1):  # so that thin_out() takes some of it away everywhere
 				var k := _rng.randi_range(0, i)
 				var other: Array = all[i]
 				all[i] = all[k]

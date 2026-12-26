@@ -1,12 +1,12 @@
 class_name Settings
 extends Control
-## The settings: how loud it all is, and the music and the effects within that, the language, and on a
-## computer the resolution and fullscreen. Opened from the menu.
+## The settings: how loud it all is, and the music and the effects within that, the language, and on a page
+## of their own the graphics. Opened from the menu.
 ##
 ## Holds the values and keeps them in a file of their own, so that starting over
 ## doesn't wipe them. main.gd puts them into effect whenever `changed` is emitted.
 
-signal changed(what: String)  ## "master", "music", "effects", "language", "resolution" or "fullscreen".
+signal changed(what: String)  ## "master", "music", "effects", "language", "quality", "resolution" or "fullscreen".
 signal closed
 
 const PATH := "user://settings.cfg"
@@ -17,6 +17,10 @@ const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1600, 900), Vector
 ## The languages by their codes, in their own words. The texts are in locale/, except for English,
 ## which is what the code says.
 const LANGUAGES := {"": "Automatic", "en": "English", "nb": "Norsk"}
+## What to call the choices of `quality`: those of Quality.PRESETS, and your own.
+const QUALITIES := {"high": "High", "medium": "Medium", "low": "Low", "custom": "Custom"}
+const SMOOTHING := {0: "Off", 2: "2×", 4: "4×"}
+const TITLES := {"main": "Settings", "graphics": "Graphics", "credits": "Picture credits"}
 const COLUMN := 204.0  ## From the names to the values.
 const INDENT := 30.0   ## How far in a line is that belongs to the one above.
 
@@ -25,16 +29,21 @@ var music := 1.0
 var effects := 1.0
 ## One of LANGUAGES. Empty: that of the system, if there is a translation.
 var language := ""
-## Zero: chosen by the game, from the size of the screen.
+## Zero: that of the screen.
 var resolution := Vector2i.ZERO
 var fullscreen := true
+var quality := "high"  ## One of QUALITIES.
+var custom: Dictionary = Quality.PRESETS.high.duplicate()  ## What is drawn if that is "custom".
 ## Whether to keep changes; --autoplay doesn't.
 var keep := true
 
 var _dark: ColorRect
 var _title: Label
 var _rows: VBoxContainer
-var _credits: Label    ## Who took the photos on the walls. Shown instead of the lines.
+var _credits: Label    ## Who took the photos on the walls.
+var _pages := {"main": [], "graphics": [], "credits": []}  ## The lines on each. "Back" is on all of them.
+var _page := "main"
+var _back: Line
 var _before: Control  ## What had the focus when this was opened.
 
 
@@ -155,13 +164,25 @@ func _ready() -> void:
 	_add_level("Music", "music", "middle")
 	_add_level("Effects", "effects", "last")
 	_add("Language", _change_language, func(): return LANGUAGES[language])
+	_add("Graphics", func(_way: int): _show_page("graphics"))
+	_add("Picture credits", func(_way: int): _show_page("credits"))
+	_page = "graphics"
+	_add("Resolution", _change_resolution, _resolution_text)
 	if OS.has_feature("pc") and not Engine.is_embedded_in_editor():
-		_add("Resolution", _change_resolution, _resolution_text)
 		_add("Fullscreen", func(_way: int):
 			fullscreen = not fullscreen
+			refresh()  # the resolution says something else then
 			_changed("fullscreen"), func(): return "On" if fullscreen else "Off")
-	_add("Picture credits", func(_way: int): _show_credits(true))
-	_add("Back", func(_way: int): close())
+	_add("Quality", _change_quality, func(): return QUALITIES[quality])
+	_add("Smoothing", func(way: int): _customise("smoothing", wrapi(drawing().smoothing + 2 * signi(way), 0, 6)),
+		func(): return SMOOTHING[int(drawing().smoothing)])
+	_add("Shadows", func(_way: int): _customise("shadows", not drawing().shadows),
+		func(): return "On" if drawing().shadows else "Off")
+	_add("Grass", func(_way: int): _customise("grass", not drawing().grass),
+		func(): return "Dense" if drawing().grass else "Sparse")
+	_add("Monitor effect", func(_way: int): _customise("monitor", not drawing().monitor),
+		func(): return "Full" if drawing().monitor else "Simple")
+	_back = _add("Back", func(_way: int): close())
 	_credits = Label.new()
 	_credits.visible = false
 	_credits.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -170,16 +191,8 @@ func _ready() -> void:
 	_credits.add_theme_color_override("font_color", Token.INK)
 	_credits.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	add_child(_credits)
-	# The keyboard goes round these lines, and not to what is underneath.
-	var n := _rows.get_child_count()
-	for i in n:
-		var line := _rows.get_child(i) as Control
-		var up := line.get_path_to(_rows.get_child((i + n - 1) % n))
-		var down := line.get_path_to(_rows.get_child((i + 1) % n))
-		line.focus_neighbor_top = up
-		line.focus_previous = up
-		line.focus_neighbor_bottom = down
-		line.focus_next = down
+	_pages.graphics.erase(_back)
+	_show_page("main")
 
 
 func _add(label: String, change: Callable, value := Callable()) -> Line:
@@ -188,6 +201,7 @@ func _add(label: String, change: Callable, value := Callable()) -> Line:
 	line.change = change
 	line.value = value
 	_rows.add_child(line)
+	_pages[_page].append(line)
 	return line
 
 
@@ -205,16 +219,15 @@ func open() -> void:
 		return
 	_before = get_viewport().gui_get_focus_owner()
 	visible = true
-	_layout()
-	(_rows.get_child(0) as Control).grab_focus()
+	_show_page("main")
 
 
-## From the credits, goes back to the settings first.
+## From one of the other pages, goes back to the first.
 func close() -> void:
 	if not visible:
 		return
-	if _credits.visible:
-		_show_credits(false)
+	if _page != "main":
+		_show_page("main")
 		return
 	visible = false
 	if is_instance_valid(_before) and _before.is_visible_in_tree():
@@ -224,16 +237,32 @@ func close() -> void:
 	closed.emit()
 
 
-func _show_credits(on: bool) -> void:
-	_credits.visible = on
+func _show_page(page: String) -> void:
+	var from := _page
+	_page = page
+	_credits.visible = page == "credits"
 	_credits.text = Photos.credits()
-	_title.text = "Picture credits" if on else "Settings"
-	# Only "Back" stays.
-	var last := _rows.get_child_count() - 1
-	for i in last:
-		(_rows.get_child(i) as Control).visible = not on
+	_title.text = TITLES[page]
+	for line: Line in _rows.get_children():
+		line.visible = line == _back or line in _pages[page]
+	# The keyboard goes round these lines, and not to what is underneath.
+	var lines: Array = _pages[page] + [_back]
+	var n := lines.size()
+	for i in n:
+		var line: Line = lines[i]
+		var up := line.get_path_to(lines[(i + n - 1) % n])
+		var down := line.get_path_to(lines[(i + 1) % n])
+		line.focus_neighbor_top = up
+		line.focus_previous = up
+		line.focus_neighbor_bottom = down
+		line.focus_next = down
 	_layout()
-	(_rows.get_child(last if on else last - 1) as Control).grab_focus()
+	if visible:
+		var first: Line = lines[0]
+		for line: Line in lines:
+			if from != page and line.label == TITLES[from]:
+				first = line  # the one that led to the page you come from
+		first.grab_focus()
 
 
 ## Shows values that were changed from elsewhere.
@@ -254,6 +283,14 @@ func load_saved() -> void:
 	var size_px := Vector2i(cfg.get_value("screen", "resolution", Vector2i.ZERO))
 	resolution = size_px if size_px in SIZES else Vector2i.ZERO
 	fullscreen = cfg.get_value("screen", "fullscreen", true)
+	quality = str(cfg.get_value("graphics", "quality", "high"))
+	if not QUALITIES.has(quality):
+		quality = "high"
+	custom.smoothing = int(cfg.get_value("graphics", "smoothing", 4))
+	if not SMOOTHING.has(custom.smoothing):
+		custom.smoothing = 4
+	for key: String in ["shadows", "grass", "monitor"]:
+		custom[key] = bool(cfg.get_value("graphics", key, true))
 
 
 func save() -> void:
@@ -266,6 +303,10 @@ func save() -> void:
 	cfg.set_value("text", "language", language)
 	cfg.set_value("screen", "resolution", resolution)
 	cfg.set_value("screen", "fullscreen", fullscreen)
+	cfg.set_value("graphics", "quality", quality)
+	if quality == "custom":
+		for key: String in custom:
+			cfg.set_value("graphics", key, custom[key])
 	cfg.save(PATH)
 	# Godot reads this one before it opens the window (see project_settings_override in the
 	# project settings), so that the game starts the way it was left.
@@ -286,6 +327,28 @@ func _change_language(way: int) -> void:
 	_changed("language")
 
 
+## What is drawn and what isn't, with the keys of Quality.PRESETS.
+func drawing() -> Dictionary:
+	return custom if quality == "custom" else Quality.PRESETS[quality]
+
+
+## Goes through all but your own, which you get by changing one of the lines below.
+func _change_quality(way: int) -> void:
+	var all := QUALITIES.keys().slice(0, -1)
+	var at := all.find(quality)
+	quality = all[posmod(at + way, all.size())] if at >= 0 else all[0]
+	refresh()
+	_changed("quality")
+
+
+func _customise(key: String, v: Variant) -> void:
+	custom = drawing().duplicate()
+	custom[key] = v
+	quality = "custom"
+	refresh()
+	_changed("quality")
+
+
 ## The code of the language to show.
 func locale() -> String:
 	if language:
@@ -294,7 +357,7 @@ func locale() -> String:
 	return "nb" if OS.get_locale_language() in ["nb", "no", "nn"] else "en"
 
 
-## Automatic, and then the sizes that this screen has room for.
+## That of the screen, and then the sizes that this screen has room for.
 func _change_resolution(way: int) -> void:
 	var screen := DisplayServer.screen_get_size(get_window().current_screen)
 	var sizes: Array[Vector2i] = [Vector2i.ZERO]
@@ -306,7 +369,10 @@ func _change_resolution(way: int) -> void:
 
 
 func _resolution_text() -> String:
-	return "%d × %d" % [resolution.x, resolution.y] if resolution else "Automatic"
+	if resolution:
+		return "%d × %d" % [resolution.x, resolution.y]
+	# A window of our own is a bit smaller than the screen; see Main._fit_window().
+	return "Same as screen" if fullscreen or not OS.has_feature("pc") else "Fit to screen"
 
 
 func _process(_delta: float) -> void:

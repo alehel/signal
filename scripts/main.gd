@@ -89,6 +89,7 @@ func _ready() -> void:
 			settings.language = a.trim_prefix("--lang=")
 	TranslationServer.set_locale(settings.locale())
 	Quality.room_lines = settings.resolution.y
+	Quality.choose(settings)
 	if not _fitted:
 		_fitted = true
 		if _has_window():
@@ -147,10 +148,6 @@ func _ready() -> void:
 	transmission.synth = synth
 	transmission.autoplay = _autoplay
 	add_child(transmission)
-	if DisplayServer.get_name() != "headless":
-		var quality := Quality.new()
-		quality.main = self
-		add_child(quality)
 	# Everything stops while the settings are open, except them, this and the music.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for n in get_children():
@@ -427,7 +424,7 @@ func _set_up_window() -> void:
 
 
 ## On desktop, sizes the window to the resolution in the settings, as far as the screen
-## has room for it. If that is automatic, to three quarters of the screen. Leaves it
+## has room for it. If none was chosen, to three quarters of the screen. Leaves it
 ## alone in the browser, when embedded in the editor, or when it already started fullscreen.
 func _fit_window() -> void:
 	var win := get_window()
@@ -545,11 +542,21 @@ func _apply_setting(what: String) -> void:
 				intro.rescale()
 			if room:
 				room.refresh()
-			if _is_fullscreen():
+			if not _has_window():
+				pass  # in a browser it only says how finely the room is drawn
+			elif _is_fullscreen():
 				_refit = true  # the window changes when you get back to it
-			elif _has_window():
+			else:
 				win.mode = Window.MODE_WINDOWED  # it may be maximised
 				_fit_window()
+		"quality":
+			Quality.choose(settings)
+			crt.apply_quality()
+			if intro and intro.has_room():
+				intro.apply_quality()
+			elif room:
+				room.station.apply_quality()
+				room.refresh()
 		"fullscreen":
 			win.mode = Window.MODE_EXCLUSIVE_FULLSCREEN if settings.fullscreen else Window.MODE_WINDOWED
 			_refit_window()

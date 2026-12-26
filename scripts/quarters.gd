@@ -168,9 +168,6 @@ func _batten(light: String, at: Vector2, long: float, across: bool, energy: floa
 	lamp.shadow_opacity = 0.65
 	_st._switched(light, lamp)
 	_st._lights[light].tube = long
-	if light == "hall light":
-		# It falls into the other rooms through their doors.
-		lamp.light_cull_mask = HALL | BEDROOM | BATHROOM | ARCHIVE | ENTRANCE
 
 
 # --- the hall ---

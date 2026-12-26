@@ -314,8 +314,7 @@ func show_handset() -> void:
 	cord.visible = _lift > 0.0
 	# No shadow on the way: the lamps would redraw all of theirs in every frame.
 	for part: GeometryInstance3D in handset.find_children("*", "GeometryInstance3D", true, false):
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _lift == 0.0 \
-			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Workshop.throw_shadow(part, _lift == 0.0)
 
 
 ## Puts the handset on its way from the phone (0) to your ear (1). `eyes` is where you
