@@ -791,5 +791,8 @@ func _returning() -> void:
 	append({"g": "yes", "gap": true})
 	synth.good()
 	main.learn(Glyphs.ORDER)
+	# You know what they are by now.
+	main.sheet.revise("home")
+	main.sheet.revise("them")
 	await sleep(2.8)
 	await _final(true)

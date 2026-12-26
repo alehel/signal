@@ -274,6 +274,7 @@ static func draw_thread(c: CanvasItem) -> void:
 
 
 func _draw_glyphs(p: Page) -> void:
+	var reached := true  # whether you have got this far down with the pencil
 	for i in _rows.size():
 		var k := _rows[i]
 		var y := 10.0 + i * ROW
@@ -288,8 +289,9 @@ func _draw_glyphs(p: Page) -> void:
 				x += 25
 		var at := Vector2(MARGIN + 248.0, y + 27)
 		var first: String = NOTES[k][0]
-		if _revised.has(k) and NOTES[k].size() > 1:
+		if _revised.has(k) and NOTES[k].size() > 1 and reached:
 			var w := Station.scrawl(p, first, at, 15.0, PENCIL)
 			p.draw_polyline(PackedVector2Array([at + Vector2(-4, -4), at + Vector2(w * 0.5, -8), at + Vector2(w + 2, -5)]), PENCIL, 2.0, true)
 			at.x += w + 12
 		Station.scrawl(p, _note(k), at, 15.0, PENCIL, int(minf(_written[k], 99.0)))
+		reached = reached and _written[k] >= _note(k).length()
