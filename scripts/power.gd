@@ -167,7 +167,11 @@ func use(thing: String) -> String:
 	if thing.begins_with("lever "):
 		return _pull(thing.trim_prefix("lever "))
 	if up:
-		return "stuck"  # not with the power on
+		# Not with the power on. But the one in your hand can still go back.
+		if thing.begins_with("spare ") and held != IN_TRAY:
+			_put_back()
+			return "put"
+		return "stuck"
 	var i := int(thing[-1])
 	if thing.begins_with("spare "):
 		if places[i] == IN_TRAY:
@@ -228,6 +232,7 @@ func _pull(lever: String) -> String:
 	_show_lamps()
 	if up.size() < ORDER.size():
 		return "lever"
+	_put_back()  # there is nothing to use here after this, so you would never get rid of it
 	is_on = true
 	restored.emit()
 	return "on"
