@@ -97,9 +97,6 @@ msgstr "Det er sikkert ingenting. Men det er du som har den store parabolen."
 msgid "Take a look, would you?"
 msgstr "Ta en titt, er du snill."
 
-msgid "I'm still on duty."
-msgstr "Jeg er fortsatt på vakt."
-
 # --- Your notes beside the glyphs. Handwritten: see STROKES in station.gd for the letters there are ---
 
 msgid "nothing"

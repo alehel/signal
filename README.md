@@ -172,7 +172,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 | --- | --- |
 | Control room | The desk with a copy of Doom on it, the computer, the phone, the receivers, and the hook for a star chart. At the back a worn sofa, a coffee maker that brews a pot when you switch it on, a bookcase, and a table with some rolls and the star goggles on it. |
 | Hall | In the middle of the house, with doors to the control room, the bedroom, the bathroom, the archive, the entrance and the stairs. A bench and lockers. |
-| Entrance | The front door, on the side of the road. It stays shut until the dish loses its power: click it before that, and you remember that you are still on duty (`ON_DUTY` in `scripts/intro.gd`). An empty coat rail, boots and a bench. |
+| Entrance | The front door, on the side of the road. It opens like the others, and you can go out whenever you like; see [The dish without power](#the-dish-without-power) for what is out there. An empty coat rail, boots and a bench. |
 | Garage | The car, a cream four-wheel drive which you can look into but not open. The big door stays shut. The small red hatchback is parked outside, beside it. The timer for the engine heater is on the wall beside it. |
 | Utility room | Behind the garage, under the top of the stairs: the fuse box, the tank for hot water, and bags of grit and salt. |
 | Bedroom | The bed, which you left unmade. On the chest of drawers are a radio, some books, and a cassette player with headphones, which just lies there. |
@@ -241,7 +241,7 @@ What the printer has printed stays with you, with a corner of it always in view.
 
 ## The dish without power
 
-At the start of chapter 4, the signal begins to say something new, and is cut off: SIGNAL LOST. The dish has no power. You lean back from the monitor, and have to go out there yourself, on foot. Get up from the computer, and leave by the front door, which now opens. You walk faster outside than inside.
+At the start of chapter 4, the signal begins to say something new, and is cut off: SIGNAL LOST. The dish has no power. You lean back from the monitor, and have to go out there yourself, on foot. Get up from the computer, and leave by the front door. You walk faster outside than inside.
 
 The road leads to the big dish. On the right a river keeps you from the mountains, and on the left there is a fence, with a gate across the road to the coast that is always shut. Another fence goes round the dishes. There are three things to solve:
 

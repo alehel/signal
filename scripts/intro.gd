@@ -15,10 +15,9 @@ extends Control
 ## On the table in the control room are goggles that show you the constellations there (see goggles.gd).
 ##
 ## Later on, the dish loses its power, and all this happens again as an `outage`: you lean back from the
-## monitor, and have to leave the station by the front door, which you don't do before that. The way
-## to the dish is in grounds.gd, and what you do there in power.gd. When you sit down at the computer
-## after that, you lean into the screen again, and the message goes on. That starts with "cover" (the game's
-## screen goes blank) and "lean back".
+## monitor, and have to leave the station by the front door. The way to the dish is in grounds.gd, and
+## what you do there in power.gd. When you sit down at the computer after that, you lean into the screen
+## again, and the message goes on. That starts with "cover" (the game's screen goes blank) and "lean back".
 ##
 ## Near the end it happens once more, when the signal has `asked` which star is gone. That star has then
 ## gone from the sky, and you send its name from the computer (see Console.ask()).
@@ -43,8 +42,6 @@ const LINES := [
 	"It's probably nothing. But you're the one with the big dish.",
 	"Take a look, would you?",
 ]
-const ON_DUTY := "I'm still on duty."  ## What you think when you try the front door.
-const THOUGHT_SEC := 2.5      ## How long that shows.
 const LETTERS_PER_SEC := 38.0
 const GAME_BG := Color(0.0196, 0.051, 0.047)
 
@@ -130,7 +127,7 @@ var _letters := 0.0
 var _shot_done := {}
 ## What is left for --autoplay to try.
 var _chores := ["bed lamp", "bedroom light", "bedroom light", "orion", "bathroom door", "bathroom light", "bathroom door", "archive door", "archive light", "drawer 7", "in drawer 7", Charts.HOOK, "drawer 6", "in drawer 6", Charts.HOOK, "hall light",
-	"hall light", "stair door", "mars", "earthrise", "saturn", "ceiling light", "desk lamp", "ceiling light", "coffee maker", "crescent", "earth", "jupiter", "m27", "m83", "goggles", "entrance door", "entrance door", "entrance light", "entrance light", "front door",
+	"hall light", "stair door", "mars", "earthrise", "saturn", "ceiling light", "desk lamp", "ceiling light", "coffee maker", "crescent", "earth", "jupiter", "m27", "m83", "goggles", "entrance door", "entrance door", "entrance light", "entrance light", "front door", "front door",
 	"garage door", "garage light", "utility door", "utility light"]
 
 var _at := START
@@ -179,7 +176,6 @@ var _prepared := false     ## The still of the room is being drawn; see room.gd.
 var _dimmed := 0.0         ## How far that is, 0 to 1.
 var _box: PanelContainer
 var _who: Label
-var _thought_left := 0.0   ## Seconds that a thought of your own still shows in the box.
 var _text: Label
 var _more: Label
 var _goggles_hint: Label    ## Says which key puts the goggles on, when you have just taken them.
@@ -517,23 +513,8 @@ func skip() -> void:
 func _say(i: int) -> void:
 	_line = i
 	_letters = 0.0
-	_who.visible = true
-	_text.remove_theme_font_override("font")
 	_text.text = LINES[i]
 	_text.visible_characters = 0
-
-
-## Shows something you think yourself, for a moment. It is in italics, unlike what people say.
-func _think(thought: String) -> void:
-	_thought_left = THOUGHT_SEC
-	_who.visible = false
-	var italic := FontVariation.new()
-	italic.base_font = get_theme_default_font()
-	italic.variation_transform = Transform2D(Vector2(1.0, 0.2), Vector2(0.0, 1.0), Vector2.ZERO)
-	_text.add_theme_font_override("font", italic)
-	_text.text = thought
-	_text.visible_characters = -1
-	_more.modulate.a = 0.0
 
 
 func _enter(phase: String) -> void:
@@ -620,8 +601,7 @@ func _process(delta: float) -> void:
 		_dark = move_toward(_dark, float(_leaving or not _station.warm or _phase == "over"), delta / (LEAVE_SEC if _leaving else STARS_SEC))
 		_shade.color.a = _dark
 		if _phase != "talk":
-			_thought_left = maxf(0.0, _thought_left - delta) if _phase == "roam" else 0.0
-			_box.modulate.a = move_toward(_box.modulate.a, float(_thought_left > 0.0), delta * 4.0)
+			_box.modulate.a = move_toward(_box.modulate.a, 0.0, delta * 4.0)
 		_ring()
 		_feed(delta)
 		_console.seated = _phase == "console"
@@ -1578,9 +1558,6 @@ func _in_reach(thing: String) -> bool:
 func _use(thing: String) -> void:
 	if thing in Station.LIGHTS:
 		_flip(thing)
-		return
-	if thing == "front door" and not outage:
-		_think(ON_DUTY)
 		return
 	if _station.grounds.has(thing):
 		_use_lock(thing)
