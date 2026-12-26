@@ -163,6 +163,7 @@ var _down := -1.0          ## Seconds since you were knocked over then, or less 
 var _falls := 0            ## How many times that has happened,
 var _side := 1.0           ## and which side you landed on.
 var _push := Vector2.ZERO  ## Where the blast throws you.
+var _dropped := false      ## Whether it knocked the papers out of your hands.
 var _close := 0.0          ## How intently you look at something far away, 0 to 1.
 var _station: Station
 var _camera: Camera3D
@@ -539,7 +540,7 @@ func _enter(phase: String) -> void:
 	if _photo and phase != "look":
 		_photo.close()
 		_photo = null
-	main.sheet.visible = not phase in ["look", "over"]  # or a corner of it would lie over the photo
+	main.sheet.visible = not phase in ["look", "over"] and not _dropped  # or a corner of it would lie over the photo
 	match phase:
 		"pick up":
 			_answered = true  # no more ringing
@@ -1263,6 +1264,7 @@ func _knock_over(from: Vector3) -> void:
 	_station.goggles.worn = false
 	main.sheet.close_sheet()
 	main.sheet.hide()
+	_dropped = true
 	synth.ringing(0.10)
 	synth.play("station/fall", 0.4, 0.45)  # you hit the floor
 
