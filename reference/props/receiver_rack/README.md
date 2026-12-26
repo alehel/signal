@@ -5,10 +5,10 @@
 | **Our model** | `ReceiverRack` in [`scripts/models/receiver_rack.gd`](../../../scripts/models/receiver_rack.gd) |
 | **In the viewer** | `receiver rack` |
 | **Where it is** | In the control room, beside the desk, turned a little: `_rack` in [`scripts/station.gd`](../../../scripts/station.gd) |
-| **What you do with it** | Nothing. The needles of its two meters follow the signal: `_rack.sway()`. |
+| **What you do with it** | Nothing. The needles of the two meters on the IF amplifier follow the signal: `_rack.sway()`. |
 | **The real one** | No single one. The closest real rack is the receiver racks at Jodrell Bank, England. A real unit was chosen for each position, below. |
 | **Its time** | Units from 1976 to the early 1990s. The game is set on 14 October 1994. |
-| **Report from** | 26 December 2026. Research only: nothing in the game was changed. |
+| **Report from** | 26 December 2026 |
 
 An observatory's receiver rack was a mix: bought instruments, bought modules, and panels made in its own workshop. So this report has a section for each unit.
 
@@ -18,23 +18,97 @@ How sure each thing is:
 - **Photo**: seen in, or measured from, a photo. Measures from photos may be 10 % off, unless another figure is given.
 - **Guess**: our own reasoning. No source says it.
 
+## Our model
+
+Take these again after a change to the model:
+
+```sh
+godot --path . --windowed tools/viewer.tscn -- --report=receiver_rack
+```
+
+| | |
+| --- | --- |
+| ![From the front](front.png) From the front | ![From behind](back.png) From behind |
+| ![From the left](from-the-left.png) From the left | ![From the right](from-the-right.png) From the right |
+| ![The left side](left-side.png) The left side | ![The right side](right-side.png) The right side |
+| ![From above](above.png) From above | ![The computer and the tape drives](computer-and-tapes.png) The computer and the tape drives |
+| ![The patch bay](patch-bay.png) The patch bay | ![The scope](scope.png) The scope |
+| ![The IF amplifier](if-amplifier.png) The IF amplifier | ![The synthesizer](synthesizer.png) The synthesizer |
+| ![The notch filter](notch-filter.png) The notch filter | |
+
+The cabinet is 601 mm wide, 623 deep and 2025 high, and has 42 units. `UNITS` in the script says what is in each. From the top:
+
+| Units | What | Made after |
+| --- | --- | --- |
+| 1-2 | Louvres | |
+| 3-6 | Data acquisition, KESTREL 2400 | HP E1301A |
+| 7-9 | Two MAGNAR tape drives on an open shelf, with two cartridges on top | Exabyte EXB-8500 |
+| 10 | Open | |
+| 11-12 | Patch bay | Trompeter JSI-24W |
+| 13-14 | Blank plate behind the cords | |
+| 15-17 | Oscilloscope | Tektronix R5110, with a 5A18N at the left, a blank, and a 5B10N |
+| 18-21 | IF amplifier, home-made | The one at Jodrell Bank |
+| 22 | Open. The amplifier's cords go in here. | |
+| 23-26 | LO synthesizer, KESTREL 860 | HP 8663A |
+| 27 | Open. The synthesizer's cord goes in here. | |
+| 28-29 | Notch filter, three KESTREL 312 | K&L 3TNF-50/100 |
+| 30-31 | Open | |
+| 32-38 | Blank plates, one with an inventory tag | |
+| 39-42 | Louvres | |
+
+## What it does in the game
+
+- No part of it can be clicked, and it makes no sound.
+- **The two needles on the IF amplifier follow the signal**, the upper one more than the lower: `sway()`, which [`scripts/station.gd`](../../../scripts/station.gd) calls with how strongly it beats. Without a signal they rest near the left, and tremble.
+- The left tape drive is writing: green flashes about once a second, amber faster. The right one is empty, so its lamps are dark. They stop when the station loses its power for good.
+- Everything else is painted. The displays look the same whatever the console does.
+
+**What is on it, and the puzzle.** 1350.4 and 70.0 are the numbers of Tobias, the hobbyist, in `SETUP` in [`scripts/console.gd`](../../../scripts/console.gd). The player adds them to find the line at 1420.4.
+
+- **The synthesizer always shows 1230.0**, which is 70 below 1300.0, where the console starts. It must not follow the console: it would show 1350.4 once the player finds the signal, and give the answer away. So it is wrong as soon as someone tunes.
+- **70 MHz stands in two places**, as it did before this report: on the amplifier, and in the middle of the second notch filter. Don't add more.
+- **The second notch is out.** It is set to 70, and would remove the line.
+- **The computer and the scope show only noise**, because there is no hydrogen line at 1300. The scope is at half a second to a square, where beats 3.2 seconds apart could be seen, but it doesn't show them.
+- The computer says that it is recording scan 0127 also when dish 2 doesn't answer.
+
+### Where it differs from the real ones
+
+| Unit | Ours | The real one |
+| --- | --- | --- |
+| All | Makers and models are made up | |
+| Data acquisition | Bars of noise in the second line, one for each character. Whether a real one could draw them isn't known. | Text |
+| Data acquisition | Short words on the keys, and some keys without any | Longer ones |
+| Tape drives | MAGNAR on the front | No lettering in the photo |
+| Tape drives | Green is the upper lamp | Not known |
+| Patch bay | Both strips of names outside the rows. No plastic, caps or chains. | The place of the strips is a guess |
+| Oscilloscope | A steady line right across the screen | At this speed, a dot that crosses in five seconds |
+| Oscilloscope | A cord straight from DET 1 on the patch bay | |
+| IF amplifier | Labels where the photo can't be read. Fewer sockets. One place was never filled: at Jodrell Bank there were two. | See [the IF amplifier](#7-if-amplifier) |
+| Synthesizer | Frequency in MHz with four decimals, larger digits, and several keys without lettering | Up to 11 digits |
+| Synthesizer | As deep as fits in the cabinet | 642 mm: it would stick out at the back |
+| Notch filter | Each has a range of its own: 55-67, 64-76 and 73-85 | 50 to 100 on every one. That would print 70 three times. |
+| Notch filter | A switch for IN and OUT, and a lamp | None. Think of them as added by the observatory. |
+
+The filter that keeps 1280.4 MHz out isn't in our rack either: see [the chain](#is-the-chain-realistic).
+
 ## The units at a glance
 
 1 U is 44.45 mm. A 19-inch panel is 482.6 mm wide.
 
-| Position in our rack | The real unit | Real height | Ours |
-| --- | --- | --- | --- |
-| Data acquisition | HP E1301A, HP 75000 Series B | 4 U (177 mm) | 265 mm, 6.0 U |
-| Two tape drives | Two Exabyte EXB-8500 on a shelf | 3 U (guess; the drive is 82.5 mm) | 134 mm, 3.0 U |
-| Patch bay | Trompeter JSI-24W | 2 U (88.9 mm) | 250 mm, 5.6 U |
-| Oscilloscope | Tektronix R5110 | 3 U (132 mm) | 300 mm, 6.7 U, with the meters |
-| Meters | Two HP 435B power meters on a shelf | 4 U (guess; the meter is 155 mm) | In the scope's panel |
-| "Filter panel" 1, in fact the LO synthesizer | HP 8663A | 4 U (178 mm) | 225 mm, 5.1 U |
-| "Filter panel" 2, the notch filter | Three K&L 3TNF-50/100 on a panel | 2 U (guess; the filter is 71 mm) | 210 mm, 4.7 U |
-| "Filter panel" 3, in fact the IF amplifier | MITEQ RAU-70/75 | 2 U from a photo, 1 U in a later data sheet | 215 mm, 4.8 U |
-| **Together** | | **24 U, 1.07 m** | **1.60 m, 36 U** |
+| Position in our rack | The real unit | Real height |
+| --- | --- | --- |
+| Data acquisition | HP E1301A, HP 75000 Series B | 4 U (177 mm) |
+| Two tape drives | Two Exabyte EXB-8500 on a shelf | 3 U (guess; the drive is 82.5 mm) |
+| Patch bay | Trompeter JSI-24W | 2 U (88.9 mm) |
+| Oscilloscope | Tektronix R5110 | 3 U (132 mm) |
+| Meters, not used in ours | Two HP 435B power meters on a shelf | 4 U (guess; the meter is 155 mm) |
+| LO synthesizer | HP 8663A | 4 U (178 mm) |
+| Notch filter | Three K&L 3TNF-50/100 on a panel | 2 U (guess; the filter is 71 mm) |
+| IF amplifier | The home-made one at Jodrell Bank | About 4 U (photo, ± 1 U) |
+| IF amplifier, not used in ours | MITEQ RAU-70/75 | 2 U from a photo, 1 U in a later data sheet |
+| **Together, as in ours** | | **22 U, 0.98 m** |
 
-The comment at the top of our script says "three filter panels". Only the middle one is a filter.
+The MITEQ and the power meters were researched too, and what was found about them is below. The home-made amplifier has meters of its own.
 
 ## Why these
 
@@ -66,7 +140,8 @@ It also has [a photo of the racks](https://www.jb.man.ac.uk/tour/images/racks.jp
 | Oscilloscope | Tektronix 2465B in a rack | Rack height not found, and a small screen |
 | Synthesizer | HP 8662A | Stops at 1280 MHz, so it can't give 1350.4 |
 | IF amplifier | The IF distributor of the Mark III | Starts at 96 MHz |
-| IF amplifier | The home-made one at Jodrell Bank | Only part of it can be read in the photo. It fits our rack better in one way: see [the IF amplifier](#7-if-amplifier-miteq-rau-7075). |
+| IF amplifier | MITEQ RAU-70/75 | It is for satellite stations and has no meters. The home-made one at Jodrell Bank suits an observatory better, though only part of it can be read in the photo: see [the IF amplifier](#7-if-amplifier). |
+| Meters | HP 435B | Not needed with that amplifier |
 
 No source was found for a sale of any of these units in Norway. HP, Tektronix and Exabyte were large exporters (guess), so it is likely but not shown.
 
@@ -83,43 +158,11 @@ The sum is right: 1420.4058 − 1350.4 = 70.0058, which shows as 70.0.
 
 No source was found for an oscillator at exactly 1350.4 MHz in the 1990s. It is a neat number, picked to land on 70.
 
-**Whose chain is it?** 1350.4 and 70.0 belong to Tobias, the hobbyist in `SETUP` in [`scripts/console.gd`](../../../scripts/console.gd). The station's own console tunes straight from 1000.0 to 1800.0. But the station's rack is also built for 70: that is printed on the amplifier, the notch filter has its middle there, and the synthesizer stands 70 below 1300.0, where the console starts.
-
-## Our model against the real one
-
-### What fits
-
-- The order of things: oscillator, IF amplifier, filter, detector, digitiser, tape. Jodrell Bank had the same.
-- The mix of makers and colours, the handles, the slotted screws, and coax cords hanging in front.
-- The slate frame. At Jodrell Bank the frame is dark blue-grey, with paler panels.
-- The size of the tape drives: 148 × 84 mm, against 146 × 82.5.
-- The patch bay's 24 holes in two rows. Ours are 36 mm apart, against 36.3.
-- Red digits on the synthesizer.
-- The notch filter's range, and that the middle one is out of the way: the line is at 70, and a notch there would remove it.
-- The meters beside the scope. Jodrell Bank has needle meters on several panels.
-
-### What is wrong
-
-| Unit | Ours | The real one |
-| --- | --- | --- |
-| All | Panels 560 mm wide | 482.6 mm. Ours are 16 % too wide. |
-| All | Heights that aren't whole units | 1 U steps, or the screws miss the holes |
-| Data acquisition | Eight cards and a SCSI cable on the front | Cards go in at the back. The front is a keyboard and a display. |
-| Data acquisition | Draws a spectrum | Two lines of 40 characters |
-| Tape drives | A text display on each | None. Two lamps say it all. |
-| Tape drives | READY and WRITE | No words beside the lamps |
-| Tape drives | A SCSI socket and a power switch on the front | On the back (guess for the shelf) |
-| Patch bay | 250 mm high, rows 66 mm apart | 88.9 mm, rows 25.4 mm apart |
-| Oscilloscope | A square tube with settings written on it | A screen wider than it is high, with no writing |
-| Oscilloscope | Two knobs for volts and time | Three plug-in units with their own knobs and buttons |
-| Meters | SIGNAL in dB, NOISE in K | Watts and dBm. Noise in kelvin had to be worked out. |
-| Synthesizer | A few step keys and a wheel | Dozens of keys in groups, four displays and a knob |
-| Notch filter | Three switches in steps, IN/OUT, an overload lamp | One smooth knob with a dial. No switch, no lamp. |
-| IF amplifier | Four channels with bars of 12 lamps, 100 dB | Two amplifiers, one in reserve, and at least 26 dB |
+**Whose chain is it?** 1350.4 and 70.0 belong to Tobias, the hobbyist in `SETUP` in [`scripts/console.gd`](../../../scripts/console.gd). The station's own console tunes straight from 1000.0 to 1800.0. But the station's rack is also built for 70: see [what it does in the game](#what-it-does-in-the-game).
 
 ## How the real ones work
 
-This is what there is to build puzzles from. In the game only the needles move.
+This is what there is to build puzzles from. In the game only the needles and the lamps on one tape drive do anything.
 
 ### 1. Data acquisition: HP E1301A
 
@@ -175,12 +218,12 @@ From [the manual](https://archive.org/stream/tektronix_5110/5110_djvu.txt) and T
 
 - **Pull POWER** to start it. **INTENSITY** and **FOCUS** set the trace. Pushing **BEAM FINDER** brings a lost trace back into view.
 - **The loop under the power knob** is a test signal: 400 mV, at twice the frequency of the mains.
-- **The three slots** hold two amplifiers and a time base. We suggest a 5A18N, with two channels, in one of the left slots, and a 5B10N at the right. The other slot can be blank.
+- **The three slots** hold two amplifiers and a time base. Ours has a 5A18N, with two channels, a blank, and a 5B10N at the right.
 - **VOLTS/DIV** from 1 mV to 5 V, **SECONDS/DIV** from 1 µs to 5 s. The chosen value is lit on the dial. The red knob in the middle must click into CAL, or the scale is wrong.
 - **CHOP** and **ALT** choose how two channels share the beam. **SINGL SWP** draws once and waits.
 - The green trace fades fast. At 0.5 seconds a division it is a dot that crosses the screen in five seconds.
 
-**At 50 µs a division, as ours says, a signal every 3.2 seconds can't be seen.** 0.5 s would show it: one round of three beats fills 6.4 divisions.
+**0.5 s a division, as on ours, would show a signal every 3.2 seconds:** one round of three beats fills 6.4 divisions.
 
 ### 5. Meters: HP 435B
 
@@ -206,9 +249,9 @@ From [the manual, 1989 with changes from 1991](https://www.atecorp.com/getmedia/
 - It takes 10 MHz from outside as its reference. The jacks 10 MHz and CLOCK on our patch bay fit that.
 - It has a fan at the back, and uses up to 450 VA: the hottest unit here.
 
-### 7. IF amplifier: MITEQ RAU-70/75
+### 7. IF amplifier
 
-From [MITEQ's data sheet](https://www.nardamiteq.com/docs/D-108.PDF) and [photos of an older one](https://www.ebay.com/itm/200948949941). It was made for satellite stations. It has two equal amplifiers. One works while the other waits.
+**MITEQ RAU-70/75.** From [MITEQ's data sheet](https://www.nardamiteq.com/docs/D-108.PDF) and [photos of an older one](https://www.ebay.com/itm/200948949941). It was made for satellite stations. It has two equal amplifiers. One works while the other waits.
 
 | Control | Choices |
 | --- | --- |
@@ -220,7 +263,7 @@ From [MITEQ's data sheet](https://www.nardamiteq.com/docs/D-108.PDF) and [photos
 - The change takes up to 0.15 seconds, with a mechanical switch, so there would be a click (guess).
 - Each amplifier has its own power supply and switch.
 
-**The one at Jodrell Bank** is home-made, about 4 U (photo, ± 1 U), and labelled `DUAL CHANNEL I.F. AMPLIFIER`. It has an input at the left, a needle meter for each channel in the middle, sockets marked for a detector at the right, and thin lines on the panel that draw the path of the signal. That is much closer to what our panel and meters do.
+**The one at Jodrell Bank** is home-made, about 4 U (photo, ± 1 U), and labelled `DUAL CHANNEL I.F. AMPLIFIER`. It has an input at the left, a needle meter for each channel in the middle, sockets marked for a detector at the right, and thin lines on the panel that draw the path of the signal. Ours is made after it.
 
 ### 8. Notch filter: K&L 3TNF-50/100
 
@@ -229,7 +272,7 @@ From [the maker's data sheet](https://smithsinterconnect.com/getattachment/926e9
 - One knob from 50 to 100 MHz, and a dial. No steps, no lamps, no power.
 - It takes away 50 dB where it is set, and 3 to 6 MHz around that is weakened.
 - **Set to 70 it removes the hydrogen line, and nothing on the front says so.** You would only see a flat scope and low meters.
-- To take it out, you move the cords. Our IN/OUT switches and overload lamp would be the observatory's own work.
+- To take it out, you move the cords. Our IN/OUT switches and lamps would be the observatory's own work.
 
 ### Sounds and power
 
@@ -323,7 +366,7 @@ The best view is [this front](http://www.kleines-roehrenmuseum.de/R5103N%20(3).j
 | --- | --- | --- |
 | Body, W × H × D | 425 × 178 × 642 mm, 33.8 kg | Published |
 
-Our cabinet is 623 mm deep, so **it would stick out**, before any plugs.
+Our cabinet is 623 mm deep, so **a real one would stick out**, before any plugs.
 
 - **A dark strip at the top** with **red digits** ([photo with it on](https://www.ebay.com/itm/285717932321)): `FREQUENCY`, with up to 11 digits, `MODULATION` with two small displays, and `AMPLITUDE`. The strip says `8663A SYNTHESIZED SIGNAL GENERATOR`.
 - **Left:** `SWEEP`, with `START FREQ`, `STOP FREQ` and `SPAN FREQ` in dark keys, steps, times, modes and five markers. `LINE ON/STANDBY` is bottom left.
@@ -333,7 +376,20 @@ Our cabinet is 623 mm deep, so **it would stick out**, before any plugs.
 - **Far right, in a column:** `AM IN`, `FM IN`, `ΦM IN` and `RF OUTPUT`.
 - **Colours:** panel `#9fa7ae` in a cold light. Keys beige, some nearly black.
 
-### 7. MITEQ RAU-70/75
+### 7. IF amplifier
+
+**The one at Jodrell Bank**, from [the photo of the racks](https://www.jb.man.ac.uk/tour/images/racks.jpg), scaled by taking the panel as 482.6 mm. It is seen at an angle, behind cords, so places may be 15 % off:
+
+| Part | Where, and how large |
+| --- | --- |
+| Panel | Pale silver-grey, with a bright handle about 95 mm high near each end |
+| Title | `DUAL CHANNEL I.F. AMPLIFIER`, underlined, in the middle at the top. A red lamp to the left of it. |
+| Meters | One above the other, left of the middle, about 72 × 58 mm: a white scale over a black lower part |
+| Beside each meter | A place for a plug-in with a slider in a slot. The two in the upper row are filled. The two in the lower row are open holes. |
+| Sockets | `INPUT` in a column at the left, `OUTPUT` and `DETECTOR` in two at the right |
+| Between the channels | A thin line with small symbols, which draws the way of the signal |
+
+**MITEQ RAU-70/75:**
 
 - 19 in wide, 508 mm deep, 6.8 kg (published).
 - **Two heights:** 1.75 in (1 U) in the data sheet, a late version. The unit in the photo measures 86 mm, so 2 U.
@@ -355,9 +411,10 @@ Our cabinet is 623 mm deep, so **it would stick out**, before any plugs.
 
 No make was found for the cabinet. What can be used:
 
-- 482.6 mm panels in 1 U steps. A cabinet about 600 mm wide would do (guess). Ours is 673.
+- 482.6 mm panels in 1 U steps. A cabinet about 600 mm wide would do (guess), and ours is 601.
 - At Jodrell Bank ([racks](https://www.jb.man.ac.uk/tour/images/racks.jpg), [room](https://www.jb.man.ac.uk/tour/images/lobs1.jpg)): low racks in a row, with smooth blue-grey frames, pale blue, white and grey panels, empty gaps, instruments stacked on top, and **black cords with blue plugs**, not cords in many colours. Paper notes, tags and hand-cut labels are everywhere, and one unit has a large black `3` on it.
-- 24 U of equipment in our 42 U leaves 18 U for blank plates, gaps, a drawer or a shelf.
+- 22 U of equipment in our 42 U leaves 20 U, which are blank plates and gaps.
+- The holes in the rails are 6.35, 22.2 and 38.1 mm up in each unit, and 465 mm apart across. This is the usual standard, from memory: no source was opened for it.
 
 ## Photos and drawings
 
@@ -384,30 +441,6 @@ All of these were opened, except where it says otherwise.
 | [K&L 3TNF-50/100](https://auctions.yahoo.co.jp/jp/auction/k1227285951) | Yes | The front and the top. The page is closed to visitors from Europe: only small copies in an image search were seen. |
 
 Sales pages disappear. No photo was found of the Trompeter panel in use, or of the backs of the 435B and the K&L.
-
-## Decisions for the user
-
-### Clashes
-
-1. **The synthesizer and the puzzle.** Ours stands at 1230.0, right for 1300.0, where the console starts. If it followed the console, it would show 1350.4 when the player finds the signal. That is Tobias's number, and the sum of the puzzle in reverse. If it stays still, it is wrong as soon as someone tunes. Keep it still, let it follow, or let it go dark or off lock?
-2. **70 MHz is on the rack already**, on the amplifier and in the middle of the notch filter. Is that a hint you want there?
-3. **The data acquisition unit shows a hydrogen line** and is recording, while the console starts at 1300.0 and the synthesizer agrees with it. The line is at 1420.4, so it can't be in the picture.
-4. **It records at all.** The displays are painted, so scan 0127 is being recorded also when dish 2 doesn't answer.
-5. **The oscilloscope** says 50 µs, which can't show a signal every 3.2 seconds.
-6. **Real names.** `8500` and `5.0 GB` on our MAGNAR drives are Exabyte's own numbers. The made-up makers KESTREL and MAGNAR should stay, but should the number go?
-
-### What to build
-
-7. **Right size or not?** Real panels are 14 % narrower than ours, and need only 24 U. The cabinet would then be narrower, or have blank plates, or hold more units.
-8. **Which IF amplifier?** The MITEQ has photos and a data sheet. The home-made one at Jodrell Bank suits an observatory better, and its two needle meters could be the ones that move with the signal. **We suggest the home-made look.** The HP 435Bs would then not be needed.
-9. **How much of the front to simplify?** The real E1301A and 8663A have dozens of keys each.
-10. **Cords:** black with blue plugs, as at Jodrell Bank, or five colours that are easier to follow?
-
-### What should work
-
-11. Nothing, as now, or some of: moving cords, a notch, the synthesizer's memories and status code, unloading a tape, the amplifier's change-over.
-12. Should the scope show the three beats live?
-13. What should the rack do when the power goes and comes back?
 
 ## What we don't know
 

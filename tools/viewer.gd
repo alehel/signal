@@ -153,6 +153,21 @@ const REPORTS := {
 		"label": ["water heater", -24.0, -8.0, 6.5, Vector3(-0.118, 0.88, 0.625)],
 		"cover": ["water heater", -24.0, -14.0, 4.5, Vector3(-0.118, 0.28, 0.625)],
 	},
+	"receiver_rack": {
+		"front": ["receiver rack", 0.0, -4.0, 1.0],
+		"from-the-left": ["receiver rack", -35.0, -10.0, 1.0],
+		"from-the-right": ["receiver rack", 35.0, -10.0, 1.0],
+		"left-side": ["receiver rack", -90.0, -4.0, 1.0],
+		"right-side": ["receiver rack", 90.0, -4.0, 1.0],
+		"back": ["receiver rack", 160.0, -8.0, 1.0],
+		"above": ["receiver rack", 0.0, -65.0, 1.8, Vector3(0.0, 2.0, 0.1)],
+		"computer-and-tapes": ["receiver rack", 0.0, -8.0, 5.2, Vector3(0.0, 1.72, 0.3)],
+		"patch-bay": ["receiver rack", 14.0, -10.0, 5.2, Vector3(0.0, 1.44, 0.3)],
+		"scope": ["receiver rack", 0.0, -6.0, 5.6, Vector3(0.0, 1.28, 0.3)],
+		"if-amplifier": ["receiver rack", 0.0, -8.0, 5.2, Vector3(0.0, 1.10, 0.3)],
+		"synthesizer": ["receiver rack", 0.0, -8.0, 5.2, Vector3(0.0, 0.89, 0.3)],
+		"notch-filter": ["receiver rack", 0.0, -14.0, 5.6, Vector3(0.0, 0.70, 0.3)],
+	},
 }
 const REPORT_SIZE := Vector2i(1200, 800)
 
