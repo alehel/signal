@@ -328,6 +328,7 @@ func _build_front(n: Node3D, render: Material) -> void:
 	var glow := _st._glow(Color("ffe2b0"))
 	_st._box(Vector3(0.24, 0.10, 0.09), Vector3(-d.x, 2.34, 0.045), glow, f, 0.012)
 	var lamp := _st._omni(Vector3(d.x, 2.25, z - 0.45), Color("ffe2b0"), 0.8, 5.0)
+	_st.door_lamp = lamp
 	lamp.light_cull_mask = Station.OUTSIDE | Quarters.ROOF
 	lamp.light_specular = 0.2
 

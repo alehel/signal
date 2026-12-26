@@ -171,6 +171,7 @@ var phone := "ringing":
 var beat := 0.0
 
 var dishes: Array[Node3D] = []  ## The towers of all three. The first is the big one.
+var door_lamp: OmniLight3D  ## The light of the lamp over the front door, outside.
 var _dish_head: Node3D  ## The part of the big one that tips.
 var _printer: Printer
 var coffee: CoffeeMaker     ## At the back of the room; see lounge.gd.

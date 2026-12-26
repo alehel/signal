@@ -282,7 +282,7 @@ Up there a hole has opened in the sky, where Altair was: dark, with a ragged edg
 
 A little ahead of it, the land is torn up. The ground breaks into plates that heave and tilt, with glowing cracks between them. Fire erupts on the plain and in the mountains: each one shoots up into the sky before it settles down. Trees burn and fall, and clods of earth are pulled up to the hole.
 
-Twice, an eruption close to the house knocks you off your feet. You lie on your side with ringing ears, nearly pass out, and get up again. The second time you get up facing the telescopes, wherever you looked before, just as they begin to fall, and you can't look away until all three are down. If you have gone back inside by then, you don't see them.
+Twice, an eruption close to the house knocks you off your feet. The first one also puts out the lights that show from the road: the window of the control room, and the lamp over the front door. You lie on your side with ringing ears, nearly pass out, and get up again. The second time you get up facing the telescopes, wherever you looked before, just as they begin to fall, and you can't look away until all three are down. If you have gone back inside by then, you don't see them.
 
 Then the house goes. The lamps go out, the roof cracks and tilts, the ground opens under it, and it all falls into the pit, slab by slab, with you on it. The small car parked outside tips over the edge and goes down with it. The house that breaks is a copy of the outside, cut into slabs beforehand, so that nothing has to be made at that moment. It ends with a crash. After a few seconds of black and silence, the title fades in, and then who made the game. After that you can listen again.
 

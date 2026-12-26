@@ -23,6 +23,9 @@ uniform sampler2D grain : source_color, filter_linear_mipmap, repeat_enable, hin
 uniform float density = 1.0;
 uniform float since = -1.0;  // seconds since it began to break
 uniform vec2 you;            // where you stand
+uniform vec3 shine : source_color = vec3(0.0);  // what it gives off by itself, while the house has power
+uniform bool only_shines = false;               // and whether that is all there is to see of it: a lit window
+uniform float power = 1.0;
 varying vec3 was;
 varying vec3 facing;
 mat3 turned(vec3 axis, float a) {
@@ -54,6 +57,10 @@ void fragment() {
 	vec3 a = abs(facing);
 	vec2 at = a.y > a.x && a.y > a.z ? was.xz : a.x > a.z ? was.zy : was.xy;
 	ALBEDO = paint.rgb * COLOR.rgb * texture(grain, at * density).rgb;  // as they are: the house is drawn that way too
+	if (only_shines) {
+		ALBEDO *= 0.3 * (1.0 - power);  // dark glass, once the light behind it is out
+	}
+	EMISSION = shine * power;
 	ROUGHNESS = rough;
 }"
 
@@ -80,6 +87,12 @@ func _ready() -> void:
 		m.shader = shader
 		m.set_shader_parameter("paint", old.albedo_color)
 		m.set_shader_parameter("rough", old.roughness)
+		# The windows towards the road, and the lamp over the door.
+		if old.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+			m.set_shader_parameter("shine", old.albedo_color)
+			m.set_shader_parameter("only_shines", true)
+		else:
+			m.set_shader_parameter("shine", old.emission * old.emission_energy_multiplier)
 		if old.albedo_texture:
 			m.set_shader_parameter("grain", old.albedo_texture)
 			m.set_shader_parameter("density", old.uv1_scale.x)
@@ -103,6 +116,13 @@ func run(since: float, you: Vector2) -> void:
 	for room: String in _st._rooms:
 		if _is_empty and room != "roof":
 			_st._rooms[room].position.y = -fallen(since + HOLD_SEC - FIRST_SEC)
+
+
+## The lights that you see from the road go out: the windows, and the lamp over the door.
+func cut_power() -> void:
+	for m in _parts:
+		m.set_shader_parameter("power", 0.0)
+	_st.door_lamp.light_energy = 0.0
 
 
 ## Takes away all that is indoors, since you fall right through it. Not by hiding it: the station does that

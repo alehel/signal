@@ -603,6 +603,8 @@ func _erupt(site: Dictionary) -> void:
 func blast(which: int) -> Vector3:
 	var site: Dictionary = _held["blast%d" % which]
 	_erupt(site)
+	if which == 0:
+		_wreck.cut_power()
 	shake = 1.0
 	_synth.crash(1.0)
 	return site.at
