@@ -230,11 +230,7 @@ func _sit_down() -> void:
 	crt.power = 0.0
 	if not room:
 		_build_room()
-	# The van has left by now. Once the power is back, it stands by the dish again.
-	if not _autoplay and _force_chapter < 0 and _load().get_value("progress", "powered", false):
-		room.station.departure.come_back()
-	else:
-		room.station.departure.finish()
+	room.station.departure.finish()
 	if not menu:
 		glass.whole = false
 	await room.surround(true)

@@ -42,8 +42,8 @@ func build_garage() -> void:
 
 # --- the utility room ---
 
-## Under the top of the stairs, behind the garage: the fuse box, the tank for hot water, and what
-## goes on the ice outside.
+## Under the top of the stairs, behind the garage: the fuse box, the tank for hot water, what
+## goes on the ice outside, and the spare fuses for the dish.
 func build_utility() -> void:
 	var r: Rect2 = FloorPlan.ROOMS.utility
 	_q._shell("utility", _st._grained(Color("b0ae9c"), "plaster", 4.0), _st._grained(Color("77776f"), "speck", 1.6), false, Quarters.LOW)
@@ -56,4 +56,6 @@ func build_utility() -> void:
 		Bag.new(_st, Bag.GRIT).build(_st._on_wall(Vector3(8.75, i * 0.115, 6.79 + 0.015 * sin(i * 2.3)), 0.03 * sin(i * 1.7)))
 	for i in 3:
 		Bag.new(_st, Bag.SALT).build(_st._on_wall(Vector3(9.23, i * 0.115, 6.79 + 0.015 * sin(i * 1.9 + 1.0)), 0.04 * sin(i * 2.9 + 0.6)))
+	# Over them, the shelf with the spare fuses for the dish: see power.gd.
+	WallShelf.new(_st).build(_st._on_wall(Power.SHELF, PI * 0.5))
 	_st._quad(Vector2(1.14, 0.86), Vector3(8.99, 0.0042, 6.79), _st._blob).rotation.x = -PI * 0.5

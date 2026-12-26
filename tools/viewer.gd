@@ -250,7 +250,6 @@ const REPORTS := {
 		"right-side": ["van", -90.0, -3.0, 1.45, Vector3(0.0, 1.05, 0.0)],
 		"above": ["van", 90.0, -89.0, 1.4, Vector3(0.0, 1.0, 0.0)],
 		"door-open": ["van, door open", -90.0, -14.0, 2.4, Vector3(0.0, 1.05, 0.10)],
-		"fuses": ["van, door open", -128.0, -30.0, 6.5, Vector3(0.0, 1.05, 0.62)],
 		"hold": ["van, door open", -62.0, -12.0, 4.6, Vector3(0.35, 1.15, -0.55)],
 		"load": ["van, door open", 62.0, -12.0, 4.6, Vector3(-0.35, 1.15, -0.55)],
 		"cab": ["van", 14.0, -20.0, 4.2, Vector3(0.0, 1.35, 1.5)],
@@ -518,9 +517,6 @@ func _open_cabinet(cabinet: PowerCabinet, n: Node3D) -> void:
 
 func _open_van(van: ServiceVan, n: Node3D) -> void:
 	van.build(n)
-	var cabinet := PowerCabinet.new(n.get_parent())
-	cabinet.build_tray(n)
-	cabinet.put_tray(ServiceVanHold.tray_at())
 	for door: String in ServiceVan.DOORS:
 		van.use(door)
 	van.run(ServiceVan.DOOR_SEC)

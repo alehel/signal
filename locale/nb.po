@@ -85,11 +85,11 @@ msgstr "Hør igjen"
 
 # --- The call, and what you think ---
 
-msgid "Are you up? They have just finished with the big dish."
-msgstr "Er du våken? De er nettopp ferdige med den store parabolen."
+msgid "Are you up? The big dish is running again. They just fixed it."
+msgstr "Er du våken? Den store parabolen virker igjen. De har nettopp fikset den."
 
-msgid "The repairs should be complete. Give it a test drive tonight."
-msgstr "Den skal være ferdig reparert. Ta den en prøvetur i natt."
+msgid "Nothing is booked on it yet, so give it a test drive tonight."
+msgstr "Ingen har bestilt tid på den ennå, så ta den en prøvetur i natt."
 
 msgid "Point it wherever you like."
 msgstr "Pek den akkurat dit du vil."
@@ -792,8 +792,8 @@ msgstr "kaffe"
 msgid "(real)"
 msgstr "(ekte)"
 
-msgid "Fri 14 Oct"
-msgstr "Fre 14. okt"
+msgid "Tue 11 Oct"
+msgstr "Tir 11. okt"
 
 msgid "19:30  survey"
 msgstr "19:30  kartlegging"

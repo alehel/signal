@@ -1,12 +1,11 @@
 class_name Departure
 extends RefCounted
-## The one who has mended the big dish drives home, in the service van, just as you come down to answer the phone:
+## The workmen who have mended the big dish drive home, in the service van, just as you come down to answer the phone:
 ## from the dish, through the gate, round a tight bend, and out on the road to the coast. It waits until you can see
 ## it from the window of the control room, but no longer than until you are on the phone.
 ##
 ## Both gates stand open until the van is through, and then fall shut behind it. They are hung so that they do. From
-## then on they are as they are for the rest of the game: see grounds.gd. The van is back at the dish when the power
-## fails there, since the spare fuses are in it: see power.gd.
+## then on they are as they are for the rest of the game: see grounds.gd. The van does not come back.
 ##
 ## Places are where things really are, seen from above: x and z. The wheels don't turn, as you are never close.
 
@@ -65,19 +64,11 @@ func begin() -> void:
 		_st.van.lights.visible = true
 
 
-## It has left, whether you saw it or not.
+## It has left for good, whether you saw it or not.
 func finish() -> void:
 	state = "gone"
 	_st.grounds.prop_open(false, false)
 	_show(false)
-
-
-## It stands by the dish, as it does from when the power fails there.
-func come_back() -> void:
-	state = "parked"
-	_st.grounds.prop_open(false, false)
-	_show(true)
-	_st.settle_van(Station.VAN_AT, Station.VAN_TURN)
 
 
 func run(delta: float) -> void:
@@ -98,7 +89,6 @@ func run(delta: float) -> void:
 func _show(on: bool) -> void:
 	_st.van.body.visible = on
 	_st.van.lights.visible = false
-	_st.power.show_tray(on)
 	if not on:
 		_st.wilds.shade_van(Vector2.INF, 0.0, 0.0)
 

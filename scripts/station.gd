@@ -65,8 +65,6 @@ const DISH_AT := Vector2(-30.5, -99.5)  ## The big radio telescope, seen from ab
 const DISH := 11.5       ## The radius of its dish.
 const DISHES: Array[Vector2] = [Vector2(-12.7, -111), Vector2(-54, -98)]  ## The two small ones,
 const SMALL: Array[float] = [7.5, 6.5]  ## and their radii.
-const VAN_AT := Vector2(-20.0, -91.0)
-const VAN_TURN := 0.62
 const EYES := 1.64  ## As in intro.gd: from this height the outside is drawn as it really looks.
 const SCALE := 0.4  ## The land is drawn this small, so that all of the valley fits in the window. What stands on it is at full size.
 const TREES: Array[Vector2] = [Vector2(-39, -64), Vector2(-46, -76), Vector2(-49, -70), Vector2(22, -52), Vector2(27, -61)]  ## Birches that were left standing in the clearing, clear of the dishes and the fjord.
@@ -201,7 +199,7 @@ var _heights := Marshalls.base64_to_raw(Valley.GROUND)
 var _woods := Marshalls.base64_to_raw(Valley.WOODS)
 var sky := NightSky.new()  ## What is up there, and where.
 var grounds := Grounds.new(self)  ## The way to the big dish,
-var van := ServiceVan.new(self)  ## The van that stands there,
+var van := ServiceVan.new(self)  ## The van of the workmen,
 var departure := Departure.new(self)  ## how it drives away at the start,
 var power := Power.new(self)      ## and where that gets its power.
 var front_door: FrontDoor
@@ -270,6 +268,7 @@ func _ready() -> void:
 			(_land if is_land else _control).append(part)
 	_land.append_array(grounds.nodes() + van.nodes() + power.nodes())
 	charts.settle()
+	power.settle()
 	_settle_papers()
 	_warm_up()
 
@@ -804,7 +803,7 @@ func _build_outside() -> void:
 	for i in DISHES.size():
 		_build_dish(DISHES[i], SMALL[i], false)
 	van.build(_on_wall(Vector3.ZERO, 0.0))
-	settle_van(VAN_AT, VAN_TURN)
+	settle_van(Departure.START, Departure.START_TURN)
 	van.lamp.light_cull_mask = OUTSIDE
 	grounds.build()
 	power.build()
@@ -922,7 +921,6 @@ func settle_van(at: Vector2, turn: float, lit := 0.0) -> void:
 	n.rotation.x = atan2(high.call(0.0, -1.2) - high.call(0.0, 1.2), 2.4)
 	n.rotation.z = atan2(high.call(0.7, 0.0) - high.call(-0.7, 0.0), 1.4)
 	wilds.shade_van(at, turn, lit)
-	power.follow_van()  # the tray in it
 
 
 ## A radio telescope with a dish of radius `r`. They all aim at the same spot in the sky. See
@@ -1178,9 +1176,9 @@ func _led(at: Vector3, c: Color, rate: float, parent: Node3D) -> StandardMateria
 
 
 ## The needles never stop, and their shadows are too small to see. The chair turns as you sit down,
-## and its shadow is hardly in view. The van does, for the lamp in its ceiling, which is off when it drives.
+## and its shadow is hardly in view. That of the van is in the shader of the ground: see wilds.gd.
 func _casts_shadow(root: Node3D) -> bool:
-	return root in [self, van.body, _telephone.handset, _telephone.rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers() + terrain_car.doors.values()
+	return root in [self, _telephone.handset, _telephone.rest_cord, _dish_head] + dishes + _rooms.values() + _leaves.values() + charts.drawers() + terrain_car.doors.values()
 
 
 ## Shaders are compiled the first time something is drawn with them, and the

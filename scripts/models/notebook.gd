@@ -40,7 +40,7 @@ static func _draw_sheet(c: Control, ws: Workshop) -> void:
 	c.draw_line(Vector2(52, 24), Vector2(52, 474), Color("b0847a"), 1.5)
 	for i in 17:
 		c.draw_circle(Vector2(20 + i * 18.76, 12), 4.5, Color("4b463b"), true, -1.0, true)
-	var lines := ["Fri 14 Oct", "19:30  survey", "field 7 ok", "20:30  M 31", "dish 2 slow", "in the cold", "", "", "", "new gears ??", "ask Dr. Moe"]
+	var lines := ["Tue 11 Oct", "19:30  survey", "field 7 ok", "20:30  M 31", "dish 2 slow", "in the cold", "", "", "", "new gears ??", "ask Dr. Moe"]
 	for i in lines.size():
 		_jot(c, ws, lines[i], Vector2(60 + (i * 7) % 5, 68 + i * 34), 29, pen, -0.02 + 0.006 * (i % 3))
 	c.draw_string(c.get_theme_default_font(), Vector2(0, 48), "R.R.O.", HORIZONTAL_ALIGNMENT_RIGHT, 324, 24, Color("55666e"))

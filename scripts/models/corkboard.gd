@@ -152,11 +152,12 @@ static func _draw_rota(c: Control, ws: Workshop, d: Vector2) -> void:
 	c.draw_polyline(ring, Workshop.RED_PEN, 2.4, true)
 
 
+## From before the dish broke down. Nothing is booked for tonight: it has only just been mended.
 static func _draw_schedule(c: Control, ws: Workshop, d: Vector2) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, d), Color("d5d6ca"))
 	c.draw_rect(Rect2(0, 0, d.x, 40), Color("41586b"))
 	ws._write(c, "OBSERVING", Vector2(12, 28), 22, Color("dfe3dc"))
-	ws._write(c, "14/15", Vector2(180, 28), 18, Color("dfe3dc"))
+	ws._write(c, "11/12", Vector2(180, 28), 18, Color("dfe3dc"))
 	var plan := ["18:00", "Cas A", "18:45", "W51", "19:30", "HI survey 7", "20:30", "M31 map", "22:15", "SKY 07", "01:00", "3C 48", "05:30", "Stow dish"]
 	for i in 7:
 		var y := 66 + i * 28

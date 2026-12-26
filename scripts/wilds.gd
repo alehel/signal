@@ -265,7 +265,7 @@ func _roads() -> Array[PackedVector2Array]:
 ## The gravel in front of the buildings: the middle, and how far it reaches.
 func _lots() -> Array:
 	return [[Station.LOT, Station.LOT_SIZE], [Station.DISH_AT + Vector2(3.0, 2.5), Vector2(11.0, 8.5)],
-		[Station.VAN_AT, Vector2(4.5, 4.0)]]
+		[Departure.START, Vector2(4.5, 4.0)]]
 
 
 func _mark_bare() -> void:

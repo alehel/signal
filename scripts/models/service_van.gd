@@ -4,7 +4,7 @@ extends RefCounted
 ## the real one is like is in reference/props/service_van/README.md. The inside is in service_van_hold.gd.
 ##
 ## Its nose is at +Z and its left side at +X, and the origin is on the ground in the middle of its length. It has a
-## sliding door on each side, which you can open and shut.
+## sliding door on each side, which only opens in the viewer.
 ##
 ## A place on its body is given as (s, y). On the sides, s is how far forward it is; in front and behind, it goes
 ## from -1 to 1 across.
@@ -110,53 +110,12 @@ func nodes() -> Array[Node3D]:
 	return [_root.get_parent()]
 
 
-## Where the tray with the spare fuses lies, in the world.
-func tray_at() -> Transform3D:
-	return _root.global_transform * ServiceVanHold.tray_at()
-
-
 # --- using it ---
-
-func things() -> Array:
-	return DOORS.keys()
-
-
-func has(thing: String) -> bool:
-	return DOORS.has(thing)
-
-
-## Where --autoplay stands to use a door.
-func stop(door: String) -> Vector2:
-	var at := _root.global_transform * Vector3(DOORS[door] * 1.30, 0, 0.10)
-	return Vector2(at.x, at.z)
-
 
 ## Opens or shuts a door. Returns whether it opens.
 func use(door: String) -> bool:
 	is_open[door] = not is_open[door]
 	return is_open[door]
-
-
-## Whether a place outside, seen from above, is by a door that is open.
-func lets_in(at: Vector2) -> bool:
-	var here := _root.global_transform.affine_inverse() * Vector3(at.x, _root.global_position.y, at.y)
-	return _parts["van door left" if here.x > 0.0 else "van door right"] > 0.7
-
-
-## Slices of a door, as boxes along the axes don't fit something that stands at an angle.
-func boxes(door: String) -> Array:
-	var all := []
-	const SLICES := 9
-	for i: int in [4, 3, 5, 2, 6, 1, 7, 0, 8]:
-		var wide := DOOR.size.x / SLICES
-		var place := _root.global_transform * (_leaves[door] as Node3D).transform
-		var x: float = DOORS[door] * 0.82
-		var box := AABB(place * Vector3(x, 0.45, DOOR.position.x + wide * i), Vector3.ZERO)
-		for y: float in [0.45, 1.70]:
-			for k in 2:
-				box = box.expand(place * Vector3(x, y, DOOR.position.x + wide * (i + k)))
-		all.append(box)
-	return all
 
 
 func run(delta: float) -> void:

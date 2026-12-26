@@ -4,8 +4,8 @@
 | --- | --- |
 | **Our model** | `ServiceVan` in [`scripts/models/service_van.gd`](../../../scripts/models/service_van.gd), and its inside, `ServiceVanHold`, in [`scripts/models/service_van_hold.gd`](../../../scripts/models/service_van_hold.gd) |
 | **In the viewer** | `van`, and `van, door open` |
-| **Where it is** | On the gravel by the big dish: `VAN_AT` in [`scripts/station.gd`](../../../scripts/station.gd) |
-| **What you do with it** | Slide its doors open, and take the spare fuses for the power cabinet |
+| **Where it is** | On the gravel by the big dish, until it drives away: `START` in [`scripts/departure.gd`](../../../scripts/departure.gd) |
+| **What you do with it** | Nothing: you see it drive away |
 | **The real one** | Toyota HiAce 4WD, long panel van with a 2.4 diesel. This generation came in 1989. |
 | **Its time** | Ours has the front of 1992. The game is set on 14 October 1994. |
 | **Report from** | 26 December 2026 ([the original](research.html), which also has drawings of the side and the dashboard, and says which photos show what) |
@@ -26,22 +26,15 @@ godot --path . --windowed tools/viewer.tscn -- --report=service_van
 | ![From its left](from-the-left.png) From its left | ![From its right](from-the-right.png) From its right |
 | ![The left side](left-side.png) The left side | ![The right side](right-side.png) The right side |
 | ![From above](above.png) From above | ![The nose](nose.png) The nose |
-| ![A door open](door-open.png) A door open | ![The spare fuses](fuses.png) The spare fuses |
+| ![A door open](door-open.png) A door open | ![The cab](cab.png) The cab |
 | ![The left wall](hold.png) The rack on the left wall | ![The right wall](load.png) The reels and hooks on the right wall |
-| ![The cab](cab.png) The cab | |
 
 Left and right are as you see them from the driver's seat, here and in the code.
 
 ## What it does in the game
 
-- At the start of a new game it drives away from the dish, with its lamps lit, and you can see it from the control room: [`scripts/departure.gd`](../../../scripts/departure.gd). Its wheels don't turn, as you are never close. It is gone until the dish loses its power, and then stands there again.
-- You get to it when the dish has lost its power: see "The dish without power" in the [main README](../../../README.md#the-dish-without-power).
-- Click a sliding door to open or shut it. Each side has one. A lamp in the ceiling is on while a door is open.
-- The tray with the four spare fuses lies on the bench against the bulkhead. You can see it through the windows, but only take it through a door that is open on your side.
-- You carry the tray to the cabinet, and click the empty place in it. With the tray in your hands, you can't take or put in a fuse. What you do with the fuses is in [`scripts/power.gd`](../../../scripts/power.gd).
-- You can't walk through the van: `blocks()` in [`scripts/grounds.gd`](../../../scripts/grounds.gd). An open door does not get in your way.
-- The sounds of the doors are `van_open` and `van_shut` in [`tools/sounds/outdoors.gd`](../../../tools/sounds/outdoors.gd).
-- At the end of the game it moves with the ground, windows too: [`scripts/ruin.gd`](../../../scripts/ruin.gd).
+- It is the van of the workmen who have mended the big dish. At the start of a new game it drives away from there, with its lamps lit, and you can see it from the control room: [`scripts/departure.gd`](../../../scripts/departure.gd). Its wheels don't turn, as you are never close.
+- It does not come back, so nobody sees its inside in the game. The doors slide only in the viewer.
 - The lettering is the same in every language, like on the other equipment.
 
 The number on the plates, ZE 20946, means nothing.

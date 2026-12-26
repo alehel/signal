@@ -137,7 +137,7 @@ Progress is saved at the start of each chapter. If you leave partway through, yo
 
 A new game goes on from the sky in the menu. After a moment you lower your head, and it turns out that you are standing on the roof of the station, seen through your own eyes. Then you can walk around, and a phone starts to ring, faintly, somewhere below. The way down is behind you, to the right: a doorway with a red light. The phone is in the control room, and gets louder and clearer as you come closer. Walk over and click it to answer. You hold the receiver during the call, so you see its cord hanging from you to the phone, and you can only move as far as it reaches. A click goes on to the next line, and hangs up after the last. Dr. Moe says that the big dish has been mended, that it is yours to try out tonight, and what the hobbyists hear. Click the computer to sit down at it, and find the signal (see below). Then you lean into the monitor, while the room around it dims, and the game begins on that screen. The computer works without answering the phone, too: the modem takes the line, and the phone goes quiet. The room stays around the monitor during the game, a little dimmer, as a still that is only drawn again when the window changes. The lights you turned off stay off.
 
-The one who mended the dish drives home meanwhile: through the window you see the service van leave the dish and take the road to the coast. It sets off once you can see it from the control room, or at the latest when you are on the phone, sit down at the computer or go outside. The gates fall shut behind it. It is back at the dish when the power fails there, because the spare fuses are in it. Vance explains that in an e-mail that comes then, `NEW_MAIL` in `scripts/console.gd`. The way it takes is in `scripts/departure.gd`.
+The big dish has been out of order, and has just been mended. That is why the phone rings: Dr. Moe tells you that it is running again, and that you can try it out tonight, since nothing is booked on it yet. The workmen drive home meanwhile: through the window you see the service van leave the dish and take the road to the coast. It sets off once you can see it from the control room, or at the latest when you are on the phone, sit down at the computer or go outside. The gates fall shut behind it. The way it takes is in `scripts/departure.gd`.
 
 There are almost no instructions on screen: players are expected to know how to move around in a game. One line says how to look at your papers, from when you get the first one until you have done it, and another shows for a few seconds when you take the star goggles, and says which key puts them on. The only other help is a small dot in the middle of the view, which turns orange on something you can use from where you stand: the phone, the computer and its buttons, the printer, the coffee maker, the bed, a light, a door (the front door too), a drawer, a star chart or the star goggles.
 
@@ -155,7 +155,7 @@ The door at the end of the hall leads to the stairs, and those go up to the roof
 | --- | --- | --- |
 | Walk | Point at the floor and click | W A S D, or the up and down arrows |
 | Look around | Move it | Left and right arrows, Page Up and Page Down |
-| Use the phone, computer, printer, coffee maker, bed, lights, doors, drawers, star charts, star goggles, or the lock, the van, the fuses and the levers outside | Point at it and click | Face it and press Space, Enter or E |
+| Use the phone, computer, printer, coffee maker, bed, lights, doors, drawers, star charts, star goggles, or the lock, the fuses and the levers outside | Point at it and click | Face it and press Space, Enter or E |
 | Put on the star goggles, or take them off | | G |
 
 The game holds the mouse while you are in the room. Esc frees it for the menu. In a browser, you may need to click the room before you can look around, at first and after the menu.
@@ -176,7 +176,7 @@ The lines are in `LINES` at the top of `scripts/intro.gd`. `REACH` there says ho
 | Hall | In the middle of the house, with doors to the control room, the bedroom, the bathroom, the archive, the entrance and the stairs. A bench and lockers. |
 | Entrance | The front door, on the side of the road. It opens like the others, and you can go out whenever you like; see [The dish without power](#the-dish-without-power) for what is out there. An empty coat rail, boots and a bench. |
 | Garage | The car, a cream four-wheel drive which you can look into but not open. The big door stays shut. The small red hatchback is parked outside, beside it. The timer for the engine heater is on the wall beside it. |
-| Utility room | Behind the garage, under the top of the stairs: the fuse box, the tank for hot water, and bags of grit and salt. |
+| Utility room | Behind the garage, under the top of the stairs: the fuse box, the tank for hot water, bags of grit and salt, and a shelf with the spare fuses for the dish. |
 | Bedroom | The bed, which you left unmade. On the chest of drawers are a radio, some books, and a cassette player with headphones, which just lies there. |
 | Bathroom | Toilet, basin, shower and washing machine. |
 | Archive | Star charts: some on the walls, some rolled up in pigeonholes, and a cabinet with a drawer for each chart. Boxes of papers. |
@@ -248,7 +248,7 @@ At the start of chapter 4, the signal begins to say something new, and is cut of
 The road leads to the big dish. On the right a river keeps you from the mountains, and on the left there is a fence, with a gate across the road to the coast that you can't open. Another fence goes round the dishes. There are three things to solve:
 
 1. **The gate** to the dishes has a lock with four wheels. Nothing there says where to find the code. Under **Mail** on the computer, Vance writes that it is now the radio channel you are always listening to. The radio in the bedroom is tuned to it, and the note beside it has the names and numbers: NRK P3 on 102,6, so the code is 1026. Click a wheel to turn it, and the red handle to try the code.
-2. **The fuses** in the cabinet at the foot of the dish have blown, all three. One card says what hangs on each. Add that up, and take the smallest spare fuse that can carry it: 16 A, 10 A and 20 A. The 25 A one is left over. But the place for the spare fuses is empty. They are in the van next to the dish, which you can see through its windows: slide a door open, take the tray, and click the empty place in the cabinet to put it there. Then click a fuse to take it, and a socket to put it in.
+2. **The fuses** in the cabinet at the foot of the dish have blown, all three. One card says what hangs on each. Add that up, and take the smallest spare fuse that can carry it: 16 A, 10 A and 20 A. The 25 A one is left over. But the place for the spare fuses is empty. They are on a shelf in the utility room of the station, beside the fuse box: take the tray, carry it out to the dish, and click the empty place in the cabinet to put it there. Then click a fuse to take it, and a socket to put it in.
 3. **The levers** have to go up in the right order, which follows from the rules on the other card: main, cooler, receiver, brake off, drives. If one is wrong, all of them drop. The main lever also drops if a fuse is missing or wrong, and red lamps show which ones for a moment.
 
 Then the dish turns back to the signal. Sit down at the computer again, and the message goes on.
@@ -259,7 +259,7 @@ Then the dish turns back to the signal. Sit down at the computer again, and the 
 | The river, the fences and the gates | `COURSE`, `fence()` and `ring()` in `scripts/grounds.gd`. Where you can walk follows from them, in `outline()` and `blocks()` |
 | The code | `CODE` in `scripts/grounds.gd`. The e-mail is in `MAIL` in `scripts/console.gd`, and the note by the radio in `scripts/models/radio_note.gd` |
 | What hangs on each fuse, and the spares | `LOADS` and `SPARES` in `scripts/power.gd` |
-| Where the spare fuses lie in the van | `tray_at()` in `scripts/models/service_van_hold.gd` |
+| Where the spare fuses are | `SHELF` in `scripts/power.gd` |
 | The order of the levers | `ORDER` in `scripts/power.gd`. The rules on the card are in `_draw_sheet()` in `scripts/models/power_cabinet.gd` |
 
 ## The missing star

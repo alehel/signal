@@ -5,7 +5,7 @@ extends RefCounted
 
 const FLOOR := 0.66
 const WALL := 0.835                     ## The bulkhead between the cab and the hold.
-const BENCH := Vector3(1.16, 0.42, 0.31)  ## The bench against that, with the spare fuses on it.
+const BENCH := Vector3(1.16, 0.42, 0.31)  ## The bench against that.
 const LINING := Color("a9aca8")
 
 var _ws: Workshop
@@ -21,11 +21,6 @@ var _front: Material
 func _init(workshop: Workshop, van: ServiceVan) -> void:
 	_ws = workshop
 	_van = van
-
-
-## Where the tray with the fuses lies, in the van: its back is down, and you read it from behind.
-static func tray_at() -> Transform3D:
-	return Transform3D(Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP), Vector3(0, FLOOR + BENCH.y + 0.006, WALL - 0.175))
 
 
 func build(n: Node3D) -> void:
@@ -184,12 +179,6 @@ func _build_bench(n: Node3D) -> void:
 		_ws._rod(middle + Vector3(s * 0.07, FLOOR + 0.25, 0), middle + Vector3(s * 0.07, FLOOR + 0.285, 0), 0.006, _steel, n)
 		_ws._box(Vector3(0.030, 0.045, 0.010), middle + Vector3(s * 0.09, FLOOR + 0.215, -0.142), _steel, n, 0.002)
 	_ws._box(Vector3(0.33, 0.028, 0.008), middle + Vector3(0, FLOOR + 0.105, -d * 0.5), _steel, n, 0.002)
-	# Between the same hooks and springs as in the cabinet: the tray with the fuses.
-	var place := tray_at()
-	for s: float in [-1.0, 1.0]:
-		_ws._box(Vector3(0.003, 0.034, 0.050), place * Vector3(s * 0.2305, 0, 0.015), _steel, n, 0.0)
-		for x: float in [-0.11, 0.11]:
-			_ws._box(Vector3(0.030, 0.030, 0.003), place * Vector3(x, s * 0.0655, 0.013), _steel, n, 0.0)
 	# A torch, in two clips.
 	var torch := middle + Vector3(0.45, FLOOR + BENCH.y + 0.034, 0)
 	var yellow := _ws._mat(Color("a8841c"), 0.5)

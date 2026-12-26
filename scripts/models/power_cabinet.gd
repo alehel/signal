@@ -20,7 +20,7 @@ const FUSE_LABEL := Vector2(150, 60)
 
 var doors: Array[Node3D] = []   ## The left one, and the right one.
 var spares: Array[Node3D] = []  ## In the order of Power.SPARES.
-var tray: Node3D               ## What the spares are in. You carry it here from the van.
+var tray: Node3D               ## What the spares are in. You carry it here from the utility room.
 var blown: Array[Node3D] = []   ## The old fuse in each socket.
 var handles := {}               ## Of each lever,
 var lever_lamps := {}           ## and its lamp.

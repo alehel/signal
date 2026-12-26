@@ -4,7 +4,7 @@ extends Control
 ## lower your head, and it turns out that you are standing on the roof of the station, looking up. Then you are
 ## free to walk around, and somewhere below you a phone starts to ring. It is in the control room. Answer it, and
 ## someone tells you that the dish has been mended and is yours for the night, and what hobbyists are
-## talking about. As you come down, the van of the one who mended it drives away outside (see departure.gd). Use the computer, and you sit down
+## talking about. As you come down, the van of the workmen who mended it drives away outside (see departure.gd). Use the computer, and you sit down
 ## at it, and look for the signal (see console.gd). You can get up again at any time: to
 ## fetch what the printer has printed, and to find the right star chart in the archive and hang
 ## it up (see charts.gd). Once you have the
@@ -38,8 +38,8 @@ signal finished
 
 const SPEAKER := "DR. MOE"
 const LINES := [
-	"Are you up? They have just finished with the big dish.",
-	"The repairs should be complete. Give it a test drive tonight.",
+	"Are you up? The big dish is running again. They just fixed it.",
+	"Nothing is booked on it yet, so give it a test drive tonight.",
 	"Point it wherever you like.",
 	"And have you seen the board?",
 	"Amateurs. A handful of them, and they all hear the same thing.",
@@ -290,7 +290,7 @@ func _leave_screen() -> void:
 	_station.chair.rotation.y = 0.0
 	_station.plan.is_up = false
 	_station.coffee.finish()  # hours have gone by
-	_station.departure.come_back()
+	_station.departure.finish()
 	if outage:
 		_station.power.fail()
 		_station.power.restored.connect(_on_power_restored)
@@ -579,8 +579,7 @@ func _enter(phase: String) -> void:
 			Room.face_glass(_camera, get_viewport_rect().size)
 			room.surround()
 			_station.aim_dish(Console.TARGET)
-			if not is_back():
-				_station.departure.finish()
+			_station.departure.finish()
 			_station.feed(0.0)
 			_station.goggles.remove_visor()
 			_station = null
@@ -744,8 +743,7 @@ func _process(delta: float) -> void:
 	if _station:
 		_place_camera()
 		_station.goggles.carry(delta, _camera.transform, _phase in ["roam", "tidy"])
-		_station.van.run(delta)
-		_station.power.run(delta, _camera.transform)
+		_station.power.run(delta, _camera.transform, _phase in ["roam", "tidy"])
 		_dimming.queue_redraw()
 	_layout()
 
@@ -948,11 +946,11 @@ func _rescue() -> void:
 	var plan := _station.plan
 	var grounds := _station.grounds
 	var power := _station.power
-	assert(_station.departure.state == "parked" and _station.van.body.visible)
+	assert(_station.departure.state == "gone" and not _station.van.body.visible)
 	await _pause(2.0)
 	_shot_once("04c-no-power")
 	await _click_glass(Console.LOST_TABS.mail)
-	for i in [3, 2, 1, 0]:
+	for i in [2, 1, 0]:
 		await _click_glass(Console._mail_at(i))
 		assert(_console.tab == "mail" and _console._mail == i)
 	await _pause(0.3)
@@ -1019,24 +1017,24 @@ func _rescue() -> void:
 	assert(power.up.is_empty())
 	await _pause(0.3)
 	_shot_once("04g-no-fuses")
-	await _do("tray place")  # it is in the van
-	assert(power.tray == "van")
-	for door: String in ["van door left", "van door right"]:
-		await _go(_station.van.stop(door), _middle(door), "04g-van")
-		assert(not "fuse tray" in _things())
-		await _do(door)
-		await _pause(1.2)
-		assert("fuse tray" in _things())
-	_shot_once("04g-van-open")
-	await _do("van door right")
-	await _pause(1.2)
-	assert(not "fuse tray" in _things())  # from this side
-	await _do("van door right")
-	await _pause(1.2)
+	await _do("tray place")  # it is back in the station
+	assert(power.tray == "shelf" and not "fuse tray" in _things())
+	await _go(Vector2(4.6, 1.2), Vector3(4.6, 1.4, 4.0))
+	for door: String in ["garage door", "utility door"]:
+		if not plan.doors[door].open:
+			_visit(door)
+		while not plan.is_passable(door):
+			await _pause(0.1)
+	if not _station._lights["utility light"].on:
+		_station.flip("utility light")
+	await _go(Vector2(9.75, 6.3), _middle("fuse tray"), "04g-shelf")
+	assert(_station.room == "utility", "at %s" % _at)
 	await _do("fuse tray")
 	assert(power.tray == "hand")
 	await _pause(0.3)
 	_shot_once("04g-tray-in-hand")
+	await _go(Vector2(4.6, 1.2), Vector3(4.2, 1.4, -4.0), "04g-tray-in-entrance")
+	assert(_station.room == "entrance")
 	await _go(Power.AT + Vector2(0, 0.95), _middle("tray place"), "04g-tray-at-cabinet")
 	await _do("socket 0")  # your hands are full
 	assert(power._cabinet.blown[0].visible)
@@ -1514,7 +1512,7 @@ func _things() -> Array:
 		return []
 	var things := [] if ending else ["computer"] if _answered else ["phone", "computer"]
 	if outage:
-		things += _station.grounds.things() + _station.van.things() + _station.power.things()
+		things += _station.grounds.things() + _station.power.things()
 	if _station.bed.made < 2:
 		things.append("bed")
 	if _printing > PRINT_SEC and is_finite(_printing):
@@ -1537,8 +1535,6 @@ func _boxes(thing: String) -> Array:
 		return [_station.charts.box(thing)]
 	if _station.grounds.has(thing):
 		return [_station.grounds.box(thing)]
-	if _station.van.has(thing):
-		return _station.van.boxes(thing)
 	if _station.power.has(thing):
 		return [_station.power.box(thing)]
 	if thing == "goggles":
@@ -1555,9 +1551,6 @@ func _in_reach(thing: String) -> bool:
 			return _at.distance_to(_phone_at) <= CORD_REACH  # or the cord would pull you in
 		"computer":
 			return _at.distance_to(FloorPlan.CHAIR) <= REACH  # you use it by sitting down
-		"fuse tray":
-			if not _station.van.lets_in(_at):
-				return false
 	var near := func(box: AABB) -> Vector2:
 		return _at.clamp(Vector2(box.position.x, box.position.z), Vector2(box.end.x, box.end.z))
 	if FloorPlan.DOORS.has(thing):
@@ -1576,9 +1569,6 @@ func _use(thing: String) -> void:
 		return
 	if _station.grounds.has(thing):
 		_use_lock(thing)
-		return
-	if _station.van.has(thing):
-		synth.play("outdoors/van_open" if _station.van.use(thing) else "outdoors/van_shut", 0.14)
 		return
 	if _station.power.has(thing):
 		_use_power(thing)
@@ -1693,7 +1683,7 @@ func _thing_pointed_at() -> String:
 	for thing in _things():
 		for box: AABB in _boxes(thing):
 			# Easier to hit from further away.
-			var is_exact := _station.charts.is_exact(thing) or _station.grounds.has(thing) or _station.van.has(thing) or _station.power.has(thing)
+			var is_exact := _station.charts.is_exact(thing) or _station.grounds.has(thing) or _station.power.has(thing)
 			var wider := 0.0 if is_exact else 0.012 * from.distance_to(box.get_center())
 			var hit: Variant = box.grow(wider).intersects_ray(from, ray)
 			if hit != null and from.distance_to(hit) < least:

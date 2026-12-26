@@ -45,8 +45,6 @@ const MAIL := [
 	["Moe", "12 OCT", "DISH 2 IS SLOW", ["Dish 2 is slow again. Could whoever is out there", "next please oil it?"]],
 	["Okoro", "10 OCT", "COFFEE", ["We are out of coffee. Again. I bought the last", "three bags, so I know it isn't my turn."]],
 ]
-## The first one comes later: it is there from when the dish has lost its power. The van drove away before that (see departure.gd).
-const NEW_MAIL := ["Vance", "14 OCT", "THE VAN", ["Went back for my tools, and now the van won't", "start. I left it by the dish and got a lift", "home. I'll fetch it tomorrow."]]
 const BOOT := ["HELION MERIDIAN  BIOS 3.02", "", "640K BASE  15360K EXTENDED  OK", "DISK C:  OK", "PRINTER  OK", "MODEM  OK", "DISH 2  OK", "RECEIVER  OK", "", "NO CARRIER"]
 const BOOT_STEP := 0.32
 const DIAL_SEC := 4.6
@@ -96,7 +94,6 @@ var _said := 0            ## Lines of the start-up shown so far.
 var _digit := 0           ## The next one to type.
 var _search := ""         ## What is typed in the catalogue,
 var _star := ""           ## and the star it shows.
-var _is_late := false     ## Whether NEW_MAIL has come.
 var _mail := 0            ## The message that is open.
 var _held := ""           ## The steering button that is held down.
 var _speed := 0.0
@@ -126,7 +123,6 @@ func finish_dialling() -> void:
 ## The dish loses its power, in the middle of the message.
 func lose() -> void:
 	powered = false
-	_is_late = true
 	aim = TARGET + DRIFT
 	freq = FREQ
 	printed = true
@@ -136,7 +132,6 @@ func lose() -> void:
 
 ## The signal asks which star has gone.
 func ask() -> void:
-	_is_late = true
 	aim = TARGET
 	freq = FREQ
 	printed = true
@@ -199,7 +194,7 @@ func button_at(at: Vector2) -> String:
 		if tabs[t].has_point(at):
 			return t if t != tab else ""
 	if tab == "mail":
-		for i in _mails().size():
+		for i in MAIL.size():
 			if _mail_at(i).has_point(at) and i != _mail:
 				return "mail%d" % i
 		return ""
@@ -234,11 +229,6 @@ func _can_send() -> bool:
 
 
 ## The line of a message in the list.
-## The messages there are, the newest first.
-func _mails() -> Array:
-	return [NEW_MAIL] + MAIL if _is_late else MAIL
-
-
 static func _mail_at(i: int) -> Rect2:
 	return Rect2(24, 66 + i * 32, 592, 28)
 
@@ -312,7 +302,7 @@ func type(key: InputEventKey) -> bool:
 		var tabs := _tabs().keys()
 		tab = tabs[(tabs.find(tab) + 1) % tabs.size()]
 	elif tab == "mail" and c in [KEY_UP, KEY_DOWN]:
-		_mail = posmod(_mail + (1 if c == KEY_DOWN else -1), _mails().size())
+		_mail = posmod(_mail + (1 if c == KEY_DOWN else -1), MAIL.size())
 	elif c == KEY_P and tab == "board" and not printed:
 		_print()
 	elif tab == "receiver" and c >= KEY_0 and c <= KEY_9:
@@ -505,22 +495,20 @@ func _draw() -> void:
 
 
 func _draw_mail() -> void:
-	var mails := _mails()
-	var low := _mail_at(mails.size()).position.y + 10.0  # where the list ends
-	for i in mails.size():
+	for i in MAIL.size():
 		var r := _mail_at(i)
 		var over := hover.is_finite() and r.has_point(hover)
 		if over or i == _mail:
 			draw_rect(r, Color(INK, 0.22 if over else 0.12))
 		var color := INK if over or i == _mail else DIM
-		_write(mails[i][0], r.position + Vector2(8, 7), 2.0, color)
-		_write(mails[i][1], r.position + Vector2(100, 7), 2.0, color)
-		_write(mails[i][2], r.position + Vector2(200, 7), 2.0, color)
-	draw_line(Vector2(24, low), Vector2(616, low), Color(INK, 0.4), 1.5)
-	_write(mails[_mail][2], Vector2(24, low + 18), 2.0, Token.WARM)
-	_write("FROM %s" % mails[_mail][0], Vector2(24, low + 42), 2.0, DIM)
-	for i in mails[_mail][3].size():
-		_write(mails[_mail][3][i], Vector2(24, low + 80 + i * 24))
+		_write(MAIL[i][0], r.position + Vector2(8, 7), 2.0, color)
+		_write(MAIL[i][1], r.position + Vector2(100, 7), 2.0, color)
+		_write(MAIL[i][2], r.position + Vector2(200, 7), 2.0, color)
+	draw_line(Vector2(24, 172), Vector2(616, 172), Color(INK, 0.4), 1.5)
+	_write(MAIL[_mail][2], Vector2(24, 190), 2.0, Token.WARM)
+	_write("FROM %s" % MAIL[_mail][0], Vector2(24, 214), 2.0, DIM)
+	for i in MAIL[_mail][3].size():
+		_write(MAIL[_mail][3][i], Vector2(24, 252 + i * 24))
 
 
 func _draw_lost() -> void:

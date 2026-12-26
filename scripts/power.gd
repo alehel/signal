@@ -3,7 +3,7 @@ extends RefCounted
 ## The cabinet at the foot of the big dish, where its power comes in. When that fails, you have to
 ## put it right: find a fuse for each of the three that blew, and then start everything up again,
 ## in the right order. All you need to know is on the two cards inside. The spare fuses are not there: the tray
-## with them is in the van next to it, see service_van.gd.
+## with them is on a shelf in the utility room of the station, next to the fuse box. You carry it here.
 ##
 ## It stands on the gravel in front of the dish; how you get there is in grounds.gd. In here, x and y
 ## are along its front and up from the ground, and +Z leads out of it, towards you.
@@ -11,6 +11,7 @@ extends RefCounted
 signal restored
 
 const AT := Vector2(-25.0, -91.6)       ## The middle of its front: x and z.
+const SHELF := Vector3(8.5, 1.12, 6.55) ## The shelf with the spares: the middle of its back, on the end wall of the utility room.
 const OPEN := 2.05                      ## How far its two doors open, in radians.
 const OPEN_SEC := 0.9
 
@@ -30,7 +31,7 @@ var is_on := true:
 		_show_lamps()
 var is_open := false
 var held := IN_TRAY        ## The number of the spare in your hand, or IN_TRAY for none.
-var tray := "van"          ## Where the tray with the spares is: "van", "hand" or "cabinet".
+var tray := "shelf"        ## Where the tray with the spares is: "shelf", "hand" or "cabinet".
 var places := [IN_TRAY, IN_TRAY, IN_TRAY, IN_TRAY]
 var up: Array[String] = []  ## The levers that are up, in the order you put them there.
 
@@ -38,6 +39,7 @@ var _st: Station
 var _root: Node3D
 var _cabinet: PowerCabinet
 var _part := 0.0
+var _layer := 0           ## The render layer of the tray.
 var _warned := 0.0        ## Seconds that the lamps still show which fuse is wrong,
 var _wrong: Array[int] = []  ## and which.
 
@@ -60,8 +62,12 @@ func build() -> void:
 	_cabinet.build(_root)
 	Grounds.show_outside(_root)
 	Grounds.lamp(_st, _root.position + PowerCabinet.ARM + Vector3(-0.22, 0.10, 0.80), 0.95, 5.5)
-	_place_fuses()
 	_show_lamps()
+
+
+## Puts the tray on its shelf, once the rooms are built.
+func settle() -> void:
+	_place_fuses()
 
 
 # --- the state of it ---
@@ -71,7 +77,7 @@ func fail() -> void:
 	is_open = false
 	_part = 0.0
 	held = IN_TRAY
-	tray = "van"
+	tray = "shelf"
 	places = [IN_TRAY, IN_TRAY, IN_TRAY, IN_TRAY]
 	up.clear()
 	_warned = 0.0
@@ -108,33 +114,31 @@ func _in_socket(socket: int) -> int:
 	return places.find(socket)
 
 
-## Where the tray is, seen from the cabinet. In your hands it goes with you: see run().
-func _place_tray() -> void:
-	if tray == "van":
-		_cabinet.tray.transform = _root.global_transform.affine_inverse() * _st.van.tray_at()
-	elif tray == "cabinet":
-		_cabinet.tray.transform = Transform3D(Basis.IDENTITY, PowerCabinet.tray_place())
+## Where the tray is, seen from what it hangs in. Its back leans against the wall behind the shelf.
+static func _on_shelf() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI * 0.5), SHELF) * Transform3D(Basis(Vector3.RIGHT, -0.32), Vector3(0, 0.063, 0.055))
 
 
-## The tray and the spares go with the van when it drives away, and are back with it; see departure.gd.
-func show_tray(on: bool) -> void:
-	_cabinet.tray.visible = on
-	for spare in _cabinet.spares:
-		spare.visible = on
-
-
-## Puts them where the van is now.
-func follow_van() -> void:
-	if _root and tray == "van":
-		_place_tray()
-		for i in _cabinet.spares.size():
-			_cabinet.spares[i].transform = _cabinet.tray.transform.translated_local(PowerCabinet.in_tray(i))
+## The tray and the spares belong to the room they are in, and get their light from its lamps.
+func _hang(parent: Node3D, layer: int) -> void:
+	if _cabinet.tray.get_parent() == parent and _layer == layer:
+		return
+	_layer = layer
+	for n: Node3D in [_cabinet.tray] + _cabinet.spares:
+		n.reparent(parent, false)
+		for g: VisualInstance3D in n.find_children("*", "VisualInstance3D", true, false):
+			g.layers = layer
 
 
 func _place_fuses() -> void:
-	_place_tray()
+	match tray:
+		"shelf":
+			_hang(_st._rooms.utility, Quarters.UTILITY)
+			_cabinet.tray.transform = _on_shelf()
+		"cabinet":
+			_hang(_root, Station.OUTSIDE)
+			_cabinet.tray.transform = Transform3D(Basis.IDENTITY, PowerCabinet.tray_place())
 	for i in _cabinet.spares.size():
-		_cabinet.spares[i].visible = true
 		if places[i] == IN_TRAY:
 			_cabinet.spares[i].transform = _cabinet.tray.transform.translated_local(PowerCabinet.in_tray(i))
 		elif places[i] != HAND:
@@ -157,7 +161,7 @@ func _show_lamps() -> void:
 func things() -> Array:
 	if is_on:
 		return []
-	var all := ["fuse tray"] if tray == "van" else []
+	var all := ["fuse tray"] if tray == "shelf" else []
 	if not is_open:
 		return all + ["cabinet doors"]
 	if tray != "cabinet":
@@ -177,7 +181,7 @@ func has(thing: String) -> bool:
 
 func box(thing: String) -> AABB:
 	if thing == "fuse tray":
-		return _root.global_transform * _cabinet.tray.transform * AABB(Vector3(-0.23, -0.07, 0.0), Vector3(0.46, 0.14, 0.05))
+		return _on_shelf() * AABB(Vector3(-0.23, -0.07, 0.0), Vector3(0.46, 0.14, 0.05))
 	var at := Vector3(0, PowerCabinet.FOOT + PowerCabinet.SIZE.y * 0.5, 0.03)
 	var half := Vector3(PowerCabinet.SIZE.x * 0.5, PowerCabinet.SIZE.y * 0.5, 0.03)
 	if thing.begins_with("lever "):
@@ -284,8 +288,8 @@ func _pull(lever: String) -> String:
 	return "on"
 
 
-## Moves what is on its way. `eyes` is where you look from: what is in your hands goes with you.
-func run(delta: float, eyes: Transform3D) -> void:
+## Moves what is on its way. `eyes` is where you look from: what is in your hands goes with you, and is `shown` while you walk around.
+func run(delta: float, eyes: Transform3D, shown := true) -> void:
 	_part = move_toward(_part, float(is_open), delta / OPEN_SEC)
 	var far := smoothstep(0.0, 1.0, _part) * OPEN
 	if _cabinet.doors[0].rotation.y != -far:
@@ -298,7 +302,10 @@ func run(delta: float, eyes: Transform3D) -> void:
 			_wrong.clear()
 			_show_lamps()
 	if tray == "hand":
-		_cabinet.tray.transform = _root.transform.affine_inverse() * eyes * Transform3D(Basis.from_euler(Vector3(-0.60, 0.0, 0.0)), Vector3(-0.05, -0.250, -0.64))
+		_hang(_st, Station.OUTSIDE if _st.room == "outside" else Quarters.LAYERS[_st.room])
+		_cabinet.tray.transform = eyes * Transform3D(Basis.from_euler(Vector3(-0.60, 0.0, 0.0)), Vector3(-0.05, -0.250, -0.64))
 		_place_fuses()
+	for n: Node3D in [_cabinet.tray] + _cabinet.spares:
+		n.visible = shown or tray != "hand"
 	if held != IN_TRAY:
 		_cabinet.spares[held].transform = _root.transform.affine_inverse() * eyes * Transform3D(Basis.from_euler(Vector3(0.35, -0.25, 0.0)), Vector3(0.13, -0.125, -0.34))
