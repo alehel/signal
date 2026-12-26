@@ -98,7 +98,7 @@ To keep it fast, draw pictures with a `Brush` instead of many `draw_circle()` or
 
 The game opens on a menu over the night sky. The words come first, on black, and the stars come out once the station has been built behind them. The sky is already the game: starting only fades the menu away. A new player sees **Start**. Someone with a save sees **Continue** and **New game**, which wipes the save, so it has to be pressed twice. **Settings** is there as well, and on a computer **Quit**. The arrow keys and Enter work too.
 
-The music starts with the menu. In a new game it goes on while you look at the stars, and fades out from the first time the phone rings (`MUSIC_SEC` in `scripts/intro.gd`).
+The music starts with the menu. In a new game it goes on while you look at the stars, and fades out from the first time the phone rings (`MUSIC_SEC` in `scripts/intro.gd`). A new game that starts without the menu, from the pause menu or after the end, begins with the music too.
 
 During the game, Esc pauses it and brings the menu up on top, with **Continue**, **New game** (once there is something to wipe), **Settings** and **Quit**. In the intro it also has **Skip intro**, but not while the dish has no power or a star is missing, nor at the end. The game and its sound effects wait while it is open; the music goes on. There are no buttons for any of this on the monitor: what is on it belongs to the computer. In a browser, Esc first frees the mouse or leaves fullscreen, and a second press opens the menu.
 

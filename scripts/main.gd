@@ -279,7 +279,8 @@ func _make_intro(outage := false, asked := false, ending := false) -> void:
 
 ## The opening, until the game begins on the monitor.
 func _play_intro() -> void:
-	if not intro:  # there was no menu
+	if not intro:  # there was no menu, but a new game has its music all the same
+		synth.play_menu_music()
 		_open_intro()
 		intro.begin()
 	await intro.finished
